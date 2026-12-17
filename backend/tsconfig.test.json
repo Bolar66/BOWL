@@ -1,0 +1,9 @@
+{
+  // Tyyppitarkistus testeille (build käyttää tsconfig.json:ia, joka kattaa vain src-kansion)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src/**/*", "tests/**/*"]
+}

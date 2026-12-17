@@ -1242,6 +1242,9 @@ process.on('uncaughtException', err => console.error('Odottamaton virhe:', err))
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 
+// Integraatiotestit käynnistävät palvelimen satunnaisessa portissa (PORT=0) ja tarvitsevat sen osoitteen
+export { app, httpServer, io };
+
 // Hallittu sammutus (esim. Render julkaisee uuden version): suljetaan yhteydet siististi
 process.on('SIGTERM', () => {
   console.log('SIGTERM: sammutetaan palvelin');

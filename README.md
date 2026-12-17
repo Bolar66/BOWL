@@ -1,5 +1,7 @@
 # KPSL-peli
 
+[![CI](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml/badge.svg)](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml)
+
 A mobile-first web app for playing small games with friends in real time. Work in progress; the UI is in Finnish.
 
 ## Features
@@ -41,6 +43,18 @@ cd frontend
 npm install
 npm run dev
 ```
+
+## Tests
+
+Backend tests use Vitest and need no database or secrets: database calls are mocked.
+
+```bash
+cd backend
+npm test            # unit tests (flag quiz rules, validation) + Socket.IO integration tests
+npm run typecheck   # TypeScript check including tests
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the backend type check, tests and build, and the frontend lint and build, on every push and pull request.
 
 ### Environment variables (backend)
 
