@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   checkAnswer, countryByCode, fiftyFiftyHint, FULL_POINTS, generateQuestions, letterHint, MAX_SPEED_BONUS,
   normalizeName, scoreAnswer, type QuizLevel,
-} from '../../src/flags/quiz';
-import { COUNTRIES, LOOKALIKES } from '../../src/flags/countries';
+} from '../../src/games/flags/quiz';
+import { COUNTRIES, LOOKALIKES } from '../../src/games/flags/countries';
 
 const TIMES = { choiceSeconds: 10, writeSeconds: 20 };
 const LEVELS: QuizLevel[] = ['tourist', 'backpacker', 'globetrotter', 'lottery'];

@@ -1,0 +1,314 @@
+import type { Namespace } from 'socket.io';
+import { createGameRow, getGameIdByRoomCode, getLatestGameByRoomCode, getUserAvatar, markGameStarted } from '../../db/gameQueries';
+import { parseRoomCode } from '../../utils/validation';
+import { addRoomResolvers } from '../../realtime/presence';
+import { createChatComposer } from '../../realtime/roomChat';
+import type { AuthedSocket } from '../../realtime/socketAuth';
+import { TokenBucket } from '../../realtime/tokenBucket';
+import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
+import {
+  addBot, allRooms, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
+} from './rooms';
+import {
+  beginGame, checkAllReady, checkResumeAfterPlayerReady, manualPause, playerDisconnected, removePlayerFromRoom,
+  startReadyCheck, submitPick,
+} from './rounds';
+
+// Kivi-paperi-sakset: asiakkaan socket-tapahtumat. Käsittelijät tarkistavat oikeudet ja syötteet
+// ja kutsuvat sitten huone- (rooms.ts) ja pelinkulkufunktioita (rounds.ts).
+
+// Viestien määrän rajoitus per yhteys ja tapahtuma: tavallinen pelaaminen lähettää muutaman viestin sekunnissa
+const EVENTS_PER_SECOND = 20;
+const EVENT_BURST = 40;
+// Huonekoodien arvailun esto: liian monta hylättyä liittymistä katkaisee yhteyden
+const MAX_REJECTED_JOINS = 15;
+
+// Jokainen asiakkaan tapahtuma ajetaan tämän kautta: huonekoodi tarkistetaan ja normalisoidaan,
+// liian tiheät viestit hylätään, eikä yksittäisen käsittelijän virhe voi kaataa koko palvelinta.
+function onEvent(
+  socket: AuthedSocket,
+  event: string,
+  handler: (payload: Record<string, any> & { roomCode: string }) => unknown,
+) {
+  const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
+  socket.on(event, (payload: unknown) => {
+    if (!bucket.take()) return;
+    const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, any> : {};
+    const roomCode = parseRoomCode(data.roomCode);
+    if (!roomCode) return;
+    try {
+      const result = handler({ ...data, roomCode });
+      if (result instanceof Promise) result.catch(err => console.error(`Virhe tapahtumassa ${event}:`, err));
+    } catch (err) {
+      console.error(`Virhe tapahtumassa ${event}:`, err);
+    }
+  });
+}
+
+export function attachKpsl(namespace: Namespace) {
+  setNamespace(namespace);
+
+  // Kaverilista näyttää, kuka pelaa juuri nyt, ja kutsun voi lähettää vain huoneesta, jossa on itse
+  addRoomResolvers({
+    name: 'Kivi, paperi, sakset',
+    path: (roomCode) => `/room/${roomCode}`,
+    inGame: (userId) => [...allRooms()].some(room =>
+      room.started && room.players.some(p => p.userId === userId && p.isConnected && !p.isBot)),
+    isInRoom: (userId, roomCode) => !!getRoom(roomCode)?.players.some(p => p.userId === userId && !p.isBot),
+  });
+
+  namespace.on('connection', (socket: AuthedSocket) => {
+    const userId = socket.userId!;
+    let rejectedJoins = 0;
+    const composeChat = createChatComposer(socket);
+
+    // Pelaaja tässä huoneessa tällä yhteydellä (muut tapahtumat kuin liittyminen vaativat tämän)
+    const me = (roomCode: string) => {
+      const room = getRoom(roomCode);
+      return { room, player: room?.players.find(p => p.socketId === socket.id) };
+    };
+
+    onEvent(socket, 'room:join', async ({ roomCode }) => {
+      const reject = (message: string) => {
+        socket.emit('room:joinRejected', { message });
+        rejectedJoins += 1;
+        if (rejectedJoins > MAX_REJECTED_JOINS) socket.disconnect(true);
+      };
+
+      // Huone ei ole muistissa: tarkistetaan tietokannasta että se on olemassa eikä peli ole jo pelattu
+      if (!getRoom(roomCode)) {
+        let game;
+        try {
+          game = await getLatestGameByRoomCode(roomCode);
+        } catch (err) {
+          console.error(err);
+          reject('Palvelinvirhe');
+          return;
+        }
+        if (!game) { reject('Huonetta ei löytynyt'); return; }
+        if (!getRoom(roomCode)) {
+          if (game.status !== 'lobby') { reject('Tämä peli on jo päättynyt'); return; }
+          createRoom(roomCode, game.hostUserId);
+        }
+      }
+
+      const joinError = getRoomJoinError(roomCode, userId);
+      if (joinError) { reject(joinError); return; }
+
+      let avatar = { avatarEmoji: null as string | null, avatarColor: null as string | null, avatarImage: null as string | null };
+      try {
+        avatar = await getUserAvatar(userId);
+      } catch (err) {
+        console.error('Profiilikuvan haku epäonnistui:', err);
+      }
+
+      // Huone on voinut ehtiä poistua odotuksen aikana
+      const room = getRoom(roomCode);
+      if (!room) { reject('Huonetta ei löytynyt'); return; }
+
+      socket.join(roomCode);
+      const players = room.players;
+      const existing = players.find(p => p.userId === userId);
+      let wasWaiting = false;
+
+      if (existing) {
+        // Paluu (sivun päivitys, yhteyskatko tai botiksi muuttunut pelaaja)
+        wasWaiting = !existing.isConnected;
+        existing.socketId = socket.id;
+        existing.isConnected = true;
+        Object.assign(existing, avatar, { username: socket.username! });
+        existing.isBot = false;
+
+        clearTimeout(room.timers.disconnect[userId]);
+        delete room.timers.disconnect[userId];
+        clearTimeout(room.timers.pauseGrace[userId]);
+        delete room.timers.pauseGrace[userId];
+
+        if (existing.wasHost) {
+          players.forEach(p => (p.isHost = false));
+          existing.isHost = true;
+          existing.wasHost = false;
+        }
+      } else {
+        // Huoneen luoja on aina host; muuten host on se joka ehti ensin
+        const isCreator = userId === room.creatorId;
+        if (isCreator) players.forEach(p => (p.isHost = false));
+        const isHost = isCreator || !players.some(p => p.isHost);
+        players.push({
+          socketId: socket.id, userId, username: socket.username!,
+          isHost, wasHost: false, isConnected: true, isBot: false, ...avatar,
+        });
+      }
+
+      emitToRoom(room, 'room:players', { players: room.players });
+      socket.emit('room:state', roomStateFor(room, userId));
+      if (wasWaiting) checkResumeAfterPlayerReady(room);
+    });
+
+    onEvent(socket, 'room:leave', ({ roomCode }) => {
+      const { room, player } = me(roomCode);
+      if (!room || !player) return;
+      socket.leave(roomCode);
+      removePlayerFromRoom(room, player.userId);
+    });
+
+    // Host voi täyttää vapaita paikkoja boteilla ennen pelin alkua (testaus ja yksinpeli)
+    onEvent(socket, 'room:addBot', ({ roomCode }) => {
+      const { room, player } = me(roomCode);
+      if (!room || !player?.isHost || room.started) return;
+      if (room.players.length >= MAX_PLAYERS) {
+        socket.emit('error:message', { message: 'Huone on täynnä' });
+        return;
+      }
+      addBot(room);
+      emitToRoom(room, 'room:players', { players: room.players });
+    });
+
+    onEvent(socket, 'room:removeBot', ({ roomCode, userId: botId }) => {
+      const { room, player } = me(roomCode);
+      if (!room || !player?.isHost || room.started || botId >= 0) return;
+      room.players = room.players.filter(p => p.userId !== botId);
+      emitToRoom(room, 'room:players', { players: room.players });
+    });
+
+    onEvent(socket, 'settings:update', ({ roomCode, settings }) => {
+      const { room, player } = me(roomCode);
+      if (!room || !player?.isHost || room.started) return;
+      room.lobbySettings = sanitizeSettings(settings);
+      socket.to(roomCode).emit('settings:update', room.lobbySettings);
+    });
+
+    onEvent(socket, 'game:start', async ({ roomCode, winsRequired, mode, speed, roundGap, firstRoundSeconds, laterRoundSeconds }) => {
+      const { room, player } = me(roomCode);
+      if (!room) return;
+      if (!player || !player.isHost) {
+        socket.emit('error:message', { message: 'Vain host voi aloittaa pelin' });
+        return;
+      }
+      if (room.started) return;
+      if (room.players.length < 2) {
+        socket.emit('error:message', { message: 'Tarvitaan vähintään 2 pelaajaa' });
+        return;
+      }
+
+      try {
+        // Uusinnassa ("Takaisin lobbyyn") pelirivi on jo luotu, muuten haetaan huonekoodilla
+        const gameId = room.gameId ?? await getGameIdByRoomCode(roomCode);
+        if (!gameId) { socket.emit('error:message', { message: 'Huonetta ei löytynyt' }); return; }
+        room.gameId = gameId;
+        await markGameStarted(gameId, room.players.map(p => p.userId));
+      } catch (err) {
+        console.error(err);
+        socket.emit('error:message', { message: 'Palvelinvirhe' });
+        return;
+      }
+
+      beginGame(room, sanitizeSettings({ winsRequired, mode, speed, roundGap, firstRoundSeconds, laterRoundSeconds }));
+    });
+
+    onEvent(socket, 'ready:submit', ({ roomCode }) => {
+      const room = getRoom(roomCode);
+      if (!room?.awaitingReady || !room.players.some(p => p.userId === userId)) return;
+      room.readyPlayers.add(userId);
+      emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
+      checkAllReady(room);
+    });
+
+    onEvent(socket, 'ready:cancel', ({ roomCode }) => {
+      const room = getRoom(roomCode);
+      if (!room?.awaitingReady) return;
+      room.readyPlayers.delete(userId);
+      emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
+    });
+
+    // "Pelaa uudestaan": uusi pelirivi tietokantaan, huone ja pelaajat säilyvät
+    onEvent(socket, 'game:replay', async ({ roomCode, autoStart, mode, winsRequired }) => {
+      const { room, player } = me(roomCode);
+      if (!room) {
+        socket.emit('error:message', { message: 'Huonetta ei löytynyt palvelimelta' });
+        return;
+      }
+      if (!player || !player.isHost) {
+        socket.emit('error:message', { message: 'Vain host voi aloittaa uuden pelin' });
+        return;
+      }
+      const finalMode = mode === 'extended' ? 'extended' : 'classic';
+      const finalWins = clampWinsRequired(winsRequired);
+      if (autoStart && room.players.length < 2) {
+        socket.emit('error:message', { message: 'Tarvitaan vähintään 2 pelaajaa' });
+        return;
+      }
+
+      try {
+        const gameId = await createGameRow(finalMode, finalWins, player.userId, room.players.map(p => p.userId));
+        room.gameId = gameId;
+        if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId));
+      } catch (err) {
+        console.error('Uuden pelin luonti epäonnistui:', err);
+        socket.emit('error:message', { message: 'Palvelinvirhe' });
+        return;
+      }
+
+      room.wins = {};
+      room.symbolStats = {};
+      room.hearts = {};
+      room.players.forEach(p => { room.hearts[p.userId] = STARTING_HEARTS; });
+      room.dnf = new Set();
+      room.picks = {};
+      room.currentRound = -1;
+      delete room.lastCompletedRound;
+      room.winsRequired = finalWins;
+      room.mode = finalMode;
+      delete room.lastReveal;
+      delete room.gameOverWinner;
+
+      if (autoStart) {
+        room.started = true;
+        startReadyCheck(room, 'game-start');
+      } else {
+        room.started = false;
+        emitToRoom(room, 'game:reset', { mode: finalMode, winsRequired: finalWins });
+      }
+    });
+
+    onEvent(socket, 'pick:submit', ({ roomCode, symbol }) => {
+      const room = getRoom(roomCode);
+      if (room) submitPick(room, userId, symbol);
+    });
+
+    // Chat: vain huoneen pelaajat
+    onEvent(socket, 'chat:send', ({ roomCode, text, emote }) => {
+      const room = getRoom(roomCode);
+      const sender = room?.players.find(p => p.userId === userId);
+      if (!room || !sender) return;
+      const message = composeChat(sender, { text, emote }, room.chat);
+      if (message) emitToRoom(room, 'chat:message', message);
+    });
+
+    // Piilotettu yllätys voittoikkunassa: vain pelin voittaja, kerran per peli, näkyy kaikille
+    onEvent(socket, 'easter:light', ({ roomCode }) => {
+      const room = getRoom(roomCode);
+      const winner = room?.gameOverWinner;
+      if (!room || !winner || winner !== socket.username || room.started || room.easterEggUsed) return;
+      room.easterEggUsed = true;
+      emitToRoom(room, 'easter:light', { userId, username: socket.username });
+    });
+
+    onEvent(socket, 'game:pauseToggle', ({ roomCode }) => {
+      const room = getRoom(roomCode);
+      const player = room?.players.find(p => p.userId === userId);
+      if (!room || !player || !room.started || room.awaitingReady) return;
+      manualPause(room, player);
+    });
+
+    socket.on('disconnect', () => {
+      for (const room of [...allRooms()]) {
+        const player = room.players.find(p => p.socketId === socket.id && p.isConnected);
+        if (!player) continue;
+        // Aulassa poistuva lähtee huoneesta; pelin aikana paikka pidetään paluuta varten
+        if (!room.started) removePlayerFromRoom(room, player.userId);
+        else playerDisconnected(room, player);
+      }
+    });
+  });
+}

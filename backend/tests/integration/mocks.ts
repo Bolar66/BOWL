@@ -28,4 +28,4 @@ export const poolMock = {
 
 // Lippuvisan arvotut kysymykset talteen, jotta testi tietää oikeat vastaukset
 // (pelaajille lähtevä kysymys ei paljasta maata)
-export const generatedQuestions: import('../../src/flags/quiz').Question[][] = [];
+export const generatedQuestions: import('../../src/games/flags/quiz').Question[][] = [];

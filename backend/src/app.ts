@@ -1,0 +1,77 @@
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
+import { pool } from './db/pool';
+import authRoutes from './routes/auth';
+import gameRoutes from './routes/games';
+import profileRoutes from './routes/profile';
+import feedbackRoutes from './routes/feedback';
+import friendRoutes from './routes/friends';
+import pushRoutes from './routes/push';
+import flagRoutes from './routes/flags';
+
+// HTTP-puoli: tietoturvaotsakkeet, REST-rajapinta ja tuotannossa myös frontendin build.
+const isProduction = process.env.NODE_ENV === 'production';
+
+export const app = express();
+// Render (ja muut palvelut) välittävät pyynnöt proxyn kautta — oikea IP pyyntörajoitusta varten
+app.set('trust proxy', 1);
+app.use(cors());
+// Perustason tietoturvaotsakkeet: ei upotusta muiden sivuille, ei MIME-arvailua, ei viittaajan vuotamista
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (isProduction) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+app.disable('x-powered-by');
+app.use(express.json({ limit: '700kb' })); // profiilikuva ja taustakuva mahtuvat mukaan
+// Kehityksen testisivu (public/test.html) vain paikallisesti, ei julkisessa versiossa
+if (!isProduction) app.use(express.static('public'));
+
+app.use('/api/games', gameRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/friends', friendRoutes);
+app.use('/api/push', pushRoutes);
+app.use('/api/flags', flagRoutes);
+
+// Virheellinen JSON tai liian suuri pyyntö: selkeä vastaus ilman palvelimen sisäisiä tietoja
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Pyyntö on liian suuri' });
+  if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  next(err);
+});
+
+app.get('/api/health', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT NOW()');
+    res.json({ status: 'ok', dbTime: result.rows[0].now });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ status: 'error', message: 'Database connection failed' });
+  }
+});
+
+// Tuotannossa backend tarjoilee myös frontendin buildin, jolloin koko peli toimii yhdestä osoitteesta
+const frontendDist = path.join(__dirname, '../../frontend/dist');
+if (fs.existsSync(frontendDist)) {
+  // Hashatut tiedostot (assets/) voi välimuistittaa pitkään; index.html haetaan aina tuoreena
+  app.use(express.static(frontendDist, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    },
+  }));
+  const indexHtml = fs.readFileSync(path.join(frontendDist, 'index.html'), 'utf8');
+  app.get(/^\/(?!api\/|socket\.io\/).*/, (req, res) => {
+    // Linkin esikatselukuva tarvitsee täydellisen osoitteen
+    const origin = `${req.protocol}://${req.get('host')}`;
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(indexHtml.split('__ORIGIN__').join(origin));
+  });
+}

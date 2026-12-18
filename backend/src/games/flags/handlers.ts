@@ -1,0 +1,191 @@
+import type { Namespace } from 'socket.io';
+import { parseRoomCode } from '../../utils/validation';
+import { addRoomResolvers } from '../../realtime/presence';
+import { createChatComposer } from '../../realtime/roomChat';
+import type { AuthedSocket } from '../../realtime/socketAuth';
+import { TokenBucket } from '../../realtime/tokenBucket';
+import { fiftyFiftyHint, letterHint } from './quiz';
+import {
+  LEVELS, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, connectedPlayers, createRoom, ensureHost, getAvatar,
+  playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
+} from './rooms';
+import { backToLobby, checkAllReady, pauseGame, revealQuestion, schedule, startGame, submitAnswer } from './game';
+
+// Lippuvisa (/flags-nimiavaruus): asiakkaan socket-tapahtumat. Sama moottori hoitaa yksinpelin
+// (huone yhdelle) ja moninpelin. Käsittelijät tarkistavat oikeudet ja kutsuvat game.ts:n funktioita.
+
+// Pyyntörajoitus per yhteys (kaikki tapahtumat yhteensä)
+const EVENT_BURST = 30;
+const EVENTS_PER_SECOND = 15;
+
+export function attachFlagQuiz(namespace: Namespace) {
+  setNamespace(namespace);
+
+  addRoomResolvers({
+    name: 'Lippuvisa',
+    path: (roomCode) => `/lippu/${roomCode}`,
+    inGame: (userId) => [...rooms.values()].some(r =>
+      (r.phase === 'starting' || r.phase === 'question' || r.phase === 'reveal') && !!r.players.get(userId)?.sockets.size),
+    isInRoom: (userId, roomCode) => !!rooms.get(roomCode)?.players.has(userId),
+  });
+
+  namespace.on('connection', (socket: AuthedSocket) => {
+    const userId = socket.userId!;
+    let currentRoom: Room | null = null;
+    const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
+    const composeChat = createChatComposer(socket);
+
+    // Pyyntörajoitus ja virheiden eristys kuten pelihuoneissa
+    const on = (event: string, handler: (data: any, ack?: (res: unknown) => void) => unknown) => {
+      socket.on(event, async (data: any, ack?: (res: unknown) => void) => {
+        if (!bucket.take()) return;
+        try {
+          await handler(data ?? {}, typeof ack === 'function' ? ack : undefined);
+        } catch (err) {
+          console.error(`Lippuvisa ${event}:`, err);
+          socket.emit('fq:error', { message: 'Palvelinvirhe' });
+        }
+      });
+    };
+
+    const leaveCurrent = () => {
+      const room = currentRoom;
+      if (!room) return;
+      currentRoom = null;
+      socket.leave(room.code);
+      const player = room.players.get(userId);
+      if (!player) return;
+      player.sockets.delete(socket.id);
+      if (player.sockets.size > 0) return;
+      // Aulassa poistuva lähtee kokonaan; pelin aikana tulos säilyy ja paluu on mahdollinen
+      if (room.phase === 'lobby') room.players.delete(userId);
+      if (connectedPlayers(room).length === 0) room.emptySince = Date.now();
+      ensureHost(room);
+      broadcastRoom(room);
+      checkAllReady(room);
+      // Jos poistuja oli ainoa, jota odotettiin, paljastetaan heti
+      if (room.phase === 'question' && !room.paused && connectedPlayers(room).length > 0
+        && connectedPlayers(room).every(p => room.answers.has(p.userId))) {
+        schedule(room, () => revealQuestion(room), 300);
+      }
+    };
+
+    on('fq:create', async ({ solo, level, practice }, ack) => {
+      // Harjoitus virheistä: vain tunnettuja lippuja, ilman tuplia
+      const codes = Array.isArray(practice)
+        ? [...new Set(practice.filter((c: unknown) => typeof c === 'string' && VALID_CODES.has(c)))].slice(0, MAX_PRACTICE) as string[]
+        : null;
+      const room = await createRoom(userId, !!solo || !!codes?.length, LEVELS.includes(level) ? level : 'tourist', codes?.length ? codes : null);
+      ack?.({ roomCode: room.code });
+    });
+
+    on('fq:join', async ({ roomCode }) => {
+      const code = parseRoomCode(roomCode);
+      const room = code ? rooms.get(code) : undefined;
+      if (!room) { socket.emit('fq:joinRejected', { message: 'Huonetta ei löytynyt. Peli on voinut päättyä, tai palvelin päivitettiin kesken pelin.' }); return; }
+      const existing = room.players.get(userId);
+      if (!existing) {
+        if (room.solo && userId !== room.hostId) { socket.emit('fq:joinRejected', { message: 'Tämä on toisen pelaajan yksinpeli' }); return; }
+        if (room.phase !== 'lobby' && room.phase !== 'over') { socket.emit('fq:joinRejected', { message: 'Peli on jo käynnissä — odota että se päättyy' }); return; }
+        if (room.players.size >= MAX_PLAYERS) { socket.emit('fq:joinRejected', { message: 'Huone on täynnä' }); return; }
+      }
+      if (currentRoom && currentRoom !== room) leaveCurrent();
+      currentRoom = room;
+      socket.join(room.code);
+      const avatar = await getAvatar(userId);
+      if (existing) {
+        existing.sockets.add(socket.id);
+        Object.assign(existing, avatar, { username: socket.username! });
+      } else {
+        room.players.set(userId, {
+          userId, username: socket.username!, ...avatar, sockets: new Set([socket.id]), score: 0, correct: 0, half: 0,
+          answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set(), streak: 0,
+        });
+      }
+      room.emptySince = null;
+      ensureHost(room);
+      const me = room.players.get(userId)!;
+      socket.emit('fq:state', {
+        ...roomInfo(room),
+        question: room.phase === 'question' ? publicQuestion(room) : null,
+        myAnswered: room.answers.has(userId),
+        hintsLeft: me.hintsLeft,
+        reveal: room.phase === 'reveal' ? room.lastReveal : null,
+        over: room.phase === 'over' ? room.lastOver : null,
+        chat: room.chat,
+      });
+      socket.to(room.code).emit('fq:room', roomInfo(room));
+    });
+
+    on('fq:leave', () => leaveCurrent());
+
+    on('fq:settings', ({ settings }) => {
+      const room = currentRoom;
+      if (!room || room.hostId !== userId || room.phase !== 'lobby') return;
+      room.settings = sanitizeSettings(settings, room.settings);
+      broadcastRoom(room);
+    });
+
+    on('fq:start', ({ settings }) => {
+      const room = currentRoom;
+      if (!room || room.hostId !== userId || (room.phase !== 'lobby' && room.phase !== 'over')) return;
+      if (settings) room.settings = sanitizeSettings(settings, room.settings);
+      startGame(room);
+    });
+
+    // Tauko: kuka tahansa voi pysäyttää; peli jatkuu, kun kaikki paikalla olevat ovat valmiita
+    on('fq:pause', () => {
+      const room = currentRoom;
+      const player = room?.players.get(userId);
+      if (!room || !player) return;
+      pauseGame(room, player.username);
+    });
+
+    on('fq:ready', ({ ready }) => {
+      const room = currentRoom;
+      if (!room?.paused || !room.players.has(userId)) return;
+      if (ready === false) room.paused.ready.delete(userId);
+      else room.paused.ready.add(userId);
+      broadcastRoom(room);
+      checkAllReady(room);
+    });
+
+    on('fq:toLobby', () => {
+      const room = currentRoom;
+      if (!room || room.hostId !== userId || room.phase !== 'over') return;
+      backToLobby(room);
+    });
+
+    on('fq:answer', ({ index, value }) => {
+      if (currentRoom) submitAnswer(currentRoom, userId, index, value);
+    });
+
+    // Vinkit näkyvät vain pyytäjälle (kaikille hänen yhteyksilleen)
+    on('fq:hint', ({ index, type }) => {
+      const room = currentRoom;
+      const player = room?.players.get(userId);
+      const q = room?.questions[room.index];
+      if (!room || !player || !q || room.phase !== 'question' || room.paused || index !== room.index || room.answers.has(userId)) return;
+      if (player.hintsLeft <= 0 || player.usedHints.has(type)) return;
+      let payload: Record<string, unknown> | null = null;
+      if (type === 'letters' && q.kind === 'write') payload = { letters: letterHint(q.code) };
+      if (type === 'fifty' && (q.kind === 'choice' || q.kind === 'flagChoice')) {
+        payload = { removed: fiftyFiftyHint(q).map(code => q.options!.indexOf(code)) };
+      }
+      if (!payload) return;
+      player.hintsLeft -= 1;
+      player.usedHints.add(type);
+      for (const id of playerSockets(room, userId)) namespace.to(id).emit('fq:hint', { index, type, hintsLeft: player.hintsLeft, ...payload });
+    });
+
+    on('chat:send', ({ text, emote }) => {
+      const room = currentRoom;
+      const player = room?.players.get(userId);
+      if (!room || !player) return;
+      const message = composeChat(player, { text, emote }, room.chat);
+      if (message) namespace.to(room.code).emit('chat:message', message);
+    });
+
+    socket.on('disconnect', () => leaveCurrent());
+  });
+}

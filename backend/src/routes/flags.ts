@@ -2,7 +2,8 @@ import { Router, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
-import { getRecords, parseLevel, resolveImageToken } from '../flags/engine';
+import { resolveImageToken } from '../games/flags/rooms';
+import { getRecords, parseLevel } from '../games/flags/records';
 
 const router = Router();
 

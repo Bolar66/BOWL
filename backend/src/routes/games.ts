@@ -5,6 +5,7 @@ import { generateRoomCode } from '../utils/roomCode';
 import { getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
 import { parseRoomCode } from '../utils/validation';
+import { getRoomJoinError } from '../games/kpsl/rooms';
 
 const router = Router();
 
@@ -62,9 +63,8 @@ router.post('/:roomCode/join', authenticateToken, async (req: AuthRequest, res: 
       return res.status(404).json({ error: 'Huonetta ei löytynyt' });
     }
 
-    // Käynnissä olevan huoneen tila on palvelimen muistissa (index.ts); se ratkaisee voiko liittyä.
+    // Käynnissä olevan huoneen tila on palvelimen muistissa (games/kpsl); se ratkaisee voiko liittyä.
     // Jos huone ei ole muistissa, päätetään tietokannan tilan perusteella.
-    const getRoomJoinError: (code: string, userId: number) => string | null | undefined = req.app.locals.getRoomJoinError;
     const joinError = getRoomJoinError(roomCode, req.userId!);
     if (joinError) {
       return res.status(400).json({ error: joinError });

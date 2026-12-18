@@ -1,15 +1,15 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
-import type { Question } from '../../src/flags/quiz';
-import { countryByCode } from '../../src/flags/quiz';
+import type { Question } from '../../src/games/flags/quiz';
+import { countryByCode } from '../../src/games/flags/quiz';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
 import { generatedQuestions, poolMock } from './mocks';
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
 // Arvonta toimii oikeasti; testi vain näkee, mitkä kysymykset arvottiin
-vi.mock('../../src/flags/quiz', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/flags/quiz')>();
+vi.mock('../../src/games/flags/quiz', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/games/flags/quiz')>();
   const { generatedQuestions } = await import('./mocks');
   return {
     ...actual,
@@ -95,7 +95,7 @@ describe('Lippuvisa: huoneet', () => {
 describe('Lippuvisa: pelin kulku', () => {
   it('harjoitus: oikeat vastaukset pisteytetään, eikä tulosta tallenneta', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
-    const roomCode = await createRoom(host, { level: 'tourist', practice: ['fi', 'se', 'xx'] });
+    await createRoom(host, { level: 'tourist', practice: ['fi', 'se', 'xx'] });
     const before = generatedQuestions.length;
 
     const starting = waitFor(host, 'fq:starting');
