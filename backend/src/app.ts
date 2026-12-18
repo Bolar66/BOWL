@@ -11,6 +11,7 @@ import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
+import { apiLimit } from './middleware/rateLimit';
 
 // HTTP-puoli: tietoturvaotsakkeet, REST-rajapinta ja tuotannossa myös frontendin build.
 const isProduction = process.env.NODE_ENV === 'production';
@@ -45,6 +46,7 @@ app.use(express.json({ limit: '16kb' }));
 // Kehityksen testisivu (public/test.html) vain paikallisesti, ei julkisessa versiossa
 if (!isProduction) app.use(express.static('public'));
 
+app.use('/api', apiLimit);
 app.use('/api/games', gameRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);

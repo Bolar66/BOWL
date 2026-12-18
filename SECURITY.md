@@ -36,7 +36,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - In production, e-mail contents are never written to logs.
 
 ### Rate limiting and abuse
-- Per-IP limits on authentication, room creation and joining, friend code lookups and feedback ([`middleware/rateLimit.ts`](backend/src/middleware/rateLimit.ts)). The client IP is taken from Cloudflare's `CF-Connecting-IP`, which clients cannot spoof, instead of the client-extendable `X-Forwarded-For` chain.
+- Rate limiting uses the standard `express-rate-limit` library rather than custom code ([`middleware/rateLimit.ts`](backend/src/middleware/rateLimit.ts)): a global cap on the whole API, stricter per-IP limits on authentication, room creation and joining, friend code lookups and feedback, and a per-user limit on actions that verify the current password (so a stolen token cannot be used to guess it). IPv6 clients are grouped by subnet. The client IP is taken from Cloudflare's `CF-Connecting-IP`, which clients cannot spoof, instead of the client-extendable `X-Forwarded-For` chain.
 - Per-account lockout after 10 failed logins in 15 minutes ([`middleware/loginGuard.ts`](backend/src/middleware/loginGuard.ts)). This blocks distributed guessing against one account. The trade-off is that someone can lock an account for 15 minutes, so the lock is short and never permanent.
 - Socket events are rate-limited with a token bucket per connection, and chat has its own stricter bucket.
 - JSON bodies are limited to 16 KB (700 KB only for profile pictures). Socket messages are limited to 16 KB.
@@ -65,7 +65,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 
 ### Supply chain and CI
 - CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
-- **CodeQL** (security-extended queries) scans the code on every push and weekly.
+- **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; one false positive (the password check itself) was dismissed with a justification.
 - **Dependabot** proposes dependency and GitHub Actions updates weekly.
 - Workflows run with read-only permissions, and checkout does not persist credentials.
 - Secrets live only in Render's environment and the local `backend/.env`, which is git-ignored. Tests never read it.

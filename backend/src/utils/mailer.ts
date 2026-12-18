@@ -22,7 +22,8 @@ export async function sendMail(to: string, subject: string, text: string): Promi
       console.error('Sähköpostia ei voitu lähettää: SMTP-asetukset puuttuvat');
       return;
     }
-    console.log(`[sähköposti ei käytössä] Vastaanottaja: ${to}\nAihe: ${subject}\n${text}`);
+    // JSON-muotoilu: käyttäjän syöte ei voi lisätä lokiin omia rivejään (lokin väärentäminen)
+    console.log('[sähköposti ei käytössä]', JSON.stringify({ to, subject, text }, null, 2));
     return;
   }
   await transporter.sendMail({

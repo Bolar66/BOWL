@@ -183,6 +183,22 @@ describe('kirjautumisen arvailu', () => {
   });
 });
 
+describe('salasanan arvailu varastetulla tunnisteella', () => {
+  it('salasanaa vahvistavia yrityksiä rajoitetaan käyttäjää kohden', async () => {
+    // Oma käyttäjä (17), ettei muiden testien yritykset kuluta samaa kiintiötä
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      !/SELECT token_version/i.test(sql) && /FROM users WHERE id = \$1/i.test(sql) && params[0] === 17
+        ? { rows: [{ ...user7(), id: 17 }], rowCount: 1 }
+        : defaultQuery(sql, params));
+    const token = tokenFor(17, 'Arvattava');
+    const attempt = (i: number) => api('/api/profile/me', { method: 'DELETE', token, json: { currentPassword: `arvaus-${i}` } });
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await attempt(i)).status);
+    expect(statuses.slice(0, 20).every(s => s === 403)).toBe(true);
+    expect(statuses[20]).toBe(429);
+  });
+});
+
 describe('syötteiden rajaus', () => {
   it('push-tilaus hyväksyy vain selainvalmistajien ilmoituspalvelut (SSRF-esto)', async () => {
     const subscribe = (endpoint: string) => api('/api/push/subscribe', {

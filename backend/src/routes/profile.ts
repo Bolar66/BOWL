@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { sensitiveLimit } from '../middleware/rateLimit';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { getFlagStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
@@ -84,7 +85,7 @@ router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Res
 });
 
 // Nimimerkin ja profiilikuvan muokkaus
-router.patch('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
+router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   const { username, avatarEmoji, avatarColor, avatarImage, email, bio, bannerImage, currentPassword } = req.body ?? {};
   const updates: string[] = [];
   const values: unknown[] = [];
@@ -168,7 +169,7 @@ router.patch('/me', authenticateToken, async (req: AuthRequest, res: Response) =
 });
 
 // Salasanan asetus: vieras tallentaa profiilinsa, tai tavallinen käyttäjä vaihtaa salasanan
-router.post('/password', authenticateToken, async (req: AuthRequest, res: Response) => {
+router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   const { password, currentPassword } = req.body ?? {};
   const passwordError = validatePassword(password);
   if (passwordError) return res.status(400).json({ error: passwordError });
@@ -177,6 +178,8 @@ router.post('/password', authenticateToken, async (req: AuthRequest, res: Respon
     const user = await loadUser(req.userId!);
     if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
 
+    // Vieraalla ei ole salasanaa: hän asettaa ensimmäisen. Muuten nykyinen salasana tarkistetaan.
+    // (CodeQL merkitsi tämän ehdon, koska käyttäjän syöte vaikuttaa siihen; se on itse salasanan tarkistus.)
     const isGuest = user.password_hash === GUEST_PASSWORD_MARKER;
     if (!isGuest) {
       const valid = typeof currentPassword === 'string' && currentPassword.length <= 200 && await verifyPassword(currentPassword, user.password_hash);
@@ -197,7 +200,7 @@ router.post('/password', authenticateToken, async (req: AuthRequest, res: Respon
 
 // Tilin ja kaikkien tietojen pysyvä poisto (GDPR: oikeus tulla unohdetuksi).
 // Tietokannan viiteavaimet poistavat käyttäjän pelirivit, valinnat ja tilastot (ON DELETE CASCADE).
-router.delete('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
+router.delete('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   try {
     const confirmed = await confirmPassword(req.userId!, req.body?.currentPassword);
     if (confirmed === 'wrong') return res.status(403).json({ error: 'Tilin poisto vaatii nykyisen salasanan', field: 'currentPassword' });
