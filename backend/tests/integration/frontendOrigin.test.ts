@@ -44,7 +44,9 @@ describe('CORS', () => {
 describe('vanha osoite', () => {
   async function runHandoffPage(path: string, storage: Record<string, string>) {
     const html = await (await fetch(`${url}${path}`)).text();
-    const script = /<script\b[^>]*>([\s\S]*)<\/script\s*>/i.exec(html)![1]!;
+    // Sivu on oman palvelimen tuottama: skripti on ensimmäisen <script>-tagin ja viimeisen </script>-tagin välissä
+    const start = html.indexOf('>', html.indexOf('<script')) + 1;
+    const script = html.slice(start, html.lastIndexOf('</script>'));
     const store = { getItem: (k: string) => storage[k] ?? null };
     let target = '';
     const location = { pathname: path.split('?')[0], search: path.includes('?') ? `?${path.split('?')[1]}` : '', replace: (to: string) => { target = to; } };
