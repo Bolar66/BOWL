@@ -10,6 +10,8 @@ interface Standing {
 }
 
 interface GameOverModalProps {
+  open: boolean;
+  // null = peli päättyi ilman voittajaa
   winner: string | null;
   subtitle?: string | null;
   modeLabel: string;
@@ -56,10 +58,10 @@ function Confetti() {
 }
 
 export default function GameOverModal({
-  winner, subtitle, modeLabel, winsRequired, standings, myUsername, matchWins, hostName, isHost, onReplay, onBackToLobby, onExit,
+  open, winner, subtitle, modeLabel, winsRequired, standings, myUsername, matchWins, hostName, isHost, onReplay, onBackToLobby, onExit,
   onSecret, secretActive,
 }: GameOverModalProps) {
-  const iWon = winner === myUsername;
+  const iWon = open && winner !== null && winner === myUsername;
   const taps = useRef<number[]>([]);
 
   function handleTrophyTap() {
@@ -77,7 +79,7 @@ export default function GameOverModal({
     <>
     {/* Konfetti ikkunan ulkopuolella, jotta se sataa koko näytölle */}
     {iWon && !secretActive && <Confetti />}
-    <Modal open={!!winner} label="Peli päättyi">
+    <Modal open={open} label="Peli päättyi">
       <motion.div
         className={`trophy ${iWon ? 'won' : ''} ${secretActive ? 'lit' : ''}`}
         onClick={handleTrophyTap}
@@ -87,9 +89,9 @@ export default function GameOverModal({
         aria-hidden="true"
         key={secretActive ? 'lit' : 'trophy'}
       >
-        {secretActive ? '🔥' : '🏆'}
+        {secretActive ? '🔥' : winner ? '🏆' : '🤝'}
       </motion.div>
-      <h2 className="sheet-title">{iWon ? 'Voitit pelin!' : `${winner} voitti pelin`}</h2>
+      <h2 className="sheet-title">{iWon ? 'Voitit pelin!' : winner ? `${winner} voitti pelin` : 'Peli päättyi ilman voittajaa'}</h2>
       <p className="sheet-sub">{subtitle ?? `${modeLabel} · ${winsRequired} ${winsRequired === 1 ? 'voitto' : 'voittoa'} voittaa`}</p>
 
       <ol className="standings">

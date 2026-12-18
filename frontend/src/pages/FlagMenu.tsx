@@ -12,6 +12,9 @@ import './Flags.css';
 
 const ROOM_CODE_CHARS = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 
+const RECORD_RETRIES = 10;
+const RECORD_RETRY_MS = 3000;
+
 // Lippuvisan aula: yksinpeli, oma huone kavereille, liittyminen koodilla ja ennätykset
 export default function FlagMenu() {
   const { token, logout } = useAuth();
@@ -21,7 +24,7 @@ export default function FlagMenu() {
   const [joinCode, setJoinCode] = useState('');
   const [level, setLevel] = useState<QuizLevel>('tourist');
   const [count, setCount] = useState(10);
-  const [records, setRecords] = useState<{ key: string; list: FlagRecord[] } | null>(null);
+  const [records, setRecords] = useState<{ key: string; list: FlagRecord[] | null } | null>(null);
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
@@ -29,14 +32,26 @@ export default function FlagMenu() {
   }, [logout]);
 
   const recordKey = `${level}-${count}`;
+  // Ennätykset haetaan uudelleen muutaman sekunnin välein, jos haku epäonnistuu
+  // (esim. palvelin vasta herää): lista ei jää jumiin latausnäkymään.
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    getFlagRecords(token, level, count)
-      .then(list => { if (!cancelled) setRecords({ key: `${level}-${count}`, list }); })
-      .catch(handleError);
-    return () => { cancelled = true; };
-  }, [token, level, count, handleError]);
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const key = `${level}-${count}`;
+    const load = (attempt: number) => {
+      getFlagRecords(token, level, count)
+        .then(list => { if (!cancelled) setRecords({ key, list }); })
+        .catch(err => {
+          if (cancelled) return;
+          if (err instanceof AuthError) { logout(); return; }
+          setRecords({ key, list: null });
+          if (attempt < RECORD_RETRIES) retryTimer = setTimeout(() => load(attempt + 1), RECORD_RETRY_MS);
+        });
+    };
+    load(1);
+    return () => { cancelled = true; clearTimeout(retryTimer); };
+  }, [token, level, count, logout]);
 
   async function start(solo: boolean) {
     if (!token || busy) return;
@@ -51,7 +66,7 @@ export default function FlagMenu() {
     }
   }
 
-  const shownRecords = records?.key === recordKey ? records.list : null;
+  const shownRecords = records?.key === recordKey ? records.list : undefined;
 
   return (
     <div className="lobby-page">
@@ -118,8 +133,10 @@ export default function FlagMenu() {
               <button key={c} role="tab" aria-selected={count === c} className={count === c ? 'active' : ''} onClick={() => setCount(c)}>{c} lippua</button>
             ))}
           </div>
-          {!shownRecords ? (
+          {shownRecords === undefined ? (
             <p className="muted empty-stats">Ladataan…</p>
+          ) : shownRecords === null ? (
+            <p className="muted empty-stats">Ennätyksiä ei saatu haettua. Yritetään uudelleen…</p>
           ) : shownRecords.length === 0 ? (
             <p className="muted empty-stats">Ei vielä tuloksia tällä tasolla. Pelaa yksinpeli ja aseta ensimmäinen ennätys!</p>
           ) : (

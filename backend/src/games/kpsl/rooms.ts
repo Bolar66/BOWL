@@ -64,6 +64,8 @@ export interface KpslRoom {
   lastReveal?: { results: RevealResult[]; winners: string[]; isDraw: boolean };
   // undefined = peli ei ole päättynyt; null = päättyi ilman voittajaa
   gameOverWinner?: string | null;
+  // Miksi peli päättyi ennen aikojaan: muut poistuivat, tai kumpikaan ei enää valinnut
+  gameOverReason?: GameOverReason;
   // Piilotettu yllätys: pelin voittaja voi laukaista sen kerran per peli
   easterEggUsed: boolean;
   // Kokonaisten pelien voitot samassa huoneessa ("Pelaa uudestaan" -kierrokset yhteen laskettuna)
@@ -192,6 +194,8 @@ export function readyNames(room: KpslRoom, players: RoomPlayer[] = room.players)
 
 // Liittyvälle pelaajalle koko pelin nykytila, jotta sivun päivitys tai yhteyden
 // katkeaminen ei pudota häntä väärään näkymään.
+export type GameOverReason = 'forfeit' | 'inactive';
+
 export function roomStateFor(room: KpslRoom, userId: number) {
   const players = room.players;
   const round = room.currentRound;
@@ -225,6 +229,8 @@ export function roomStateFor(room: KpslRoom, userId: number) {
       pausedByName: room.pausedByName ?? null,
     } : null,
     gameOverWinner: !inProgress ? (room.gameOverWinner ?? null) : null,
+    gameOver: !inProgress && room.gameOverWinner !== undefined,
+    gameOverReason: !inProgress ? (room.gameOverReason ?? null) : null,
     settings: room.lobbySettings ?? null,
     matchWins: matchWinsSnapshot(room),
     chat: room.chat,

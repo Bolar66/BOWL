@@ -3,7 +3,7 @@ import { STARTING_HEARTS, determineWinners, getRandomSymbol, symbolsFor, type Lo
 import {
   addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, emitToRoom, getRoundDuration, hasConnectedPlayers,
   heartsSnapshot, isLive, matchWinsSnapshot, readyNames, winsSnapshot,
-  type KpslRoom, type ReadyReason, type RoomPlayer,
+  type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
 // Kivi-paperi-sakset: pelin kulku. Kierros alkaa → valinnat (botit valitsevat itse) → paljastus
@@ -114,6 +114,7 @@ export function startReadyCheck(room: KpslRoom, reason: ReadyReason) {
   if (reason === 'game-start') {
     delete room.lastReveal;
     delete room.gameOverWinner;
+    delete room.gameOverReason;
   }
   room.players.forEach(p => {
     if (p.isBot) room.readyPlayers.add(p.userId);
@@ -200,7 +201,9 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
       return;
     }
     if (autoLosers.length === 1) finalizeForcedLoss(room, roundNumber, autoLosers[0]!);
-    else finalizeDraw(room, roundNumber);
+    // Kumpikaan ei valinnut eikä sydämiä ole jäljellä: peli päättyy ilman voittajaa,
+    // muuten se jatkuisi loputtomina tasapelikierroksina
+    else endGameEarly(room, null, 'inactive');
     return;
   }
 
@@ -214,9 +217,9 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
       room.dnf.add(p.userId);
     }
   }
-  // Jos kaikilta loppuivat sydämet yhtä aikaa, kierros päättyy tasapeliin eikä jää jumiin
+  // Jos kukaan ei valinnut ja kaikilta loppuivat sydämet, peli päättyy ilman voittajaa eikä jää jumiin
   if (players.every(p => room.dnf.has(p.userId))) {
-    finalizeDraw(room, roundNumber);
+    endGameEarly(room, null, 'inactive');
     return;
   }
   checkAllPicked(room, roundNumber);
@@ -256,10 +259,6 @@ function resolveRound(room: KpslRoom, roundNumber: number) {
 function finalizeForcedLoss(room: KpslRoom, roundNumber: number, loserUserId: number) {
   const winner = room.players.find(p => p.userId !== loserUserId);
   finalizeRound(room, roundNumber, room.players, winner ? [winner.userId] : [], false, new Set());
-}
-
-function finalizeDraw(room: KpslRoom, roundNumber: number) {
-  finalizeRound(room, roundNumber, room.players, [], true, new Set());
 }
 
 // Kierroksen tulos: voitot, tilastot, paljastus kaikille, tallennus, ja sitten pelin loppu tai seuraava kierros
@@ -370,8 +369,9 @@ export function convertToBot(room: KpslRoom, userId: number) {
   }
 }
 
-// Päättää pelin kun liian moni on poistunut (alle 2 pelaajaa jäljellä); jäljelle jäänyt voittaa
-async function endGameByForfeit(room: KpslRoom) {
+// Päättää pelin ennen kuin kukaan on saavuttanut voittorajaa: joko muut poistuivat
+// (jäljelle jäänyt voittaa) tai kumpikaan ei enää valinnut (ei voittajaa)
+async function endGameEarly(room: KpslRoom, winnerUserId: number | null, reason: GameOverReason) {
   clearTimeout(room.timers.round); delete room.timers.round;
   clearTimeout(room.timers.nextRound); delete room.timers.nextRound;
   delete room.pendingNextRound;
@@ -381,17 +381,18 @@ async function endGameByForfeit(room: KpslRoom) {
   room.started = false;
 
   const players = room.players;
-  const winner = players[0]?.username ?? null;
+  const winner = players.find(p => p.userId === winnerUserId)?.username ?? null;
   room.gameOverWinner = winner;
+  room.gameOverReason = reason;
   room.easterEggUsed = false;
-  addMatchWin(room, players[0]?.userId);
-  emitToRoom(room, 'game:over', { winner, finalWins: winsSnapshot(room), reason: 'forfeit', matchWins: matchWinsSnapshot(room) });
-  console.log(`Huone ${room.code}: peli päättyi, muut pelaajat poistuivat`);
+  if (winnerUserId !== null) addMatchWin(room, winnerUserId);
+  emitToRoom(room, 'game:over', { winner, finalWins: winsSnapshot(room), reason, matchWins: matchWinsSnapshot(room) });
+  console.log(`Huone ${room.code}: peli päättyi (${reason === 'forfeit' ? 'muut pelaajat poistuivat' : 'kukaan ei valinnut'})`);
 
   if (room.gameId) {
     try {
       const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
-      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, players[0]?.userId ?? null);
+      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winnerUserId);
     } catch (err) { console.error('Statsien tallennus epäonnistui:', err); }
   }
 }
@@ -418,7 +419,7 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   emitToRoom(room, 'room:players', { players: remaining });
 
   if (!room.started) return;
-  if (remaining.length < 2) { endGameByForfeit(room); return; }
+  if (remaining.length < 2) { endGameEarly(room, room.players[0]?.userId ?? null, 'forfeit'); return; }
 
   if (room.awaitingReady) {
     emitToRoom(room, 'ready:status', { readyNames: readyNames(room, remaining), total: remaining.length });

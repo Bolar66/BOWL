@@ -70,7 +70,8 @@ export default function Friends() {
     getFriends(token).then(setLists).catch(handleError);
   }, [token, profile, version, handleError]);
 
-  // Haku käynnistyy, kun koodissa on kuusi merkkiä
+  // Haku käynnistyy, kun koodissa on kuusi merkkiä, ja päivittyy kun kaverilista muuttuu
+  // (esim. pyyntö hyväksyttiin), jotta tila ei jää näyttämään "Pyyntö lähetetty"
   useEffect(() => {
     if (!token || code.length !== 6) return;
     let cancelled = false;
@@ -78,7 +79,7 @@ export default function Friends() {
       .then(result => { if (!cancelled) setLookup({ code, result }); })
       .catch(err => { if (!cancelled) setLookup({ code, error: err instanceof Error ? err.message : 'Haku epäonnistui' }); });
     return () => { cancelled = true; };
-  }, [token, code]);
+  }, [token, code, version]);
 
   async function run(key: string, action: () => Promise<unknown>) {
     setBusy(key);

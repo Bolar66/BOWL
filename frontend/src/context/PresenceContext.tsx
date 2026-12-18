@@ -80,8 +80,12 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     navigate(toast.kind === 'invite' ? toast.path : '/kaverit');
   }
 
-  // Kutsua samaan huoneeseen, jossa jo ollaan, ei näytetä
-  const visible = toasts.filter(t => !(t.kind === 'invite' && location.pathname === t.path));
+  // Kutsua samaan huoneeseen, jossa jo ollaan, ei näytetä. Kaveripyyntöä ei näytetä
+  // kaverisivulla, koska pyyntö näkyy siellä listassa (ja jäisi muuten näkyviin hyväksymisen jälkeen).
+  const visible = toasts.filter(t =>
+    !(t.kind === 'invite' && location.pathname === t.path) &&
+    !(t.kind === 'request' && location.pathname === '/kaverit')
+  );
 
   return (
     <PresenceContext.Provider value={{ incomingCount: token ? incomingCount : 0, version, refresh }}>

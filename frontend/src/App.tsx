@@ -21,8 +21,10 @@ import FlagRoom from './pages/FlagRoom';
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
   const location = useLocation();
-  // Muistetaan minne oltiin menossa (esim. kaverin jakama huonelinkki)
-  return token ? <>{children}</> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Muistetaan minne oltiin menossa (esim. kaverin jakama huonelinkki). Omaa profiilia ei muisteta:
+  // sieltä kirjaudutaan ulos ja poistetaan tili, eikä uuden kirjautumisen kuulu palata sinne.
+  const from = location.pathname === '/profile' ? undefined : location.pathname;
+  return token ? <>{children}</> : <Navigate to="/login" replace state={{ from }} />;
 }
 
 function AppRoutes() {

@@ -25,8 +25,18 @@ export async function getLatestGameByRoomCode(
 
 // Merkitsee pelin alkaneeksi ja varmistaa että kaikilla pelaajilla on game_players-rivi
 // (myös niillä jotka liittyivät huoneeseen edellisen pelin jälkeen)
-export async function markGameStarted(gameId: number, playerUserIds: number[]): Promise<void> {
-  await pool.query('UPDATE games SET status = $1 WHERE id = $2', ['playing', gameId]);
+// Pelirivi luodaan jo huonetta avattaessa lobbyn oletuksilla, joten aloitushetken
+// asetukset (tila ja voittoon vaadittavat) päivitetään tässä historiaa ja tilastoja varten.
+export async function markGameStarted(
+  gameId: number,
+  playerUserIds: number[],
+  mode: string,
+  winsRequired: number
+): Promise<void> {
+  await pool.query(
+    'UPDATE games SET status = $1, mode = $2, wins_required = $3 WHERE id = $4',
+    ['playing', mode, winsRequired, gameId]
+  );
   for (const userId of playerUserIds.filter(isRealUser)) {
     await pool.query(
       'INSERT INTO game_players (game_id, user_id) VALUES ($1, $2) ON CONFLICT (game_id, user_id) DO NOTHING',

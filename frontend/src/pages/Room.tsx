@@ -63,6 +63,12 @@ const DEFAULT_SETTINGS: LobbySettings = {
   roundGap: 5,
 };
 
+type GameOverReason = 'forfeit' | 'inactive';
+const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
+  forfeit: 'Muut pelaajat poistuivat pelistä',
+  inactive: 'Kukaan ei valinnut kättä, eikä sydämiä ollut enää jäljellä',
+};
+
 export default function Room() {
   const { roomCode } = useParams();
   const { token, user, logout } = useAuth();
@@ -91,7 +97,9 @@ export default function Room() {
   const [hearts, setHearts] = useState<HeartsEntry[]>([]);
   const [dnfPlayers, setDnfPlayers] = useState<string[]>([]);
   const [gameOverWinner, setGameOverWinner] = useState<string | null>(null);
-  const [gameOverReason, setGameOverReason] = useState<'forfeit' | null>(null);
+  // Peli voi päättyä myös ilman voittajaa (kukaan ei valinnut), joten loppu on oma tilansa
+  const [gameOver, setGameOver] = useState(false);
+  const [gameOverReason, setGameOverReason] = useState<GameOverReason | null>(null);
   const [finalWins, setFinalWins] = useState<WinsEntry[] | null>(null);
   const [joinRejected, setJoinRejected] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -159,6 +167,8 @@ export default function Room() {
       dnf: string[];
       ready: { reason: ReadyReason; readyNames: string[]; total: number; pausedByName: string | null } | null;
       gameOverWinner: string | null;
+      gameOver: boolean;
+      gameOverReason: GameOverReason | null;
       settings: LobbySettings | null;
       matchWins: { userId: number; wins: number }[];
       chat: ChatMessage[];
@@ -178,7 +188,7 @@ export default function Room() {
       setRevealResults(state.reveal?.results ?? null);
       setWinners(state.reveal?.winners ?? []);
       setIsDraw(state.reveal?.isDraw ?? false);
-      setWins(state.roundNumber !== null || state.gameOverWinner ? state.wins : []);
+      setWins(state.roundNumber !== null || state.gameOver ? state.wins : []);
       setHearts(state.hearts);
       setDnfPlayers(state.dnf);
       setReadyCheckActive(state.ready !== null);
@@ -187,8 +197,9 @@ export default function Room() {
       setReadyTotal(state.ready?.total ?? 0);
       setPausedByName(state.ready?.pausedByName ?? null);
       setGameOverWinner(state.gameOverWinner);
-      setGameActive(state.roundNumber !== null || state.ready !== null || !!state.gameOverWinner);
-      setGameOverReason(null);
+      setGameOver(state.gameOver);
+      setGameActive(state.roundNumber !== null || state.ready !== null || state.gameOver);
+      setGameOverReason(state.gameOverReason);
       setJoinRejected(null);
       setRetryMessage('');
       setShowWinnerBanner(false);
@@ -209,6 +220,7 @@ export default function Room() {
       setPickCount(null);
       setRevealResults(null);
       setGameOverWinner(null);
+      setGameOver(false);
       setTotalMs(roundDuration * 1000);
       setEndsAt(Date.now() + roundDuration * 1000);
       setCountdown(roundDuration);
@@ -319,10 +331,11 @@ export default function Room() {
     });
 
     socket.on('game:over', ({ winner, reason, finalWins, matchWins: mw }: {
-      winner: string; reason?: 'forfeit'; finalWins: WinsEntry[]; matchWins: { userId: number; wins: number }[];
+      winner: string | null; reason?: GameOverReason; finalWins: WinsEntry[]; matchWins: { userId: number; wins: number }[];
     }) => {
       setMatchWins(Object.fromEntries((mw ?? []).map(m => [m.userId, m.wins])));
       setGameOverWinner(winner);
+      setGameOver(true);
       setFinalWins(finalWins);
       setGameOverReason(reason ?? null);
       setReadyCheckActive(false);
@@ -344,6 +357,7 @@ export default function Room() {
       setRoundNumber(null);
       setGameActive(false);
       setGameOverWinner(null);
+      setGameOver(false);
       setRevealResults(null);
       setWins([]);
       setHearts([]);
@@ -369,6 +383,7 @@ export default function Room() {
       if (readyMode) setMode(readyMode);
       if (readyWins) setWinsRequired(readyWins);
       setGameOverWinner(null);
+      setGameOver(false);
       if (reason === 'game-start') {
         setStreaks({});
         myStreak.current = 0;
@@ -417,7 +432,7 @@ export default function Room() {
   }, [endsAt, paused]);
 
   // Pelin aikana soi intensiivisempi kappale, odotushuoneessa ja pelin lopussa valikkomusiikki
-  const musicInGame = gameActive && !gameOverWinner;
+  const musicInGame = gameActive && !gameOver;
   useEffect(() => {
     setMusic(musicInGame ? 'game' : 'menu');
   }, [musicInGame]);
@@ -502,7 +517,7 @@ export default function Room() {
     );
   }
 
-  const inGame = gameActive || roundNumber !== null || !!gameOverWinner || readyCheckActive;
+  const inGame = gameActive || roundNumber !== null || gameOver || readyCheckActive;
   const winnerSet = revealResults && !isDraw ? new Set(winners) : new Set<string>();
 
   const circlePlayers = players.map(p => ({
@@ -544,7 +559,7 @@ export default function Room() {
   else if (roundNumber !== null && countdown !== null) statusText = 'Valitse käsi ennen kuin aika loppuu';
 
   const isManualPauseGap = readyCheckActive && readyReason === 'manual-pause';
-  const showGameOver = !!gameOverWinner && !readyCheckActive;
+  const showGameOver = gameOver && !readyCheckActive;
   const hostName = players.find(p => p.isHost)?.username ?? null;
 
   return (
@@ -552,11 +567,11 @@ export default function Room() {
       <header className="room-topbar">
         <button
           className="icon-btn"
-          onClick={inGame && !gameOverWinner ? handlePauseToggle : handleExit}
-          aria-label={inGame && !gameOverWinner ? 'Valikko' : 'Poistu huoneesta'}
-          title={inGame && !gameOverWinner ? 'Valikko' : 'Poistu huoneesta'}
+          onClick={inGame && !gameOver ? handlePauseToggle : handleExit}
+          aria-label={inGame && !gameOver ? 'Valikko' : 'Poistu huoneesta'}
+          title={inGame && !gameOver ? 'Valikko' : 'Poistu huoneesta'}
         >
-          {inGame && !gameOverWinner ? '❙❙' : '←'}
+          {inGame && !gameOver ? '❙❙' : '←'}
         </button>
         <div className="room-topbar-center">
           {roundNumber !== null ? (
@@ -677,8 +692,9 @@ export default function Room() {
       />
 
       <GameOverModal
-        winner={showGameOver ? gameOverWinner : null}
-        subtitle={gameOverReason === 'forfeit' ? 'Muut pelaajat poistuivat pelistä' : null}
+        open={showGameOver}
+        winner={gameOverWinner}
+        subtitle={gameOverReason ? GAME_OVER_REASON_TEXT[gameOverReason] : null}
         modeLabel={MODE_LABEL[mode]}
         winsRequired={winsRequired}
         standings={(finalWins ?? wins).map((w, i) => ({

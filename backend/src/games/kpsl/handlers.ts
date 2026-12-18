@@ -191,19 +191,20 @@ export function attachKpsl(namespace: Namespace) {
         return;
       }
 
+      const settings = sanitizeSettings({ winsRequired, mode, speed, roundGap, firstRoundSeconds, laterRoundSeconds });
       try {
         // Uusinnassa ("Takaisin lobbyyn") pelirivi on jo luotu, muuten haetaan huonekoodilla
         const gameId = room.gameId ?? await getGameIdByRoomCode(roomCode);
         if (!gameId) { socket.emit('error:message', { message: 'Huonetta ei löytynyt' }); return; }
         room.gameId = gameId;
-        await markGameStarted(gameId, room.players.map(p => p.userId));
+        await markGameStarted(gameId, room.players.map(p => p.userId), settings.mode, settings.winsRequired);
       } catch (err) {
         console.error(err);
         socket.emit('error:message', { message: 'Palvelinvirhe' });
         return;
       }
 
-      beginGame(room, sanitizeSettings({ winsRequired, mode, speed, roundGap, firstRoundSeconds, laterRoundSeconds }));
+      beginGame(room, settings);
     });
 
     onEvent(socket, 'ready:submit', ({ roomCode }) => {
@@ -242,7 +243,7 @@ export function attachKpsl(namespace: Namespace) {
       try {
         const gameId = await createGameRow(finalMode, finalWins, player.userId, room.players.map(p => p.userId));
         room.gameId = gameId;
-        if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId));
+        if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
       } catch (err) {
         console.error('Uuden pelin luonti epäonnistui:', err);
         socket.emit('error:message', { message: 'Palvelinvirhe' });
@@ -261,6 +262,7 @@ export function attachKpsl(namespace: Namespace) {
       room.mode = finalMode;
       delete room.lastReveal;
       delete room.gameOverWinner;
+      delete room.gameOverReason;
 
       if (autoStart) {
         room.started = true;

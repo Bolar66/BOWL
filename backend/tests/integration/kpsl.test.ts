@@ -113,7 +113,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     const [a, b] = sockets as [Socket, Socket];
     const round = await startGame(roomCode, sockets);
     expect(round).toMatchObject({ roundNumber: 1, duration: 5, mode: 'classic' });
-    expect(gameQueriesMock.markGameStarted).toHaveBeenCalled();
+    expect(gameQueriesMock.markGameStarted).toHaveBeenCalledWith(expect.any(Number), [1, 2], 'classic', FAST.winsRequired);
 
     const speedup = waitFor(a, 'round:speedup');
     const reveal = waitFor(a, 'round:reveal');
@@ -183,6 +183,21 @@ describe('KPSL: kierrokset ja voittaja', () => {
     const { hearts } = await restart;
     expect(hearts).toEqual([{ username: 'Ville', hearts: 3 }, { username: 'Matti', hearts: 2 }]);
   });
+
+  it('jos kumpikaan ei valitse ja sydämet loppuvat, peli päättyy ilman voittajaa', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a] = sockets as [Socket, Socket];
+    await startGame(roomCode, sockets);
+    // 3 sydäntä kummallakin: kolme uusittua kierrosta, neljännen jälkeen peli päättyy (4 × 5 s)
+    const over = await waitFor(a, 'game:over', () => true, 35_000);
+    expect(over).toMatchObject({ winner: null, reason: 'inactive' });
+    expect(gameQueriesMock.finalizeGame).toHaveBeenCalledWith(expect.any(Number), 'classic', expect.any(Array), expect.any(Object), null);
+
+    // Sivun päivitys loppuikkunassa: tila kertoo pelin päättyneen ilman voittajaa
+    const state = waitFor(a, 'room:state');
+    a.emit('room:join', { roomCode });
+    expect(await state).toMatchObject({ gameOver: true, gameOverWinner: null, gameOverReason: 'inactive' });
+  }, 45_000);
 
   it('botti pelaa itsestään', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0); // botti valitsee nopeasti kiven
