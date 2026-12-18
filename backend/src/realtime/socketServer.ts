@@ -4,13 +4,16 @@ import { authenticateSocket, type AuthedSocket } from './socketAuth';
 import { attachPresence, userConnected, userDisconnected } from './presence';
 import { attachFlagQuiz } from '../games/flags/handlers';
 import { attachKpsl } from '../games/kpsl/handlers';
+import { frontendOrigins } from '../web/frontendOrigin';
 
 // Reaaliaikayhteydet. Jokainen nimiavaruus vaatii kirjautumisen (JWT):
 //   /          kivi-paperi-sakset
 //   /flags     lippuvisa
 //   /presence  sovelluksen laajuinen paikallaolo ja ilmoitukset (kutsut, kaveripyynnöt)
 export function createSocketServer(httpServer: HttpServer): Server {
-  const io = new Server(httpServer, { cors: { origin: '*' } });
+  // Sama CORS-rajaus kuin REST-rajapinnalla. Yhteydet tunnistetaan JWT:llä (ei evästeitä),
+  // joten vieraan sivun avaama yhteys ei pääse käyttäjän tunnuksiin käsiksi.
+  const io = new Server(httpServer, { cors: { origin: frontendOrigins() } });
   io.use(authenticateSocket);
 
   const presenceNs = io.of('/presence');

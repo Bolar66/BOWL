@@ -6,6 +6,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import crypto from 'crypto';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { sendMail } from '../utils/mailer';
+import { frontendOrigins } from '../web/frontendOrigin';
 
 const router = Router();
 const SALT_ROUNDS = 10;
@@ -162,7 +163,7 @@ router.post('/forgot', async (req, res) => {
         [user.id, hashToken(token), new Date(Date.now() + RESET_TTL_MS)]
       );
       // Linkki osoittaa sivulle josta pyyntö tehtiin (tai APP_URL:iin julkaistussa versiossa)
-      const origin = process.env.APP_URL || req.get('origin') || `${req.protocol}://${req.get('host')}`;
+      const origin = process.env.APP_URL || frontendOrigins()[0] || req.get('origin') || `${req.protocol}://${req.get('host')}`;
       const link = `${origin}/palauta?token=${token}`;
       await sendMail(
         user.email,

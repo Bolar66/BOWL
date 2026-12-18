@@ -4,14 +4,38 @@
     {
       "name": "backend",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd backend && npm run dev"],
+      "runtimeArgs": [
+        "/c",
+        "cd backend && npm run dev"
+      ],
       "port": 3001
     },
     {
       "name": "frontend",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd frontend && npm run dev"],
+      "runtimeArgs": [
+        "/c",
+        "cd frontend && npm run dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "backend-split",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd backend && set PORT=3002&& set FRONTEND_URL=http://localhost:4173&& npx tsx src/index.ts"
+      ],
+      "port": 3002
+    },
+    {
+      "name": "frontend-split",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd frontend && set VITE_SERVER_URL=http://localhost:3002&& set VITE_PUBLIC_URL=http://localhost:4173&& npm run build && npx vite preview --port 4173 --strictPort"
+      ],
+      "port": 4173
     }
   ]
 }

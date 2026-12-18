@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { readStored, writeStored } from './authStorage';
+import { getMyProfile } from '../api/profile';
+import { HANDOFF_SYNC_KEY } from '../constants/handoff';
 
 export interface User {
   id: number;
@@ -17,28 +20,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Kirjautuminen tallennetaan sekä välilehtikohtaisesti (sessionStorage) että pysyvästi (localStorage).
-// Välilehden oma kirjautuminen voittaa, joten eri välilehdillä voi olla eri käyttäjä
-// (kätevä testatessa). Uusi välilehti aloittaa viimeksi kirjautuneena käyttäjänä.
-function readStored(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key) ?? localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStored(key: string, value: string | null) {
-  try {
-    for (const storage of [sessionStorage, localStorage]) {
-      if (value === null) storage.removeItem(key);
-      else storage.setItem(key, value);
-    }
-  } catch {
-    // Selaimen tallennustila ei käytössä (esim. yksityinen tila) — kirjautuminen säilyy vain muistissa
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => readStored('token'));
   const [user, setUser] = useState<User | null>(() => {
@@ -56,6 +37,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeStored('token', newToken);
     writeStored('user', JSON.stringify(newUser));
   }
+
+  // Vanhasta osoitteesta siirretyn kirjautumisen mukana ei tule profiilikuvaa (ei mahdu osoitteeseen),
+  // joten se haetaan kerran profiilista
+  useEffect(() => {
+    if (!token) return;
+    try {
+      if (!sessionStorage.getItem(HANDOFF_SYNC_KEY)) return;
+      sessionStorage.removeItem(HANDOFF_SYNC_KEY);
+    } catch { return; }
+    getMyProfile(token).then(({ profile }) => {
+      const stored = readStored('user');
+      if (!stored || !profile.avatarImage) return;
+      const next: User = { ...JSON.parse(stored), avatarImage: profile.avatarImage };
+      setUser(next);
+      writeStored('user', JSON.stringify(next));
+    }).catch(() => { /* kuva päivittyy myöhemmin profiilissa */ });
+  }, [token]);
 
   // useCallback: logout on efektien riippuvuutena (Room), joten sen pitää pysyä samana renderöintien välillä
   const logout = useCallback(() => {

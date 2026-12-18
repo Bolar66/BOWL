@@ -1,3 +1,6 @@
+// Ensimmäisenä: vanhasta osoitteesta siirretty kirjautuminen ja asetukset tallennetaan ennen kuin
+// teema, äänet ja kirjautuminen luetaan muistista (moduulit ajetaan tuontijärjestyksessä)
+import './constants/handoff';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

@@ -1,4 +1,7 @@
-# Render-julkaisu: yksi palvelu, jossa backend tarjoilee myös frontendin buildin.
+# Render-julkaisu: kaksi palvelua.
+#   bowl       frontend staattisena sivustona (CDN, ei nukahda → oma latausnäkymä näkyy heti)
+#   kpsl-peli  backend: REST-rajapinta ja Socket.IO (ilmainen palvelu nukahtaa, herää ~minuutissa).
+#              Vanha osoite ohjaa sivupyynnöt frontendiin ja siirtää kirjautumisen kerran mukana.
 # Käyttö: Render → New → Blueprint → valitse tämä repo. DATABASE_URL kysytään luonnin yhteydessä.
 services:
   - type: web
@@ -9,8 +12,6 @@ services:
     branch: main
     buildCommand: >-
       npm ci --prefix backend --include=dev &&
-      npm ci --prefix frontend --include=dev &&
-      npm run build --prefix frontend &&
       npm run build --prefix backend
     # Tietokannan migraatiot ajetaan aina ennen käynnistystä (ajetut ohitetaan).
     # migrate:up käyttää --no-lock: Neonin yhteyspooleri pitäisi lukon voimassa ja seuraava käynnistys kaatuisi.
@@ -21,6 +22,9 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Frontendin osoite: CORS sallii vain sen, ja vanhan osoitteen sivut ohjaavat sinne
+      - key: FRONTEND_URL
+        value: https://bowl.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -34,7 +38,7 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
-      # Pelin julkinen osoite palautuslinkkeihin, esim. https://kpsl-peli.onrender.com
+      # Palautuslinkkien osoite. Tyhjänä käytetään FRONTEND_URL:ia.
       - key: APP_URL
         sync: false
       # Pelaajien palaute lähetetään tähän osoitteeseen (tallentuu myös tietokantaan)
@@ -47,3 +51,44 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
+
+  - type: web
+    name: bowl
+    runtime: static
+    branch: main
+    buildCommand: npm ci --prefix frontend --include=dev && npm run build --prefix frontend
+    staticPublishPath: frontend/dist
+    pullRequestPreviewsEnabled: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Rajapinnan osoite (backend) ja sivuston oma osoite linkin esikatselukuvaa varten
+      - key: VITE_SERVER_URL
+        value: https://kpsl-peli.onrender.com
+      - key: VITE_PUBLIC_URL
+        value: https://bowl.onrender.com
+    # Sovelluksen sivut (esim. /room/ABCD) ovat kaikki index.html:ssä; olemassa olevat tiedostot tarjoillaan sellaisenaan
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      # Hashatut tiedostot eivät koskaan muutu
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

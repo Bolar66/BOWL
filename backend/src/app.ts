@@ -10,6 +10,7 @@ import feedbackRoutes from './routes/feedback';
 import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
+import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
 
 // HTTP-puoli: tietoturvaotsakkeet, REST-rajapinta ja tuotannossa myös frontendin build.
 const isProduction = process.env.NODE_ENV === 'production';
@@ -17,7 +18,10 @@ const isProduction = process.env.NODE_ENV === 'production';
 export const app = express();
 // Render (ja muut palvelut) välittävät pyynnöt proxyn kautta — oikea IP pyyntörajoitusta varten
 app.set('trust proxy', 1);
-app.use(cors());
+// CORS: vain oma frontend saa kutsua rajapintaa selaimesta toisesta osoitteesta.
+// Ilman FRONTEND_URL:ia sallitaan vain sama osoite (kehityksessä Viten proxy).
+const allowedOrigins = frontendOrigins();
+app.use(cors({ origin: allowedOrigins }));
 // Perustason tietoturvaotsakkeet: ei upotusta muiden sivuille, ei MIME-arvailua, ei viittaajan vuotamista
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -57,9 +61,12 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Tuotannossa backend tarjoilee myös frontendin buildin, jolloin koko peli toimii yhdestä osoitteesta
+// Frontend omassa osoitteessaan: tämän osoitteen sivut ohjaavat sinne (vanhat linkit ja asennukset).
+// Muuten backend tarjoilee frontendin buildin, jolloin koko peli toimii yhdestä osoitteesta.
 const frontendDist = path.join(__dirname, '../../frontend/dist');
-if (fs.existsSync(frontendDist)) {
+if (allowedOrigins[0]) {
+  serveLegacyOrigin(app, allowedOrigins[0]);
+} else if (fs.existsSync(frontendDist)) {
   // Hashatut tiedostot (assets/) voi välimuistittaa pitkään; index.html haetaan aina tuoreena
   app.use(express.static(frontendDist, {
     index: false,

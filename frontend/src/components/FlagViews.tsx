@@ -6,6 +6,7 @@ import {
   CHOICE_SECONDS, COUNT_OPTIONS, EXTRAS, HINT_OPTIONS, LEVELS, LEVEL_BY_VALUE, WRITE_SECONDS, type QuizSettings,
 } from '../constants/flags';
 import { flagFx } from '../constants/sound';
+import { apiAsset } from '../config';
 
 // ---------- Palvelimen viestien muodot ----------
 export interface FlagPlayer {
@@ -346,14 +347,14 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
                 onClick={() => onAnswer(i)}
                 aria-label={`Lippu ${i + 1}`}
               >
-                <img src={o.image} alt="" draggable={false} />
+                <img src={apiAsset(o.image)} alt="" draggable={false} />
               </button>
             ))}
           </div>
         </>
       ) : (
         <>
-          <FlagImage src={question.image!} question={question} done={locked} verdict={mine ? (mine.correctness === 'full' ? 'correct' : mine.correctness === 'half' ? 'half' : 'wrong') : undefined} />
+          <FlagImage src={apiAsset(question.image!)} question={question} done={locked} verdict={mine ? (mine.correctness === 'full' ? 'correct' : mine.correctness === 'half' ? 'half' : 'wrong') : undefined} />
           {question.kind === 'trueFalse' && <p className="flag-prompt">Onko tämä lippu <b>{question.name}</b>?</p>}
           {question.kind === 'choice' && !shown && <p className="flag-prompt">Minkä maan lippu?</p>}
           {question.kind === 'write' && !shown && <p className="flag-prompt">Kirjoita maan nimi</p>}
@@ -477,7 +478,7 @@ export function FlagRevealView({ reveal, myUserId, players }: { reveal: FlagReve
   const mine = reveal.results.find(r => r.userId === myUserId);
   return (
     <div className="flag-question">
-      <div className="flag-frame"><img src={reveal.image} alt={reveal.name} draggable={false} /></div>
+      <div className="flag-frame"><img src={apiAsset(reveal.image)} alt={reveal.name} draggable={false} /></div>
       <p className="flag-correct-name">{reveal.name}</p>
       <RevealStrip reveal={reveal} mine={mine} myUserId={myUserId} players={players} />
     </div>
@@ -540,7 +541,7 @@ export function FlagGameOverView({ over, myUserId, isHost, solo, onReplay, onSet
 
       {over.fact && (
         <section className="card flag-fact">
-          <img src={over.fact.image} alt={over.fact.name} draggable={false} />
+          <img src={apiAsset(over.fact.image)} alt={over.fact.name} draggable={false} />
           <div>
             <p className="eyebrow">Tiesitkö? · {over.fact.name}</p>
             <p>{over.fact.text}</p>
@@ -564,7 +565,7 @@ export function FlagGameOverView({ over, myUserId, isHost, solo, onReplay, onSet
               const correctCount = q.results.filter(r => r.correctness === 'full').length;
               return (
                 <li key={q.index}>
-                  <img src={q.image} alt="" draggable={false} />
+                  <img src={apiAsset(q.image)} alt="" draggable={false} />
                   <span className="summary-name">
                     {q.name}
                     {result?.label && result.correctness !== 'full' && <span className="faint"> · vastasit {result.label}</span>}
