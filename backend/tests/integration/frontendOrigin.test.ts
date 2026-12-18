@@ -65,11 +65,12 @@ describe('vanha osoite', () => {
       user: JSON.stringify({ ...user, avatarImage: `data:image/webp;base64,${'A'.repeat(50_000)}` }),
       'bowl-theme': 'light',
       'bowl-push-prompted': '1',
+      'kpsl-install-dismissed': '1',
     });
     expect(html).toContain('BOWL on muuttanut');
     const [address, fragment] = target.split('#handoff=');
     expect(address).toBe(`${FRONTEND}/room/ABCD?x=1`);
-    // Profiilikuva jää pois (ei mahdu osoitteeseen), ilmoitusasetus ei siirry
+    // Profiilikuva jää pois (ei mahdu osoitteeseen), ilmoitus- ja asennusasetukset eivät siirry
     expect(decode(fragment!)).toEqual({ token: 'jwt.token.here', user, prefs: { 'bowl-theme': 'light' } });
   });
 

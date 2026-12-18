@@ -15,10 +15,10 @@ export function frontendOrigins(): string[] {
 // Sivupyyntö saa pienen siirtosivun, joka ohjaa uuteen osoitteeseen samalle polulle ja vie
 // kirjautumisen mukanaan osoitteen #-osassa (ei lähde palvelimille). Ohjaus menee aina
 // kiinteään frontendin osoitteeseen, joten sivua ei voi käyttää ohjaamaan muualle.
-// Pienet asetukset siirtyvät kirjautumisen mukana. Ilmoitusten asetuksia ei siirretä: ilmoitukset
-// pitää ottaa uudessa osoitteessa uudelleen käyttöön, joten kysymys saa tulla uudestaan.
+// Pienet asetukset siirtyvät kirjautumisen mukana. Ilmoitusten ja kotinäyttövinkin asetuksia ei siirretä:
+// ilmoitukset ja asennus ovat osoitekohtaisia, joten ne pitää tehdä uudessa osoitteessa uudelleen.
 // Sama lista on frontendissä (src/constants/handoff.ts).
-export const HANDOFF_PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 'kpsl-install-dismissed', 'bowl-flag-solo-settings'];
+export const HANDOFF_PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 'bowl-flag-solo-settings'];
 
 export function handoffPage(frontendOrigin: string): string {
   const target = JSON.stringify(frontendOrigin).replace(/</g, '\\u003c');

@@ -10,6 +10,8 @@ import WhatsNew from '../components/WhatsNew';
 import { hasUnseenWhatsNew } from '../constants/whatsNew';
 import PushPrompt from '../components/PushPrompt';
 import { shouldPromptPush } from '../constants/push';
+import MovedGuide from '../components/MovedGuide';
+import { shouldShowMovedGuide } from '../constants/movedGuide';
 import './Lobby.css';
 
 // Tulevat pelit näytetään valikossa lukittuina, jotta pelaajat näkevät mitä on tulossa
@@ -24,14 +26,17 @@ export default function GameHub() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(hasUnseenWhatsNew);
   const [pushPromptOpen, setPushPromptOpen] = useState(shouldPromptPush);
+  // Vanhasta osoitteesta tulleille ohje ensin; se korvaa tällä kertaa ilmoituskysymyksen
+  const [movedOpen, setMovedOpen] = useState(shouldShowMovedGuide);
 
   return (
     <div className="lobby-page">
       <AppHeader left={<BowlLogo size={30} />} />
       <FeedbackSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-      <WhatsNew open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+      <MovedGuide open={movedOpen} onClose={() => { setMovedOpen(false); setPushPromptOpen(false); }} />
+      <WhatsNew open={whatsNewOpen && !movedOpen} onClose={() => setWhatsNewOpen(false)} />
       {/* Ilmoituksista kysytään esittelyn jälkeen */}
-      <PushPrompt open={pushPromptOpen && !whatsNewOpen} onClose={() => setPushPromptOpen(false)} />
+      <PushPrompt open={pushPromptOpen && !whatsNewOpen && !movedOpen} onClose={() => setPushPromptOpen(false)} />
 
       <motion.main
         className="lobby-main"

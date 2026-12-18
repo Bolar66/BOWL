@@ -1,5 +1,6 @@
 import { SERVER_URL } from '../config';
 import { writeStored } from '../context/authStorage';
+import { markMovedGuidePending } from './movedGuide';
 
 // Kertaluontoinen kirjautumisen siirto vanhasta osoitteesta (backendin osoite, jossa peli ennen oli).
 // Selain pitää kirjautumisen osoitekohtaisesti, joten vanha osoite lähettää sen tänne osoitteen
@@ -25,6 +26,7 @@ function receiveLoginHandoff() {
     writeStored('token', data.token);
     writeStored('user', JSON.stringify(data.user));
     sessionStorage.setItem(HANDOFF_SYNC_KEY, '1');
+    markMovedGuidePending();
     // Asetuksista hyväksytään vain tunnetut avaimet (sama lista kuin backendin siirtosivulla)
     for (const key of PREF_KEYS) {
       const value = data.prefs?.[key];
@@ -35,7 +37,7 @@ function receiveLoginHandoff() {
   }
 }
 
-const PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 'kpsl-install-dismissed', 'bowl-flag-solo-settings'];
+const PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 'bowl-flag-solo-settings'];
 
 function isHandoff(data: unknown): data is { token: string; user: { id: number; username: string }; prefs?: Record<string, unknown> } {
   if (typeof data !== 'object' || data === null) return false;

@@ -240,3 +240,16 @@
 .push-prompt-note { margin: 0 0 8px; font-size: 13px; }
 
 .coming-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Ohje uuteen osoitteeseen muuttaneille */
+.moved-guide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.moved-guide .sheet-actions { width: 100%; margin-top: 6px; }
+.moved-steps { counter-reset: moved-step; list-style: none; margin: 10px 0 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.moved-steps li { counter-increment: moved-step; display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.moved-steps b { display: block; margin-bottom: 2px; }
+.moved-steps p { margin: 0 0 8px; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.moved-steps p:last-child { margin-bottom: 0; }
+.moved-num::before { content: counter(moved-step); }
+.moved-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #0B0B0C); font-weight: 700; font-size: 14px; }
+.moved-address { color: var(--text); font-weight: 600; word-break: break-all; }
+.moved-steps a.btn { text-decoration: none; }
