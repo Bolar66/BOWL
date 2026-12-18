@@ -1,5 +1,5 @@
 # Render-julkaisu: kaksi palvelua.
-#   bowl       frontend staattisena sivustona (CDN, ei nukahda → oma latausnäkymä näkyy heti)
+#   bowl       frontend staattisena sivustona, bowl-weur.onrender.com (CDN, ei nukahda → oma latausnäkymä näkyy heti)
 #   kpsl-peli  backend: REST-rajapinta ja Socket.IO (ilmainen palvelu nukahtaa, herää ~minuutissa).
 #              Vanha osoite ohjaa sivupyynnöt frontendiin ja siirtää kirjautumisen kerran mukana.
 # Käyttö: Render → New → Blueprint → valitse tämä repo. DATABASE_URL kysytään luonnin yhteydessä.
@@ -24,7 +24,7 @@ services:
         value: production
       # Frontendin osoite: CORS sallii vain sen, ja vanhan osoitteen sivut ohjaavat sinne
       - key: FRONTEND_URL
-        value: https://bowl.onrender.com
+        value: https://bowl-weur.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -66,7 +66,7 @@ services:
       - key: VITE_SERVER_URL
         value: https://kpsl-peli.onrender.com
       - key: VITE_PUBLIC_URL
-        value: https://bowl.onrender.com
+        value: https://bowl-weur.onrender.com
     # Sovelluksen sivut (esim. /room/ABCD) ovat kaikki index.html:ssä; olemassa olevat tiedostot tarjoillaan sellaisenaan
     routes:
       - type: rewrite
