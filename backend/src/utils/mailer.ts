@@ -16,6 +16,12 @@ const transporter = configured
 
 export async function sendMail(to: string, subject: string, text: string): Promise<void> {
   if (!transporter) {
+    // Kehityksessä viesti (esim. palautuslinkki) näkyy lokissa. Julkaistussa versiossa sisältöä ei
+    // koskaan kirjoiteta lokiin, koska palautuslinkillä pääsee tiliin käsiksi.
+    if (process.env.NODE_ENV === 'production') {
+      console.error('Sähköpostia ei voitu lähettää: SMTP-asetukset puuttuvat');
+      return;
+    }
     console.log(`[sähköposti ei käytössä] Vastaanottaja: ${to}\nAihe: ${subject}\n${text}`);
     return;
   }

@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import { createHash } from 'crypto';
 
 // Frontend on julkaisussa omassa osoitteessaan (staattinen sivusto, joka ei nukahda), ja tämä
 // palvelin on pelkkä API. FRONTEND_URL kertoo frontendin osoitteen (useampi pilkulla eroteltuna).
@@ -79,14 +80,29 @@ self.addEventListener('activate', (event) => {
 });
 `;
 
+// Sivun omat inline-skripti ja -tyyli sallitaan tiivisteellä; mitään muuta ei saa ladata tai ajaa
+function inlineHash(html: string, tag: 'script' | 'style'): string {
+  const content = html.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1] ?? '';
+  return `'sha256-${createHash('sha256').update(content).digest('base64')}'`;
+}
+
 export function serveLegacyOrigin(app: Express, frontendOrigin: string) {
   const page = handoffPage(frontendOrigin);
+  const pageCsp = [
+    "default-src 'none'",
+    `script-src ${inlineHash(page, 'script')}`,
+    `style-src ${inlineHash(page, 'style')}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
   app.get('/sw.js', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.type('application/javascript').send(RETIRING_SERVICE_WORKER);
   });
   app.get(/^\/(?!api\/|socket\.io\/).*/, (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Content-Security-Policy', pageCsp);
     res.type('html').send(page);
   });
 }

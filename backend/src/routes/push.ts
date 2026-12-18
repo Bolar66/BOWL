@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { getPublicKey } from '../utils/push';
+import { isAllowedPushEndpoint } from '../utils/pushEndpoint';
 
 const router = Router();
 const MAX_SUBSCRIPTIONS_PER_USER = 10;
@@ -17,7 +18,8 @@ router.post('/subscribe', authenticateToken, async (req: AuthRequest, res: Respo
   const endpoint = sub?.endpoint;
   const p256dh = sub?.keys?.p256dh;
   const auth = sub?.keys?.auth;
-  const valid = typeof endpoint === 'string' && endpoint.startsWith('https://') && endpoint.length < 1000
+  // Osoitteen pitää olla selainvalmistajan ilmoituspalvelu (SSRF-esto, ks. utils/pushEndpoint.ts)
+  const valid = isAllowedPushEndpoint(endpoint)
     && typeof p256dh === 'string' && p256dh.length < 200 && typeof auth === 'string' && auth.length < 100;
   if (!valid) return res.status(400).json({ error: 'Virheellinen tilaus' });
   try {

@@ -1,15 +1,15 @@
 import { Router, Response } from 'express';
 import { pool } from '../db/pool';
+import { GUEST_PASSWORD_MARKER } from '../auth/passwords';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 import { normalizeFriendCode } from '../utils/friendCode';
-import { parseRoomCode } from '../utils/validation';
+import { parseRoomCode, parseUserId } from '../utils/validation';
 import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
 import { sendPush } from '../utils/push';
 import { getFlagHeadToHead, getFlagStats, getHeadToHead, getUserStats, parseRange } from '../db/statsQueries';
 
 const router = Router();
-const GUEST_PASSWORD_MARKER = 'guest';
 const INVITE_COOLDOWN_MS = 15 * 1000;
 const lastInviteAt = new Map<string, number>();
 
@@ -171,8 +171,8 @@ function notifyAccepted(me: UserRow, requesterId: number) {
 
 // Saapuneen pyynnön hyväksyntä
 router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) => {
-  const otherId = Number(req.params.userId);
-  if (!Number.isInteger(otherId)) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  const otherId = parseUserId(req.params.userId);
+  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
   try {
     const me = await requireAccount(req, res);
     if (!me) return;
@@ -192,8 +192,8 @@ router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) 
 
 // Pyynnön hylkäys, oman pyynnön peruminen tai kaverin poisto
 router.delete('/:userId', async (req: AuthRequest, res: Response) => {
-  const otherId = Number(req.params.userId);
-  if (!Number.isInteger(otherId)) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  const otherId = parseUserId(req.params.userId);
+  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
   try {
     await pool.query(
       `DELETE FROM friendships
@@ -211,8 +211,8 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
 
 // Kaverin julkinen profiili ja tilastot (?range=all|last5|last20|30d) — näkyy vain kavereille
 router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
-  const otherId = Number(req.params.userId);
-  if (!Number.isInteger(otherId)) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  const otherId = parseUserId(req.params.userId);
+  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
   try {
     const friendship = await getFriendship(req.userId!, otherId);
     if (relationFor(req.userId!, friendship) !== 'friends') {
@@ -246,9 +246,9 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
 
 // Pelikutsu kaverille: kutsujan pitää olla itse huoneessa
 router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
-  const otherId = Number(req.params.userId);
+  const otherId = parseUserId(req.params.userId);
   const roomCode = parseRoomCode(req.body?.roomCode);
-  if (!Number.isInteger(otherId) || !roomCode) return res.status(400).json({ error: 'Virheellinen kutsu' });
+  if (!otherId || !roomCode) return res.status(400).json({ error: 'Virheellinen kutsu' });
   try {
     const friendship = await getFriendship(req.userId!, otherId);
     if (relationFor(req.userId!, friendship) !== 'friends') return res.status(403).json({ error: 'Voit kutsua vain kavereita' });

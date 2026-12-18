@@ -1,5 +1,6 @@
 import webpush from 'web-push';
 import { pool } from '../db/pool';
+import { isAllowedPushEndpoint } from './pushEndpoint';
 
 // Push-ilmoitukset (Web Push). Avaimet ympäristömuuttujista:
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (esim. mailto:osoite@esimerkki.fi)
@@ -27,6 +28,11 @@ export async function sendPush(userId: number, payload: PushPayload): Promise<vo
   if (!pushEnabled) return;
   const subs = await pool.query('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1', [userId]);
   await Promise.all(subs.rows.map(async (s) => {
+    // Varmuuden vuoksi myös lähetettäessä: ennen rajausta tallennettu outo osoite poistetaan
+    if (!isAllowedPushEndpoint(s.endpoint)) {
+      await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [s.id]);
+      return;
+    }
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

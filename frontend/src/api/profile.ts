@@ -80,8 +80,9 @@ async function request<T>(token: string, path: string, method = 'GET', body?: un
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json();
-  if (res.status === 401 && path !== '/password') throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
-  if (res.status === 403) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
+  // 401 = kirjautuminen ei enää kelpaa (vanhentunut, mitätöity tai tili poistettu). 403 = ei oikeutta
+  // tähän toimintoon (esim. väärä nykyinen salasana), jolloin näytetään palvelimen viesti.
+  if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
   if (!res.ok) throw new Error(data.error || 'Jokin meni pieleen');
   return data;
 }
@@ -94,14 +95,20 @@ export function regenerateFriendCode(token: string) {
   return request<{ friendCode: string }>(token, '/friend-code', 'POST');
 }
 
-export function updateMyProfile(token: string, changes: Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>) {
+export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>
+  & { currentPassword?: string };
+
+// Sähköpostin vaihto vaatii nykyisen salasanan (paitsi vierailta)
+export function updateMyProfile(token: string, changes: ProfileChanges) {
   return request<{ profile: Profile; token: string }>(token, '/me', 'PATCH', changes);
 }
 
-export function deleteMyAccount(token: string) {
-  return request<{ ok: true }>(token, '/me', 'DELETE');
+// Tilin poisto vaatii nykyisen salasanan (paitsi vierailta)
+export function deleteMyAccount(token: string, currentPassword?: string) {
+  return request<{ ok: true }>(token, '/me', 'DELETE', { currentPassword });
 }
 
+// Salasanan vaihto kirjaa muut laitteet ulos; tämä laite saa uuden tunnisteen
 export function setPassword(token: string, password: string, currentPassword?: string) {
-  return request<{ profile: Profile }>(token, '/password', 'POST', { password, currentPassword });
+  return request<{ profile: Profile; token: string }>(token, '/password', 'POST', { password, currentPassword });
 }

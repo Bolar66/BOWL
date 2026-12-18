@@ -1,23 +1,17 @@
 import { Router, Response } from 'express';
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { getFlagStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
+import { forgetUser, revokeTokens, signToken } from '../auth/tokens';
+import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 
 const router = Router();
-const SALT_ROUNDS = 10;
-const GUEST_PASSWORD_MARKER = 'guest';
 const MAX_IMAGE_LENGTH = 200_000;
 const MAX_BANNER_LENGTH = 400_000;
 const MAX_BIO_LENGTH = 80;
 const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-
-function signToken(user: { id: number; username: string }) {
-  return jwt.sign({ userId: user.id, username: user.username }, process.env.JWT_SECRET!, { expiresIn: '30d' });
-}
 
 function toProfile(row: any) {
   return {
@@ -37,10 +31,21 @@ function toProfile(row: any) {
 
 async function loadUser(userId: number) {
   const result = await pool.query(
-    'SELECT id, username, password_hash, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at FROM users WHERE id = $1',
+    'SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at FROM users WHERE id = $1',
     [userId]
   );
   return result.rows[0] ?? null;
+}
+
+// Arkaluonteiset muutokset (sähköposti, tilin poisto) vaativat nykyisen salasanan. Pelkällä
+// kirjautumistunnisteella ei siis voi vaihtaa sähköpostia ja kaapata tiliä palautuslinkillä.
+// Vierailla ei ole salasanaa, joten heiltä sitä ei kysytä.
+async function confirmPassword(userId: number, currentPassword: unknown): Promise<'ok' | 'wrong' | 'missing-user'> {
+  const user = await loadUser(userId);
+  if (!user) return 'missing-user';
+  if (user.password_hash === GUEST_PASSWORD_MARKER) return 'ok';
+  if (typeof currentPassword !== 'string' || currentPassword.length > 200) return 'wrong';
+  return await verifyPassword(currentPassword, user.password_hash) ? 'ok' : 'wrong';
 }
 
 // Oma profiili ja tilastot (?range=all|last5|last20|30d)
@@ -80,7 +85,7 @@ router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Res
 
 // Nimimerkin ja profiilikuvan muokkaus
 router.patch('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
-  const { username, avatarEmoji, avatarColor, avatarImage, email, bio, bannerImage } = req.body ?? {};
+  const { username, avatarEmoji, avatarColor, avatarImage, email, bio, bannerImage, currentPassword } = req.body ?? {};
   const updates: string[] = [];
   const values: unknown[] = [];
   const set = (column: string, value: unknown) => { values.push(value); updates.push(`${column} = $${values.length}`); };
@@ -97,6 +102,11 @@ router.patch('/me', authenticateToken, async (req: AuthRequest, res: Response) =
     if (email !== undefined) {
       const checked = validateEmail(email);
       if (!checked.ok) return res.status(400).json({ error: checked.error });
+      const current = await loadUser(req.userId!);
+      if (current && (current.email ?? null) !== checked.email) {
+        const confirmed = await confirmPassword(req.userId!, currentPassword);
+        if (confirmed === 'wrong') return res.status(403).json({ error: 'Sähköpostin vaihto vaatii nykyisen salasanan', field: 'currentPassword' });
+      }
       if (checked.email) {
         const taken = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [checked.email, req.userId]);
         if (taken.rows.length > 0) return res.status(409).json({ error: 'Sähköposti on jo käytössä toisella tunnuksella' });
@@ -149,7 +159,9 @@ router.patch('/me', authenticateToken, async (req: AuthRequest, res: Response) =
     const user = await loadUser(req.userId!);
     // Nimimerkki on mukana tunnisteessa, joten annetaan aina tuore tunniste
     res.json({ profile: toProfile(user), token: signToken(user) });
-  } catch (err) {
+  } catch (err: any) {
+    // Samanaikainen muutos ehti varata saman nimen tai sähköpostin
+    if (err?.code === '23505') return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
@@ -167,14 +179,16 @@ router.post('/password', authenticateToken, async (req: AuthRequest, res: Respon
 
     const isGuest = user.password_hash === GUEST_PASSWORD_MARKER;
     if (!isGuest) {
-      const valid = typeof currentPassword === 'string' && await bcrypt.compare(currentPassword, user.password_hash);
-      if (!valid) return res.status(401).json({ error: 'Nykyinen salasana on väärin' });
+      const valid = typeof currentPassword === 'string' && currentPassword.length <= 200 && await verifyPassword(currentPassword, user.password_hash);
+      if (!valid) return res.status(403).json({ error: 'Nykyinen salasana on väärin', field: 'currentPassword' });
     }
 
-    const hash = await bcrypt.hash(password, SALT_ROUNDS);
+    const hash = await hashPassword(password);
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.userId]);
+    // Salasanan vaihto kirjaa muut laitteet ulos; tämä laite saa uuden tunnisteen
+    await revokeTokens(req.userId!);
     const updated = await loadUser(req.userId!);
-    res.json({ profile: toProfile(updated) });
+    res.json({ profile: toProfile(updated), token: signToken(updated) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
@@ -185,7 +199,10 @@ router.post('/password', authenticateToken, async (req: AuthRequest, res: Respon
 // Tietokannan viiteavaimet poistavat käyttäjän pelirivit, valinnat ja tilastot (ON DELETE CASCADE).
 router.delete('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
+    const confirmed = await confirmPassword(req.userId!, req.body?.currentPassword);
+    if (confirmed === 'wrong') return res.status(403).json({ error: 'Tilin poisto vaatii nykyisen salasanan', field: 'currentPassword' });
     await pool.query('DELETE FROM users WHERE id = $1', [req.userId]);
+    forgetUser(req.userId!);
     res.json({ ok: true });
   } catch (err) {
     console.error(err);

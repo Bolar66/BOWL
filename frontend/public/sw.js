@@ -83,7 +83,9 @@ self.addEventListener('push', (event) => {
 // Ilmoituksen napautus: avataan peli oikeaan näkymään (käytetään jo auki olevaa ikkunaa, jos sellainen on)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  // Ilmoitus avaa vain tämän sovelluksen sivuja, ei koskaan ulkopuolista osoitetta
+  const target = new URL(event.notification.data?.url || '/', self.location.origin);
+  const url = target.origin === self.location.origin ? target.href : self.location.origin + '/';
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = windows.find(w => new URL(w.url).origin === self.location.origin);

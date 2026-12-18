@@ -15,8 +15,8 @@ export async function startServer(): Promise<{ url: string; close: () => Promise
   };
 }
 
-export function tokenFor(userId: number, username: string) {
-  return jwt.sign({ userId, username }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+export function tokenFor(userId: number, username: string, tokenVersion = 0) {
+  return jwt.sign({ userId, username, tv: tokenVersion }, process.env.JWT_SECRET!, { algorithm: 'HS256', expiresIn: '1h' });
 }
 
 const openSockets: Socket[] = [];

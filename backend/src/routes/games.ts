@@ -11,6 +11,8 @@ const router = Router();
 
 // Huoneiden massaluonnin esto
 const createLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'Liikaa huoneita lyhyessä ajassa — odota hetki' });
+// Huonekoodien arvailun esto (koodeja on vain noin miljoona)
+const joinLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Liikaa liittymisyrityksiä — odota hetki' });
 
 // Luo huone
 router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -53,7 +55,7 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 });
 
 // Liity huoneeseen
-router.post('/:roomCode/join', authenticateToken, async (req: AuthRequest, res: Response) => {
+router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const roomCode = parseRoomCode(req.params.roomCode);
   if (!roomCode) return res.status(404).json({ error: 'Huonetta ei löytynyt' });
 

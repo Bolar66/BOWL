@@ -36,17 +36,27 @@ export default function Profile() {
   const [loadingStats, setLoadingStats] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
 
   async function handleDelete() {
     setDeleting(true);
+    setDeleteError('');
     try {
-      await deleteMyAccount(token!);
+      await deleteMyAccount(token!, profile?.isGuest ? undefined : deletePassword);
       logout();
     } catch (err) {
       setDeleting(false);
-      setConfirmDelete(false);
-      handleError(err);
+      if (err instanceof AuthError) { handleError(err); return; }
+      // Väärä salasana: ikkuna jää auki, jotta salasanan voi kirjoittaa uudelleen
+      setDeleteError(err instanceof Error ? err.message : 'Poisto epäonnistui');
     }
+  }
+
+  function closeDelete() {
+    setConfirmDelete(false);
+    setDeletePassword('');
+    setDeleteError('');
   }
 
   const handleError = useCallback((err: unknown) => {
@@ -165,18 +175,27 @@ export default function Profile() {
           onSubmit={async (password, current) => {
             const data = await setPassword(token!, password, current);
             setProfile(data.profile);
+            // Salasanan vaihto mitätöi vanhat tunnisteet: tämä laite jatkaa uudella
+            if (user) setAuth(data.token, user);
           }}
         />
       )}
 
-      <Modal open={confirmDelete} label="Poista tili" onBackdrop={() => !deleting && setConfirmDelete(false)}>
+      <Modal open={confirmDelete} label="Poista tili" onBackdrop={() => !deleting && closeDelete()}>
         <h2 className="sheet-title">Poistetaanko tili?</h2>
         <p className="sheet-sub">Tilisi, profiilikuvasi, pelihistoriasi ja tilastosi poistetaan pysyvästi. Tätä ei voi perua.</p>
+        {profile && !profile.isGuest && (
+          <label className="field">
+            <span className="field-label">Vahvista salasanalla</span>
+            <input className="input" type="password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+          </label>
+        )}
+        {deleteError && <p className="alert alert-danger" role="alert">{deleteError}</p>}
         <div className="sheet-actions">
-          <button className="btn btn-danger btn-block" onClick={handleDelete} disabled={deleting}>
+          <button className="btn btn-danger btn-block" onClick={handleDelete} disabled={deleting || (!!profile && !profile.isGuest && !deletePassword)}>
             {deleting ? 'Poistetaan…' : 'Poista tili pysyvästi'}
           </button>
-          <button className="btn btn-ghost btn-block" onClick={() => setConfirmDelete(false)} disabled={deleting}>Peruuta</button>
+          <button className="btn btn-ghost btn-block" onClick={closeDelete} disabled={deleting}>Peruuta</button>
         </div>
       </Modal>
 

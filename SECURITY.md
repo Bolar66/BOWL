@@ -1,0 +1,83 @@
+# Security
+
+BOWL is a small hobby project, but it handles real accounts (passwords, e-mail addresses, push subscriptions) and accepts input from anyone on the internet. This document describes the threat model, the protections in the code, and the known limitations that were accepted on purpose.
+
+To report a vulnerability, open a private security advisory on GitHub (Security → Report a vulnerability) instead of a public issue.
+
+## Threat model
+
+| Asset | Threat | Main protection |
+|---|---|---|
+| Accounts | Password guessing, credential stuffing | bcrypt (cost 12), per-IP and per-account rate limits |
+| Accounts | Stolen login token (XSS, shared device) | Content Security Policy, token revocation, re-authentication for sensitive changes |
+| Accounts | Password reset abuse | Server-configured link origin, hashed single-use tokens, constant response |
+| Server | Server-side request forgery via push subscriptions | Allowlist of browser push services |
+| Server | Resource exhaustion | Request size limits, socket message size limit, event rate limits |
+| Database | SQL injection | Parameterized queries only |
+| Other players | Impersonation, cheating | Username rules, server-authoritative game logic |
+
+Out of scope: attacks that require control of the hosting provider (Render, Neon, Cloudflare) or of a player's device.
+
+## Protections
+
+### Authentication and sessions
+- Passwords are hashed with **bcrypt, cost 12** ([`auth/passwords.ts`](backend/src/auth/passwords.ts)). Hashes made with the older cost 10 are upgraded at the next login.
+- Login does the same amount of work whether the user exists or not (dummy hash), so response time does not reveal which usernames exist.
+- Logins are **JWTs signed with HS256**, and the algorithm is pinned on verification (no `alg: none` or algorithm confusion) ([`auth/tokens.ts`](backend/src/auth/tokens.ts)).
+- Every token carries a **version number**. Changing or resetting the password increments the user's `token_version`, which invalidates all existing tokens immediately and disconnects the user's open sockets. Tokens of deleted users are rejected.
+- Tokens are sent in the `Authorization` header, never in cookies, so the API is not exposed to CSRF, and the WebSocket server is not exposed to cross-site WebSocket hijacking.
+- Changing the e-mail address and deleting the account require the **current password**. Without this, a stolen token could set the attacker's e-mail address and take the account over through password reset.
+
+### Password reset
+- Reset tokens are 256-bit random values. Only their SHA-256 hash is stored, they expire in one hour, and they are single-use.
+- Checking and consuming the token is a **single atomic `UPDATE … RETURNING`**, so two parallel requests cannot both use the same link.
+- The link origin comes from server configuration (`APP_URL` / `FRONTEND_URL`), never from the request's `Origin` or `Host` header (prevents reset-link poisoning).
+- `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
+- In production, e-mail contents are never written to logs.
+
+### Rate limiting and abuse
+- Per-IP limits on authentication, room creation and joining, friend code lookups and feedback ([`middleware/rateLimit.ts`](backend/src/middleware/rateLimit.ts)). The client IP is taken from Cloudflare's `CF-Connecting-IP`, which clients cannot spoof, instead of the client-extendable `X-Forwarded-For` chain.
+- Per-account lockout after 10 failed logins in 15 minutes ([`middleware/loginGuard.ts`](backend/src/middleware/loginGuard.ts)). This blocks distributed guessing against one account. The trade-off is that someone can lock an account for 15 minutes, so the lock is short and never permanent.
+- Socket events are rate-limited with a token bucket per connection, and chat has its own stricter bucket.
+- JSON bodies are limited to 16 KB (700 KB only for profile pictures). Socket messages are limited to 16 KB.
+
+### Input validation and output encoding
+- All SQL uses parameterized queries. The only dynamic SQL (profile update) builds column names from a fixed list in code.
+- Every REST and socket input is type- and range-checked on the server ([`utils/validation.ts`](backend/src/utils/validation.ts)). The client is never trusted.
+- Usernames are NFKC-normalized, limited to letters, digits and `_ - .`, and **may not mix writing systems**. This stops look-alike names such as `Vіlle` (Cyrillic `і`) impersonating `Ville`. Usernames with invisible or bidirectional control characters are rejected, and these characters are stripped from bios and chat.
+- Profile images must be base64 `data:image/(jpeg|png|webp)` URLs, so no markup or `url()` injection is possible.
+- React escapes all rendered text. The frontend uses no `dangerouslySetInnerHTML`, `innerHTML` or `eval`.
+
+### Server-side request forgery
+- Push subscription endpoints are accepted only for the browser vendors' push services (Google, Mozilla, Microsoft, Apple), over HTTPS on the default port ([`utils/pushEndpoint.ts`](backend/src/utils/pushEndpoint.ts)). Otherwise anyone could make the server send requests to internal addresses such as `169.254.169.254`.
+
+### Browser security
+- **Content Security Policy** on the frontend allows only the site's own scripts and connections to the site's own API, with no inline scripts ([`render.yaml`](render.yaml)). Because the login token lives in `localStorage`, CSP is the main defence against token theft through XSS.
+- API responses use `default-src 'none'`, so a document served by the API (e.g. an SVG flag) cannot run scripts.
+- `X-Frame-Options: DENY` / `frame-ancestors 'none'` (clickjacking), `nosniff`, HSTS, a strict referrer policy, and a permissions policy that denies camera, microphone and location.
+- CORS allows only the frontend origin.
+- The service worker opens notification links only on the app's own origin.
+- The one-time login handoff from the old address passes the token in a URL fragment, which is never sent to servers. It is accepted only when the referrer is the old origin, and it is removed from the address bar immediately.
+
+### Game integrity
+- Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes.
+- Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
+
+### Supply chain and CI
+- CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
+- **CodeQL** (security-extended queries) scans the code on every push and weekly.
+- **Dependabot** proposes dependency and GitHub Actions updates weekly.
+- Workflows run with read-only permissions, and checkout does not persist credentials.
+- Secrets live only in Render's environment and the local `backend/.env`, which is git-ignored. Tests never read it.
+
+## Known limitations
+
+These were considered and accepted for a hobby project of this size:
+
+- **Flag image size side channel.** The image URL hides the country, but the file size can still identify the flag: only 18 of 235 sizes repeat. A determined cheater could map sizes to countries from browser network tools. Hiding this completely would mean padding every image to the largest flag (~180 KB), which costs far more bandwidth than the threat justifies.
+- **Whole-script look-alikes.** Mixed-script names are blocked, but a name written entirely in Cyrillic can still resemble a Latin one (e.g. `Васе`).
+- **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. CSP plus revocation was chosen instead.
+- **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
+- **No multi-factor authentication** and no e-mail verification at registration.
+- **Quiz randomness** uses `Math.random()`. In theory, observing many questions could let someone predict later ones. Security-relevant codes use `crypto`.
+- **Actions pinned to major versions**, not commit SHAs. All actions used are GitHub's own, and Dependabot keeps them up to date.

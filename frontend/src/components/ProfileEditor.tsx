@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import Modal from './Modal';
 import Avatar from './Avatar';
-import type { Profile } from '../api/profile';
+import type { Profile, ProfileChanges } from '../api/profile';
 
 const EMOJIS = ['😎', '🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐯', '🤖', '👾', '🔥', '⚡', '🍕', '🎯', '👑', '🌵'];
 const COLORS = ['#D4FF3A', '#7DD3FC', '#F9A8D4', '#FDBA74', '#A7F3D0', '#C4B5FD', '#FDE68A', '#FCA5A5'];
@@ -15,7 +15,7 @@ interface ProfileEditorProps {
   open: boolean;
   profile: Profile;
   onClose: () => void;
-  onSave: (changes: Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>) => Promise<void>;
+  onSave: (changes: ProfileChanges) => Promise<void>;
 }
 
 // Pienentää valitun kuvan neliöksi, jotta se mahtuu tietokantaan ja latautuu nopeasti
@@ -57,6 +57,10 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const [banner, setBanner] = useState<string | null>(profile.bannerImage);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  // Sähköpostin vaihto vaatii nykyisen salasanan, jottei pelkällä kirjautumisella voi kaapata tiliä
+  const emailChanged = email.trim().toLowerCase() !== (profile.email ?? '');
+  const needsPassword = emailChanged && !profile.isGuest;
   const fileInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -72,6 +76,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setEmail(profile.email ?? '');
       setBio(profile.bio ?? '');
       setBanner(profile.bannerImage);
+      setCurrentPassword('');
       setError('');
     }
   }
@@ -104,7 +109,11 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
     setSaving(true);
     setError('');
     try {
-      await onSave({ username: username.trim(), avatarEmoji: emoji, avatarColor: color, avatarImage: image, email: email.trim() || null, bio: bio.trim() || null, bannerImage: banner });
+      await onSave({
+        username: username.trim(), avatarEmoji: emoji, avatarColor: color, avatarImage: image, email: email.trim() || null,
+        bio: bio.trim() || null, bannerImage: banner, ...(needsPassword ? { currentPassword } : {}),
+      });
+      setCurrentPassword('');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Tallennus epäonnistui');
@@ -159,6 +168,13 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
         <span className="field-label">Sähköposti <span className="faint">— salasanan palautukseen, ei näy muille</span></span>
         <input className="input" type="email" autoComplete="email" placeholder="nimi@esimerkki.fi" value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
+
+      {needsPassword && (
+        <label className="field">
+          <span className="field-label">Nykyinen salasana <span className="faint">— vahvistaa sähköpostin vaihdon</span></span>
+          <input className="input" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+        </label>
+      )}
 
       <div className="field">
         <span className="field-label">Emoji {image && <span className="faint">— näkyy kun omaa kuvaa ei ole</span>}</span>

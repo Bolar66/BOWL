@@ -88,6 +88,11 @@ services:
       - path: /*
         name: Strict-Transport-Security
         value: max-age=31536000
+      # Sisältöturvakäytäntö: vain omat skriptit, yhteydet vain omaan API:in (sama kuin
+      # frontend/vite.config.ts:n contentSecurityPolicy, jota vite preview käyttää)
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://kpsl-peli.onrender.com; connect-src 'self' https://kpsl-peli.onrender.com wss://kpsl-peli.onrender.com; font-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       # Hashatut tiedostot eivät koskaan muutu
       - path: /assets/*
         name: Cache-Control

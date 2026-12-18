@@ -12,9 +12,36 @@ function publicOrigin(origin: string | undefined): Plugin {
   }
 }
 
+// Sisältöturvakäytäntö (CSP): selain saa ajaa vain tämän sivuston omia skriptejä ja ottaa yhteyttä vain
+// omaan API:in. Kirjautumistunniste on selaimen muistissa, joten tämä on tärkein suoja XSS:ää vastaan:
+// vaikka sivulle onnistuttaisiin syöttämään skripti, sitä ei ajeta eikä tunnistetta voi lähettää muualle.
+// Julkaisussa sama käytäntö on render.yaml:ssa (staattisen sivuston otsakkeet); vite preview käyttää tätä.
+export function contentSecurityPolicy(apiUrl: string | undefined): string {
+  const api = apiUrl ? new URL(apiUrl).origin : ''
+  const ws = api.replace(/^http/, 'ws')
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    `img-src 'self' data: ${api}`.trim(),
+    `connect-src 'self' ${api} ${ws}`.trim(),
+    "font-src 'self'",
+    "media-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react(), publicOrigin(loadEnv(mode, process.cwd()).VITE_PUBLIC_URL)],
+  preview: {
+    headers: { 'Content-Security-Policy': contentSecurityPolicy(loadEnv(mode, process.cwd()).VITE_SERVER_URL) },
+  },
   server: {
     // Kuuntele myös lähiverkossa, jotta kaverit pääsevät samasta verkosta osoitteella http://<oma-ip>:5173
     host: true,

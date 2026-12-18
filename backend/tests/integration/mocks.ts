@@ -16,12 +16,31 @@ export const gameQueriesMock = {
   getUserAvatar: vi.fn(async () => ({ avatarEmoji: null, avatarColor: null, avatarImage: null })),
 };
 
-// Suorat kyselyt (lippuvisa ja reitit): tyhjä tulos, lisäyksille tunniste
+// Kirjautumistunnisteiden versiot (auth/tokens.ts tarkistaa ne jokaisella pyynnöllä).
+// Puuttuva käyttäjä = versio 0, jotta testien tunnisteet kelpaavat; poistettu = null.
+export const tokenVersions = new Map<number, number | null>();
+
+// Oletuskäsittely: tyhjä tulos, lisäyksille tunniste. Testi voi korvata tämän (mockImplementation).
+export interface QueryResult { rows: any[]; rowCount: number }
+
+export async function defaultQuery(sql: string, params: unknown[] = []): Promise<QueryResult> {
+  if (/SELECT token_version FROM users/i.test(sql)) {
+    const version = tokenVersions.has(params[0] as number) ? tokenVersions.get(params[0] as number) : 0;
+    return version === null ? { rows: [], rowCount: 0 } : { rows: [{ token_version: version }], rowCount: 1 };
+  }
+  if (/SET token_version = token_version \+ 1/i.test(sql)) {
+    const id = params[0] as number;
+    const next = (tokenVersions.get(id) ?? 0) + 1;
+    tokenVersions.set(id, next);
+    return { rows: [{ token_version: next }], rowCount: 1 };
+  }
+  if (/^\s*INSERT/i.test(sql) && /RETURNING id/i.test(sql)) return { rows: [{ id: 1, token_version: 0 }], rowCount: 1 };
+  return { rows: [], rowCount: 0 };
+}
+
+// Suorat kyselyt (lippuvisa ja reitit)
 export const poolMock = {
-  query: vi.fn(async (sql: string) => {
-    if (/^\s*INSERT/i.test(sql) && /RETURNING id/i.test(sql)) return { rows: [{ id: 1 }], rowCount: 1 };
-    return { rows: [], rowCount: 0 };
-  }),
+  query: vi.fn(defaultQuery),
   on: vi.fn(),
   end: vi.fn(async () => {}),
 };

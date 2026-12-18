@@ -31,8 +31,17 @@ app.use((_req, res, next) => {
   if (isProduction) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
+// Rajapinta palauttaa vain JSONia ja lippukuvia: selain ei saa ajaa sen vastauksista mitään
+// (esim. skriptiä SVG-kuvan sisällä), eikä niitä saa upottaa muille sivuille.
+app.use(['/api', '/socket.io'], (_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  next();
+});
 app.disable('x-powered-by');
-app.use(express.json({ limit: '700kb' })); // profiilikuva ja taustakuva mahtuvat mukaan
+// Pyynnön enimmäiskoko: profiilin muokkaukseen mahtuvat profiili- ja taustakuva, muualle riittää pieni.
+// Pieni raja estää muistin tulvittamisen isoilla pyynnöillä.
+app.use('/api/profile', express.json({ limit: '700kb' }));
+app.use(express.json({ limit: '16kb' }));
 // Kehityksen testisivu (public/test.html) vain paikallisesti, ei julkisessa versiossa
 if (!isProduction) app.use(express.static('public'));
 
