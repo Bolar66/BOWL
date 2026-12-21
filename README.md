@@ -1,13 +1,13 @@
 # BOWL
 
-[![CI](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml/badge.svg)](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Bolar66/kpsl-peli/actions/workflows/codeql.yml/badge.svg)](https://github.com/Bolar66/kpsl-peli/actions/workflows/codeql.yml)
+[![CI](https://github.com/Bolar66/BOWL/actions/workflows/ci.yml/badge.svg)](https://github.com/Bolar66/BOWL/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Bolar66/BOWL/actions/workflows/codeql.yml/badge.svg)](https://github.com/Bolar66/BOWL/actions/workflows/codeql.yml)
 
 A mobile-first web app for playing quick real-time games with friends. The UI is in Finnish.
 
 **Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Pelaa heti* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
 
-![Game menu, room lobby, a rock-paper-scissors round and the flag quiz](docs/screenshots.png)
+![Game menu, a rock-paper-scissors round with the ring timer, the round winner announced at the table, and a flag quiz question with the tiles effect](docs/screenshots.png)
 
 <img src="docs/gameplay.gif" alt="One round of rock-paper-scissors against three bots" width="280">
 
@@ -18,9 +18,11 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 - Classic rules or the five-hand Lizard–Spock variant, adjustable win target and turn timers
 - Everyone picks secretly and the hands are revealed at the same time; missing the timer costs a heart
 - Ready check before the game, pause menu, and reconnecting to a game in progress
+- A ring timer that shows who has already picked, and the round winner announced in the middle of the table
 
 **Flag quiz (Lippuvisa)**
 - Solo or with friends, four difficulty levels from well-known flags to typing the country name
+- Optional effects that make a question harder: a pixelated flag that sharpens, tiles that open across the flag, or a mirrored flag
 - Optional hints, personal records per level and length, and a practice round for missed flags
 
 **Social**
@@ -29,6 +31,12 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 - Room chat with emotes
 - Web Push notifications for invites and friend requests
 - Installable as a PWA, light and dark theme, sound effects and music
+
+**Accessibility**
+- Number keys pick hands and quiz answers, with key hints on desktop
+- Dialogs keep keyboard focus inside, close with Escape and return focus to the button that opened them
+- Animations follow the device's reduced-motion setting
+- `eslint-plugin-jsx-a11y` in lint
 
 ## Architecture
 
@@ -66,6 +74,7 @@ Key decisions:
 - **The server is the referee.** Game state, timers, picks and quiz answers live on the server. A client only sends its own choice; other players' hands and the correct flag are sent only at the reveal, so they can't be read from the browser.
 - **One module per game.** `backend/src/games/<game>/` holds the rules (pure functions, unit-tested), room state and Socket.IO handlers. Each game has its own namespace, so adding a game doesn't touch the others.
 - **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
+- **Pages load on demand.** Every page is a lazy route and libraries are in their own chunk. The first load dropped from 207 kB to 156 kB (gzip), game rooms load only when entered, and after a release browsers re-download only the ~22 kB app entry.
 - **Rooms live in memory, results in the database.** Rooms are short-lived and need fast updates; finished games, statistics and records are written to PostgreSQL. Migrations run automatically on every deploy.
 
 ## Security
@@ -78,7 +87,8 @@ The app treats the browser as untrusted. Highlights:
 - Single-use password reset tokens stored as hashes; reset links are built from configuration, never from request headers
 - Strict Content Security Policy on both services, request size limits, push endpoint allowlist against SSRF
 - Username normalization against look-alike names (NFKC, no mixed scripts)
-- CodeQL (security-extended), Dependabot and `npm audit` in CI
+- CodeQL (security-extended), Dependabot alerts and security updates, and `npm audit` in CI
+- `main` is protected: changes land only through pull requests whose CI checks pass
 
 The threat model, all protections and the known limitations are in [SECURITY.md](SECURITY.md).
 
@@ -89,7 +99,7 @@ The threat model, all protections and the known limitations are in [SECURITY.md]
 | Frontend | React 19, TypeScript, Vite, React Router, Framer Motion, Socket.IO client, service worker |
 | Backend | Node.js, TypeScript, Express 5, Socket.IO, `pg`, `node-pg-migrate`, `jsonwebtoken`, bcrypt, `express-rate-limit`, web-push, Nodemailer |
 | Database | PostgreSQL on Neon (separate branches for production and development) |
-| Testing and CI | Vitest, GitHub Actions, CodeQL, Dependabot |
+| Testing and CI | Vitest, Testing Library, Playwright, GitHub Actions, CodeQL, Dependabot |
 | Hosting | Render Blueprint (`render.yaml`): a static site and a web service |
 
 ## Project structure
@@ -111,6 +121,8 @@ backend/
 frontend/
   public/          service worker, manifest, flag images
   src/             pages, components, hooks, contexts
+  tests/unit/      logic and component tests (Vitest, jsdom)
+  tests/e2e/       browser tests that play the games (Playwright)
 docs/              screenshots for this README
 render.yaml        both Render services
 SECURITY.md
@@ -152,18 +164,32 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-The backend has 119 Vitest tests that need no database or secrets: database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 120 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
 - **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits and security headers
 
+**Frontend:** 34 Vitest and Testing Library tests in jsdom
+
+- Logic: round announcements, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
+- Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return
+- The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
+
+**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot and answers a solo flag quiz question, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+
 ```bash
-cd backend
-npm test             # all tests
-npm run typecheck    # TypeScript check including tests
+cd backend && npm test          # backend unit and integration tests
+cd frontend && npm test         # frontend unit and component tests
+cd frontend && npx playwright test   # E2E: needs the backend and `vite preview` running
 ```
 
-On every push and pull request, GitHub Actions runs the backend type check, tests and build, the frontend lint and build, and `npm audit` for both. CodeQL scans the code on every push and weekly.
+On every push and pull request, GitHub Actions runs:
+
+- backend: type check, tests, build and `npm audit`
+- frontend: lint, tests, type check, build and `npm audit`
+- E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and runs Playwright
+
+CodeQL scans the code on every push and weekly. All three CI jobs must pass before a pull request can be merged into `main`.
 
 ## Deployment
 
@@ -176,4 +202,4 @@ Pushing to `main` deploys both.
 
 ## How this was built
 
-I developed BOWL with Claude Code as a coding assistant. I made the design decisions (game rules, architecture, what to protect against and how), reviewed every change and tested the app in the browser and with friends who play it.
+I developed BOWL with Claude Code as a coding assistant. I made the design decisions (game rules, architecture, what to protect against and how), reviewed every change and tested the app in the browser and with friends who play it. Each change is a pull request that is squash-merged after CI passes.
