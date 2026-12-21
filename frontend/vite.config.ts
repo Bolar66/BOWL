@@ -39,6 +39,17 @@ export function contentSecurityPolicy(apiUrl: string | undefined): string {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react(), publicOrigin(loadEnv(mode, process.cwd()).VITE_PUBLIC_URL)],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Kirjastot (React, framer-motion, Socket.IO…) omaan tiedostoonsa: ne muuttuvat harvoin, joten
+        // selain pitää ne välimuistissa julkaisusta toiseen ja hakee uudelleen vain muuttuneen sovelluskoodin.
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /node_modules/ }],
+        },
+      },
+    },
+  },
   preview: {
     headers: { 'Content-Security-Policy': contentSecurityPolicy(loadEnv(mode, process.cwd()).VITE_SERVER_URL) },
   },

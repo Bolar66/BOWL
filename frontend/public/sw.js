@@ -17,10 +17,18 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// Poistetaan välimuistista vanhat JS- ja CSS-tiedostot, joihin uusin index.html ei enää viittaa
-// (fontteihin ja kuviin viitataan CSS:stä, joten ne jätetään rauhaan)
+// Poistetaan välimuistista vanhat JS- ja CSS-tiedostot, joihin uusin versio ei enää viittaa
+// (fontteihin ja kuviin viitataan CSS:stä, joten ne jätetään rauhaan). Sivukohtaisiin tiedostoihin
+// (pelihuone, profiili…) ei viitata index.html:stä vaan pääskriptistä, joten nekin luetaan sieltä.
 async function pruneAssets(cache, html) {
   const used = new Set([...html.matchAll(/\/assets\/[^"')\s]+/g)].map(m => m[0]));
+  for (const path of [...used]) {
+    if (!path.endsWith('.js')) continue;
+    const response = (await cache.match(path)) ?? (await fetch(path).catch(() => null));
+    if (!response?.ok) continue;
+    const script = await response.clone().text();
+    for (const m of script.matchAll(/["'`](?:assets\/|\.\/)([\w.-]+\.(?:js|css))["'`]/g)) used.add(`/assets/${m[1]}`);
+  }
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
     if (/^\/assets\/.*\.(js|css)$/.test(path) && !used.has(path)) await cache.delete(request);
