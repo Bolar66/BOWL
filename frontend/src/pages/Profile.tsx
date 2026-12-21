@@ -159,7 +159,10 @@ export default function Profile() {
             Kirjaudu ulos
           </button>
           <div className="profile-links">
-            <Link to="/tietosuoja">Tietosuojaseloste</Link>
+            <span className="profile-links-main">
+              <Link to="/tietosuoja">Tietosuojaseloste</Link>
+              <Link to="/tietoa">Tietoa ja ehdot</Link>
+            </span>
             <button className="link-danger" onClick={() => setConfirmDelete(true)}>Poista tili</button>
           </div>
         </section>

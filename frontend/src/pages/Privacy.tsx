@@ -48,13 +48,6 @@ export default function Privacy() {
           <p className="muted">Voit muokata nimimerkkiäsi ja profiilikuvaasi profiilissa. Voit poistaa tilisi ja kaikki siihen liittyvät tiedot pysyvästi kohdasta <b>Profiili → Poista tili</b>. Muissa tietosuoja-asioissa ota yhteyttä ylläpitäjään.</p>
           <p className="muted">Ylläpitäjä: {CONTACT}</p>
         </section>
-        <section className="card">
-          <h2>Musiikki</h2>
-          <p className="muted">
-            “Lofi again” (omfgdude) ja “Kuia” (cinameng / James Gargette), molemmat CC0-lisenssillä,{' '}
-            <a href="https://opengameart.org" target="_blank" rel="noreferrer">OpenGameArt.org</a>. Kiitos tekijöille!
-          </p>
-        </section>
       </main>
     </div>
   );

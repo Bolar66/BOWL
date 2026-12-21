@@ -184,7 +184,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
       </motion.div>
       <p className="legal-note">
         Jatkamalla hyväksyt, että nimimerkkisi ja pelitietosi tallennetaan pelin toimintaa varten.{' '}
-        <Link to="/tietosuoja">Tietosuojaseloste</Link>
+        <Link to="/tietosuoja">Tietosuojaseloste</Link> · <Link to="/tietoa">Käyttöehdot</Link>
       </p>
     </div>
   );

@@ -9,6 +9,7 @@ import GameHub from './pages/GameHub';
 import Room from './pages/Room';
 import Profile from './pages/Profile';
 import Privacy from './pages/Privacy';
+import About from './pages/About';
 import ResetPassword from './pages/ResetPassword';
 import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
@@ -105,6 +106,7 @@ function AppRoutes() {
         }
       />
       <Route path="/tietosuoja" element={<Privacy />} />
+      <Route path="/tietoa" element={<About />} />
       <Route path="/palauta" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/login" />} />
     </Routes>

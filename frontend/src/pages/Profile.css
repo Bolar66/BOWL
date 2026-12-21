@@ -98,6 +98,7 @@
 
 .profile-links { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 0; font-size: 13px; }
 .profile-links a { color: var(--text-2); }
+.profile-links-main { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .link-danger { background: none; border: none; color: var(--danger); font-size: 13px; cursor: pointer; padding: 0; }
 
 .privacy { gap: 12px; padding-bottom: 32px; }
