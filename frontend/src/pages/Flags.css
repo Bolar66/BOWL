@@ -15,12 +15,17 @@
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
 }
-.flag-mode:hover:not(:disabled) { background: var(--piece-hover); }
+@media (hover: hover) { .flag-mode:hover:not(:disabled) { background: var(--piece-hover); } }
 .flag-mode:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
 .flag-mode.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge); }
-.flag-mode.primary:hover:not(:disabled) { background: var(--accent-hover); }
+@media (hover: hover) { .flag-mode.primary:hover:not(:disabled) { background: var(--accent-hover); } }
 .flag-mode b { font-family: var(--font-display); font-size: 20px; line-height: 1.1; letter-spacing: -0.02em; margin-top: 10px; }
 .flag-mode > span { font-size: 14px; line-height: 1.35; opacity: 0.85; }
+@media (max-width: 959px) and (max-height: 620px) {
+  .flag-mode { padding: 12px 14px; }
+  .flag-mode b { margin-top: 6px; font-size: 18px; }
+  .flag-mode > span { display: none; }
+}
 
 .records-card { display: flex; flex-direction: column; gap: 12px; }
 /* The levels with their names, two and two */
@@ -37,6 +42,14 @@
 /* ---------- Waiting room of the flag quiz ---------- */
 .center-text { text-align: center; margin-top: 40px; }
 .solo-intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+@media (max-width: 959px) and (max-height: 620px) {
+  .solo-intro .bowl-art { width: 84px; }
+  .compact.solo .level-card { min-height: 46px; padding-block: 6px; }
+  .compact:not(.solo) .level-card { min-height: 42px; }
+  .compact .setup-open, .compact .setup-rules { min-height: 50px; }
+  .compact.solo .level-card span { display: none; }
+  .compact.solo .level-card .icon { grid-row: auto; }
+}
 .solo-intro .bowl-art { width: 118px; flex-shrink: 0; --bowl: var(--rim); }
 
 .flag-settings { display: flex; flex-direction: column; gap: 16px; }
@@ -57,7 +70,7 @@
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.level-card:hover:not(:disabled):not(.active) { background: var(--surface-2); color: var(--text); }
+@media (hover: hover) { .level-card:hover:not(:disabled):not(.active) { background: var(--surface-2); color: var(--text); } }
 /* The chosen level is a bone-coloured piece, like the room code and the hands */
 .level-card.active { background: var(--chosen); color: var(--chosen-ink); box-shadow: 0 4px 0 var(--chosen-edge); }
 .level-card:disabled { cursor: default; }
@@ -65,6 +78,19 @@
 .level-card b { font-size: 16px; font-family: var(--font-display); letter-spacing: -0.01em; }
 .level-card .icon { grid-row: 1 / 3; }
 .level-card span { font-size: 13px; line-height: 1.35; }
+/* On a phone: with friends the levels are two and two without their descriptions, as the room has its code and
+   bowl too; alone there is space for a list */
+.flag-settings.compact { gap: 10px; }
+.compact:not(.solo) .level-grid { grid-template-columns: 1fr 1fr; }
+.compact:not(.solo) .level-card { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; min-height: 48px; padding: 6px 10px; border-radius: 14px; }
+.compact:not(.solo) .level-card .icon { grid-row: auto; width: 20px; height: 20px; }
+.compact:not(.solo) .level-card b { font-size: 14px; }
+.compact:not(.solo) .level-card span { display: none; }
+.solo-lobby .lobby-setup { flex: 1; }
+.solo-lobby .lobby-cta { margin-top: auto; }
+.setting-lines { display: flex; flex-direction: column; gap: 10px; }
+.setting-lines .extra-toggle { min-height: 0; padding: 7px 12px 8px; gap: 0; }
+.setting-lines .extra-toggle span { line-height: 1.25; }
 .extra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .extra-toggle {
   display: flex;
@@ -190,7 +216,7 @@
 .flag-write { display: flex; flex-wrap: wrap; gap: 10px; }
 .flag-write .input { flex: 1; min-width: 0; min-height: 58px; font-size: 20px; font-weight: 500; }
 .flag-write .btn { min-height: 58px; }
-.flag-letters { width: 100%; margin: 0; white-space: pre-wrap; text-align: center; font-family: var(--font-display); font-size: 24px; font-weight: 500; letter-spacing: 0.1em; }
+.flag-letters { margin: 0; white-space: pre-wrap; text-align: center; font-family: var(--font-display); font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: 0.1em; }
 .flag-write .input.result-full { border-color: var(--accent-line); background: var(--accent-soft); }
 .flag-write .input.result-half { border-color: var(--warn); background: var(--warn-soft); }
 .flag-write .input.result-wrong, .flag-write .input.result-none { border-color: var(--danger); background: var(--danger-soft); }
@@ -223,6 +249,17 @@
 .flag-player-name { font-size: 13px; color: var(--text-2); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flag-player-score { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); font-size: 18px; font-variant-numeric: tabular-nums; }
 .flag-player-gain { font-size: 14px; font-weight: 600; color: var(--accent-text); }
+
+/* On a phone four or more players are on one row, with their points below the pictures; so has every room
+   when the keyboard is on the screen */
+@media (max-width: 959px) {
+  .flag-players:has(> li:nth-child(4)) { flex-wrap: nowrap; gap: 4px; justify-content: space-around; }
+  .flag-players:has(> li:nth-child(4)) li { flex-direction: column; gap: 3px; }
+  .flag-players:has(> li:nth-child(4)) .flag-player-name, .flag-players:has(> li:nth-child(4)) .flag-player-gain { display: none; }
+  .flag-players:has(> li:nth-child(4)) .flag-player-score { font-size: 15px; }
+  .flag-players:has(> li:nth-child(4)) .avatar-img { width: 34px !important; height: 34px !important; font-size: 16px !important; }
+  .flag-players:has(> li:nth-child(4)) :is(.answered-mark, .result-token) { width: 17px; height: 17px; right: -5px; box-shadow: 0 0 0 2px var(--bg); }
+}
 
 /* The result of one answer as a token */
 .result-token, .answered-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--surface-3); color: var(--text); }
@@ -319,12 +356,58 @@
 .flag-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: var(--text-2); }
 .flag-rules b { color: var(--text); }
 
-/* On a touch screen the flag of a typed question is smaller for the whole question, so that the field and
-   the button fit above the keyboard. The size does not change during the question or at the reveal. */
+/* The game's own keyboard on a touch screen: letter keys in eleven columns, like the Finnish keyboard of a
+   phone. The flag takes the height that is left; it stays the same at the reveal. */
+.flag-write.touch { --key-h: 46px; flex-direction: column; flex-wrap: nowrap; gap: 12px; }
+.flag-write.touch .input { flex: none; min-height: 52px; text-align: center; caret-color: var(--accent-line); }
+.flag-keys, .flag-keys-result { height: calc(4 * var(--key-h) + 27px); }
+.flag-keys { display: flex; flex-direction: column; gap: 9px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.flag-keys-result { display: grid; align-content: center; padding-bottom: 32px; }
+.flag-keys-result .flag-verdict { font-size: 34px; }
+.key-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; height: var(--key-h); }
+.key-row.last { grid-template-columns: 1fr 1fr; gap: 8px; }
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: calc(var(--key-h) - 3px);
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light), 0 3px 0 var(--piece-edge);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.2s ease;
+}
+.key:active:not(:disabled) { background: var(--chosen); color: var(--chosen-ink); transform: translateY(3px); box-shadow: none; }
+.key:disabled { opacity: 0.4; cursor: default; }
+.key.wide, .key-gap { grid-column: span 2; }
+.key.wide { font-size: 16px; }
+.key.space { font-size: 15px; font-weight: 500; color: var(--text-2); }
+.flag-write.touch .btn { min-height: 0; height: calc(var(--key-h) - 3px); }
+.flag-write.touch .btn:disabled { transform: none; }
 @media (pointer: coarse) {
   .flag-question.kind-write { gap: 8px; }
-  .flag-question.kind-write .flag-frame { --flag-h: 22dvh; }
-  .flag-question.kind-write .flag-prompt-slot { margin-block: 0; }
+  .flag-question.kind-write .flag-frame { --flag-h: clamp(84px, calc(100dvh - 478px), 34dvh); }
+  .flag-question.kind-write .flag-prompt-slot { min-height: 38px; }
+  .flag-room:not(.solo) .kind-write .flag-frame { --flag-h: clamp(84px, calc(100dvh - 530px), 34dvh); }
+  .kind-write ~ .flag-players { flex-wrap: nowrap; gap: 4px; justify-content: space-around; }
+  .kind-write ~ .flag-players li { gap: 6px; }
+  .kind-write ~ .flag-players .flag-player-name { display: none; }
+  .kind-write ~ .flag-players .flag-player-score { font-size: 15px; }
+  .kind-write ~ .flag-players :is(.answered-mark, .result-token) { width: 17px; height: 17px; right: -5px; box-shadow: 0 0 0 2px var(--bg); }
+  .kind-write ~ .flag-players .avatar-img { width: 30px !important; height: 30px !important; font-size: 14px !important; }
+}
+@media (pointer: coarse) and (max-height: 620px) {
+  .flag-write.touch { --key-h: 41px; gap: 8px; }
+  .flag-write.touch .input { min-height: 46px; }
+  .flag-question.kind-write .flag-frame { --flag-h: clamp(84px, calc(100dvh - 430px), 34dvh); }
+  .flag-room:not(.solo) .kind-write .flag-frame { --flag-h: 80px; }
 }
 /* Alone on a tall phone there is room for one option per row */
 @media (max-width: 959px) and (min-height: 800px) {
@@ -338,7 +421,36 @@
   .flag-prompt-slot { min-height: 38px; }
   .kind-flagChoice > .flag-prompt b { font-size: 30px; }
   .flag-correct-name { font-size: 25px; }
+  /* The longest names, such as Kongon demokraattinen tasavalta, stay on one line above the keyboard */
+  .kind-write .flag-correct-name.long { font-size: 20px; line-height: 1.05; }
   .flag-foot { min-height: 58px; }
+}
+
+@media (max-width: 959px) and (max-height: 620px) {
+  .progress-dots { margin-bottom: 8px; }
+  .flag-main { padding-bottom: 12px; }
+  .flag-frame { --flag-h: 27dvh; }
+}
+/* The result page on a phone: the bowl takes the height that is left */
+@media (max-width: 959px) {
+  .flag-over { gap: 14px; padding-top: 0; }
+  .flag-over-head { gap: 6px; }
+  .flag-over-head .bowl-art { width: clamp(96px, calc(100dvh - 474px), 230px); }
+  .flag-over-head h1 { font-size: 34px; }
+  /* With friends: the winners rise from the bowl, and the list has the rest of the numbers */
+  .flag-over:has(> .result-list) { gap: 10px; }
+  .flag-over:has(> .result-list) .flag-over-head { padding-top: 22px; }
+  .flag-over:has(> .result-list) .flag-over-head .bowl-art { width: clamp(84px, calc(100dvh - 556px), 230px); }
+  .flag-over:has(> .result-list) .flag-over-head .muted { display: none; }
+}
+@media (max-width: 959px) and (max-height: 620px) {
+  .flag-over:has(> .result-list) { gap: 8px; }
+  .flag-over:has(> .result-list) .flag-over-head { padding-top: 16px; }
+  .flag-over:has(> .result-list) .flag-over-head .bowl-art { width: 74px; }
+  .flag-over:has(> .result-list) .flag-over-head h1 { font-size: 28px; margin-top: 2px; }
+  .flag-over .result-list li { min-height: 40px; }
+  .flag-over .btn { min-height: 44px; }
+  .flag-over .btn-lg, .flag-over .setup-open { min-height: 50px; }
 }
 
 /* Wide screen: the flag on the left, the answers on the right */
@@ -368,7 +480,7 @@
   .flag-question.kind-flagChoice .flag-timer-wrap { align-self: stretch; margin-bottom: 8px; }
   .flag-question.kind-flagChoice > .flag-prompt { font-size: 22px; margin: 0 0 20px; }
   .kind-flagChoice > .flag-prompt b { display: inline; font-size: 44px; margin-left: 10px; }
-  .flag-question.kind-flagChoice .flag-option-grid { width: min(820px, calc((100dvh - 370px) * 4 / 3)); gap: 20px; margin: 0; }
+  .flag-question.kind-flagChoice .flag-option-grid { width: min(820px, calc((100dvh - 384px) * 4 / 3)); gap: 20px; margin: 0; }
   .flag-question.kind-flagChoice .flag-foot { align-items: center; }
   .flag-players { gap: 12px 28px; }
 
@@ -384,9 +496,33 @@
   .flag-over-more { grid-column: 2; grid-row: 2 / 4; }
   .flag-over-more:nth-child(3) { grid-row: 1 / 4; }
 }
+/* A low window, such as a laptop with the bars of the browser: a tighter setup, so that everything fits at once */
 @media (min-width: 960px) and (max-height: 800px) {
-  .flag-option { min-height: 58px; }
+  .flag-room.asking .flag-main { padding: 8px 0 16px; }
+  .flag-question .flag-timer-wrap { margin-bottom: 18px; }
+  .flag-prompt-slot { min-height: 48px; }
+  .flag-option { min-height: 56px; }
   .flag-options:not(.two) { gap: 12px; }
+  .flag-foot { min-height: 72px; padding-top: 14px; }
+  .flag-verdict { font-size: 30px; }
+  .flag-correct-name { font-size: 36px; }
+  .flag-settings { gap: 12px; }
+  .flag-settings .setting:has(> .seg) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .flag-settings .setting > .seg { flex: 0 0 60%; }
+  .flag-settings .level-card { min-height: 54px; padding-block: 6px; }
+  .flag-room .lobby-setup .card { padding: 20px 24px; }
+  .records-card .record-list li { min-height: 44px; }
+}
+@media (min-width: 960px) and (max-height: 690px) {
+  .flag-options:not(.two) { grid-template-columns: 1fr 1fr; }
+  .flag-options:not(.two) .flag-option { min-height: 64px; font-size: 17px; }
+  .flag-settings .level-grid { grid-template-columns: 1fr 1fr; }
+  .flag-settings .level-card { min-height: 48px; }
+  .flag-settings .level-card span { display: none; }
+  .flag-settings .level-card .icon { grid-row: auto; }
+  .flag-over { row-gap: 14px; padding-top: 16px; }
+  .flag-over-head .bowl-art { width: 30dvh; }
+  .flag-over-head h1 { font-size: 46px; margin-top: 2px; }
 }
 /* A narrow phone: the longest names fit on one line */
 @media (max-width: 379px) { .flag-option { padding: 8px 4px; font-size: 15px; } }
@@ -394,7 +530,7 @@
 /* A phone on its side: the flag on the left and the answers on the right, all of it on the screen at once */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .flag-main, .progress-dots { max-width: 760px; }
-  .flag-room.asking .flag-main { padding: 0 0 12px; gap: 10px; }
+  .flag-room.asking .flag-main { padding: 0 0 6px; gap: 8px; }
   .flag-question {
     flex: 1;
     display: grid;
@@ -413,6 +549,21 @@
   .flag-option, .flag-options.two .flag-option { min-height: 52px; font-size: 16px; }
   .flag-foot { grid-area: foot; min-height: 48px; padding: 0; align-items: flex-start; }
   .flag-verdict { font-size: 26px; }
+  .flag-write.touch { --key-h: 29px; gap: 6px; }
+  .flag-write.touch .input { min-height: 40px; font-size: 17px; }
+  .flag-keys { gap: 7px; }
+  .flag-keys, .flag-keys-result { height: calc(4 * var(--key-h) + 21px); }
+  .flag-room .flag-question.kind-write .flag-prompt-slot { min-height: 24px; }
+  .flag-question.kind-write .flag-prompt { font-size: 15px; }
+  /* The result: the bowl on the left, everything to press on the right */
+  .flag-over, .flag-over:has(> .result-list) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-auto-rows: min-content; gap: 8px 28px; align-content: center; flex: 1; }
+  .flag-over .flag-over-head { grid-row: 1 / span 3; align-self: center; }
+  .flag-over .flag-over-head .bowl-art, .flag-over:has(> .result-list) .flag-over-head .bowl-art { width: 34dvh; }
+  .flag-over-head h1 { font-size: 30px; }
+  .flag-over > :not(.flag-over-head) { grid-column: 2; }
+  .compact .level-grid { grid-template-columns: 1fr 1fr; }
+  .compact.solo .level-card { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; padding: 6px 10px; }
+  .compact.solo .level-card b { font-size: 14px; }
   .flag-question.kind-flagChoice { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "timer timer" "prompt answers" "foot answers"; grid-template-rows: auto 1fr auto; align-items: stretch; }
   .flag-question.kind-flagChoice > .flag-prompt { grid-area: prompt; align-self: center; margin: 0; font-size: 17px; }
   .kind-flagChoice > .flag-prompt b { display: block; margin: 4px 0 0; font-size: 30px; }

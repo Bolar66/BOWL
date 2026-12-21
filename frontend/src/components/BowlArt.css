@@ -8,6 +8,8 @@
   transform-origin: 50% 90%;
   transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
+/* The winners in the bowl: they keep their share of a small bowl */
+.bowl-piece .avatar-img { width: min(42cqw, 92px) !important; height: min(42cqw, 92px) !important; font-size: min(19cqw, 42px) !important; }
 .art-card {
   display: grid;
   place-items: center;

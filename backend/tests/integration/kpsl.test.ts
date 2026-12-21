@@ -201,7 +201,13 @@ describe('KPSL: rounds and the winner', () => {
     const restart = waitFor(a, 'round:start', d => d.roundNumber === 1);
     a.emit('pick:submit', { roomCode, symbol: 'paper' });
     b.emit('pick:submit', { roomCode, symbol: 'paper' });
-    expect((await retry).reason).toBe('draw');
+    const { reason, results } = await retry;
+    expect(reason).toBe('draw');
+    // The equal hands are sent too, so the table can show why the round was a draw
+    expect(results).toEqual([
+      { username: 'Ville', symbol: 'paper', dnf: false },
+      { username: 'Matti', symbol: 'paper', dnf: false },
+    ]);
     await restart;
   });
 

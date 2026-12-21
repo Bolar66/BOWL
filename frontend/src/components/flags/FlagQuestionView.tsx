@@ -3,10 +3,13 @@ import { motion } from 'framer-motion';
 import Icon from '../Icon';
 import KeyHint from '../KeyHint';
 import { apiAsset } from '../../config';
+import { TOUCH, useMedia } from '../../hooks/useMedia';
 import { useNumberKeys } from '../../hooks/useNumberKeys';
 import FlagImage from './FlagImage';
 import RevealStrip from './RevealStrip';
 import TimerBar from './TimerBar';
+import TouchKeyboard from './TouchKeyboard';
+import { NAME_MAX_LENGTH, typeKey } from './typeKey';
 import type { AnswerMark, FlagQuestion, FlagReveal, HintState } from './types';
 
 // The correct option and the own wrong one also get a mark, so that they do not depend on the colour alone
@@ -33,16 +36,16 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const view = useRef<HTMLDivElement>(null);
+  const touch = useMedia(TOUCH);
   const shown = reveal && reveal.index === question.index ? reveal : null;
   const locked = answered || !!shown || paused;
   const removed = hint?.index === question.index ? hint.removed ?? [] : [];
   const letters = hint?.index === question.index ? hint.letters : undefined;
   const mine = shown?.results.find(r => r.userId === myUserId);
 
-  // The keyboard on mobile: the field is focused as soon as the question is drawn (a layout effect runs in
-  // the same phase in which the previous field is removed). If the keyboard was already open from the
-  // previous typed question, it stays open; an iPhone does not open the keyboard without a tap, so the field
-  // is never disabled after answering but set to readOnly, and the keyboard does not close in between.
+  // The field is focused as soon as the question is drawn, so typing can start at once. On a touch screen the
+  // game has its own keyboard, and inputMode="none" keeps the keyboard of the phone closed; a keyboard that
+  // is attached to a tablet still works.
   useLayoutEffect(() => {
     if (question.kind === 'write') input.current?.focus({ preventScroll: true });
     // The button that had the focus was removed with the previous question: a keyboard user goes on from the
@@ -106,11 +109,13 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
           {/* The same place shows the question and, at the reveal, the correct answer, so nothing jumps */}
           <div className="flag-prompt-slot" aria-live="polite">
             {shown ? (
-              <motion.p key="name" className="flag-correct-name" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{shown.name}</motion.p>
+              <motion.p key="name" className={`flag-correct-name ${shown.name.length > 22 ? 'long' : ''}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{shown.name}</motion.p>
+            ) : letters ? (
+              <p className="flag-letters"><span className="sr-only">Vinkki: </span>{letters}</p>
             ) : question.kind === 'trueFalse' ? (
               <p className="flag-prompt">Onko tämä lippu <b>{question.name}</b>?</p>
             ) : (
-              <p className="flag-prompt">{question.kind === 'choice' ? 'Minkä maan lippu?' : 'Kirjoita maan nimi'}</p>
+              <p className="flag-prompt">{question.kind === 'choice' ? 'Minkä maan lippu?' : touch && answered ? 'Vastaus lukittu' : 'Kirjoita maan nimi'}</p>
             )}
           </div>
         </>
@@ -136,13 +141,13 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
       )}
 
       {question.kind === 'write' && (
-        <form className="flag-write" onSubmit={(e) => { e.preventDefault(); if (!locked && text.trim()) onAnswer(text.trim()); }}>
-          {letters && <p className="flag-letters"><span className="sr-only">Vinkki: </span>{letters}</p>}
+        <form className={`flag-write ${touch ? 'touch' : ''}`} onSubmit={(e) => { e.preventDefault(); if (!locked && text.trim()) onAnswer(text.trim()); }}>
           <input
             ref={input}
             className={`input ${shown ? `result-${mine?.correctness ?? 'none'}` : ''}`}
             placeholder="Maan nimi"
-            maxLength={60}
+            maxLength={NAME_MAX_LENGTH}
+            inputMode={touch ? 'none' : 'text'}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -153,13 +158,26 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
             onChange={(e) => setText(e.target.value)}
             aria-label="Maan nimi"
           />
-          {/* Pressing the button does not take the focus from the field, so the keyboard does not close. The
-              button keeps its place at the reveal, so that the field does not change size. */}
-          <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>
+          {/* Pressing the button does not take the focus from the field. The button keeps its place at the
+              reveal, so that the field does not change size. */}
+          {!touch ? (
+            <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>
+          ) : shown ? (
+            <div className="flag-keys-result"><RevealStrip reveal={shown} mine={mine} /></div>
+          ) : (
+            <TouchKeyboard
+              disabled={locked}
+              canSubmit={!locked && !!text.trim()}
+              hintsLeft={canLetters ? hintsLeft : null}
+              onKey={(key) => setText(t => typeKey(t, key))}
+              onErase={() => setText(t => t.slice(0, -1))}
+              onHint={() => onHint('letters')}
+            />
+          )}
         </form>
       )}
 
-      {shown ? (
+      {question.kind === 'write' && touch ? null : shown ? (
         <RevealStrip reveal={shown} mine={mine} />
       ) : (
         <div className="flag-foot">

@@ -352,7 +352,7 @@ export default function FlagRoom() {
               </div>
             )}
             <div className="lobby-setup">
-              <FlagSettingsPanel settings={room.settings} editable={isHost} hostName={hostName} onChange={changeSettings} onRules={() => setRulesOpen(true)} />
+              <FlagSettingsPanel settings={room.settings} editable={isHost} solo={solo} hostName={hostName} onChange={changeSettings} onRules={() => setRulesOpen(true)} />
               <div className="lobby-cta">
                 {isHost ? (
                   <button className="btn btn-primary btn-block btn-lg" onClick={start}>

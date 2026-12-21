@@ -49,6 +49,9 @@
   --rim: #F3F5EA;
   --rim-shade: #A3A895;
   --rim-ink: #14170F;
+  /* The side of the bowl, from its edge down to the foot */
+  --bowl-side-1: #E6E9DB;
+  --bowl-side-2: #C3C8B4;
   /* The chosen alternative: a piece in the colour of the bowl */
   --chosen: #F3F5EA;
   --chosen-edge: #A3A895;
@@ -121,6 +124,8 @@
   --rim: #1C2014;
   --rim-shade: #5A6149;
   --rim-ink: #F3F5EA;
+  --bowl-side-1: #262B1D;
+  --bowl-side-2: #3B4230;
   --chosen: #1C2014;
   --chosen-edge: #5A6149;
   --chosen-ink: #F3F5EA;
@@ -188,18 +193,18 @@ button { font: inherit; color: inherit; }
 /* A piece sinks towards the table when pressed: the edge below it gets thinner */
 .btn-primary, .btn-secondary, .btn-danger { margin-bottom: 4px; }
 .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge); }
-.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+@media (hover: hover) { .btn-primary:hover:not(:disabled) { background: var(--accent-hover); } }
 .btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--accent-edge); }
 
 .btn-secondary, .btn-danger { background: var(--piece); color: var(--text); box-shadow: inset 0 1px 0 var(--piece-light), 0 4px 0 var(--piece-edge); }
-.btn-secondary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { background: var(--piece-hover); }
+@media (hover: hover) { .btn-secondary:hover:not(:disabled), .btn-danger:hover:not(:disabled) { background: var(--piece-hover); } }
 .btn-secondary:active:not(:disabled), .btn-danger:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
 .btn-danger { color: var(--danger); }
 
 .btn-primary:disabled, .btn-secondary:disabled, .btn-danger:disabled { background: var(--surface-2); color: var(--text-3); box-shadow: none; transform: translateY(3px); }
 
 .btn-ghost { background: transparent; color: var(--text-2); }
-.btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
+@media (hover: hover) { .btn-ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-2); } }
 .btn-ghost:disabled { opacity: 0.5; }
 
 .btn-block { width: 100%; }
@@ -223,7 +228,7 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
 }
-.icon-btn:hover { background: var(--piece-hover); }
+@media (hover: hover) { .icon-btn:hover { background: var(--piece-hover); } }
 .icon-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
 
 /* ---------- Forms ---------- */
@@ -271,7 +276,7 @@ button { font: inherit; color: inherit; }
   white-space: nowrap;
   padding: 0 10px;
 }
-.seg button:hover:not(.active):not(:disabled) { color: var(--text); background: var(--surface-2); }
+@media (hover: hover) { .seg button:hover:not(.active):not(:disabled) { color: var(--text); background: var(--surface-2); } }
 .seg button.active { background: var(--chosen); color: var(--chosen-ink); box-shadow: 0 2px 0 var(--chosen-edge); }
 .seg button:disabled { cursor: default; }
 .seg.readonly button:not(.active) { opacity: 0.6; }
@@ -371,7 +376,7 @@ button { font: inherit; color: inherit; }
 
 /* A quiet button that looks like a link */
 .text-btn { min-height: 44px; padding: 0 8px; border: none; background: none; color: var(--text-2); font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; cursor: pointer; }
-.text-btn:hover { color: var(--text); text-decoration-color: currentColor; }
+@media (hover: hover) { .text-btn:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* The key hint in the corner of a game button (KeyHint): only with a mouse or touchpad, and where it fits */
 .key-hint {
@@ -462,7 +467,7 @@ button { font: inherit; color: inherit; }
   padding: 0 8px;
 }
 .feedback-link span { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-strong); }
-.feedback-link:hover span { text-decoration-color: currentColor; }
+@media (hover: hover) { .feedback-link:hover span { text-decoration-color: currentColor; } }
 .feedback-form { display: flex; flex-direction: column; gap: 12px; }
 .feedback-form .sheet-title, .feedback-form .sheet-sub { margin: 0; }
 .feedback-text { min-height: 110px; resize: vertical; font: inherit; line-height: 1.4; padding-top: 10px; }
@@ -659,5 +664,55 @@ button { font: inherit; color: inherit; }
   font-weight: 600;
   transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
 }
-.back-link:hover { background: var(--piece-hover); }
+@media (hover: hover) { .back-link:hover { background: var(--piece-hover); } }
 .back-link:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
+/* In a dialog the name of a setting is beside its choices */
+.sheet .setting:has(> .seg) { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet .setting > .seg { flex: 0 0 57%; }
+.sheet .setting > .seg button { padding: 0 6px; }
+.sheet .setting:has(> .seg) .setting-label, .sheet .setting-wins .setting-label { font-size: 15px; color: var(--text); }
+
+/* ---------- Rows that open something ---------- */
+.disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: -6px;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+.disclosure .icon { color: var(--text-2); transition: transform 0.2s var(--ease); }
+@media (hover: hover) { .disclosure:hover .icon { transform: translateX(3px); } }
+.disclosure-text { display: flex; flex-direction: column; font-size: 14px; color: var(--text-2); }
+.disclosure-text b { color: var(--text); font-weight: 600; font-size: 15px; }
+
+/* The settings as one row (SetupRow), and other rows that open a dialog */
+.setup-row { display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 10px; }
+.setup-open, .setup-rules {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border: none;
+  border-radius: 16px;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light), 0 4px 0 var(--piece-edge);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+}
+.setup-open { width: 100%; padding: 6px 14px 6px 16px; }
+.setup-open .disclosure-text { flex: 1; min-width: 0; }
+.setup-open .disclosure-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-open > .icon { flex-shrink: 0; color: var(--text-2); }
+.setup-rules { justify-content: center; }
+@media (hover: hover) { .setup-open:hover, .setup-rules:hover { background: var(--piece-hover); } }
+.setup-open:active, .setup-rules:active { transform: translateY(3px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
+.setup-flag { width: 48px; flex-shrink: 0; border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong); }

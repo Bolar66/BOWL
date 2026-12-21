@@ -7,7 +7,7 @@ export default function FlagRevealView({ reveal, myUserId }: { reveal: FlagRevea
   return (
     <div className="flag-question">
       <div className="flag-frame"><img src={apiAsset(reveal.image)} alt="" draggable={false} /></div>
-      <div className="flag-prompt-slot"><p className="flag-correct-name">{reveal.name}</p></div>
+      <div className="flag-prompt-slot"><p className={`flag-correct-name ${reveal.name.length > 22 ? 'long' : ''}`}>{reveal.name}</p></div>
       <RevealStrip reveal={reveal} mine={reveal.results.find(r => r.userId === myUserId)} />
     </div>
   );

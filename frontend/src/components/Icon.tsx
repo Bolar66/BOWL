@@ -11,6 +11,7 @@ const DRAWINGS = {
   cross: <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  erase: <path d="M9 5.5h11.5v13H9L3 12l6-6.5ZM12 9.5l5 5M17 9.5l-5 5" />,
   pause: <path d="M8.5 6v12M15.5 6v12" strokeWidth="3.2" />,
   sound: (
     <>

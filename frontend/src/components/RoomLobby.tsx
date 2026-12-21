@@ -8,6 +8,8 @@ import Modal from './Modal';
 import PlayerBowl from './PlayerBowl';
 import RoomInvite from './RoomInvite';
 import RulesList from './RulesList';
+import SetupRow from './SetupRow';
+import { COMPACT, useMedia } from '../hooks/useMedia';
 
 export type { LobbySettings };
 
@@ -68,12 +70,59 @@ function Segmented<T extends string>({ label, options, value, disabled, onChange
 export default function RoomLobby({
   roomCode, players, matchWins, bubbles, myUserId, isHost, settings, onChange, onStart, onAddBot, onRemoveBot,
 }: RoomLobbyProps) {
-  const [sheet, setSheet] = useState<'times' | 'rules' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'times' | 'rules' | null>(null);
+  const compact = useMedia(COMPACT);
   const host = players.find(p => p.isHost);
   const enoughPlayers = players.length >= 2;
   const readOnly = !isHost;
 
   const set = <K extends keyof LobbySettings>(key: K, value: LobbySettings[K]) => onChange({ ...settings, [key]: value });
+
+  const mode = (
+    <Segmented
+      label="Kädet"
+      options={[{ value: 'classic', label: MODE_LABEL.classic }, { value: 'extended', label: MODE_LABEL.extended }]}
+      value={settings.mode}
+      disabled={readOnly}
+      onChange={v => set('mode', v)}
+    />
+  );
+  const winsAndSpeed = (
+    <div className="setting-grid">
+      <div className="setting setting-wins">
+        <span className="setting-label">Voittoon</span>
+        <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={SETTING_LIMITS.winsRequired.min} max={SETTING_LIMITS.winsRequired.max} disabled={readOnly} onChange={v => set('winsRequired', v)} />
+      </div>
+      <div className="setting">
+        <span className="setting-label">Tahti</span>
+        <Segmented
+          label="Tahti"
+          options={[{ value: 'fast', label: 'Nopea' }, { value: 'relaxed', label: 'Rauhallinen' }]}
+          value={settings.speed}
+          disabled={readOnly}
+          onChange={v => set('speed', v)}
+        />
+      </div>
+    </div>
+  );
+  const times = (
+    <>
+      <div className="setting setting-row">
+        <span className="setting-label">Ensimmäinen kierros</span>
+        <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={SETTING_LIMITS.firstRoundSeconds.min} max={SETTING_LIMITS.firstRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
+      </div>
+      <div className="setting setting-row">
+        <span className="setting-label">Muut kierrokset</span>
+        <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={SETTING_LIMITS.laterRoundSeconds.min} max={SETTING_LIMITS.laterRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
+      </div>
+      {settings.speed === 'fast' && (
+        <div className="setting setting-row">
+          <span className="setting-label">Tauko kierrosten välissä</span>
+          <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={SETTING_LIMITS.roundGap.min} max={SETTING_LIMITS.roundGap.max} suffix=" s" disabled={readOnly} onChange={v => set('roundGap', v)} />
+        </div>
+      )}
+    </>
+  );
 
   return (
     <main className="room-lobby">
@@ -98,52 +147,43 @@ export default function RoomLobby({
       </div>
 
       <div className="lobby-setup">
-        <section className="card lobby-section">
-          <div className="section-head">
-            <h2>Asetukset</h2>
-            {readOnly
-              ? <span className="faint">{host?.username ?? 'Pelinjohtaja'} valitsee</span>
-              : <button className="text-btn" onClick={() => setSheet('rules')}>Säännöt</button>}
-          </div>
-
-          <div className="setting">
-            <span className="setting-label">Kädet</span>
-            <Segmented
-              label="Kädet"
-              options={[{ value: 'classic', label: MODE_LABEL.classic }, { value: 'extended', label: MODE_LABEL.extended }]}
-              value={settings.mode}
-              disabled={readOnly}
-              onChange={v => set('mode', v)}
+        {compact ? (
+          <>
+            {mode}
+            <SetupRow
+              summary={`${settings.winsRequired} voittoon, ${settings.speed === 'fast' ? 'nopea' : 'rauhallinen'} tahti`}
+              rulesLabel="Säännöt"
+              onOpen={() => setSheet('settings')}
+              onRules={() => setSheet('rules')}
             />
-          </div>
-
-          <div className="setting-grid">
-            <div className="setting setting-wins">
-              <span className="setting-label">Voittoon</span>
-              <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={SETTING_LIMITS.winsRequired.min} max={SETTING_LIMITS.winsRequired.max} disabled={readOnly} onChange={v => set('winsRequired', v)} />
+          </>
+        ) : (
+          <section className="card lobby-section">
+            <div className="section-head">
+              <h2>Asetukset</h2>
+              {readOnly
+                ? <span className="faint">{host?.username ?? 'Pelinjohtaja'} valitsee</span>
+                : <button className="text-btn" onClick={() => setSheet('rules')}>Säännöt</button>}
             </div>
+
             <div className="setting">
-              <span className="setting-label">Tahti</span>
-              <Segmented
-                label="Tahti"
-                options={[{ value: 'fast', label: 'Nopea' }, { value: 'relaxed', label: 'Rauhallinen' }]}
-                value={settings.speed}
-                disabled={readOnly}
-                onChange={v => set('speed', v)}
-              />
+              <span className="setting-label">Kädet</span>
+              {mode}
             </div>
-          </div>
 
-          <button className="disclosure" onClick={() => setSheet('times')}>
-            <span className="disclosure-text">
-              <b>Ajat</b>
-              <span>
-                1. kierros {settings.firstRoundSeconds} s, muut {settings.laterRoundSeconds} s{settings.speed === 'fast' ? `, tauko ${settings.roundGap} s` : ''}
+            {winsAndSpeed}
+
+            <button className="disclosure" onClick={() => setSheet('times')}>
+              <span className="disclosure-text">
+                <b>Ajat</b>
+                <span>
+                  1. kierros {settings.firstRoundSeconds} s, muut {settings.laterRoundSeconds} s{settings.speed === 'fast' ? `, tauko ${settings.roundGap} s` : ''}
+                </span>
               </span>
-            </span>
-            <Icon name="next" />
-          </button>
-        </section>
+              <Icon name="next" />
+            </button>
+          </section>
+        )}
 
         <div className="lobby-cta">
           {isHost ? (
@@ -164,6 +204,14 @@ export default function RoomLobby({
         <button className="btn btn-secondary btn-block" onClick={() => setSheet(null)}>Sulje</button>
       </Modal>
 
+      <Modal open={sheet === 'settings'} label="Asetukset" onBackdrop={() => setSheet(null)}>
+        <h2 className="sheet-title">Asetukset</h2>
+        {readOnly && <p className="sheet-sub">{host?.username ?? 'Pelinjohtaja'} valitsee asetukset.</p>}
+        {winsAndSpeed}
+        {times}
+        <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Valmis</button>
+      </Modal>
+
       <Modal open={sheet === 'times'} label="Ajat" onBackdrop={() => setSheet(null)}>
         <h2 className="sheet-title">Ajat</h2>
         <p className="sheet-sub">
@@ -171,20 +219,7 @@ export default function RoomLobby({
             ? 'Nopeassa tahdissa seuraava kierros alkaa itsestään tauon jälkeen.'
             : 'Rauhallisessa tahdissa jokainen kuittaa olevansa valmis ennen seuraavaa kierrosta.'}
         </p>
-        <div className="setting setting-row">
-          <span className="setting-label">Ensimmäinen kierros</span>
-          <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={SETTING_LIMITS.firstRoundSeconds.min} max={SETTING_LIMITS.firstRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
-        </div>
-        <div className="setting setting-row">
-          <span className="setting-label">Muut kierrokset</span>
-          <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={SETTING_LIMITS.laterRoundSeconds.min} max={SETTING_LIMITS.laterRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
-        </div>
-        {settings.speed === 'fast' && (
-          <div className="setting setting-row">
-            <span className="setting-label">Tauko kierrosten välissä</span>
-            <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={SETTING_LIMITS.roundGap.min} max={SETTING_LIMITS.roundGap.max} suffix=" s" disabled={readOnly} onChange={v => set('roundGap', v)} />
-          </div>
-        )}
+        {times}
         <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Valmis</button>
       </Modal>
     </main>

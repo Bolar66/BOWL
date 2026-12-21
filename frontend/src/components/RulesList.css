@@ -1,0 +1,8 @@
+/* The rules of rock-paper-scissors: what beats what */
+.rules { display: flex; flex-direction: column; gap: 12px; }
+.rules-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rules-list li { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 10px; padding: 9px 0; font-size: 16px; }
+.rules-list li + li { border-top: 1px solid var(--border); }
+.rules-list b { font-weight: 600; }
+.rule-emoji { font-size: 26px; line-height: 1.2; text-align: center; }
+.rule-emoji.faded { opacity: 0.55; }

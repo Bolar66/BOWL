@@ -122,7 +122,7 @@ export default function Profile() {
           <section className="card guest-card">
             <h2>Tallenna profiilisi</h2>
             <p className="muted">
-              Pelaat vieraana. Lisää salasana, niin voit kirjautua myöhemmin millä tahansa laitteella ja tilastosi säilyvät.
+              Pelaat vieraana. Salasanalla tilastosi säilyvät, ja voit kirjautua millä tahansa laitteella.
             </p>
             <button className="btn btn-primary btn-block" onClick={() => setPasswordOpen(true)}>Lisää salasana</button>
           </section>

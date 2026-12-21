@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HIT_MS } from '../../src/constants/reveal';
 import { setMusic } from '../../src/constants/music';
 import { crowdFx, sfx } from '../../src/constants/sound';
 import { FINAL_REVEAL_MS, useKpslRoom } from '../../src/hooks/useKpslRoom';
@@ -81,16 +82,38 @@ describe('useKpslRoom', () => {
 
   it('a winning streak grows with wins, survives a draw and breaks at a loss', () => {
     const { socket, result } = setup();
-    socket.receive('round:reveal', reveal(['Ville']));
-    socket.receive('round:reveal', reveal(['Ville']));
-    act(() => { vi.advanceTimersByTime(550); });
+    const play = (winners: string[], isDraw = false) => {
+      socket.receive('round:reveal', reveal(winners, isDraw));
+      act(() => { vi.advanceTimersByTime(HIT_MS); });
+    };
+    play(['Ville']);
+    play(['Ville']);
     expect(crowdFx.roundWin).toHaveBeenLastCalledWith(2);
-    socket.receive('round:reveal', reveal([], true));
+    play([], true);
     expect(result.current.streaks).toEqual({ Ville: 2 });
-    socket.receive('round:reveal', reveal(['Aino']));
+    play(['Aino']);
     expect(result.current.streaks).toEqual({ Aino: 1 });
-    act(() => { vi.advanceTimersByTime(550); });
     expect(sfx.lose).toHaveBeenCalledOnce();
+  });
+
+  it('nothing gives the result away before the winning hand hits the table', () => {
+    const { socket, result } = setup();
+    socket.receive('round:reveal', reveal(['Ville']));
+    act(() => { vi.advanceTimersByTime(HIT_MS - 50); });
+    expect(sfx.win).not.toHaveBeenCalled();
+    expect(result.current.streaks).toEqual({});
+    act(() => { vi.advanceTimersByTime(50); });
+    expect(sfx.win).toHaveBeenCalledOnce();
+    expect(result.current.streaks).toEqual({ Ville: 1 });
+  });
+
+  it('shows the equal hands of a draw for a moment', () => {
+    const { socket, result } = setup();
+    const results = [{ username: 'Ville', symbol: 'rock', dnf: false }, { username: 'Aino', symbol: 'rock', dnf: false }];
+    socket.receive('round:retry', { reason: 'draw', results });
+    expect(result.current).toMatchObject({ drawNotice: true, drawHands: results });
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(result.current).toMatchObject({ drawNotice: false, drawHands: null });
   });
 
   it('tells who did not pick in time', () => {

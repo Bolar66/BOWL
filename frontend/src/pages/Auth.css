@@ -48,13 +48,34 @@
   margin: -14px 0 -12px;
 }
 .text-link.center { align-self: center; margin: 0; }
-.text-link:hover { color: var(--text); }
+@media (hover: hover) { .text-link:hover { color: var(--text); } }
 
 /* A low phone screen: the form is more important than the picture */
 @media (max-width: 959px) and (max-height: 740px) {
   .auth-page { padding-block: 16px; gap: 16px; }
   .auth-hero .bowl-art { width: 118px; }
   .auth-hero .wordmark { font-size: 44px; margin-top: 8px; }
+}
+/* Signing up has the most fields, and a small phone the least space: the bowl moves beside the name */
+@media (max-width: 959px) and (max-height: 740px) {
+  .mode-register .auth-hero { flex-direction: row; column-gap: 10px; }
+  .mode-register .auth-hero .bowl-art { width: 62px; }
+  .mode-register .auth-hero .wordmark { font-size: 38px; margin: 0; }
+  .mode-register .auth-tagline, .mode-register .auth-switch { display: none; }
+  .mode-register .auth-form { gap: 13px; }
+}
+@media (max-width: 959px) and (max-height: 620px) {
+  .auth-page { padding-block: 10px; gap: 12px; }
+  .auth-hero { flex-flow: row wrap; justify-content: center; column-gap: 10px; }
+  .auth-hero .bowl-art { width: 62px; }
+  .auth-hero .wordmark { font-size: 38px; margin: 0; }
+  .auth-tagline { width: 100%; font-size: 15px; }
+  .auth-panel { gap: 10px; }
+  .auth-card { gap: 12px; padding: 16px; }
+  .auth-form { gap: 11px; }
+  .mode-register .auth-hero { display: none; }
+  .mode-register .input { min-height: 46px; }
+  .legal-note { font-size: 12px; line-height: 1.4; }
 }
 
 /* Wide screen: the bowl on the left, the form on the right */

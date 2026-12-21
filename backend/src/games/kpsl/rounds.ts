@@ -243,7 +243,13 @@ function resolveRound(room: KpslRoom, roundNumber: number) {
 
   // A draw: the same round again
   if (isDraw && activePlayers.length > 1) {
-    emitToRoom(room, 'round:retry', { reason: 'draw' });
+    // The hands of the finished try are shown for a moment, so the players see why it was a draw
+    const results = room.players.map(p => ({
+      username: p.username,
+      symbol: room.dnf.has(p.userId) ? null : room.picks[p.userId]!,
+      dnf: room.dnf.has(p.userId),
+    }));
+    emitToRoom(room, 'round:retry', { reason: 'draw', results });
     room.picks = {};
     room.spedUp = false;
     const duration = getRoundDuration(room, roundNumber);

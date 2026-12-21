@@ -9,7 +9,9 @@ import BackLink from '../components/BackLink';
 import BowlArt from '../components/BowlArt';
 import Icon from '../components/Icon';
 import JoinRoomForm from '../components/JoinRoomForm';
+import Modal from '../components/Modal';
 import { COUNT_OPTIONS, LEVELS, type QuizLevel } from '../constants/flags';
+import { COMPACT, useMedia } from '../hooks/useMedia';
 import './Lobby.css';
 import './Flags.css';
 
@@ -22,6 +24,8 @@ export default function FlagMenu() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<'solo' | 'room' | null>(null);
   const [error, setError] = useState('');
+  const [recordsOpen, setRecordsOpen] = useState(false);
+  const compact = useMedia(COMPACT);
   const [level, setLevel] = useState<QuizLevel>('tourist');
   const [count, setCount] = useState(10);
   const [records, setRecords] = useState<{ key: string; list: FlagRecord[] | null } | null>(null);
@@ -68,6 +72,41 @@ export default function FlagMenu() {
 
   const shownRecords = records?.key === recordKey ? records.list : undefined;
 
+  const recordLists = (
+    <>
+      <div className="seg level-seg" role="tablist" aria-label="Taso">
+        {LEVELS.map(l => (
+          <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label} aria-label={l.label}>
+            <Icon name={l.icon} size={18} /><span className="level-seg-label">{l.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="seg" role="tablist" aria-label="Pituus">
+        {COUNT_OPTIONS.map(c => (
+          <button key={c} role="tab" aria-selected={count === c} className={count === c ? 'active' : ''} onClick={() => setCount(c)}>{c} lippua</button>
+        ))}
+      </div>
+      {shownRecords === undefined ? (
+        <p className="muted empty-stats">Ladataan…</p>
+      ) : shownRecords === null ? (
+        <p className="muted empty-stats">Ennätyksiä ei saatu haettua. Yritetään uudelleen…</p>
+      ) : shownRecords.length === 0 ? (
+        <p className="muted empty-stats">Ei vielä tuloksia tällä tasolla. Pelaa yksinpeli ja aseta ensimmäinen ennätys!</p>
+      ) : (
+        <ol className="record-list">
+          {shownRecords.map((r, i) => (
+            <li key={r.userId} className={r.isMe ? 'me' : ''}>
+              <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
+              <Avatar player={{ userId: r.userId, username: r.username, avatarEmoji: r.avatarEmoji, avatarColor: r.avatarColor, avatarImage: r.avatarImage }} size={30} />
+              <span className="record-name">{r.isMe ? 'Sinä' : r.username}</span>
+              <b className="record-score">{r.best.toLocaleString('fi-FI')}</b>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+
   return (
     <div className="lobby-page">
       <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
@@ -97,41 +136,26 @@ export default function FlagMenu() {
 
         <JoinRoomForm onJoin={(code) => navigate(`/lippu/${code}`)} disabled={busy !== null} />
 
-        <section className="card records-card">
-          <div className="section-head"><h2>Yksinpelin ennätykset</h2></div>
-          <div className="seg level-seg" role="tablist" aria-label="Taso">
-            {LEVELS.map(l => (
-              <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label} aria-label={l.label}>
-                <Icon name={l.icon} size={18} /><span className="level-seg-label">{l.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="seg" role="tablist" aria-label="Pituus">
-            {COUNT_OPTIONS.map(c => (
-              <button key={c} role="tab" aria-selected={count === c} className={count === c ? 'active' : ''} onClick={() => setCount(c)}>{c} lippua</button>
-            ))}
-          </div>
-          {shownRecords === undefined ? (
-            <p className="muted empty-stats">Ladataan…</p>
-          ) : shownRecords === null ? (
-            <p className="muted empty-stats">Ennätyksiä ei saatu haettua. Yritetään uudelleen…</p>
-          ) : shownRecords.length === 0 ? (
-            <p className="muted empty-stats">Ei vielä tuloksia tällä tasolla. Pelaa yksinpeli ja aseta ensimmäinen ennätys!</p>
-          ) : (
-            <ol className="record-list">
-              {shownRecords.map((r, i) => (
-                <li key={r.userId} className={r.isMe ? 'me' : ''}>
-                  <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
-                  <Avatar player={{ userId: r.userId, username: r.username, avatarEmoji: r.avatarEmoji, avatarColor: r.avatarColor, avatarImage: r.avatarImage }} size={30} />
-                  <span className="record-name">{r.isMe ? 'Sinä' : r.username}</span>
-                  <b className="record-score">{r.best.toLocaleString('fi-FI')}</b>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        {compact ? (
+          <button className="setup-open" onClick={() => setRecordsOpen(true)}>
+            <Icon name="trophy" size={24} />
+            <span className="disclosure-text"><b>Ennätykset</b><span>Parhaat tulokset joka tasolla</span></span>
+            <Icon name="next" />
+          </button>
+        ) : (
+          <section className="card records-card">
+            <div className="section-head"><h2>Yksinpelin ennätykset</h2></div>
+            {recordLists}
+          </section>
+        )}
         </div>
       </main>
+
+      <Modal open={recordsOpen && compact} label="Yksinpelin ennätykset" onBackdrop={() => setRecordsOpen(false)}>
+        <h2 className="sheet-title">Ennätykset</h2>
+        <div className="records-card sheet-records">{recordLists}</div>
+        <button className="btn btn-secondary btn-block" onClick={() => setRecordsOpen(false)}>Sulje</button>
+      </Modal>
     </div>
   );
 }

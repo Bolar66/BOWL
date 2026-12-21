@@ -76,7 +76,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
     : 'Luo tunnus';
 
   return (
-    <div className="auth-page login">
+    <div className={`auth-page login mode-${mode}`}>
       <div className="auth-hero">
         <BowlArt pieces="all" drop />
         <div className="wordmark">BOWL</div>
@@ -132,12 +132,12 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           </label>
           {mode === 'register' && (
             <label className="field">
-              <span className="field-label">Sähköposti <span className="faint">(valinnainen, salasanan palautukseen)</span></span>
+              <span className="field-label">Sähköposti <span className="faint">(valinnainen)</span></span>
               <input
                 className="input"
                 type="email"
                 autoComplete="email"
-                placeholder="nimi@esimerkki.fi"
+                placeholder="jos unohdat salasanan"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />

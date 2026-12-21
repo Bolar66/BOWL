@@ -37,7 +37,7 @@ export default function GameHub() {
       <WhatsNew open={whatsNewOpen && !movedOpen} onClose={() => setWhatsNewOpen(false)} />
 
       <main className="lobby-main hub">
-        <h1 className="page-title">Mitä pelataan{user ? `, ${user.username}` : ''}?</h1>
+        <h1 className="page-title">Mitä pelataan{user && <span className="hub-name">, {user.username}</span>}?</h1>
 
         <InstallHint />
 

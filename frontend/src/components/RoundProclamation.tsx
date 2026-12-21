@@ -2,18 +2,16 @@ import { motion } from 'framer-motion';
 import type { Proclamation } from '../constants/proclamation';
 
 // The announcement of the round in the place of the pick buttons: who won and with which rule ("Kivi murskaa
-// sakset"). Comes when the cards have turned and the winning hand rises to the middle of the table.
-const DELAY = 0.7;
-
+// sakset"). Shown at the moment the winning hand hits the table.
 export default function RoundProclamation({ eyebrow, names, sub, tone }: Proclamation) {
   const long = names.join(', ').length > 14;
   return (
     <motion.div
       className={`proclamation ${tone} ${long ? 'long' : ''}`}
       role="status"
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 26, delay: DELAY }}
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 480, damping: 30 }}
     >
       {eyebrow && <span className="proclamation-eyebrow">{eyebrow}</span>}
       <span className="proclamation-title">

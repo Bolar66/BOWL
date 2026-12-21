@@ -1,4 +1,5 @@
 import KpslDiagram from './KpslDiagram';
+import './RulesList.css';
 import { SYMBOL_INFO, rulesForMode, type GameMode } from '../constants/symbols';
 
 export default function RulesList({ mode }: { mode: GameMode }) {

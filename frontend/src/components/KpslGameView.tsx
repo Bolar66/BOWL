@@ -3,6 +3,7 @@ import NextRound from './NextRound';
 import PickButtons from './PickButtons';
 import RoundProclamation from './RoundProclamation';
 import { roundProclamation } from '../constants/proclamation';
+import { useLanded } from '../constants/reveal';
 import { roundStatus } from '../constants/roundStatus';
 import { explainWin } from '../constants/symbols';
 import type { KpslRoom } from '../hooks/useKpslRoom';
@@ -11,6 +12,7 @@ import type { KpslRoom } from '../hooks/useKpslRoom';
 export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUserId: number | undefined }) {
   const { revealResults, winners, isDraw, countdown, roundNumber, hasPicked, paused, pickCount } = room;
   const isReveal = revealResults !== null;
+  const landed = useLanded(isReveal);
   const winnerSet = isReveal && !isDraw ? new Set(winners) : new Set<string>();
 
   const players: TablePlayer[] = room.players.map(p => ({
@@ -20,7 +22,8 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     avatarColor: p.avatarColor,
     avatarImage: p.avatarImage,
     hearts: room.hearts.find(h => h.username === p.username)?.hearts ?? 3,
-    wins: room.wins.find(w => w.username === p.username)?.wins ?? 0,
+    // The new point is added when the winning hand hits the table, not before
+    wins: (room.wins.find(w => w.username === p.username)?.wins ?? 0) - (winnerSet.has(p.username) && !landed ? 1 : 0),
     isMe: p.userId === myUserId,
     isBot: p.isBot,
     isConnected: p.isConnected,
@@ -31,7 +34,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     matchWins: room.matchWins[p.userId] ?? 0,
     leaf: room.leafWinners.has(p.userId),
     bubble: room.chat.bubbles[p.userId] ?? null,
-    revealedSymbol: revealResults?.find(r => r.username === p.username)?.symbol ?? null,
+    revealedSymbol: (revealResults ?? room.drawHands)?.find(r => r.username === p.username)?.symbol ?? null,
   }));
 
   let explanation: string | null = null;
@@ -40,7 +43,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     const losingSymbols = revealResults.filter(r => !winners.includes(r.username) && r.symbol).map(r => r.symbol!);
     explanation = explainWin(winningSymbol, losingSymbols);
   }
-  const proclamation = isReveal && room.showWinnerBanner ? roundProclamation(winners, isDraw, room.myName, explanation) : null;
+  const proclamation = landed && room.showWinnerBanner ? roundProclamation(winners, isDraw, room.myName, explanation) : null;
 
   const status = roundStatus({
     paused,
@@ -68,6 +71,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
         totalMs={room.totalMs}
         paused={paused}
         isRevealPhase={isReveal}
+        landed={landed}
         isDraw={isDraw}
         drawNotice={room.drawNotice}
       />
