@@ -1,7 +1,9 @@
 name: CI
 
+# Pull requestit ja main. Haaran push ilman pull requestia ei aja testejä, jottei sama ajo tule kahdesti.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:

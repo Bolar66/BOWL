@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool';
+import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 import {
   LEVEL_LABEL, checkAnswer, countryByCode, generateQuestions, scoreAnswer,
@@ -54,6 +55,8 @@ export function startGame(room: Room) {
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, correct: 0, half: 0, answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set(), streak: 0 });
   }
+  room.playKind = room.practice ? 'practice' : room.players.size > 1 ? 'friends' : 'solo';
+  countUsage(`flags_started_${room.playKind}`);
   room.phase = 'starting'; // lyhyt valmistautumistauko ennen ensimmäistä lippua
   broadcastRoom(room);
   roomEmit(room, 'fq:starting', { inMs: FIRST_QUESTION_DELAY_MS, hintsLeft: room.settings.hints });
@@ -182,6 +185,8 @@ async function finishGame(room: Room) {
   room.scheduled = null;
   room.paused = null;
   room.phase = 'over';
+  // The timer can run the questions out after everyone has left; that is not a finished game
+  if (connectedPlayers(room).length > 0) countUsage(`flags_finished_${room.playKind ?? 'solo'}`);
   const standings = [...room.players.values()]
     .sort((a, b) => b.score - a.score || b.correct - a.correct || a.answerMs - b.answerMs)
     .map((p, i, arr) => ({

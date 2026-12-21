@@ -85,9 +85,12 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Events are kept for **90 days** and then deleted by an hourly job. They have no foreign key to the user, so the trail survives account deletion for that time.
 - Writes to the table are capped (token bucket, burst of 120 and 2 per second), so an attack cannot fill the database. Events over the cap still go to the log, marked `notStored`.
 
+### Usage totals
+- The server counts started and finished games and new accounts as one number per day ([`usage/counters.ts`](backend/src/usage/counters.ts)). The table has no column for a user, room, IP address or device, and no API returns it. `npm run stats` reads it in a read-only transaction.
+
 ### Supply chain and CI
-- CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
-- **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; two false positives (the current-password checks themselves, which user input cannot bypass) were dismissed with a justification.
+- CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every pull request and every change to `main`.
+- **CodeQL** (security-extended queries) scans every pull request, every change to `main`, and the whole code weekly. Its findings were fixed; two false positives (the current-password checks themselves, which user input cannot bypass) were dismissed with a justification.
 - **Dependabot** proposes dependency and GitHub Actions updates weekly.
 - GitHub Actions are **pinned to commit SHAs** with the version in a comment, because a tag can be moved to point at different code. Dependabot updates the SHA and the comment together.
 - The backend is linted with ESLint, typescript-eslint and `eslint-plugin-security`, and `any` is not allowed in production code.

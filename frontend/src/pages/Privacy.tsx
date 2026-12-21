@@ -31,6 +31,7 @@ export default function Privacy() {
             <li><b>Ilmoitukset</b>, jos otat ne käyttöön: selaimen ilmoitustilaus, jolla pelikutsut ja kaveripyynnöt toimitetaan puhelimeesi. Voit poistaa ne käytöstä milloin tahansa.</li>
             <li><b>Palaute</b>, jos lähetät sellaisen: viesti, nimimerkkisi sekä selaimen ja laitteen tyyppi vikojen selvittämistä varten.</li>
             <li><b>Tietoturvaloki:</b> epäonnistuneet kirjautumiset sekä salasanan, sähköpostin ja tilin muutokset tilin suojaamiseksi väärinkäytöltä. IP-osoitteesta tallennetaan vain salattu tiiviste, josta osoitetta ei voi lukea. Merkinnät poistetaan 90 päivän kuluttua.</li>
+            <li><b>Käyttömäärät:</b> palvelin laskee päivittäin, montako peliä aloitetaan ja pelataan loppuun ja montako tunnusta luodaan. Luvut ovat pelkkiä summia, eikä niistä näe, kuka pelasi.</li>
           </ul>
           <p className="muted">Nimimerkkisi ja profiilikuvasi näkyvät muille pelaajille samassa huoneessa.</p>
         </section>
@@ -42,7 +43,7 @@ export default function Privacy() {
 
         <section className="card">
           <h2>Missä tiedot ovat</h2>
-          <p className="muted">Palvelin toimii Render-palvelussa ja tietokanta Neon-palvelussa EU:n alueella. Tietoja ei luovuteta muille. Peli ei käytä evästeitä eikä analytiikkaa; kirjautuminen säilytetään vain omassa selaimessasi.</p>
+          <p className="muted">Palvelin toimii Render-palvelussa ja tietokanta Neon-palvelussa EU:n alueella. Tietoja ei luovuteta muille. Peli ei käytä evästeitä eikä ulkopuolisia analytiikkapalveluja; kirjautuminen säilytetään vain omassa selaimessasi.</p>
         </section>
 
         <section className="card">

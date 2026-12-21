@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import type { Question } from '../../src/games/flags/quiz';
 import { countryByCode } from '../../src/games/flags/quiz';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
-import { generatedQuestions, poolMock } from './mocks';
+import { countedUsage, generatedQuestions, poolMock } from './mocks';
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
@@ -97,6 +97,7 @@ describe('Lippuvisa: pelin kulku', () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     await createRoom(host, { level: 'tourist', practice: ['fi', 'se', 'xx'] });
     const before = generatedQuestions.length;
+    poolMock.query.mockClear();
 
     const starting = waitFor(host, 'fq:starting');
     host.emit('fq:start', {});
@@ -124,6 +125,8 @@ describe('Lippuvisa: pelin kulku', () => {
     expect(over.standings[0]).toMatchObject({ userId: 1, score: total, correct: 2 });
     await sleep(50);
     expect(poolMock.query.mock.calls.some(([sql]) => /INSERT INTO flag_games/.test(sql))).toBe(false);
+    // Anonymous totals still show that a practice round was played
+    expect(countedUsage()).toEqual(['flags_started_practice', 'flags_finished_practice']);
   });
 
   it('moninpeli: vastaukset, 50/50-vinkki, tauko ja jatko', async () => {
