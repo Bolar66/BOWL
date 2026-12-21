@@ -177,9 +177,10 @@ No secrets are stored in the repository; on Render they are set in the service s
 - **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 41 Vitest and Testing Library tests in jsdom
+**Frontend:** 60 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
+- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over) and the chat shared by both games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 

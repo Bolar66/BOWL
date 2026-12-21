@@ -11,12 +11,18 @@ import ChatSheet from '../components/ChatSheet';
 import PauseMenu from '../components/PauseMenu';
 import AudioSettingsSheet from '../components/AudioSettings';
 import InviteFriendsSheet from '../components/InviteFriendsSheet';
-import type { BubbleData } from '../components/ChatBubble';
-import {
-  FlagCountdown, FlagGameOverView, FlagPlayerChips, FlagQuestionView, FlagRevealView, FlagRules, FlagSettingsPanel,
-  type AnswerMark, type Correctness, type FlagOver, type FlagPlayer, type FlagQuestion, type FlagReveal, type HintState,
-} from '../components/FlagViews';
-import { BUBBLE_MS, EMOTE_BUBBLE_MS, isBigEmoji, type ChatMessage } from '../constants/chat';
+import FlagCountdown from '../components/flags/FlagCountdown';
+import FlagGameOverView from '../components/flags/FlagGameOverView';
+import FlagPlayerChips from '../components/flags/FlagPlayerChips';
+import FlagQuestionView from '../components/flags/FlagQuestionView';
+import FlagRevealView from '../components/flags/FlagRevealView';
+import FlagRules from '../components/flags/FlagRules';
+import FlagSettingsPanel from '../components/flags/FlagSettingsPanel';
+import type {
+  AnswerMark, Correctness, FlagOver, FlagPlayer, FlagQuestion, FlagReveal, HintState,
+} from '../components/flags/types';
+import { useRoomChat } from '../hooks/useRoomChat';
+import type { ChatMessage } from '../constants/chat';
 import { LEVEL_BY_VALUE, type QuizSettings } from '../constants/flags';
 import { sfx, crowdFx, flagFx } from '../constants/sound';
 import { setMusic } from '../constants/music';
@@ -74,20 +80,16 @@ export default function FlagRoom() {
   const [startingAt, setStartingAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [rejected, setRejected] = useState('');
-  const [chat, setChat] = useState<ChatMessage[]>([]);
-  const [bubbles, setBubbles] = useState<Record<number, BubbleData>>({});
-  const [chatOpen, setChatOpen] = useState(false);
+  const chat = useRoomChat(socket, user?.id);
+  const { setHistory: setChatHistory } = chat;
   const [audioOpen, setAudioOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const chatOpenRef = useRef(false);
   const myIdRef = useRef<number | undefined>(user?.id);
   // Huonekohtaiset kertatoimet: sama sivu voi vaihtaa huonetta (esim. harjoitukseen), joten muistetaan koodi
   const soloSettingsApplied = useRef<string | null>(null);
   const practiceStarted = useRef<string | null>(null);
 
-  useEffect(() => { chatOpenRef.current = chatOpen; }, [chatOpen]);
   useEffect(() => { myIdRef.current = user?.id; }, [user?.id]);
 
   useEffect(() => {
@@ -103,7 +105,7 @@ export default function FlagRoom() {
       setHintsLeft(state.hintsLeft);
       setReveal(state.reveal);
       setOver(state.over);
-      setChat(state.chat ?? []);
+      setChatHistory(state.chat ?? []);
       // Sivun päivitys kesken kysymyksen: aiempaa vastausta ei näy, mutta lisävastaus ohitetaan
       setMyAnswer(state.myAnswered && state.question ? { index: state.question.index, value: '' } : null);
     });
@@ -160,21 +162,6 @@ export default function FlagRoom() {
       if (o.newRecord || (o.standings.length > 1 && mine?.placement === 1)) crowdFx.gameWin();
       else sfx.gameWin();
     });
-    s.on('chat:message', (m: ChatMessage) => {
-      setChat(prev => [...prev.slice(-29), m]);
-      const big = isBigEmoji(m);
-      setBubbles(prev => ({ ...prev, [m.userId]: { id: m.id, text: m.text, emote: big } }));
-      setTimeout(() => setBubbles(prev => {
-        if (prev[m.userId]?.id !== m.id) return prev;
-        const next = { ...prev };
-        delete next[m.userId];
-        return next;
-      }), big ? EMOTE_BUBBLE_MS : BUBBLE_MS);
-      if (m.userId !== myIdRef.current) {
-        sfx.chat();
-        if (!chatOpenRef.current && !m.emote) setUnread(n => n + 1);
-      }
-    });
     // Socketin luonti on ulkoisen järjestelmän tila; tallennetaan, jotta käsittelijät voivat lähettää viestejä
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(s);
@@ -182,7 +169,7 @@ export default function FlagRoom() {
       s.emit('fq:leave');
       s.disconnect();
     };
-  }, [signedIn, roomCode, logout]);
+  }, [signedIn, roomCode, logout, setChatHistory]);
 
   const phase = room?.phase;
   const paused = !!room?.paused;
@@ -241,7 +228,6 @@ export default function FlagRoom() {
     });
   }, [room, question, answerTimes]);
   const iAmReady = !!room?.paused && !!user && room.paused.ready.includes(user.id);
-  const lastMessage = chat.length ? chat[chat.length - 1]! : null;
 
   function changeSettings(partial: Partial<QuizSettings>) {
     // Tason vaihto palauttaa palvelimella tason oletusvinkit ja -lisätavat
@@ -340,9 +326,9 @@ export default function FlagRoom() {
         </div>
         <div className="room-topbar-right">
           {!solo ? (
-            <button className="icon-btn chat-btn" onClick={() => { setChatOpen(true); setUnread(0); }} aria-label={unread ? `Chat ja emotet, ${unread} uutta viestiä` : 'Chat ja emotet'}>
+            <button className="icon-btn chat-btn" onClick={chat.open} aria-label={chat.unread ? `Chat ja emotet, ${chat.unread} uutta viestiä` : 'Chat ja emotet'}>
               😀
-              {unread > 0 && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
+              {chat.unread > 0 && <span className="unread">{chat.unread > 9 ? '9+' : chat.unread}</span>}
             </button>
           ) : (
             <button className="icon-btn" onClick={() => setAudioOpen(true)} aria-label="Äänet">🔊</button>
@@ -372,7 +358,7 @@ export default function FlagRoom() {
                   </section>
                   <section className="card">
                     <div className="section-head"><h2>Pelaajat</h2><span className="faint">{room.players.length}/8</span></div>
-                    <FlagPlayerChips players={room.players} myUserId={user?.id} bubbles={bubbles} showScore={false} showAnswered={false} />
+                    <FlagPlayerChips players={room.players} myUserId={user?.id} bubbles={chat.bubbles} showScore={false} showAnswered={false} />
                   </section>
                 </>
               )}
@@ -421,7 +407,7 @@ export default function FlagRoom() {
               />
               {!solo && (
                 <div className="flag-status">
-                  <FlagPlayerChips players={room.players} myUserId={user?.id} bubbles={bubbles} showScore showAnswered={phase === 'question'} />
+                  <FlagPlayerChips players={room.players} myUserId={user?.id} bubbles={chat.bubbles} showScore showAnswered={phase === 'question'} />
                   {phase === 'question' && <p className="faint">{answeredCount}/{connectedCount} vastannut</p>}
                 </div>
               )}
@@ -448,7 +434,7 @@ export default function FlagRoom() {
       )}
 
       <PauseMenu
-        visible={paused && !audioOpen && !chatOpen}
+        visible={paused && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
         readyCount={room?.paused?.ready.length ?? 0}
         readyTotal={room?.paused?.total ?? 1}
@@ -459,15 +445,15 @@ export default function FlagRoom() {
         exitText={solo ? 'Peli päättyy, eikä tulosta tallenneta.' : 'Muut jatkavat ilman sinua. Pisteesi jäävät tulokseen, ja voit palata huoneeseen samalla koodilla.'}
         onToggleReady={() => socket?.emit('fq:ready', { ready: !iAmReady })}
         onOpenAudio={() => setAudioOpen(true)}
-        onOpenChat={() => { setChatOpen(true); setUnread(0); }}
-        unread={unread}
-        lastMessage={lastMessage ? { name: lastMessage.userId === user?.id ? 'Sinä' : lastMessage.username, text: lastMessage.text } : null}
+        onOpenChat={chat.open}
+        unread={chat.unread}
+        lastMessage={chat.lastMessage}
         onExit={leave}
       />
 
       <InviteFriendsSheet open={inviteOpen} onClose={() => setInviteOpen(false)} roomCode={roomCode ?? ''} memberIds={memberIds} />
       <AudioSettingsSheet open={audioOpen} onClose={() => setAudioOpen(false)} />
-      <ChatSheet open={chatOpen} messages={chat} myUserId={user?.id} onSend={sendChat} onClose={() => { setChatOpen(false); setUnread(0); }} />
+      <ChatSheet open={chat.isOpen} messages={chat.messages} myUserId={user?.id} onSend={sendChat} onClose={chat.close} />
     </div>
   );
 }
