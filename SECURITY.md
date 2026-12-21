@@ -86,7 +86,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 
 ### Supply chain and CI
 - CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
-- **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; one false positive (the password check itself) was dismissed with a justification.
+- **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; two false positives (the current-password checks themselves, which user input cannot bypass) were dismissed with a justification.
 - **Dependabot** proposes dependency and GitHub Actions updates weekly.
 - GitHub Actions are **pinned to commit SHAs** with the version in a comment, because a tag can be moved to point at different code. Dependabot updates the SHA and the comment together.
 - The backend is linted with ESLint, typescript-eslint and `eslint-plugin-security`, and `any` is not allowed in production code.
