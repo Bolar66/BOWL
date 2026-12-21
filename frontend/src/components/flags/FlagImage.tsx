@@ -1,0 +1,103 @@
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import type { FlagQuestion } from './types';
+import { useQuestionProgress } from './useQuestionProgress';
+
+// Lippu ja sen vaikeutukset:
+// reveal = pikselöity lippu tarkentuu, piece = laattoja aukeaa ympäri lippua, mirror = peilikuva.
+// Pikselöinti ja laatat valmistuvat, kun 80 % ajasta on kulunut. Kun pelaaja on vastannut tai aika loppuu,
+// lippu palautuu normaaliksi animaationa.
+const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, string> = {
+  reveal: '👾 Pikselöity',
+  piece: '🧩 Laatat',
+  mirror: '🪞 Peilikuva',
+};
+const MIRRORS = ['scaleX(-1)', 'scaleY(-1)', 'rotate(180deg)'];
+const PIXEL_STEPS = [4, 6, 8, 11, 15, 20, 28, 40];
+const TILE_COLS = 5;
+const TILE_ROWS = 4;
+const TILES_OPEN_AT_START = 2;
+
+// Toistettava sekoitus kysymyksen numerolla: laatat aukeavat samassa järjestyksessä kaikilla pelaajilla
+function tileOrder(seed: number): number[] {
+  const order = Array.from({ length: TILE_COLS * TILE_ROWS }, (_, i) => i);
+  let x = (seed + 1) * 2654435761 % 4294967296;
+  for (let i = order.length - 1; i > 0; i--) {
+    x = (x * 1664525 + 1013904223) % 4294967296;
+    const j = x % (i + 1);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  return order;
+}
+
+export default function FlagImage({ src, question, done, verdict }: { src: string; question: FlagQuestion; done: boolean; verdict?: string }) {
+  const img = useRef<HTMLImageElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const tiles = useRef<HTMLDivElement>(null);
+  const lastStep = useRef(-1);
+  const [order] = useState(() => tileOrder(question.index));
+  const display = question.display;
+  const active = !done && display !== 'normal';
+
+  useQuestionProgress(question, done, (p) => {
+    const t = Math.min(1, p / 0.8);
+    const ease = 1 - (1 - t) * (1 - t);
+    if (display === 'reveal' && !done && img.current && canvas.current) {
+      // Piirretään lippu pieneen kankaaseen, jonka CSS venyttää terävin pikselein (image-rendering: pixelated)
+      const step = Math.min(PIXEL_STEPS.length - 1, Math.floor(ease * PIXEL_STEPS.length));
+      if (step !== lastStep.current && img.current.complete) {
+        const cols = PIXEL_STEPS[step]!;
+        const c = canvas.current;
+        c.width = cols;
+        c.height = Math.round(cols * 0.75);
+        try {
+          c.getContext('2d')?.drawImage(img.current, 0, 0, c.width, c.height);
+          lastStep.current = step;
+        } catch {
+          // Selain ei osaa piirtää SVG:tä kankaalle: varalla sumennus
+          c.style.display = 'none';
+          img.current.style.visibility = 'visible';
+          img.current.style.filter = `blur(${(24 * (1 - ease)).toFixed(1)}px)`;
+        }
+      }
+    }
+    if (display === 'piece' && !done && tiles.current) {
+      const open = TILES_OPEN_AT_START + Math.floor(ease * (order.length - TILES_OPEN_AT_START));
+      const children = tiles.current.children;
+      order.forEach((tile, i) => children[tile]?.classList.toggle('open', i < open));
+    }
+  });
+
+  // Kun kysymys päättyy, efektit poistuvat pehmeästi ("aha"-hetki)
+  useEffect(() => {
+    if (!done || !img.current) return;
+    img.current.style.filter = '';
+  }, [done]);
+
+  const mirror = MIRRORS[question.index % MIRRORS.length];
+  return (
+    <motion.div
+      className={`flag-frame effect-${display} ${active ? 'effect-on' : 'effect-off'} ${verdict ? `is-${verdict}` : ''}`}
+      initial={{ opacity: 0, scale: 0.9, rotateX: 18 }}
+      animate={{ opacity: 1, scale: 1, rotateX: 0 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+    >
+      <img
+        ref={img}
+        src={src}
+        alt="Lippu"
+        draggable={false}
+        style={display === 'mirror' ? { transform: active ? mirror : 'none' } : undefined}
+        onLoad={() => { lastStep.current = -1; }}
+      />
+      {display === 'reveal' && <canvas ref={canvas} className="flag-pixels" aria-hidden="true" />}
+      {display === 'piece' && (
+        <div ref={tiles} className="flag-tiles" aria-hidden="true">
+          {order.map(i => <span key={i} />)}
+        </div>
+      )}
+      {display !== 'normal' && <span className="flag-effect-badge">{EFFECT_BADGE[display]}</span>}
+      <span className="flag-shine" aria-hidden="true" />
+    </motion.div>
+  );
+}
