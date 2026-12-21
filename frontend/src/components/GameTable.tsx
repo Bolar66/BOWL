@@ -179,7 +179,7 @@ export default function GameTable({
   const spots = pileSpots(inPile.map(p => {
     const way = wayOf(ordered.indexOf(p));
     return { from: { x: -way.x, y: -way.y }, winner: p.isWinner };
-  }));
+  }), layout.bowl.width / layout.scale);
   const spotOf = (player: TablePlayer) => spots[inPile.indexOf(player)] ?? null;
 
   return (
@@ -225,7 +225,7 @@ export default function GameTable({
         const connecting = !player.isConnected && !player.isBot;
         return (
           <div key={player.userId} style={{ '--player': colorOf(player) } as CSSProperties}>
-            <div className={`card-slot ${isRevealPhase && player.isWinner ? 'on-top' : ''}`} style={{ left: card.x, top: card.y }} aria-hidden="true">
+            <div className="card-slot" style={{ left: card.x, top: card.y, zIndex: spotOf(player)?.layer }} aria-hidden="true">
               <PlayCard
                 player={player} isRevealPhase={isRevealPhase} landed={landed} isDraw={isDraw} drawNotice={drawNotice}
                 way={wayOf(i)} spot={spotOf(player)}

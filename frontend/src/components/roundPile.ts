@@ -13,6 +13,9 @@ export interface PileCard {
 export interface PileSpot extends Point {
   rotate: number;
   scale: number;
+  // The order from the bottom of the pile to the top. Winners lie from left to right like a hand of cards, so
+  // that the middle one is not left under the others.
+  layer: number;
 }
 
 const { w: CARD_W, h: CARD_H } = SIZES.card;
@@ -22,14 +25,15 @@ const BEATEN_SCALE = 1.08;
 const PEEK = { x: 0.6, y: 0.1 };
 // The winning card leans away from the beaten ones, so the pile as a whole stays in the middle
 const LEAN = 24;
+// Three winners fit side by side in a bowl this wide; in a narrower one (a phone) they overlap more
+const WIDE_BOWL = 440;
 
-export function pileSpots(cards: PileCard[]): PileSpot[] {
+export function pileSpots(cards: PileCard[], bowlWidth: number): PileSpot[] {
   const winners = cards.filter(c => c.winner).sort((a, b) => a.from.x - b.from.x);
   const beaten = cards.filter(c => !c.winner);
   const scale = winners.length > 1 ? WINNER_SCALE.many : WINNER_SCALE.one;
-  // Winners with the same hand share the top of the pile as a small fan. Three of them overlap more, so that
-  // the pile stays inside the bowl on a phone.
-  const step = CARD_W * scale * (winners.length > 2 ? 0.48 : 0.86);
+  // Winners with the same hand share the top of the pile as a small fan
+  const step = CARD_W * scale * (winners.length > 2 && bowlWidth < WIDE_BOWL ? 0.48 : 0.86);
   const halfW = ((winners.length - 1) * step + CARD_W * scale) / 2;
   const halfH = (CARD_H * scale) / 2;
 
@@ -52,7 +56,7 @@ export function pileSpots(cards: PileCard[]): PileSpot[] {
   return cards.map(card => {
     if (card.winner) {
       const place = winners.indexOf(card) - (winners.length - 1) / 2;
-      return { x: lean.x + place * step, y: lean.y, rotate: winners.length > 1 ? place * 9 : -4, scale };
+      return { x: lean.x + place * step, y: lean.y, rotate: winners.length > 1 ? place * 9 : -4, scale, layer: 1 + winners.indexOf(card) };
     }
     const d = direction(card);
     return {
@@ -60,6 +64,7 @@ export function pileSpots(cards: PileCard[]): PileSpot[] {
       y: lean.y + d.y * (halfH + CARD_H * BEATEN_SCALE * PEEK.y),
       rotate: Math.sign(d.x) * 11,
       scale: BEATEN_SCALE,
+      layer: 0,
     };
   });
 }
