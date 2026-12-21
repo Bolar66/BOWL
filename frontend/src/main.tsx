@@ -3,6 +3,7 @@
 import './constants/handoff';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'framer-motion';
 import App from './App';
 import { setupInstall } from './constants/install';
 import './constants/theme';
@@ -19,6 +20,10 @@ setupInstall();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {/* Laitteen "vähennä liikettä" -asetus koskee myös framer-motionin animaatioita
+        (CSS-animaatiot noudattavat sitä jo index.css:ssä): liike pois, häivytykset säilyvät */}
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>
 );

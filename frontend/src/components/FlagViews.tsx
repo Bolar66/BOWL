@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Avatar from './Avatar';
 import ChatBubble, { type BubbleData } from './ChatBubble';
@@ -7,6 +7,8 @@ import {
 } from '../constants/flags';
 import { flagFx } from '../constants/sound';
 import { apiAsset } from '../config';
+import { useNumberKeys } from '../hooks/useNumberKeys';
+import KeyHint from './KeyHint';
 
 // ---------- Palvelimen viestien muodot ----------
 export interface FlagPlayer {
@@ -24,7 +26,7 @@ export interface FlagQuestion {
   index: number;
   total: number;
   kind: 'choice' | 'write' | 'flagChoice' | 'trueFalse';
-  display: 'normal' | 'reveal' | 'piece';
+  display: 'normal' | 'reveal' | 'piece' | 'mirror';
   image: string | null;
   options: { label?: string; image?: string }[] | null;
   name: string | null;
@@ -53,6 +55,8 @@ export interface FlagReveal {
   correctOption: number | null;
   truth: boolean | null;
   results: RevealResult[];
+  // Kuinka kauan paljastus näkyy ennen seuraavaa lippua
+  nextInMs?: number;
 }
 
 export interface FlagOver {
@@ -163,6 +167,57 @@ export function FlagSettingsPanel({ settings, editable, practice, onChange }: {
   );
 }
 
+// ---------- Lähtölaskenta ----------
+// Rengas piirtyy tasaisesti koko laskennan ajan ja numerot putoavat paikalleen terävöityen.
+// Rengas päivitetään JavaScriptillä, jotta se toimii myös "vähennä liikettä" -asetuksella.
+const COUNTDOWN_R = 80;
+const COUNTDOWN_LEN = 2 * Math.PI * COUNTDOWN_R;
+export function FlagCountdown({ startingAt, caption }: { startingAt: number; caption: string }) {
+  const [total] = useState(() => Math.max(1, startingAt - Date.now()));
+  const ring = useRef<SVGCircleElement>(null);
+  const [label, setLabel] = useState(() => String(Math.max(1, Math.ceil((startingAt - Date.now()) / 1000))));
+  useEffect(() => {
+    let frame = 0;
+    const tick = () => {
+      const remaining = startingAt - Date.now();
+      const p = Math.min(1, Math.max(0, 1 - remaining / total));
+      const eased = 1 - (1 - p) * (1 - p);
+      ring.current?.setAttribute('stroke-dashoffset', (COUNTDOWN_LEN * (1 - eased)).toFixed(1));
+      setLabel(remaining > 0 ? String(Math.ceil(remaining / 1000)) : 'Nyt!');
+      if (remaining > -1000) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [startingAt, total]);
+  return (
+    <div className="flag-countdown">
+      <div className="countdown-dial">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle className="countdown-track" cx="100" cy="100" r={COUNTDOWN_R} />
+          <circle ref={ring} className="countdown-ring" cx="100" cy="100" r={COUNTDOWN_R} strokeDasharray={COUNTDOWN_LEN} strokeDashoffset={COUNTDOWN_LEN} transform="rotate(-90 100 100)" />
+        </svg>
+        {/* Poistuva ja tuleva numero päällekkäin CSS-gridillä. popLayout-tila tekisi saman lisäämällä
+            sivulle <style>-elementin, jonka sisältöturvakäytäntö (CSP) estää. */}
+        <div className="flag-countdown-num" role="timer" aria-live="assertive">
+          <AnimatePresence>
+            <motion.span
+              key={label}
+              className={label === 'Nyt!' ? 'go' : ''}
+              initial={{ y: -36, scale: 1.4, opacity: 0, filter: 'blur(6px)' }}
+              animate={{ y: 0, scale: 1, opacity: 1, filter: 'blur(0px)' }}
+              exit={{ y: 26, scale: 0.7, opacity: 0, filter: 'blur(4px)' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+            >
+              {label}
+            </motion.span>
+          </AnimatePresence>
+        </div>
+      </div>
+      <p className="muted">{caption}</p>
+    </div>
+  );
+}
+
 // ---------- Pelaajarivi ----------
 export function FlagPlayerChips({ players, myUserId, bubbles, showScore, showAnswered }: {
   players: FlagPlayer[]; myUserId?: number; bubbles: Record<number, BubbleData>; showScore: boolean; showAnswered: boolean;
@@ -187,7 +242,7 @@ export function FlagPlayerChips({ players, myUserId, bubbles, showScore, showAns
 
 // ---------- Ajastin ja lippuefektit ----------
 // Päivitetään JavaScriptillä eikä CSS-animaatioilla: "vähennä liikettä" -asetus nopeuttaa CSS-animaatiot
-// välittömiksi, jolloin ajastin ja paljastuva lippu eivät toimisi.
+// välittömiksi, jolloin ajastin ja lipun vaikeutukset eivät toimisi.
 function useQuestionProgress(question: FlagQuestion, stopped: boolean, apply: (progress: number, remainingMs: number) => void) {
   const applyRef = useRef(apply);
   useEffect(() => { applyRef.current = apply; });
@@ -212,7 +267,7 @@ export interface AnswerMark {
 
 // GeoGuessr-tyylinen ajastin: aika kuluu loppuun asti kaikilla, ja vastanneiden profiilikuvat jäävät
 // palkkiin vastaushetken kohdalle. Viimeisillä kolmella sekunnilla palkki sykkii ja sydän lyö.
-function TimerBar({ question, stopped, marks, myUserId }: { question: FlagQuestion; stopped: boolean; marks: AnswerMark[]; myUserId?: number }) {
+function TimerBar({ question, stopped, marks, myUserId, nextInMs }: { question: FlagQuestion; stopped: boolean; marks: AnswerMark[]; myUserId?: number; nextInMs?: number }) {
   const bar = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const seconds = useRef<HTMLSpanElement>(null);
@@ -236,8 +291,26 @@ function TimerBar({ question, stopped, marks, myUserId }: { question: FlagQuesti
   useEffect(() => {
     if (stopped) document.querySelector('.flag-room')?.classList.remove('urgent');
   }, [stopped]);
+  // Paljastuksen aikana palkki jatkaa tyhjenemistä samaan suuntaan harmaana siitä, mihin se pysähtyi,
+  // kunnes seuraava lippu tulee. Näin vanha aika ei jää näkyviin eikä palkki kelaudu takaisin.
+  useEffect(() => {
+    if (!nextInMs || !fill.current || !seconds.current) return;
+    const el = fill.current;
+    const from = Number(/scaleX\(([\d.]+)\)/.exec(el.style.transform)?.[1] ?? 1);
+    const start = performance.now();
+    seconds.current.textContent = '';
+    el.dataset.level = 'next';
+    let frame = 0;
+    const tick = () => {
+      const p = Math.min(1, (performance.now() - start) / nextInMs);
+      el.style.transform = `scaleX(${(from * (1 - p)).toFixed(4)})`;
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [nextInMs]);
   return (
-    <div className="flag-timer-wrap">
+    <div className={`flag-timer-wrap ${nextInMs ? 'is-next' : ''}`}>
       <div ref={bar} className="flag-timer" aria-hidden="true">
         <div ref={fill} className="flag-timer-fill" />
         {marks.map(m => (
@@ -255,31 +328,105 @@ function TimerBar({ question, stopped, marks, myUserId }: { question: FlagQuesti
         ))}
       </div>
       <span ref={seconds} className="flag-timer-seconds" aria-hidden="true">{Math.ceil(question.remainingMs / 1000)}</span>
+      {nextInMs ? <span className="flag-next-label" aria-hidden="true">Seuraava</span> : null}
     </div>
   );
 }
 
-// Lippukuva efekteineen: paljastuva lippu tarkentuu, palanen lippua laajenee kulmasta.
-// Efekti valmistuu, kun 80 % ajasta on kulunut tai kun pelaaja on vastannut.
+// ---------- Lipun vaikeutukset ----------
+// reveal = pikselöity lippu tarkentuu, piece = laattoja aukeaa ympäri lippua, mirror = peilikuva.
+// Pikselöinti ja laatat valmistuvat, kun 80 % ajasta on kulunut. Kun pelaaja on vastannut tai aika loppuu,
+// lippu palautuu normaaliksi animaationa.
+const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, string> = {
+  reveal: '👾 Pikselöity',
+  piece: '🧩 Laatat',
+  mirror: '🪞 Peilikuva',
+};
+const MIRRORS = ['scaleX(-1)', 'scaleY(-1)', 'rotate(180deg)'];
+const PIXEL_STEPS = [4, 6, 8, 11, 15, 20, 28, 40];
+const TILE_COLS = 5;
+const TILE_ROWS = 4;
+const TILES_OPEN_AT_START = 2;
+
+// Toistettava sekoitus kysymyksen numerolla: laatat aukeavat samassa järjestyksessä kaikilla pelaajilla
+function tileOrder(seed: number): number[] {
+  const order = Array.from({ length: TILE_COLS * TILE_ROWS }, (_, i) => i);
+  let x = (seed + 1) * 2654435761 % 4294967296;
+  for (let i = order.length - 1; i > 0; i--) {
+    x = (x * 1664525 + 1013904223) % 4294967296;
+    const j = x % (i + 1);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  return order;
+}
+
 function FlagImage({ src, question, done, verdict }: { src: string; question: FlagQuestion; done: boolean; verdict?: string }) {
   const img = useRef<HTMLImageElement>(null);
-  const corner = ['top left', 'top right', 'bottom left', 'bottom right', 'center'][question.index % 5];
-  const effect = done ? 'normal' : question.display;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const tiles = useRef<HTMLDivElement>(null);
+  const lastStep = useRef(-1);
+  const [order] = useState(() => tileOrder(question.index));
+  const display = question.display;
+  const active = !done && display !== 'normal';
+
   useQuestionProgress(question, done, (p) => {
-    if (!img.current) return;
     const t = Math.min(1, p / 0.8);
     const ease = 1 - (1 - t) * (1 - t);
-    img.current.style.filter = effect === 'reveal' ? `blur(${(28 * (1 - ease)).toFixed(1)}px) saturate(${0.6 + 0.4 * ease})` : '';
-    img.current.style.transform = effect === 'piece' ? `scale(${(5 - 4 * ease).toFixed(3)})` : '';
+    if (display === 'reveal' && !done && img.current && canvas.current) {
+      // Piirretään lippu pieneen kankaaseen, jonka CSS venyttää terävin pikselein (image-rendering: pixelated)
+      const step = Math.min(PIXEL_STEPS.length - 1, Math.floor(ease * PIXEL_STEPS.length));
+      if (step !== lastStep.current && img.current.complete) {
+        const cols = PIXEL_STEPS[step]!;
+        const c = canvas.current;
+        c.width = cols;
+        c.height = Math.round(cols * 0.75);
+        try {
+          c.getContext('2d')?.drawImage(img.current, 0, 0, c.width, c.height);
+          lastStep.current = step;
+        } catch {
+          // Selain ei osaa piirtää SVG:tä kankaalle: varalla sumennus
+          c.style.display = 'none';
+          img.current.style.visibility = 'visible';
+          img.current.style.filter = `blur(${(24 * (1 - ease)).toFixed(1)}px)`;
+        }
+      }
+    }
+    if (display === 'piece' && !done && tiles.current) {
+      const open = TILES_OPEN_AT_START + Math.floor(ease * (order.length - TILES_OPEN_AT_START));
+      const children = tiles.current.children;
+      order.forEach((tile, i) => children[tile]?.classList.toggle('open', i < open));
+    }
   });
+
+  // Kun kysymys päättyy, efektit poistuvat pehmeästi ("aha"-hetki)
+  useEffect(() => {
+    if (!done || !img.current) return;
+    img.current.style.filter = '';
+  }, [done]);
+
+  const mirror = MIRRORS[question.index % MIRRORS.length];
   return (
     <motion.div
-      className={`flag-frame ${verdict ? `is-${verdict}` : ''}`}
+      className={`flag-frame effect-${display} ${active ? 'effect-on' : 'effect-off'} ${verdict ? `is-${verdict}` : ''}`}
       initial={{ opacity: 0, scale: 0.9, rotateX: 18 }}
       animate={{ opacity: 1, scale: 1, rotateX: 0 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
     >
-      <img ref={img} src={src} alt="Lippu" draggable={false} style={{ transformOrigin: corner }} />
+      <img
+        ref={img}
+        src={src}
+        alt="Lippu"
+        draggable={false}
+        style={display === 'mirror' ? { transform: active ? mirror : 'none' } : undefined}
+        onLoad={() => { lastStep.current = -1; }}
+      />
+      {display === 'reveal' && <canvas ref={canvas} className="flag-pixels" aria-hidden="true" />}
+      {display === 'piece' && (
+        <div ref={tiles} className="flag-tiles" aria-hidden="true">
+          {order.map(i => <span key={i} />)}
+        </div>
+      )}
+      {display !== 'normal' && <span className="flag-effect-badge">{EFFECT_BADGE[display]}</span>}
       <span className="flag-shine" aria-hidden="true" />
     </motion.div>
   );
@@ -302,7 +449,6 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
   onHint: (type: 'letters' | 'fifty') => void;
 }) {
   const [text, setText] = useState('');
-  const [typing, setTyping] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const shown = reveal && reveal.index === question.index ? reveal : null;
   const locked = answered || !!shown || paused;
@@ -310,9 +456,21 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
   const letters = hint?.index === question.index ? hint.letters : undefined;
   const mine = shown?.results.find(r => r.userId === myUserId);
 
-  useEffect(() => {
-    if (question.kind === 'write' && !answered && !shown) input.current?.focus();
-  }, [question.index, question.kind, answered, shown]);
+  // Näppäimistö mobiilissa: kenttä kohdistetaan heti, kun kysymys on piirretty (layout-efekti ajetaan samassa
+  // vaiheessa, jossa edellinen kenttä poistuu). Jos näppäimistö oli jo auki edellisestä kirjoitustehtävästä,
+  // se pysyy auki; iPhone ei avaa näppäimistöä ilman napautusta, joten kenttää ei koskaan poisteta käytöstä
+  // vastaamisen jälkeen vaan se lukitaan readOnly-tilaan, jolloin näppäimistö ei sulkeudu välillä.
+  useLayoutEffect(() => {
+    if (question.kind === 'write') input.current?.focus({ preventScroll: true });
+  }, [question.index, question.kind]);
+
+  // Näppäimet: 1–4 vaihtoehdot, totta/tarua 1 ja 2. Kirjoitustehtävässä kenttä saa näppäimet itse.
+  const keyActions = question.kind === 'trueFalse'
+    ? [() => onAnswer(true), () => onAnswer(false)]
+    : question.kind === 'choice' || question.kind === 'flagChoice'
+      ? question.options!.map((_, i) => (removed.includes(i) ? null : () => onAnswer(i)))
+      : [];
+  useNumberKeys(keyActions, !locked);
 
   const canFifty = (question.kind === 'choice' || question.kind === 'flagChoice') && hintsLeft > 0 && removed.length === 0 && !locked;
   const canLetters = question.kind === 'write' && hintsLeft > 0 && !letters && !locked;
@@ -332,8 +490,8 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
   };
 
   return (
-    <div className={`flag-question ${typing && !shown ? 'typing' : ''} ${mine && (mine.correctness === 'wrong' || mine.correctness === 'none') ? 'shake' : ''} ${paused ? 'paused' : ''}`}>
-      <TimerBar question={question} stopped={!!shown || paused} marks={marks} myUserId={myUserId} />
+    <div className={`flag-question kind-${question.kind} ${mine && (mine.correctness === 'wrong' || mine.correctness === 'none') ? 'shake' : ''} ${paused ? 'paused' : ''}`}>
+      <TimerBar question={question} stopped={!!shown || paused} marks={marks} myUserId={myUserId} nextInMs={shown?.nextInMs} />
 
       {question.kind === 'flagChoice' ? (
         <>
@@ -346,8 +504,10 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
                 disabled={locked || removed.includes(i)}
                 onClick={() => onAnswer(i)}
                 aria-label={`Lippu ${i + 1}`}
+                aria-keyshortcuts={String(i + 1)}
               >
                 <img src={apiAsset(o.image)} alt="" draggable={false} />
+                <KeyHint k={i + 1} />
               </button>
             ))}
           </div>
@@ -355,21 +515,25 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
       ) : (
         <>
           <FlagImage src={apiAsset(question.image!)} question={question} done={locked} verdict={mine ? (mine.correctness === 'full' ? 'correct' : mine.correctness === 'half' ? 'half' : 'wrong') : undefined} />
-          {question.kind === 'trueFalse' && <p className="flag-prompt">Onko tämä lippu <b>{question.name}</b>?</p>}
-          {question.kind === 'choice' && !shown && <p className="flag-prompt">Minkä maan lippu?</p>}
-          {question.kind === 'write' && !shown && <p className="flag-prompt">Kirjoita maan nimi</p>}
+          {/* Sama paikka näyttää kysymyksen ja paljastuksessa oikean vastauksen, joten mikään ei hyppää */}
+          <div className="flag-prompt-slot" aria-live="polite">
+            {shown ? (
+              <motion.p key="name" className="flag-correct-name" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{shown.name}</motion.p>
+            ) : question.kind === 'trueFalse' ? (
+              <p className="flag-prompt">Onko tämä lippu <b>{question.name}</b>?</p>
+            ) : (
+              <p className="flag-prompt">{question.kind === 'choice' ? 'Minkä maan lippu?' : 'Kirjoita maan nimi'}</p>
+            )}
+          </div>
         </>
-      )}
-
-      {shown && (question.kind === 'write' || question.kind === 'trueFalse') && (
-        <p className="flag-correct-name">{shown.name}</p>
       )}
 
       {question.kind === 'choice' && (
         <div className="flag-options">
           {question.options!.map((o, i) => (
-            <button key={i} className={`flag-option ${optionState(i)}`} disabled={locked || removed.includes(i)} onClick={() => onAnswer(i)}>
+            <button key={i} className={`flag-option ${optionState(i)}`} disabled={locked || removed.includes(i)} onClick={() => onAnswer(i)} aria-keyshortcuts={String(i + 1)}>
               {o.label}
+              <KeyHint k={i + 1} />
             </button>
           ))}
         </div>
@@ -377,13 +541,13 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
 
       {question.kind === 'trueFalse' && (
         <div className="flag-options two">
-          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)}>Totta</button>
-          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)}>Tarua</button>
+          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)} aria-keyshortcuts="1">Totta<KeyHint k={1} /></button>
+          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)} aria-keyshortcuts="2">Tarua<KeyHint k={2} /></button>
         </div>
       )}
 
       {question.kind === 'write' && (
-        <form className="flag-write" onSubmit={(e) => { e.preventDefault(); if (text.trim()) onAnswer(text.trim()); }}>
+        <form className="flag-write" onSubmit={(e) => { e.preventDefault(); if (!locked && text.trim()) onAnswer(text.trim()); }}>
           {letters && !shown && <p className="flag-letters" aria-label="Vinkki">{letters}</p>}
           <input
             ref={input}
@@ -395,13 +559,13 @@ export function FlagQuestionView({ question, reveal, myUserId, players, marks, a
             spellCheck={false}
             enterKeyHint="send"
             value={answered && typeof myAnswer === 'string' ? myAnswer : text}
-            disabled={locked}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
+            readOnly={locked}
+            aria-readonly={locked}
             onChange={(e) => setText(e.target.value)}
             aria-label="Maan nimi"
           />
-          {!shown && <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()}>Vastaa</button>}
+          {/* Napin painallus ei vie kohdistusta kentästä, joten näppäimistö ei sulkeudu */}
+          {!shown && <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>}
         </form>
       )}
 

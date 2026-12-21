@@ -4,8 +4,10 @@ import { COUNTRIES, LOOKALIKES, type Country } from './countries';
 // ---------- Tasot ----------
 export type QuizLevel = 'tourist' | 'backpacker' | 'globetrotter' | 'lottery';
 export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse';
-export type DisplayKind = 'normal' | 'reveal' | 'piece';
-export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'trueFalse';
+// Vaikeutukset: reveal = pikselöity lippu tarkentuu, piece = laatat aukeavat, mirror = peilikuva.
+// Tunnisteet reveal ja piece säilytetään, jotta tallennetut asetukset toimivat edelleen.
+export type DisplayKind = 'normal' | 'reveal' | 'piece' | 'mirror';
+export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'mirror' | 'trueFalse';
 
 export const LEVEL_LABEL: Record<QuizLevel, string> = {
   tourist: 'Turisti',
@@ -29,17 +31,17 @@ interface LevelConfig {
 }
 
 const LEVELS: Record<QuizLevel, LevelConfig> = {
-  tourist: { tierWeights: { 1: 1, 2: 0, 3: 0, 4: 0 }, choiceShare: 1, allowedExtras: ['flagChoice', 'reveal', 'piece', 'trueFalse'], options: 'far' },
-  backpacker: { tierWeights: { 1: 0.45, 2: 0.55, 3: 0, 4: 0 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'trueFalse'], options: 'mixed' },
-  globetrotter: { tierWeights: { 1: 0, 2: 0.4, 3: 0.4, 4: 0.2 }, choiceShare: 0, allowedExtras: ['reveal', 'piece'], options: 'similar' },
-  lottery: { tierWeights: { 1: 0.25, 2: 0.3, 3: 0.3, 4: 0.15 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'trueFalse'], options: 'similar' },
+  tourist: { tierWeights: { 1: 1, 2: 0, 3: 0, 4: 0 }, choiceShare: 1, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'far' },
+  backpacker: { tierWeights: { 1: 0.45, 2: 0.55, 3: 0, 4: 0 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'mixed' },
+  globetrotter: { tierWeights: { 1: 0, 2: 0.4, 3: 0.4, 4: 0.2 }, choiceShare: 0, allowedExtras: ['reveal', 'piece', 'mirror'], options: 'similar' },
+  lottery: { tierWeights: { 1: 0.25, 2: 0.3, 3: 0.3, 4: 0.15 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'similar' },
 };
 
 export const DEFAULT_EXTRAS: Record<QuizLevel, Extra[]> = {
   tourist: [],
-  backpacker: ['flagChoice', 'reveal', 'piece', 'trueFalse'],
-  globetrotter: ['reveal', 'piece'],
-  lottery: ['flagChoice', 'reveal', 'piece', 'trueFalse'],
+  backpacker: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
+  globetrotter: ['reveal', 'piece', 'mirror'],
+  lottery: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
 };
 
 export const DEFAULT_HINTS: Record<QuizLevel, number> = { tourist: 0, backpacker: 3, globetrotter: 3, lottery: 3 };
@@ -56,7 +58,9 @@ function timeFor(kind: AnswerKind, times: AnswerTimes): number {
   if (kind === 'trueFalse') return Math.max(4, Math.round(times.choiceSeconds * 0.6)) * 1000;
   return times.choiceSeconds * 1000;
 }
+// Lisäaika vaikeutetuille kysymyksille. Peilikuva on heti kokonaan näkyvissä, joten se saa vähemmän.
 const REVEAL_EXTRA_MS = 5_000;
+const MIRROR_EXTRA_MS = 3_000;
 
 const BY_CODE = new Map(COUNTRIES.map(c => [c.code, c]));
 
@@ -220,7 +224,7 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
   const config = LEVELS[level];
   const enabled = extras.filter(e => config.allowedExtras.includes(e));
   const answerExtras = enabled.filter((e): e is 'flagChoice' | 'trueFalse' => e === 'flagChoice' || e === 'trueFalse');
-  const displayExtras = enabled.filter((e): e is 'reveal' | 'piece' => e === 'reveal' || e === 'piece');
+  const displayExtras = enabled.filter((e): e is 'reveal' | 'piece' | 'mirror' => e === 'reveal' || e === 'piece' || e === 'mirror');
   const levelPool = COUNTRIES.filter(c => config.tierWeights[c.tier] > 0);
   // Monivalinnan väärät vaihtoehdot tulevat tason omista ja sitä helpommista lipuista
   const maxTier = Math.max(...levelPool.map(c => c.tier));
@@ -241,10 +245,10 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
 
     let kind: AnswerKind = Math.random() < config.choiceShare ? 'choice' : 'write';
     if (answerExtras.length && Math.random() < 0.3) kind = pick(answerExtras);
-    // Paljastuva lippu ja palanen lippua eivät sovi kysymykseen, jossa valitaan lippu
+    // Vaikeutukset eivät sovi kysymykseen, jossa valitaan lippu
     const display: DisplayKind = kind !== 'flagChoice' && displayExtras.length && Math.random() < 0.3 ? pick(displayExtras) : 'normal';
 
-    const question: Question = { code: country.code, kind, display, timeMs: timeFor(kind, times) + (display !== 'normal' ? REVEAL_EXTRA_MS : 0) };
+    const question: Question = { code: country.code, kind, display, timeMs: timeFor(kind, times) + (display === 'mirror' ? MIRROR_EXTRA_MS : display !== 'normal' ? REVEAL_EXTRA_MS : 0) };
     if (kind === 'choice' || kind === 'flagChoice') {
       question.options = shuffle([country.code, ...distractors(country.code, optionPool, 3, config.options)]);
     }

@@ -5,6 +5,8 @@ import CountdownRing from './CountdownRing';
 import { computeLayout } from './tableLayout';
 import ChatBubble, { type BubbleData } from './ChatBubble';
 import { SYMBOL_INFO } from '../constants/symbols';
+import RoundProclamation from './RoundProclamation';
+import type { Proclamation } from '../constants/proclamation';
 
 export interface TablePlayer extends AvatarData {
   hearts: number;
@@ -31,6 +33,8 @@ interface GameTableProps {
   paused: boolean;
   isRevealPhase: boolean;
   isDraw: boolean;
+  // Kierroksen julistus pöydän keskellä paljastuksen aikana
+  proclamation: Proclamation | null;
 }
 
 const MAX_HEARTS = 3;
@@ -78,32 +82,8 @@ function WinsRing({ wins, required, size }: { wins: number; required: number; si
   );
 }
 
-// Voittajan kortista sinkoavat kipinät. Suunnat ja etäisyydet arvotaan kerran, jotta
-// uudelleenpiirto ei muuta animaation kohdetta kesken kaiken.
-const SPARKS = Array.from({ length: 12 }, (_, i) => {
-  const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
-  const dist = 38 + Math.random() * 26;
-  return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist, duration: 0.7 + Math.random() * 0.3 };
-});
-
-function Sparks() {
-  return (
-    <span className="sparks" aria-hidden="true">
-      {SPARKS.map((spark, i) => (
-        <motion.span
-          key={i}
-          className="spark"
-          initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-          animate={{ x: spark.x, y: spark.y, opacity: 0, scale: 0.3 }}
-          transition={{ duration: spark.duration, ease: [0.1, 0.8, 0.3, 1], delay: 0.35 }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function PlayCard({ player, isRevealPhase, isDraw, pump, index }: {
-  player: TablePlayer; isRevealPhase: boolean; isDraw: boolean; pump: number | null; index: number;
+function PlayCard({ player, isRevealPhase, isDraw, index }: {
+  player: TablePlayer; isRevealPhase: boolean; isDraw: boolean; index: number;
 }) {
   const revealed = isRevealPhase && !player.isDnf;
   const lost = revealed && !isDraw && !player.isWinner;
@@ -120,9 +100,7 @@ function PlayCard({ player, isRevealPhase, isDraw, pump, index }: {
 
   return (
     <motion.div
-      // Viimeisinä sekunteina kortit pomppaavat laskennan tahdissa (kivi–paperi–sakset-heilautus).
-      // Luokka vaihtuu joka sekunti (pump-0 / pump-1), jolloin CSS-animaatio käynnistyy uudelleen.
-      className={`play-card ${state} ${pump !== null ? `pump-${pump % 2}` : ''}`}
+      className={`play-card ${state}`}
       animate={{ y: state === 'winner' ? -8 : 0, scale: state === 'winner' ? 1.12 : state === 'lost' ? 0.92 : 1 }}
       transition={{ type: 'spring', stiffness: 300, damping: 18 }}
     >
@@ -138,7 +116,8 @@ function PlayCard({ player, isRevealPhase, isDraw, pump, index }: {
           ) : player.hasPicked ? (
             <span className="card-mark">✓</span>
           ) : (
-            <span className="thinking-dots" aria-label="miettii"><i /><i /><i /></span>
+            // Miettiessä kortin selän yli liukuu hidas valojuova (vain transform, joten liike on sileä)
+            <span className="card-shimmer" role="img" aria-label="miettii" />
           )}
         </div>
         <div className="play-card-face front">
@@ -146,26 +125,31 @@ function PlayCard({ player, isRevealPhase, isDraw, pump, index }: {
           <span className="card-label">{symbol?.label ?? 'Ei valintaa'}</span>
         </div>
       </motion.div>
-      {state === 'winner' && <Sparks />}
     </motion.div>
   );
 }
 
 export default function GameTable({
-  players, winsRequired, countdown, endsAt, totalMs, paused, isRevealPhase, isDraw,
+  players, winsRequired, countdown, endsAt, totalMs, paused, isRevealPhase, isDraw, proclamation,
 }: GameTableProps) {
   const meIndex = Math.max(players.findIndex(p => p.isMe), 0);
   const ordered = [...players.slice(meIndex), ...players.slice(0, meIndex)];
   const { ref, w, h } = useElementSize<HTMLDivElement>();
   const layout = computeLayout(w, h, Math.min(ordered.length, 4));
-  const urgent = countdown !== null && countdown <= 3 && !paused;
-  const pump = urgent && !isRevealPhase ? countdown : null;
+  // Viimeiset sekunnit korostetaan punaisella hehkulla aina, myös kun kaikki ovat jo valinneet (tunnelma)
+  const urgent = countdown !== null && countdown <= 3 && !paused && !isRevealPhase;
   const iWon = isRevealPhase && !isDraw && ordered[0]?.isWinner;
+  // Neljällä pelaajalla sivukortit ovat pöydän keskikorkeudella, joten julistus siirretään niiden ja
+  // oman kortin väliin. Siirto jaetaan skaalalla, koska keskiosa skaalataan pienillä näytöillä.
+  const proclamationOffset = ordered.length >= 4 && layout.seats[1] && h > 0
+    ? ((layout.seats[0]!.card.y + layout.seats[1].card.y) / 2 - h / 2) / layout.scale
+    : 0;
 
   return (
     <div
       ref={ref}
       style={{ '--s': layout.scale } as React.CSSProperties}
+      data-urgency={urgent ? countdown : undefined}
       className={`table-field players-${ordered.length} ${urgent ? 'urgent' : ''} ${iWon ? 'celebrate' : ''} ${isRevealPhase ? 'revealing' : ''}`}
     >
       <div className="table-felt" style={{ ...layout.table, borderRadius: layout.table.width / 2 }} aria-hidden="true">
@@ -179,9 +163,11 @@ export default function GameTable({
             <motion.div key="paused" className="table-paused" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
               ❙❙
             </motion.div>
+          ) : proclamation ? (
+            <RoundProclamation key="proclamation" {...proclamation} offsetY={proclamationOffset} />
           ) : countdown !== null ? (
             <motion.div key="timer" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}>
-              <CountdownRing countdown={countdown} endsAt={endsAt} totalMs={totalMs} />
+              <CountdownRing countdown={countdown} endsAt={endsAt} totalMs={totalMs} picked={ordered.filter(p => p.hasPicked).length} players={ordered.filter(p => !p.isDnf).length} />
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -208,7 +194,7 @@ export default function GameTable({
         return (
           <div key={player.userId}>
             <div className="card-slot" style={{ left: card.x, top: card.y }}>
-              <PlayCard player={player} isRevealPhase={isRevealPhase} isDraw={isDraw} pump={pump} index={i} />
+              <PlayCard player={player} isRevealPhase={isRevealPhase} isDraw={isDraw} index={i} />
             </div>
 
             <div

@@ -52,7 +52,10 @@ export default function ResetPassword() {
             <label className="field">
               <span className="field-label">Uusi salasana</span>
               <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 6 merkkiä"
-                value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoFocus />
+                value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
+                // Sivulla on vain uuden salasanan kenttä, joten kursori valmiina auttaa näppäimistön käyttäjää
+                // eslint-disable-next-line jsx-a11y-x/no-autofocus
+                autoFocus />
             </label>
             <label className="field">
               <span className="field-label">Toista salasana</span>

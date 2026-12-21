@@ -123,7 +123,7 @@ export default function FlagMenu() {
           <div className="section-head"><h2>Ennätykset</h2><span className="faint">yksinpeli</span></div>
           <div className="seg level-seg" role="tablist" aria-label="Taso">
             {LEVELS.map(l => (
-              <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label}>
+              <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label} aria-label={l.label}>
                 <span aria-hidden="true">{l.emoji}</span> <span className="level-seg-label">{l.label}</span>
               </button>
             ))}

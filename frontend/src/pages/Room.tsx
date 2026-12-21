@@ -9,7 +9,7 @@ import PickButtons from '../components/PickButtons';
 import GameOverModal from '../components/GameOverModal';
 import ReadyCheckModal from '../components/ReadyCheckModal';
 import PauseMenu from '../components/PauseMenu';
-import RoundWinnerBanner from '../components/RoundWinnerBanner';
+import { roundProclamation } from '../constants/proclamation';
 import RoomLobby, { type LobbySettings } from '../components/RoomLobby';
 import { explainWin, MODE_LABEL, type GameMode } from '../constants/symbols';
 import { haptic } from '../constants/players';
@@ -548,6 +548,7 @@ export default function Room() {
     const losingSymbols = revealResults.filter(r => !winners.includes(r.username) && r.symbol).map(r => r.symbol!);
     explanation = explainWin(winningSymbol, losingSymbols);
   }
+  const proclamation = revealResults && showWinnerBanner ? roundProclamation(winners, isDraw, myName, explanation) : null;
 
   let statusText: string | null = null;
   let statusKind: 'info' | 'warn' | 'accent' = 'info';
@@ -642,21 +643,14 @@ export default function Room() {
             paused={paused}
             isRevealPhase={revealResults !== null}
             isDraw={isDraw}
+            proclamation={proclamation}
           />
 
           <div className={`status-line ${statusKind}`} aria-live="polite">{statusText ?? ' '}</div>
 
-          {/* Paljastuksen aikana nappirivin paikalla näytetään kierroksen tulos */}
           <div className="pick-dock">
-            {revealResults ? (
-              <RoundWinnerBanner
-                winners={winners}
-                isDraw={isDraw}
-                visible={showWinnerBanner}
-                myUsername={myName}
-                explanation={explanation}
-              />
-            ) : !iAmDnf && roundNumber !== null && (
+            {/* Paljastuksen aikana tulos julistetaan pöydän keskellä, joten nappirivin paikka jää tyhjäksi */}
+            {revealResults ? null : !iAmDnf && roundNumber !== null && (
               <PickButtons mode={mode} onPick={handlePick} disabled={hasPicked || paused || countdown === null} pickedSymbol={pickedSymbol} />
             )}
           </div>

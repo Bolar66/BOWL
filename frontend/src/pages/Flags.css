@@ -21,7 +21,21 @@
 .records-card { display: flex; flex-direction: column; gap: 10px; }
 .records-card .section-head { margin-bottom: 0; }
 .level-seg button { padding-inline: 4px; }
-@media (max-width: 420px) { .level-seg-label { display: none; } .level-seg button { font-size: 20px; } }
+/* Tasojen nimet mahtuvat vain leveään palkkiin. Raja mitataan palkin omasta leveydestä (container query),
+   ei ikkunasta: sisältösarake on kapea myös tietokoneella, jolloin nimet valuivat kortin yli. */
+.level-seg { container-type: inline-size; }
+@container (max-width: 520px) {
+  /* Kapeassa palkissa vain valittu taso näyttää nimensä, muut pelkän emojin */
+  .seg.level-seg button { font-size: 18px; }
+  .seg.level-seg button:not(.active) .level-seg-label { display: none; }
+  .seg.level-seg button.active { flex: 2.2; font-size: 13px; }
+  .seg.level-seg button.active > span[aria-hidden] { font-size: 16px; }
+}
+/* Hyvin kapea näyttö (esim. 320 px leveä puhelin): ei nimiä lainkaan, nimi näkyy vihjeenä (title) */
+@container (max-width: 280px) {
+  .seg.level-seg button.active { flex: 1; font-size: 18px; }
+  .seg.level-seg button.active .level-seg-label { display: none; }
+}
 .record-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .record-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); }
 .record-list li.me { background: var(--accent-soft); }
@@ -111,9 +125,13 @@
 
 /* Lähtölaskenta */
 .flag-countdown { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 50dvh; }
+.countdown-dial { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
+.countdown-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.countdown-track { fill: none; stroke: var(--surface-3); stroke-width: 6; }
+.countdown-ring { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--accent-soft)); }
 .flag-countdown-num { display: grid; }
-.flag-countdown-num > span { grid-area: 1 / 1; }
-.flag-countdown span { font-family: var(--font-display); font-size: 96px; font-weight: 700; color: var(--accent-text); line-height: 1; }
+.flag-countdown-num > span { grid-area: 1 / 1; text-align: center; font-family: var(--font-display); font-size: 88px; font-weight: 700; line-height: 1; color: var(--text); }
+.flag-countdown-num > span.go { font-size: 48px; color: var(--accent-text); }
 
 /* Kysymys */
 .flag-question { display: flex; flex-direction: column; gap: 14px; }
@@ -135,6 +153,7 @@
 .flag-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .flag-options.two .flag-option { min-height: 64px; font-size: 18px; }
 .flag-option {
+  position: relative;
   min-height: 56px;
   padding: 8px 10px;
   border-radius: var(--radius);
@@ -154,6 +173,7 @@
 .flag-option.yes.picked { background: var(--accent-soft); }
 .flag-option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .flag-option-img {
+  position: relative;
   aspect-ratio: 4 / 3;
   padding: 0;
   border-radius: var(--radius);
@@ -174,7 +194,7 @@
 /* Paljastus */
 .flag-reveal { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .flag-answer-name { margin: 4px 0 0; font-size: 26px; text-align: center; }
-.flag-verdict { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; padding: 6px 14px; border-radius: 999px; }
+.flag-verdict { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 700; padding: 8px 22px; border-radius: 999px; }
 .flag-verdict.full { background: var(--accent-soft); color: var(--accent-text); }
 .flag-verdict.half { background: var(--warn-soft); color: var(--warn); }
 .flag-verdict.wrong, .flag-verdict.none { background: var(--danger-soft); color: var(--danger); }
@@ -224,9 +244,10 @@
 .flag-write .input.result-full { border-color: var(--accent-line); background: var(--accent-soft); }
 .flag-write .input.result-half { border-color: var(--warn); background: var(--warn-soft); }
 .flag-write .input.result-wrong, .flag-write .input.result-none { border-color: var(--danger); background: var(--danger-soft); }
-.flag-write .input:disabled { opacity: 1; color: var(--text); }
+.flag-write .input:disabled, .flag-write .input:read-only { opacity: 1; color: var(--text); }
 
-.reveal-strip { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 36px; }
+.reveal-strip { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; }
+.flag-prompt-slot { min-height: 32px; display: flex; align-items: center; justify-content: center; }
 .reveal-strip .flag-verdict { position: relative; }
 .points-pop { font-family: var(--font-display); }
 .streak-line { margin: 0; font-size: 14px; font-weight: 700; color: var(--warn); }
@@ -240,9 +261,12 @@
 
 /* Viimeiset sekunnit: palkki sykkii */
 
-/* Kirjoittaessa lippu pienenee, jotta kenttä ja nappi mahtuvat näppäimistön yläpuolelle */
-.flag-question.typing .flag-frame { max-height: 20dvh; width: auto; aspect-ratio: 4 / 3; }
-.flag-question.typing { gap: 8px; }
+/* Kosketusnäytöllä kirjoitustehtävän lippu on pienempi koko kysymyksen ajan, jotta kenttä ja nappi
+   mahtuvat näppäimistön yläpuolelle. Koko ei muutu kesken kysymyksen eikä paljastuksessa. */
+@media (pointer: coarse) {
+  .flag-question.kind-write .flag-frame { max-height: 22dvh; width: auto; aspect-ratio: 4 / 3; }
+  .flag-question.kind-write { gap: 8px; }
+}
 
 /* Tauolla kysymys piilotetaan, ettei taukoa voi käyttää miettimiseen */
 .flag-question.paused { visibility: hidden; }
@@ -303,6 +327,10 @@
   line-height: 1;
 }
 .flag-room.urgent .flag-timer-seconds { color: var(--danger); }
+/* Paljastus: palkki täyttyy kohti seuraavaa lippua neutraalilla värillä */
+.flag-timer-fill[data-level="next"] { background: var(--text-3); box-shadow: none; transition: none; }
+.flag-timer-wrap.is-next .flag-timer-seconds { display: none; }
+.flag-next-label { font-size: 12px; font-weight: 600; color: var(--text-3); min-width: 28px; text-align: right; }
 /* Vastanneiden profiilikuvat palkissa vastaushetken kohdalla */
 .timer-mark {
   position: absolute;
@@ -332,6 +360,9 @@
 .topbar-score b { font-size: 24px; font-weight: 700; line-height: 1; display: inline-block; }
 .topbar-score small { font-size: 12px; color: var(--text-3); }
 .topbar-streak { margin-left: 6px; font-size: 14px; color: var(--warn); font-weight: 700; display: inline-block; }
+.topbar-progress { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.topbar-progress .progress-dots { margin-top: 0; }
+.q-count { font-size: 12px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .progress-dots { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; justify-content: center; max-width: 220px; }
 .progress-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--surface-3); transition: background 0.3s ease, transform 0.3s var(--ease); }
 .progress-dots i.current { background: var(--text-3); transform: scale(1.35); }
@@ -354,13 +385,33 @@
 .flag-frame.is-half { box-shadow: 0 0 0 3px var(--warn), 0 10px 30px var(--shadow-color); }
 .flag-frame.is-wrong { box-shadow: 0 0 0 3px var(--danger), 0 0 30px var(--danger-soft), 0 10px 30px var(--shadow-color); }
 
-/* Lähtölaskenta: numero sykkii renkaan keskellä */
-.flag-countdown span {
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 0 4px var(--accent-line), 0 0 60px var(--accent-soft), inset 0 0 40px var(--accent-soft);
+
+
+/* ---------- Lipun vaikeutukset ---------- */
+.flag-effect-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 12, 9, 0.72);
+  color: #f2f5e6;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
 }
+.flag-frame.effect-off .flag-effect-badge { opacity: 0; }
+/* Peilikuva: kääntyy oikein päin, kun kysymys päättyy */
+.flag-frame.effect-mirror img { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Pikselöinti: pieni kangas venytetään terävin pikselein lipun päälle */
+.flag-pixels { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity 0.5s ease; }
+.flag-frame.effect-reveal.effect-on img { visibility: hidden; }
+.flag-frame.effect-reveal.effect-off .flag-pixels { opacity: 0; }
+/* Laatat: ruudukko peittää lipun, laattoja aukeaa satunnaisista kohdista */
+/* Ei rakoja laattojen välissä, ettei lippu näy niiden läpi; saumat piirretään varjolla */
+.flag-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 1fr); }
+.flag-tiles span { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); transition: opacity 0.35s ease, transform 0.35s ease; }
+.flag-tiles span.open { opacity: 0; transform: scale(0.85); }
+.flag-frame.effect-piece.effect-off .flag-tiles span { opacity: 0; transform: scale(0.85); }

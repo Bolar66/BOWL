@@ -131,6 +131,8 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
+              // Sivun ainoa päätehtävä on tämä kenttä, joten kursori valmiina auttaa näppäimistön käyttäjää
+              // eslint-disable-next-line jsx-a11y-x/no-autofocus
               autoFocus
             />
           </label>

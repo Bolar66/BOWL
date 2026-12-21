@@ -75,7 +75,7 @@ export interface Room {
 }
 
 export const LEVELS: QuizLevel[] = ['tourist', 'backpacker', 'globetrotter', 'lottery'];
-export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'trueFalse'];
+export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'];
 const COUNTS = [10, 15, 20];
 const HINT_COUNTS = [0, 1, 3, 5];
 const CHOICE_SECONDS = [5, 10, 15];

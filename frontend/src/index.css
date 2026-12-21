@@ -68,8 +68,8 @@
   --accent-text: #4A6B00;
   --accent-line: #8CB800;
   --accent-hover: #C6F21C;
-  --danger: #D63232;
-  --danger-soft: rgba(214, 50, 50, 0.1);
+  --danger: #C42B2B; /* 5.1:1 taustaa vasten (WCAG AA 4.5:1) */
+  --danger-soft: rgba(196, 43, 43, 0.1);
   --warn: #A86200;
   --warn-soft: rgba(200, 120, 0, 0.12);
   --gold: #8A5F00;
@@ -305,9 +305,32 @@ button { font: inherit; color: inherit; }
   }
 }
 
+/* Ikkuna saa fokuksen avattaessa (ruudunlukija lukee otsikon), mutta itse paneelia ei korosteta */
+.sheet:focus { outline: none; }
+
 .sheet-title { font-size: 22px; text-align: center; }
 .sheet-sub { text-align: center; color: var(--text-2); font-size: 14px; margin-top: -8px; }
 .sheet-actions { display: flex; flex-direction: column; gap: 8px; }
+
+/* Näppäinvihje pelipainikkeen kulmassa (KeyHint): vain hiirellä/kosketuslevyllä käytettäessä */
+.key-hint {
+  display: none;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: 600 11px/1.4 var(--font-body);
+  text-align: center;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .key-hint { display: block; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -474,3 +497,16 @@ button { font: inherit; color: inherit; }
 .presence.online::before { background: #3DDC84; }
 .presence.playing { color: var(--accent-text); font-weight: 600; }
 .presence.playing::before { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Näkymätön teksti ruudunlukijoille */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

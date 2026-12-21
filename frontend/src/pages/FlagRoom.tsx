@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { createFlagRoom } from '../api/flags';
@@ -11,7 +11,7 @@ import AudioSettingsSheet from '../components/AudioSettings';
 import InviteFriendsSheet from '../components/InviteFriendsSheet';
 import type { BubbleData } from '../components/ChatBubble';
 import {
-  FlagGameOverView, FlagPlayerChips, FlagQuestionView, FlagRevealView, FlagRules, FlagSettingsPanel,
+  FlagCountdown, FlagGameOverView, FlagPlayerChips, FlagQuestionView, FlagRevealView, FlagRules, FlagSettingsPanel,
   type AnswerMark, type Correctness, type FlagOver, type FlagPlayer, type FlagQuestion, type FlagReveal, type HintState,
 } from '../components/FlagViews';
 import { BUBBLE_MS, EMOTE_BUBBLE_MS, isBigEmoji, type ChatMessage } from '../constants/chat';
@@ -318,10 +318,13 @@ export default function FlagRoom() {
                 <small>p</small>
                 {streak >= 2 && <motion.span key={streak} className="topbar-streak" initial={{ scale: 0 }} animate={{ scale: 1 }}>🔥{streak}</motion.span>}
               </span>
-              <span className="progress-dots" aria-label={`Lippu ${shownIndex + 1}/${question?.total ?? room?.settings.count}`}>
-                {Array.from({ length: question?.total ?? room?.settings.count ?? 0 }, (_, i) => (
-                  <i key={i} className={`${myResults[i] ?? ''} ${i === shownIndex ? 'current' : ''}`} />
-                ))}
+              <span className="topbar-progress">
+                <span className="progress-dots" aria-label={`Lippu ${shownIndex + 1}/${question?.total ?? room?.settings.count}`}>
+                  {Array.from({ length: question?.total ?? room?.settings.count ?? 0 }, (_, i) => (
+                    <i key={i} className={`${myResults[i] ?? ''} ${i === shownIndex ? 'current' : ''}`} />
+                  ))}
+                </span>
+                <span className="q-count" aria-hidden="true">{shownIndex + 1} / {question?.total ?? room?.settings.count}</span>
               </span>
             </>
           ) : (
@@ -385,21 +388,11 @@ export default function FlagRoom() {
             </motion.div>
           )}
 
-          {phase === 'starting' && (
-            <div className="flag-countdown">
-              {/* Poistuva ja tuleva numero päällekkäin CSS-gridillä. popLayout-tila tekisi saman lisäämällä
-                  sivulle <style>-elementin, jonka sisältöturvakäytäntö (CSP) estää. */}
-              <div className="flag-countdown-num">
-                <AnimatePresence>
-                  <motion.span key={countdown} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.6, opacity: 0 }}>
-                    {countdown}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
-              <p className="muted">
-                {room.practice ? `📚 Harjoitus · ${room.practice} lippua` : `${LEVEL_BY_VALUE[room.settings.level].emoji} ${LEVEL_BY_VALUE[room.settings.level].label} · ${room.settings.count} lippua`}
-              </p>
-            </div>
+          {phase === 'starting' && startingAt && (
+            <FlagCountdown
+              startingAt={startingAt}
+              caption={room.practice ? `📚 Harjoitus · ${room.practice} lippua` : `${LEVEL_BY_VALUE[room.settings.level].emoji} ${LEVEL_BY_VALUE[room.settings.level].label} · ${room.settings.count} lippua`}
+            />
           )}
 
           {(phase === 'question' || phase === 'reveal') && question && (

@@ -140,6 +140,8 @@ export function revealQuestion(room: Room) {
     kind: q.kind,
     correctOption: q.options ? q.options.indexOf(q.code) : null,
     truth: q.kind === 'trueFalse' ? q.claim === q.code : null,
+    // Kuinka pitkään paljastus näkyy: asiakas näyttää sen "seuraava lippu" -palkkina
+    nextInMs: room.solo ? SOLO_REVEAL_MS : REVEAL_MS,
     results: [...room.players.values()].map(p => {
       const a = room.answers.get(p.userId);
       return {

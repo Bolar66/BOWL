@@ -72,7 +72,7 @@ describe('generateQuestions', () => {
 
   it.each(LEVELS)('%s: oikea määrä kysymyksiä, ei samaa lippua kahdesti', (level) => {
     for (const count of [10, 15, 20]) {
-      const qs = generateQuestions(level, count, ['flagChoice', 'reveal', 'piece', 'trueFalse'], TIMES);
+      const qs = generateQuestions(level, count, ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], TIMES);
       expect(qs).toHaveLength(count);
       expect(new Set(qs.map(q => q.code)).size).toBe(count);
     }
@@ -98,9 +98,21 @@ describe('generateQuestions', () => {
     }
   });
 
+  it('vaikeutukset: peilikuva saa lyhyemmän lisäajan eikä vaikeutuksia tule lipun valintaan', () => {
+    for (let i = 0; i < 30; i++) {
+      for (const q of generateQuestions('lottery', 20, ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], TIMES)) {
+        if (q.kind === 'flagChoice') expect(q.display).toBe('normal');
+        if (q.kind === 'choice') {
+          const base = TIMES.choiceSeconds * 1000;
+          expect(q.timeMs).toBe(base + (q.display === 'mirror' ? 3000 : q.display === 'normal' ? 0 : 5000));
+        }
+      }
+    }
+  });
+
   it('Maailmanmatkaaja: vastaus kirjoitetaan aina', () => {
     for (let i = 0; i < 20; i++) {
-      for (const q of generateQuestions('globetrotter', 20, ['flagChoice', 'trueFalse', 'reveal', 'piece'], TIMES)) {
+      for (const q of generateQuestions('globetrotter', 20, ['flagChoice', 'trueFalse', 'reveal', 'piece', 'mirror'], TIMES)) {
         expect(q.kind).toBe('write');
       }
     }

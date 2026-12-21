@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion';
 import { SYMBOL_INFO, SYMBOLS_BY_MODE, type GameMode } from '../constants/symbols';
+import { useNumberKeys } from '../hooks/useNumberKeys';
+import KeyHint from './KeyHint';
 
 interface PickButtonsProps {
   mode: GameMode;
@@ -10,6 +12,8 @@ interface PickButtonsProps {
 
 export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: PickButtonsProps) {
   const symbols = SYMBOLS_BY_MODE[mode];
+  // Näppäimet 1–5 painikkeiden järjestyksessä (kivi, paperi, sakset, lisko, Spock)
+  useNumberKeys(symbols.map(symbol => () => onPick(symbol)), !disabled);
 
   return (
     <div className={`picks picks-${symbols.length}`} role="group" aria-label="Valitse käsi">
@@ -24,6 +28,7 @@ export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: Pi
             onClick={() => onPick(symbol)}
             disabled={disabled}
             aria-pressed={isPicked}
+            aria-keyshortcuts={String(i + 1)}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.04, duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
@@ -31,6 +36,7 @@ export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: Pi
           >
             <span className="pick-emoji">{info.emoji}</span>
             <span className="pick-label">{info.label}</span>
+            <KeyHint k={i + 1} />
           </motion.button>
         );
       })}
