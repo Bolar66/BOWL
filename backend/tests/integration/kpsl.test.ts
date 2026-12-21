@@ -1,7 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, waitFor } from './helpers';
-import { gameQueriesMock, lobbyGames } from './mocks';
+import { countedUsage, gameQueriesMock, lobbyGames, poolMock } from './mocks';
 
 // Tietokanta korvataan: pelilogiikka ajetaan oikeasti socket-yhteyksien yli
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
@@ -104,6 +104,41 @@ describe('KPSL: huoneeseen liittyminen', () => {
     const rejected = waitFor(late, 'room:joinRejected');
     late.emit('room:join', { roomCode });
     expect((await rejected).message).toBe('Peli on jo käynnissä — odota että se päättyy');
+  });
+});
+
+describe('KPSL: anonymous usage totals', () => {
+  beforeEach(() => { poolMock.query.mockClear(); });
+
+  it('counts a game between friends as started and finished', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    await startGame(roomCode, sockets);
+    expect(countedUsage()).toEqual(['kpsl_started_friends']);
+    const over = waitFor(sockets[0]!, 'game:over');
+    sockets[0]!.emit('pick:submit', { roomCode, symbol: 'rock' });
+    sockets[1]!.emit('pick:submit', { roomCode, symbol: 'scissors' });
+    await over;
+    expect(countedUsage()).toEqual(['kpsl_started_friends', 'kpsl_finished_friends']);
+  });
+
+  it('counts a game against a bot separately, and an abandoned game only as started', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
+    const added = waitFor(sockets[0]!, 'room:players', d => d.players.length === 2);
+    sockets[0]!.emit('room:addBot', { roomCode });
+    await added;
+    await startGame(roomCode, sockets);
+    sockets[0]!.emit('room:leave', { roomCode });
+    await sleep(100);
+    expect(countedUsage()).toEqual(['kpsl_started_bots']);
+  });
+
+  it('counts a forfeited game only as started', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    await startGame(roomCode, sockets);
+    const over = waitFor(sockets[0]!, 'game:over');
+    sockets[1]!.emit('room:leave', { roomCode });
+    expect((await over).reason).toBe('forfeit');
+    expect(countedUsage()).toEqual(['kpsl_started_friends']);
   });
 });
 

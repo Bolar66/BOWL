@@ -13,6 +13,7 @@ import { isUniqueViolation } from '../utils/errors';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { logger } from '../utils/logger';
 import { securityEvent } from '../security/events';
+import { countUsage } from '../usage/counters';
 
 const router = Router();
 
@@ -64,6 +65,7 @@ router.post('/register', async (req, res) => {
     const token = signToken(user);
 
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: false } });
+    countUsage('account_registered');
     if (email) await requestEmailVerification(user.id, user.username, email);
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
@@ -95,6 +97,7 @@ router.post('/guest', async (req, res) => {
     const user = result.rows[0];
     const token = signToken(user);
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: true } });
+    countUsage('account_guest');
 
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
   } catch (err) {

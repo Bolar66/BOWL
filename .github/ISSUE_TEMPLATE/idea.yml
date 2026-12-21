@@ -1,0 +1,25 @@
+name: Idea or task
+description: A new feature, an improvement or work that needs doing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: Who needs this and what for? Describe the problem before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How do we know it is ready? One line per condition.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Options considered, limits, links.

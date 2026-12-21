@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import type { Namespace } from 'socket.io';
 import { pool } from '../../db/pool';
 import { generateRoomCode } from '../../utils/roomCode';
+import type { FlagPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
 import { DEFAULT_EXTRAS, DEFAULT_HINTS, countryByCode, type Correctness, type Question, type QuizLevel } from './quiz';
 import { COUNTRIES } from './countries';
@@ -71,6 +72,8 @@ export interface Room {
   paused: { byName: string; ready: Set<number>; at: number; remainingMs: number } | null;
   // Harjoitus: pelataan vain annetut liput, eikä tulosta tallenneta
   practice: string[] | null;
+  // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
+  playKind?: FlagPlayKind;
 }
 
 export const MAX_PRACTICE = 20;

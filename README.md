@@ -77,6 +77,9 @@ Key decisions:
 - **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
 - **Pages load on demand.** Every page is a lazy route and libraries are in their own chunk. The first load dropped from 207 kB to 156 kB (gzip), game rooms load only when entered, and after a release browsers re-download only the ~22 kB app entry.
 - **Rooms live in memory, results in the database.** Rooms are short-lived and need fast updates; finished games, statistics and records are written to PostgreSQL. Migrations run automatically on every deploy.
+- **Usage is measured without tracking.** The server keeps one anonymous number per day, such as "flag quiz started solo". Nothing about the player is stored, and `npm run stats` prints the totals.
+
+The alternatives and costs of the main decisions are in the [architecture decision records](docs/adr/README.md).
 
 ## Security
 
@@ -119,6 +122,7 @@ backend/
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
     security/      security event log
+    usage/         anonymous daily totals and the stats command
     realtime/      Socket.IO server, message schemas, presence, room chat
     routes/        REST endpoints
     utils/         validation, email, push, room codes
@@ -130,6 +134,7 @@ frontend/
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
 shared/            game rules, setting limits and socket message types used by both
+docs/adr/          architecture decision records
 docs/              screenshots for this README
 render.yaml        both Render services
 SECURITY.md
@@ -164,6 +169,7 @@ npm run dev          # http://localhost:5173
 | `LOG_LEVEL` | Log level (`info` by default; `debug`, `warn`, `error`, `silent`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email for password reset; without SMTP, emails are printed to the console in development |
 | `FEEDBACK_EMAIL` | Where player feedback is sent |
+| `STATS_DATABASE_URL` | Optional, only for `npm run stats`: the database to read the usage totals from, if not `DATABASE_URL` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys (`npx web-push generate-vapid-keys`) |
 
 The frontend reads `VITE_SERVER_URL` (the API origin) at build time. Leave it unset in development to use the same origin through the Vite proxy.
@@ -172,9 +178,9 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 150 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 164 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
-- **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
+- **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** 60 Vitest and Testing Library tests in jsdom
@@ -192,13 +198,13 @@ cd frontend && npm test         # frontend unit and component tests
 cd frontend && npx playwright test   # E2E: needs the backend and `vite preview` running
 ```
 
-On every push and pull request, GitHub Actions runs:
+On every pull request and every change to `main`, GitHub Actions runs:
 
 - backend: lint (ESLint with `eslint-plugin-security`, no `any` in production code), type check, tests, build and `npm audit`
 - frontend: lint, tests, type check, build and `npm audit`
 - E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and runs Playwright
 
-CodeQL scans the code on every push and weekly. All three CI jobs must pass before a pull request can be merged into `main`.
+CodeQL scans the same changes, and the whole code weekly. All three CI jobs must pass before a pull request can be merged into `main`.
 
 ## Deployment
 
@@ -208,6 +214,14 @@ CodeQL scans the code on every push and weekly. All three CI jobs must pass befo
 - **kpsl-peli** — the API and Socket.IO server; database migrations run before each start
 
 Pushing to `main` deploys both.
+
+## How work is organised
+
+- **Backlog:** [GitHub issues](https://github.com/Bolar66/BOWL/issues), each with a type, a priority and a size. The next goal is a [milestone](https://github.com/Bolar66/BOWL/milestones).
+- **One issue, one branch, one pull request.** The [template](.github/pull_request_template.md) carries the Definition of Done: tests, a browser check, server-side validation, no secrets and updated documentation.
+- **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed at once.
+- **Decisions** that are expensive to change are written down in [docs/adr](docs/adr/README.md).
+- **Measuring:** `cd backend && npm run stats` shows which games are played, with whom and how many are played to the end (`npm run stats -- 7` for the last week).
 
 ## How this was built
 

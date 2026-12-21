@@ -45,6 +45,16 @@ export const poolMock = {
   end: vi.fn(async () => {}),
 };
 
+// The anonymous usage totals counted so far, in order. Each call must carry the metric name and nothing else.
+export function countedUsage(): string[] {
+  return poolMock.query.mock.calls
+    .filter(([sql]) => /INSERT INTO usage_daily/i.test(sql))
+    .map(([, params]) => {
+      if (params?.length !== 1) throw new Error(`usage_daily got extra data: ${JSON.stringify(params)}`);
+      return params[0] as string;
+    });
+}
+
 // Lippuvisan arvotut kysymykset talteen, jotta testi tietää oikeat vastaukset
 // (pelaajille lähtevä kysymys ei paljasta maata)
 export const generatedQuestions: import('../../src/games/flags/quiz').Question[][] = [];

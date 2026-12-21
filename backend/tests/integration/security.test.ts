@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { io as connect } from 'socket.io-client';
 import { startServer, tokenFor } from './helpers';
-import { defaultQuery, poolMock, tokenVersions } from './mocks';
+import { countedUsage, defaultQuery, poolMock, tokenVersions } from './mocks';
 import { clearTokenVersionCache } from '../../src/auth/tokens';
 import { clearEmailCooldowns } from '../../src/auth/emailVerification';
 
@@ -339,6 +339,13 @@ describe('tietoturvatapahtumien loki', () => {
     expect((await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville', 1), json: { currentPassword: PASSWORD } })).status).toBe(200);
     await new Promise(r => setTimeout(r, 20));
     expect(storedEvents().map(e => e.event)).toEqual(['password_changed', 'account_deleted']);
+  });
+
+  it('new accounts are counted without a name or id', async () => {
+    const headers = { 'X-Forwarded-For': '203.0.113.60' };
+    expect((await api('/api/auth/guest', { method: 'POST', headers, json: { username: 'Laskettava' } })).status).toBe(201);
+    expect((await api('/api/auth/register', { method: 'POST', headers, json: { username: 'Laskettava2', password: PASSWORD } })).status).toBe(201);
+    expect(countedUsage()).toEqual(['account_guest', 'account_registered']);
   });
 
   it('vanhat tapahtumat poistetaan 90 päivän jälkeen', async () => {

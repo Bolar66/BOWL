@@ -1,5 +1,6 @@
 import { finalizeGame, saveRound } from '../../db/gameQueries';
 import { STARTING_HEARTS, determineWinners, getRandomSymbol, symbolsFor, type LobbySettings } from './rules';
+import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 import {
   addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, emitToRoom, getRoundDuration, hasConnectedPlayers,
@@ -28,6 +29,8 @@ export function beginGame(room: KpslRoom, settings: LobbySettings) {
   room.players.forEach(p => { room.hearts[p.userId] = STARTING_HEARTS; });
   room.started = true;
   delete room.lastCompletedRound;
+  room.playKind = room.players.filter(p => !p.isBot).length > 1 ? 'friends' : 'bots';
+  countUsage(`kpsl_started_${room.playKind}`);
 
   startReadyCheck(room, 'game-start');
 }
@@ -324,6 +327,8 @@ async function finalizeRound(
     emitToRoom(room, 'game:over', { winner: gameWinner?.username || null, finalWins: wins, matchWins: matchWinsSnapshot(room) });
     room.gameOverWinner = gameWinner?.username || null;
     room.easterEggUsed = false;
+    // Only games played to the win target count as finished; a forfeit ends in endGameEarly
+    countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
 
     // Peli merkitään päättyneeksi heti (ennen tilastojen tallennusta), jotta voittoikkunan
     // toiminnot toimivat saman tien. Huone säilyy: pelaajat jäävät uusintaa varten.

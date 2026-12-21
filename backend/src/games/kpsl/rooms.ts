@@ -1,6 +1,7 @@
 import type { Namespace } from 'socket.io';
 import type { ChatMessage } from '../../utils/chat';
 import { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed } from './rules';
+import type { KpslPlayKind } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 
 // Kivi-paperi-sakset: huoneiden tila muistissa. Jokainen huone on yksi olio; huoneen
@@ -39,6 +40,8 @@ export interface KpslRoom {
   roundGapSeconds?: number;
   firstRoundSeconds?: number;
   laterRoundSeconds?: number;
+  // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
+  playKind?: KpslPlayKind;
 
   // Kierroksen tila. currentRound = -1 kierrosten välissä.
   currentRound?: number;
