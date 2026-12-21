@@ -421,12 +421,41 @@ button { font: inherit; color: inherit; }
 .server-wake h2 { margin: 8px 0 0; font-family: var(--font-display); font-size: 22px; }
 .server-wake .muted { max-width: 300px; margin: 0; font-size: 14px; line-height: 1.5; }
 .wake-seconds { margin: 0; font-variant-numeric: tabular-nums; font-size: 13px; }
-.wake-hands { display: flex; gap: 10px; font-size: 34px; }
-.wake-hands span { animation: wake-bounce 1.2s ease-in-out infinite; }
-.wake-hands span:nth-child(2) { animation-delay: 0.15s; }
-.wake-hands span:nth-child(3) { animation-delay: 0.3s; }
-@keyframes wake-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } }
-@media (prefers-reduced-motion: reduce) { .wake-hands span { animation: none; } }
+
+/* Reaktiotesti odottaessa */
+.wake-status { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.wake-game { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 18px; }
+.wake-target {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+.wake-target:active { transform: scale(0.97); }
+.wake-target:focus-visible { outline: 3px solid var(--accent-line); outline-offset: 4px; }
+.wake-face { font-size: 64px; line-height: 1; }
+.wake-cue { font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.wake-target.waiting .wake-face { animation: wake-snore 1.6s ease-in-out infinite; }
+.wake-target.go { background: var(--accent); border-color: var(--accent); }
+.wake-target.go .wake-cue { color: var(--accent-ink); }
+.wake-target.early { border-color: var(--danger); background: var(--danger-soft); }
+.wake-result { margin: 4px 0 0; height: 30px; line-height: 30px; font-size: 15px; }
+.wake-result b { font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.wake-best { margin: 0; min-height: 1.5em; font-size: 13px; font-variant-numeric: tabular-nums; }
+@keyframes wake-snore { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .wake-target.waiting .wake-face { animation: none; } .wake-target { transition: none; } }
 
 /* Lukemattomien merkki napin kulmassa (chat, kaveripyynnöt) */
 .unread {
