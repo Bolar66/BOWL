@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { API_URL } from '../config';
+import WakeReaction from './WakeReaction';
 
 const SHOW_AFTER_MS = 1500;
 const REQUEST_TIMEOUT_MS = 8000;
@@ -8,9 +9,13 @@ const RETRY_MS = 2000;
 
 // Ilmainen palvelin nukahtaa, kun kukaan ei pelaa, ja herääminen kestää jopa minuutin.
 // Sivu tulee silloin välimuistista (service worker), ja tämä näkymä kertoo mitä odotetaan.
+// Odotellessa voi pelata reaktiotestiä. Jos käyttäjä on pelannut, näkymä ei sulkeudu kesken,
+// vaan kertoo palvelimen heränneen ja odottaa "Jatka"-painallusta.
 export default function ServerWake() {
   const [waking, setWaking] = useState(false);
+  const [awake, setAwake] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const played = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +37,9 @@ export default function ServerWake() {
       }
       ready = true;
       clearInterval(ticker);
-      if (!cancelled) setWaking(false);
+      if (cancelled) return;
+      if (played.current) setAwake(true);
+      else setWaking(false);
     }
     check();
 
@@ -51,17 +58,24 @@ export default function ServerWake() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          role="status"
-          aria-live="polite"
         >
-          <div className="wake-hands" aria-hidden="true">
-            <span>✊</span><span>✋</span><span>✌️</span>
+          <div role="status" aria-live="polite" className="wake-status">
+            {awake ? (
+              <>
+                <h2>Palvelin on hereillä!</h2>
+                <button type="button" className="btn btn-primary" onClick={() => setWaking(false)}>Jatka</button>
+              </>
+            ) : (
+              <>
+                <h2>Herätetään palvelinta…</h2>
+                <p className="muted">
+                  Palvelin nukahtaa, kun kukaan ei ole pelannut hetkeen. Herääminen kestää yleensä alle minuutin.
+                </p>
+                <p className="faint wake-seconds">{seconds} s</p>
+              </>
+            )}
           </div>
-          <h2>Herätetään palvelinta…</h2>
-          <p className="muted">
-            Palvelin nukahtaa, kun kukaan ei ole pelannut hetkeen. Herääminen kestää yleensä alle minuutin.
-          </p>
-          <p className="faint wake-seconds">{seconds} s</p>
+          <WakeReaction onPlay={() => { played.current = true; }} />
         </motion.div>
       )}
     </AnimatePresence>
