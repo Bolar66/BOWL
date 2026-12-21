@@ -1,9 +1,10 @@
 import { act } from '@testing-library/react';
 
-// Kuuntelijoilla on eri viestityypit; never hyväksyy ne kaikki
+// The listeners have different message types; never accepts them all
 type Listener = (payload: never) => void;
 
-// Valesocket: testi lähettää palvelimen viestit receive-funktiolla ja lukee pelaajan viestit sent-listasta
+// A fake socket: the test sends the server's messages with receive and reads the player's messages from the
+// list sent
 export class FakeSocket {
   connected = true;
   sent: { event: string; payload: unknown }[] = [];

@@ -10,5 +10,5 @@ export const pool = new Pool({
   connectionTimeoutMillis: 10_000,
 });
 
-// Tietokannan katkeava yhteys ei saa kaataa koko palvelinta (pg heittää virheen joutilaasta yhteydestä)
-pool.on('error', err => logger.error({ err }, 'Tietokantayhteyden virhe'));
+// A dropped database connection must not crash the server (pg throws the error from an idle connection)
+pool.on('error', err => logger.error({ err }, 'database connection error'));

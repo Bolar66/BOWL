@@ -1,5 +1,5 @@
-// Jokaiselle sormelle kääntökulma asteina per käden asento.
-// 0 = piirretty "auki"-asento (paperi). Positiivinen luku kiertää sormea kohti kämmentä.
+// The angle of each finger in degrees for each hand pose. 0 = the "open" pose as drawn (paper). A positive
+// number turns the finger towards the palm.
 
 export interface FingerAngles {
   thumb: number;

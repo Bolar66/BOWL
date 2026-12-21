@@ -1,9 +1,9 @@
-// Service worker: tekee pelistä asennettavan ja pitää sovelluksen rungon välimuistissa.
-// - Sivu (index.html) haetaan aina ensin verkosta, jotta päivitykset näkyvät heti. Jos palvelin ei vastaa
-//   muutamassa sekunnissa (esim. ilmainen palvelin herää unesta), näytetään välimuistissa oleva versio,
-//   jolloin peli voi kertoa palvelimen heräämisestä tyhjän ruudun sijaan.
-// - Hashatut tiedostot (/assets/) eivät koskaan muutu, joten ne tarjoillaan välimuistista.
-// - API, socket.io ja muu liikenne kulkee suoraan verkkoon.
+// Service worker: makes the game installable and keeps the shell of the app in the cache.
+//  - The page (index.html) is always fetched from the network first, so updates show at once. If the server
+//    does not answer in a few seconds (e.g. the free server is waking up), the cached version is shown, and
+//    the game can tell that the server is waking up instead of showing an empty screen.
+//  - Hashed files (/assets/) never change, so they are served from the cache.
+//  - The API, socket.io and all other traffic go straight to the network.
 const CACHE = 'kpsl-v1';
 const SHELL_KEY = '/';
 const NETWORK_TIMEOUT_MS = 3500;
@@ -17,9 +17,9 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// Poistetaan välimuistista vanhat JS- ja CSS-tiedostot, joihin uusin versio ei enää viittaa
-// (fontteihin ja kuviin viitataan CSS:stä, joten ne jätetään rauhaan). Sivukohtaisiin tiedostoihin
-// (pelihuone, profiili…) ei viitata index.html:stä vaan pääskriptistä, joten nekin luetaan sieltä.
+// Removes old JS and CSS files that the latest version no longer refers to (fonts and images are referred to
+// from CSS, so they are left alone). Files of single pages (game room, profile…) are not referred to from
+// index.html but from the main script, so they are read from there too.
 async function pruneAssets(cache, html) {
   const used = new Set([...html.matchAll(/\/assets\/[^"')\s]+/g)].map(m => m[0]));
   for (const path of [...used]) {
@@ -75,10 +75,10 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Push-ilmoitus palvelimelta: { title, body, url, tag }
+// A push notification from the server: { title, body, url, tag }
 self.addEventListener('push', (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { /* virheellinen sisältö */ }
+  try { data = event.data ? event.data.json() : {}; } catch { /* invalid content */ }
   event.waitUntil(self.registration.showNotification(data.title || 'BOWL', {
     body: data.body || '',
     icon: '/icon-192.png',
@@ -88,10 +88,11 @@ self.addEventListener('push', (event) => {
   }));
 });
 
-// Ilmoituksen napautus: avataan peli oikeaan näkymään (käytetään jo auki olevaa ikkunaa, jos sellainen on)
+// Tapping a notification: opens the game in the right view (in a window that is already open, if there is
+// one)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  // Ilmoitus avaa vain tämän sovelluksen sivuja, ei koskaan ulkopuolista osoitetta
+  // A notification opens only pages of this app, never an outside address
   const target = new URL(event.notification.data?.url || '/', self.location.origin);
   const url = target.origin === self.location.origin ? target.href : self.location.origin + '/';
   event.waitUntil((async () => {

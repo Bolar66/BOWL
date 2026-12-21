@@ -4,7 +4,7 @@ import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall }
 
 const DISMISS_KEY = 'kpsl-install-dismissed';
 
-// Safarin Jaa-kuvake (neliö ja ylöspäin osoittava nuoli), jotta oikea nappi on helppo tunnistaa
+// Safari's Share icon (a square and an arrow pointing up), so that the right button is easy to recognise
 function ShareIcon() {
   return (
     <svg className="share-glyph" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
@@ -18,8 +18,8 @@ function wasDismissed() {
   try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
 }
 
-// Vihje lisätä peli kotinäytölle. Näytetään vain puhelimessa selaimen kautta pelattaessa,
-// ja sen voi sulkea pysyvästi.
+// A hint to add the game to the home screen. Shown only when playing in a browser on a phone, and it can be
+// closed for good.
 export default function InstallHint() {
   const [, rerender] = useState(0);
   const [dismissed, setDismissed] = useState(wasDismissed);
@@ -30,7 +30,7 @@ export default function InstallHint() {
 
   function dismiss() {
     setDismissed(true);
-    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* yksityinen selaus */ }
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* private browsing */ }
   }
 
   return (

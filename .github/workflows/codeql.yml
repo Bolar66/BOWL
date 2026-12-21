@@ -1,5 +1,5 @@
-# CodeQL: GitHubin staattinen koodianalyysi etsii tietoturvavirheitä (esim. injektiot, XSS,
-# polkujen manipulointi) sekä backendistä että frontendistä. Tulokset näkyvät Security-välilehdellä.
+# CodeQL: GitHub's static analysis looks for security flaws (e.g. injection, XSS, path manipulation) in both
+# the backend and the frontend. The results are in the Security tab.
 name: CodeQL
 
 on:
@@ -27,6 +27,6 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
-          # Laajempi sääntöjoukko kuin oletus: mukana myös tietoturvan laatuhuomiot
+          # A wider set of rules than the default: includes notes on security quality
           queries: security-extended
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

@@ -37,7 +37,7 @@ describe('useKpslRoom', () => {
     return { socket, result, unmount, onAuthRejected };
   }
 
-  it('liittyy huoneeseen heti ja uudelleen yhteyden palatessa', () => {
+  it('joins the room at once and again when the connection comes back', () => {
     const { socket, result } = setup();
     expect(socket.sent).toEqual([{ event: 'room:join', payload: { roomCode: 'ABCD' } }]);
     socket.receive('connect');
@@ -45,7 +45,7 @@ describe('useKpslRoom', () => {
     expect(result.current).toMatchObject({ isHost: true, amInRoom: true, hostName: 'Ville', inGame: false });
   });
 
-  it('valinta lähetetään vain kerran kierroksessa', () => {
+  it('a pick is sent only once per round', () => {
     const { socket, result } = setup();
     socket.receive('round:start', start);
     act(() => result.current.pick('rock'));
@@ -58,7 +58,7 @@ describe('useKpslRoom', () => {
     expect(result.current).toMatchObject({ hasPicked: false, pickedSymbol: null, roundNumber: 2 });
   });
 
-  it('laskuri kulkee loppuhetken mukaan ja pysähtyy tauolla', () => {
+  it('the counter follows the end time and stops during a pause', () => {
     const { socket, result } = setup();
     socket.receive('round:start', start);
     act(() => { vi.advanceTimersByTime(3100); });
@@ -68,7 +68,7 @@ describe('useKpslRoom', () => {
     expect(result.current.countdown).toBe(7);
   });
 
-  it('voittoputki kasvaa voitoista, säilyy tasapelissä ja katkeaa häviöön', () => {
+  it('a winning streak grows with wins, survives a draw and breaks at a loss', () => {
     const { socket, result } = setup();
     socket.receive('round:reveal', reveal(['Ville']));
     socket.receive('round:reveal', reveal(['Ville']));
@@ -82,7 +82,7 @@ describe('useKpslRoom', () => {
     expect(sfx.lose).toHaveBeenCalledOnce();
   });
 
-  it('kertoo, kuka ei ehtinyt valita', () => {
+  it('tells who did not pick in time', () => {
     const { socket, result } = setup();
     socket.receive('round:missed', { names: ['Ville'], retry: true });
     expect(result.current.retryMessage).toBe('Et ehtinyt valita — −1 ❤, kierros uusitaan');
@@ -90,7 +90,7 @@ describe('useKpslRoom', () => {
     expect(result.current.retryMessage).toBe('Sinä ja Aino ei ehtinyt valita — −1 ❤, käsi arvottiin');
   });
 
-  it('peli päättyy, ja uusinta käyttää samoja asetuksia', () => {
+  it('the game ends, and a rematch uses the same settings', () => {
     const { socket, result } = setup();
     socket.receive('round:start', start);
     expect(setMusic).toHaveBeenLastCalledWith('game');
@@ -103,7 +103,7 @@ describe('useKpslRoom', () => {
     expect(result.current.inGame).toBe(false);
   });
 
-  it('kirjautuminen ulos vain virheellisestä tunnisteesta, ei verkkovirheestä', () => {
+  it('logs out only for an invalid token, not for a network error', () => {
     const { socket, onAuthRejected } = setup();
     socket.receive('connect_error', new Error('websocket error'));
     expect(onAuthRejected).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe('useKpslRoom', () => {
     expect(onAuthRejected).toHaveBeenCalledOnce();
   });
 
-  it('poistaa kaikki kuuntelijat sivulta poistuttaessa', () => {
+  it('removes all listeners when the page is left', () => {
     const { socket, unmount } = setup();
     unmount();
     expect(socket.listenerCount()).toBe(0);

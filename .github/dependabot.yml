@@ -1,5 +1,5 @@
-# Dependabot ehdottaa viikoittain päivityksiä riippuvuuksiin ja CI:n actioneihin.
-# Tietoturvapäivitykset tulevat heti, kun haavoittuvuus julkaistaan.
+# Dependabot suggests updates to dependencies and CI actions once a week. Security updates arrive as soon as a
+# vulnerability is published.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,7 +7,7 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # Pienet päivitykset yhdessä pull requestissa, ettei ehdotuksia tule kymmeniä
+      # Small updates share one pull request, so there are not dozens of them
       minor-and-patch:
         update-types: [minor, patch]
 

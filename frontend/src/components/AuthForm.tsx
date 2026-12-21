@@ -18,7 +18,7 @@ const MODE_TABS: { value: AuthMode; label: string }[] = [
   { value: 'register', label: 'Luo tunnus' },
 ];
 
-// Yhteinen pohja vieraana pelaamiselle, kirjautumiselle ja rekisteröitymiselle
+// The shared base for playing as a guest, logging in and signing up
 export default function AuthForm({ initialMode }: AuthFormProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [username, setUsername] = useState('');
@@ -30,7 +30,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
   const { token, setAuth } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  // Jos käyttäjä avasi huonelinkin kirjautumatta, palataan siihen kirjautumisen jälkeen
+  // If the user opened a room link without being logged in, go back to it after the login
   const from = (location.state as { from?: string } | null)?.from || '/pelit';
   const comingToRoom = from.startsWith('/room/');
 
@@ -131,7 +131,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              // Sivun ainoa päätehtävä on tämä kenttä, joten kursori valmiina auttaa näppäimistön käyttäjää
+              // This field is the only main task on the page, so having the cursor ready helps keyboard users
               // eslint-disable-next-line jsx-a11y-x/no-autofocus
               autoFocus
             />

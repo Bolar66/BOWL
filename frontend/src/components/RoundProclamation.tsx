@@ -1,8 +1,8 @@
 import { motion } from 'framer-motion';
 import type { Proclamation } from '../constants/proclamation';
 
-// Kierroksen julistus pöydän keskellä: voittajan nimi "lyödään" pöytään, alle piirtyy viiva ja
-// sääntö ("Kivi murskaa sakset"). Alkaa vasta, kun kortit ovat kääntyneet.
+// The announcement of the round in the middle of the table: the winner's name is "slammed" on the table, and
+// a line and the rule ("Kivi murskaa sakset") are drawn below it. Starts only when the cards have turned.
 const DELAY = 0.65;
 
 export default function RoundProclamation({ eyebrow, names, sub, tone, offsetY = 0 }: Proclamation & { offsetY?: number }) {

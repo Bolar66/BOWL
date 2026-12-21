@@ -1,6 +1,6 @@
 import { API_URL } from '../config';
 
-// Kirjautuminen on vanhentunut tai virheellinen — kutsujan kannattaa kirjata käyttäjä ulos
+// The login has expired or is invalid; the caller should log the user out
 export class AuthError extends Error {}
 
 export interface Game {

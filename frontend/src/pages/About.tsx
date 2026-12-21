@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import './Lobby.css';
 import './Profile.css';
 
-// Päivitä, kun käyttöehtoja muutetaan
+// Update when the terms of use change
 const TERMS_UPDATED = '21.12.2026';
 
 export default function About() {

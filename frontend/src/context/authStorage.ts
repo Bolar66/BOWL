@@ -1,6 +1,6 @@
-// Kirjautuminen tallennetaan sekä välilehtikohtaisesti (sessionStorage) että pysyvästi (localStorage).
-// Välilehden oma kirjautuminen voittaa, joten eri välilehdillä voi olla eri käyttäjä
-// (kätevä testatessa). Uusi välilehti aloittaa viimeksi kirjautuneena käyttäjänä.
+// The login is stored both per tab (sessionStorage) and permanently (localStorage). The tab's own login wins,
+// so different tabs can have different users (handy when testing). A new tab starts as the user who logged in
+// last.
 export function readStored(key: string): string | null {
   try {
     return sessionStorage.getItem(key) ?? localStorage.getItem(key);
@@ -9,8 +9,8 @@ export function readStored(key: string): string | null {
   }
 }
 
-// Socket-yhteydet lukevat tunnisteen tästä aina yhdistäessään, joten taustalla uusittu tunniste
-// otetaan käyttöön ilman, että avoin peliyhteys katkaistaan
+// Socket connections always read the token from here when they connect, so a token renewed in the background
+// is taken into use without breaking an open game connection
 export function currentToken(): string | null {
   return readStored('token');
 }
@@ -22,6 +22,6 @@ export function writeStored(key: string, value: string | null) {
       else storage.setItem(key, value);
     }
   } catch {
-    // Selaimen tallennustila ei käytössä (esim. yksityinen tila) — kirjautuminen säilyy vain muistissa
+    // No browser storage (e.g. private mode): the login is kept only in memory
   }
 }

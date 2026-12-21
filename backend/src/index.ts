@@ -7,38 +7,38 @@ import { purgeExpiredVerifications } from './auth/emailVerification';
 import { purgeOldSecurityEvents } from './security/events';
 import { logger } from './utils/logger';
 
-// Käynnistys: ympäristön tarkistus, HTTP- ja Socket.IO-palvelin samaan porttiin, hallittu sammutus.
-// Sovelluksen osat: app.ts (REST ja frontend), realtime/ (yhteydet), games/ (pelit).
+// Start-up: checks the environment, runs HTTP and Socket.IO on the same port, shuts down cleanly. Parts of
+// the app: app.ts (REST and frontend), realtime/ (connections), games/ (the games).
 
 if (!process.env.JWT_SECRET || !process.env.DATABASE_URL) {
-  logger.error('JWT_SECRET ja DATABASE_URL pitää asettaa ympäristömuuttujiin');
+  logger.error('JWT_SECRET and DATABASE_URL must be set as environment variables');
   process.exit(1);
 }
 
 const httpServer = createServer(app);
 const io = createSocketServer(httpServer);
 
-// Odottamaton virhe kirjataan lokiin sen sijaan että koko palvelin kaatuisi
-process.on('unhandledRejection', err => logger.error({ err }, 'Käsittelemätön virhe'));
-process.on('uncaughtException', err => logger.error({ err }, 'Odottamaton virhe'));
+// An unexpected error is logged instead of bringing down the whole server
+process.on('unhandledRejection', err => logger.error({ err }, 'unhandled rejection'));
+process.on('uncaughtException', err => logger.error({ err }, 'uncaught exception'));
 
-// Tunnin välein: vahvistamatta jääneet sähköpostiosoitteet (voimassa vuorokauden) ja yli 90 päivää
-// vanhat tietoturvatapahtumat poistetaan (tietosuoja: ei säilytetä turhaan)
+// Every hour: e-mail addresses that were never verified (valid for a day) and security events older than 90
+// days are deleted (privacy: nothing is kept without a reason)
 setInterval(() => {
-  purgeExpiredVerifications().catch(err => logger.error({ err }, 'Vahvistusten siivous epäonnistui'));
-  purgeOldSecurityEvents().catch(err => logger.error({ err }, 'Tietoturvatapahtumien siivous epäonnistui'));
+  purgeExpiredVerifications().catch(err => logger.error({ err }, 'cleaning up verifications failed'));
+  purgeOldSecurityEvents().catch(err => logger.error({ err }, 'cleaning up security events failed'));
 }, 60 * 60 * 1000).unref();
 
 const PORT = process.env.PORT || 3001;
-httpServer.listen(PORT, () => logger.info({ port: PORT }, 'palvelin käynnissä'));
+httpServer.listen(PORT, () => logger.info({ port: PORT }, 'server running'));
 
-// Hallittu sammutus (esim. Render julkaisee uuden version): suljetaan yhteydet siististi
+// Clean shutdown (e.g. Render is releasing a new version): connections are closed properly
 process.on('SIGTERM', () => {
-  logger.info('SIGTERM: sammutetaan palvelin');
+  logger.info('SIGTERM: shutting down');
   io.close();
   httpServer.close(() => pool.end().finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 8000).unref();
 });
 
-// Integraatiotestit käynnistävät palvelimen satunnaisessa portissa (PORT=0) ja tarvitsevat sen osoitteen
+// The integration tests start the server on a random port (PORT=0) and need its address
 export { app, httpServer, io };

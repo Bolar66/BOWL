@@ -23,8 +23,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Tunniste kelpaa palvelimella 7 päivää. Yli vuorokauden vanha tunniste vaihdetaan uuteen, kun
-// sovellus on auki, joten aktiivinen käyttäjä ei kirjaudu ulos mutta viikon tauko vaatii kirjautumisen.
+// The server accepts a token for 7 days. A token older than a day is exchanged for a new one while the app is
+// open, so an active user is not logged out, but a break of a week needs a new login.
 const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeStored('user', JSON.stringify(newUser));
   }
 
-  // Vanhasta osoitteesta siirretyn kirjautumisen mukana ei tule profiilikuvaa (ei mahdu osoitteeseen),
-  // joten se haetaan kerran profiilista
+  // A login moved from the old address comes without the profile picture (it does not fit in the address), so
+  // it is fetched once from the profile
   useEffect(() => {
     if (!token) return;
     try {
@@ -60,10 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next: User = { ...JSON.parse(stored), avatarImage: profile.avatarImage };
       setUser(next);
       writeStored('user', JSON.stringify(next));
-    }).catch(() => { /* kuva päivittyy myöhemmin profiilissa */ });
+    }).catch(() => { /* the picture is updated later in the profile */ });
   }, [token]);
 
-  // useCallback: logout on efektien riippuvuutena (Room), joten sen pitää pysyä samana renderöintien välillä
+  // useCallback: logout is a dependency of effects (Room), so it has to stay the same between renders
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshToken(token)
         .then(next => {
           if (cancelled) return;
-          // Socketit lukevat tunnisteen tallennuksesta yhdistäessään, joten avoimet pelit jatkuvat
+          // Sockets read the token from storage when they connect, so open games go on
           writeStored('token', next);
           setToken(next);
         })
@@ -107,9 +107,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- hook kuuluu samaan tiedostoon kuin Provider
+// eslint-disable-next-line react-refresh/only-export-components -- the hook belongs in the same file as the Provider
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth pitää käyttää AuthProviderin sisällä');
+  if (!context) throw new Error('useAuth must be used inside AuthProvider');
   return context;
 }

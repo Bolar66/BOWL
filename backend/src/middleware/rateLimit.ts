@@ -3,9 +3,9 @@ import type { AuthRequest } from './auth';
 import { clientIp } from '../web/clientIp';
 import { securityEvent } from '../security/events';
 
-// Pyyntöjen rajoitus. Toteutus on yleisesti käytetty express-rate-limit-kirjasto (ei omaa
-// tietoturvakoodia); tässä vain yhteiset asetukset ja suomenkieliset viestit.
-// Laskurit ovat muistissa: riittää yhdelle palvelinprosessille, nollautuu käynnistyksessä.
+// Rate limiting. The implementation is the widely used express-rate-limit library (no home-made security
+// code); only the shared settings and the Finnish messages are here. The counters are in memory: enough for
+// one server process, and they reset on start.
 
 export { clientIp } from '../web/clientIp';
 
@@ -13,9 +13,9 @@ interface LimitOptions {
   windowMs: number;
   max: number;
   message: string;
-  // Lokissa näkyvä rajan nimi (esim. 'auth'), jotta ylitykset voi erottaa toisistaan
+  // Name of the limit in the log (e.g. 'auth'), so that hits on different limits can be told apart
   name: string;
-  // Laskuri käyttäjää kohden (kirjautumisen jälkeen) eikä IP:tä kohden
+  // Counts per user (after login) instead of per IP address
   perUser?: boolean;
 }
 
@@ -25,7 +25,8 @@ export function rateLimit({ windowMs, max, message, name, perUser = false }: Lim
     limit: max,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    // IPv6-osoitteet ryhmitellään aliverkoittain (ipKeyGenerator), ettei rajaa kierretä vaihtamalla osoitetta
+    // IPv6 addresses are grouped by subnet (ipKeyGenerator), so the limit cannot be avoided by changing the
+    // address
     keyGenerator: (req: AuthRequest) => (perUser && req.userId ? `user:${req.userId}` : ipKeyGenerator(clientIp(req))),
     handler: (req: AuthRequest, res) => {
       securityEvent('rate_limited', { req, userId: req.userId ?? null, details: { limit: name, path: req.path } });
@@ -34,11 +35,11 @@ export function rateLimit({ windowMs, max, message, name, perUser = false }: Lim
   });
 }
 
-// Koko rajapinnan yleinen katto: tavallinen käyttö jää reilusti alle, skriptattu tulvitus ei
+// A general ceiling for the whole API: normal use stays well below it, a scripted flood does not
 export const apiLimit = rateLimit({ name: 'api', windowMs: 60 * 1000, max: 300, message: 'Liikaa pyyntöjä — odota hetki' });
 
-// Salasanaa vahvistavat toiminnot (salasanan ja sähköpostin vaihto, tilin poisto): estää salasanan
-// arvailun varastetulla kirjautumistunnisteella
+// Actions that confirm the password (changing the password or e-mail, deleting the account): stops someone
+// from guessing the password with a stolen login token
 export const sensitiveLimit = rateLimit({
   name: 'sensitive', windowMs: 15 * 60 * 1000, max: 20, perUser: true,
   message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen',

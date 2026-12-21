@@ -1,6 +1,6 @@
-// Virheiden tunnistus ilman any-tyyppiä: catch-lohkon virhe on aina unknown
+// Recognising errors without the any type: an error in a catch block is always unknown
 
-/** Postgresin virhekoodi (esim. '23505' = yksikäsitteisyysehdon rikkominen), jos virheessä on sellainen */
+/** The Postgres error code (e.g. '23505' = unique constraint violated), if the error has one */
 export function pgErrorCode(err: unknown): string | undefined {
   if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') return err.code;
   return undefined;
@@ -8,7 +8,7 @@ export function pgErrorCode(err: unknown): string | undefined {
 
 export const isUniqueViolation = (err: unknown) => pgErrorCode(err) === '23505';
 
-/** HTTP-tilakoodi virheestä (esim. web-push palauttaa statusCode-kentän) */
+/** The HTTP status code from an error (e.g. web-push returns a statusCode field) */
 export function errorStatusCode(err: unknown): number | undefined {
   if (err && typeof err === 'object' && 'statusCode' in err && typeof err.statusCode === 'number') return err.statusCode;
   return undefined;

@@ -12,7 +12,7 @@ interface PickButtonsProps {
 
 export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: PickButtonsProps) {
   const symbols = SYMBOLS_BY_MODE[mode];
-  // Näppäimet 1–5 painikkeiden järjestyksessä (kivi, paperi, sakset, lisko, Spock)
+  // Keys 1–5 in the order of the buttons (rock, paper, scissors, lizard, Spock)
   useNumberKeys(symbols.map(symbol => () => onPick(symbol)), !disabled);
 
   return (

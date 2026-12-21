@@ -2,7 +2,7 @@ import Avatar from '../Avatar';
 import ChatBubble, { type BubbleData } from '../ChatBubble';
 import type { FlagPlayer } from './types';
 
-// Pelaajarivi: profiilikuvat, pisteet ja vastanneiden merkit
+// The player row: profile pictures, points and marks for those who have answered
 export default function FlagPlayerChips({ players, myUserId, bubbles, showScore, showAnswered }: {
   players: FlagPlayer[]; myUserId?: number; bubbles: Record<number, BubbleData>; showScore: boolean; showAnswered: boolean;
 }) {

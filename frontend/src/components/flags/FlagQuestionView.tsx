@@ -8,7 +8,8 @@ import RevealStrip from './RevealStrip';
 import TimerBar from './TimerBar';
 import type { AnswerMark, FlagPlayer, FlagQuestion, FlagReveal, HintState } from './types';
 
-// Kysymys ja sen paljastus. Paljastus näytetään samassa näkymässä: oikea vaihtoehto vihreänä, oma väärä punaisena
+// The question and its reveal. The reveal is shown in the same view: the correct option in green, the own
+// wrong one in red
 export default function FlagQuestionView({ question, reveal, myUserId, players, marks, answered, myAnswer, hint, hintsLeft, paused, onAnswer, onHint }: {
   question: FlagQuestion;
   reveal: FlagReveal | null;
@@ -31,15 +32,15 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
   const letters = hint?.index === question.index ? hint.letters : undefined;
   const mine = shown?.results.find(r => r.userId === myUserId);
 
-  // Näppäimistö mobiilissa: kenttä kohdistetaan heti, kun kysymys on piirretty (layout-efekti ajetaan samassa
-  // vaiheessa, jossa edellinen kenttä poistuu). Jos näppäimistö oli jo auki edellisestä kirjoitustehtävästä,
-  // se pysyy auki; iPhone ei avaa näppäimistöä ilman napautusta, joten kenttää ei koskaan poisteta käytöstä
-  // vastaamisen jälkeen vaan se lukitaan readOnly-tilaan, jolloin näppäimistö ei sulkeudu välillä.
+  // The keyboard on mobile: the field is focused as soon as the question is drawn (a layout effect runs in
+  // the same phase in which the previous field is removed). If the keyboard was already open from the
+  // previous typed question, it stays open; an iPhone does not open the keyboard without a tap, so the field
+  // is never disabled after answering but set to readOnly, and the keyboard does not close in between.
   useLayoutEffect(() => {
     if (question.kind === 'write') input.current?.focus({ preventScroll: true });
   }, [question.index, question.kind]);
 
-  // Näppäimet: 1–4 vaihtoehdot, totta/tarua 1 ja 2. Kirjoitustehtävässä kenttä saa näppäimet itse.
+  // Keys: 1–4 for the options, 1 and 2 for true or false. In a typed question the field gets the keys itself.
   const keyActions = question.kind === 'trueFalse'
     ? [() => onAnswer(true), () => onAnswer(false)]
     : question.kind === 'choice' || question.kind === 'flagChoice'
@@ -50,7 +51,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
   const canFifty = (question.kind === 'choice' || question.kind === 'flagChoice') && hintsLeft > 0 && removed.length === 0 && !locked;
   const canLetters = question.kind === 'write' && hintsLeft > 0 && !letters && !locked;
 
-  // Vaihtoehdon väri paljastuksessa
+  // The colour of an option at the reveal
   const optionState = (i: number) => {
     if (!shown) return myAnswer === i ? 'picked' : '';
     if (i === shown.correctOption) return 'correct';
@@ -90,7 +91,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
       ) : (
         <>
           <FlagImage src={apiAsset(question.image!)} question={question} done={locked} verdict={mine ? (mine.correctness === 'full' ? 'correct' : mine.correctness === 'half' ? 'half' : 'wrong') : undefined} />
-          {/* Sama paikka näyttää kysymyksen ja paljastuksessa oikean vastauksen, joten mikään ei hyppää */}
+          {/* The same place shows the question and, at the reveal, the correct answer, so nothing jumps */}
           <div className="flag-prompt-slot" aria-live="polite">
             {shown ? (
               <motion.p key="name" className="flag-correct-name" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{shown.name}</motion.p>
@@ -139,7 +140,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
             onChange={(e) => setText(e.target.value)}
             aria-label="Maan nimi"
           />
-          {/* Napin painallus ei vie kohdistusta kentästä, joten näppäimistö ei sulkeudu */}
+          {/* Pressing the button does not take the focus from the field, so the keyboard does not close */}
           {!shown && <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>}
         </form>
       )}

@@ -11,7 +11,7 @@ const over = (results: Correctness[]): FlagOver => ({
 });
 
 describe('shareText', () => {
-  it('kertoo tason, pisteet ja ruudut kymmenen lipun riveissä', () => {
+  it('tells the level, the points and the squares in rows of ten flags', () => {
     const lines = shareText(over(['full', 'half', 'wrong', 'none', ...Array<Correctness>(8).fill('full')]), 1).split('\n');
     expect(lines).toEqual([
       `BOWL Lippuvisa ${LEVEL_BY_VALUE[level].emoji} ${LEVEL_BY_VALUE[level].label}`,

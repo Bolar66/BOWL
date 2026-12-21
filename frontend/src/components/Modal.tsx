@@ -10,9 +10,9 @@ interface ModalProps {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Yhteinen ikkunapohja: mobiilissa alhaalta nouseva paneeli, isommalla näytöllä keskellä.
-// Näppäimistöllä: fokus siirtyy ikkunaan avattaessa ja palaa avaavaan painikkeeseen suljettaessa,
-// Tab kiertää vain ikkunan sisällä ja Esc sulkee ikkunan (jos sen voi sulkea taustaa napauttamalla).
+// The shared base for dialogs: a panel rising from the bottom on mobile, in the middle on larger screens.
+// With a keyboard: focus moves into the dialog when it opens and back to the button that opened it when it
+// closes, Tab stays inside the dialog, and Esc closes it (if it can be closed by tapping the backdrop).
 export default function Modal({ open, label, children, onBackdrop }: ModalProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const onClose = useRef(onBackdrop);
@@ -22,12 +22,12 @@ export default function Modal({ open, label, children, onBackdrop }: ModalProps)
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     const el = sheet.current;
-    // Jos ikkunan kenttä otti fokuksen itse (autoFocus), se saa pitää sen
+    // If a field in the dialog took the focus itself (autoFocus), it keeps it
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (!el) return;
-      // Päällekkäisistä ikkunoista vain päällimmäinen reagoi
+      // Of dialogs on top of each other, only the topmost reacts
       const dialogs = document.querySelectorAll('[aria-modal="true"]');
       if (dialogs[dialogs.length - 1] !== el) return;
       if (e.key === 'Escape' && onClose.current) {

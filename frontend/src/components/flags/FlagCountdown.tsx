@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-// Rengas piirtyy tasaisesti koko laskennan ajan ja numerot putoavat paikalleen terävöityen.
-// Rengas päivitetään JavaScriptillä, jotta se toimii myös "vähennä liikettä" -asetuksella.
+// The ring is drawn evenly over the whole countdown, and the numbers drop into place and sharpen. The ring is
+// updated with JavaScript, so that it also works with the "reduce motion" setting.
 const COUNTDOWN_R = 80;
 const COUNTDOWN_LEN = 2 * Math.PI * COUNTDOWN_R;
 
@@ -30,8 +30,8 @@ export default function FlagCountdown({ startingAt, caption }: { startingAt: num
           <circle className="countdown-track" cx="100" cy="100" r={COUNTDOWN_R} />
           <circle ref={ring} className="countdown-ring" cx="100" cy="100" r={COUNTDOWN_R} strokeDasharray={COUNTDOWN_LEN} strokeDashoffset={COUNTDOWN_LEN} transform="rotate(-90 100 100)" />
         </svg>
-        {/* Poistuva ja tuleva numero päällekkäin CSS-gridillä. popLayout-tila tekisi saman lisäämällä
-            sivulle <style>-elementin, jonka sisältöturvakäytäntö (CSP) estää. */}
+        {/* The leaving and the arriving number are stacked with CSS grid. The popLayout mode would do the
+            same by adding a <style> element to the page, which the Content Security Policy (CSP) blocks. */}
         <div className="flag-countdown-num" role="timer" aria-live="assertive">
           <AnimatePresence>
             <motion.span

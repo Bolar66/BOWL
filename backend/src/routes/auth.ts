@@ -17,9 +17,9 @@ import { countUsage } from '../usage/counters';
 
 const router = Router();
 
-// Tunnisteen uusinta. Vaatii voimassa olevan (ei mitätöidyn) tunnisteen, joten vanhentunutta tai
-// salasanan vaihdon jälkeen mitätöityä tunnistetta ei voi uusia. Ennen yleistä pyyntörajaa, koska
-// frontend kutsuu tätä itsestään eikä se ole arvailun kohde.
+// Renews a token. Needs a valid (not revoked) token, so a token that has expired or was revoked by a password
+// change cannot be renewed. Placed before the general rate limit, because the frontend calls this by itself
+// and it is not something to guess at.
 router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
   try {
     const result = await pool.query('SELECT id, username, token_version FROM users WHERE id = $1', [req.userId]);
@@ -27,15 +27,15 @@ router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
     if (!user) return res.status(401).json({ error: 'Kirjautuminen on vanhentunut, kirjaudu uudelleen' });
     res.json({ token: signToken(user) });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Estää salasanojen arvailun ja tunnusten massaluonnin
+// Stops password guessing and mass account creation
 router.use(rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 30, message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen' }));
 
-// Rekisteröinti
+// Sign-up
 router.post('/register', async (req, res) => {
   const checked = validateUsername(req.body?.username, 3);
   if (!checked.ok) return res.status(400).json({ error: checked.error });
@@ -54,8 +54,8 @@ router.post('/register', async (req, res) => {
     }
 
     const passwordHash = await hashPassword(password);
-    // Sähköposti ei tallennu suoraan: se odottaa vahvistusta (ks. auth/emailVerification.ts).
-    // Vastaus on sama, oli osoite jo toisen käytössä tai ei.
+    // The e-mail address is not stored directly: it waits for verification (see auth/emailVerification.ts).
+    // The answer is the same whether or not the address is already in use.
     const result = await pool.query(
       'INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id, username, token_version',
       [username, passwordHash]
@@ -69,15 +69,15 @@ router.post('/register', async (req, res) => {
     if (email) await requestEmailVerification(user.id, user.username, email);
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
-    // Samanaikainen pyyntö ehti varata saman nimen (tietokannan yksikäsitteisyysehto)
+    // A request at the same time took the same name (unique constraint in the database)
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Vieraana pelaaminen: pelkkä nimimerkki, ei salasanaa. Tunnukselle tallennetaan merkintä
-// salasanan paikalle (GUEST_PASSWORD_MARKER), joten sillä ei voi kirjautua salasanalla.
+// Playing as a guest: only a username, no password. The account gets a marker in place of the password
+// (GUEST_PASSWORD_MARKER), so it cannot be used to log in with a password.
 
 router.post('/guest', async (req, res) => {
   const checked = validateUsername(req.body?.username);
@@ -101,14 +101,14 @@ router.post('/guest', async (req, res) => {
 
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
   } catch (err) {
-    // Samanaikainen pyyntö ehti varata saman nimen tai sähköpostin (tietokannan yksikäsitteisyysehto)
+    // A request at the same time took the same name or e-mail address (unique constraint in the database)
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Kirjautuminen
+// Login
 router.post('/login', async (req, res) => {
   const { username, password } = req.body ?? {};
 
@@ -126,13 +126,13 @@ router.post('/login', async (req, res) => {
   try {
     const result = await pool.query('SELECT id, username, password_hash, token_version, avatar_emoji, avatar_color, avatar_image FROM users WHERE username = $1', [username]);
     const user = result.rows[0];
-    // Tarkistus tehdään aina (myös kun tunnusta ei ole), jottei vastausajasta näe tunnuksen olemassaoloa.
-    // Vierastunnuksella ei ole salasanaa, joten se ei koskaan täsmää.
+    // The check is always done (even when the account does not exist), so the response time does not reveal
+    // whether it exists. A guest account has no password, so it never matches.
     const validPassword = await verifyPassword(password, user?.password_hash);
     if (!user || !validPassword) {
       const justLocked = recordLoginFailure(username);
-      // Nimimerkki kirjataan sellaisenaan vain, jos tunnus on olemassa: väärin kirjoitettu nimi voi
-      // olla vahingossa syötetty salasana, eikä sitä haluta lokiin
+      // The username is logged as typed only if the account exists: a mistyped name may be a password entered
+      // by accident, and that must not end up in the log
       const known = user ? { userId: user.id as number, username: user.username as string } : {};
       securityEvent('login_failed', { req, ...known, details: { reason: user ? 'wrong_password' : 'unknown_user' } });
       if (justLocked) securityEvent('login_locked', { req, ...known });
@@ -143,7 +143,7 @@ router.post('/login', async (req, res) => {
     if (needsRehash(user.password_hash)) {
       hashPassword(password)
         .then(hash => pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]))
-        .catch(err => logger.error({ err }, 'Salasanatiivisteen päivitys epäonnistui'));
+        .catch(err => logger.error({ err }, 'updating the password hash failed'));
     }
 
     const token = signToken(user);
@@ -156,12 +156,12 @@ router.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// ---------- Salasanan palautus ----------
+// ---------- Password reset ----------
 const RESET_TTL_MS = 60 * 60 * 1000;
 
 async function sendResetLink(identifier: string, req: Request) {
@@ -174,7 +174,7 @@ async function sendResetLink(identifier: string, req: Request) {
   securityEvent('password_reset_requested', { req, userId: user.id, username: user.username });
   const origin = appLinkOrigin();
   if (!origin) {
-    logger.error('Palautuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
+    logger.error('reset link not sent: APP_URL or FRONTEND_URL is missing');
     return;
   }
   const token = crypto.randomBytes(32).toString('hex');
@@ -190,17 +190,17 @@ async function sendResetLink(identifier: string, req: Request) {
   );
 }
 
-// Palautuslinkin pyyntö nimimerkillä tai sähköpostilla. Vastaus on aina sama ja lähtee heti,
-// ennen tietokantahakua ja sähköpostin lähetystä: näin tunnusten olemassaoloa ei voi päätellä
-// vastauksen sisällöstä eikä sen kestosta.
+// Requesting a reset link with a username or e-mail address. The answer is always the same and is sent at
+// once, before the database query and the e-mail: neither the content of the answer nor the time it takes
+// reveals whether the account exists.
 router.post('/forgot', (req, res) => {
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   res.json({ ok: true, message: 'Jos tunnukseen on liitetty sähköposti, lähetimme sinne palautuslinkin.' });
   if (!identifier || identifier.length > 254) return;
-  sendResetLink(identifier, req).catch(err => logger.error({ err }, 'Palautuslinkin lähetys epäonnistui'));
+  sendResetLink(identifier, req).catch(err => logger.error({ err }, 'sending the reset link failed'));
 });
 
-// Uuden salasanan asetus palautuslinkin tunnisteella
+// Setting a new password with the token from a reset link
 router.post('/reset', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   const passwordError = validatePassword(req.body?.password);
@@ -208,8 +208,8 @@ router.post('/reset', async (req, res) => {
   if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'Palautuslinkki on virheellinen' });
 
   try {
-    // Tunniste merkitään käytetyksi samalla kyselyllä, jolla se tarkistetaan. Näin kaksi
-    // samanaikaista pyyntöä samalla linkillä ei voi molempia onnistua (kilpatilanne).
+    // The token is marked as used by the same query that checks it. Two requests at the same time with the
+    // same link cannot both succeed (race condition).
     const result = await pool.query(
       `UPDATE password_resets SET used_at = now()
         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
@@ -222,17 +222,17 @@ router.post('/reset', async (req, res) => {
     const passwordHash = await hashPassword(req.body.password);
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, reset.user_id]);
     await pool.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [reset.user_id]);
-    // Palautus tarkoittaa usein, että joku muu on päässyt tiliin: kaikki laitteet kirjataan ulos
+    // A reset often means that someone else got into the account: all devices are logged out
     await revokeTokens(reset.user_id);
     securityEvent('password_reset_completed', { req, userId: reset.user_id });
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Sähköpostin vahvistuslinkki. Ei vaadi kirjautumista, koska linkki voidaan avata eri laitteella.
+// The e-mail verification link. Does not need a login, because the link may be opened on another device.
 router.post('/verify-email', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   try {
@@ -244,7 +244,7 @@ router.post('/verify-email', async (req, res) => {
     if (result.reason === 'taken') return res.status(409).json({ error: 'Osoite on jo vahvistettu toiselle tunnukselle' });
     res.status(400).json({ error: 'Vahvistuslinkki on vanhentunut tai jo käytetty. Lisää osoite uudelleen profiilissa.' });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

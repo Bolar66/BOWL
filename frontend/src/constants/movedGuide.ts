@@ -1,9 +1,9 @@
-// Ohje uuteen osoitteeseen muuttaneille: näytetään kerran niille, joiden kirjautuminen siirtyi
-// vanhasta osoitteesta (src/constants/handoff.ts merkitsee sen).
+// A guide for those who moved to the new address: shown once to those whose login moved from the old address
+// (src/constants/handoff.ts marks it).
 const STORAGE_KEY = 'bowl-moved-guide';
 
 export function markMovedGuidePending() {
-  try { localStorage.setItem(STORAGE_KEY, 'pending'); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, 'pending'); } catch { /* private browsing */ }
 }
 
 export function shouldShowMovedGuide() {
@@ -11,5 +11,5 @@ export function shouldShowMovedGuide() {
 }
 
 export function markMovedGuideSeen() {
-  try { localStorage.setItem(STORAGE_KEY, 'seen'); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, 'seen'); } catch { /* private browsing */ }
 }

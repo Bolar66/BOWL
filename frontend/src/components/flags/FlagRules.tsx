@@ -1,4 +1,4 @@
-// Lippuvisan säännöt taukovalikkoon
+// The rules of the flag quiz for the pause menu
 export default function FlagRules() {
   return (
     <ul className="flag-rules">

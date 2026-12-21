@@ -88,7 +88,7 @@ export default function RoomLobby({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Käyttäjä perui jakamisen tai leikepöytä ei ole käytössä — ei tehdä mitään
+      // The user cancelled sharing, or there is no clipboard: nothing to do
     }
   }
 
@@ -138,7 +138,8 @@ export default function RoomLobby({
               >
                 <span className="slot-avatar">
                   <Avatar player={p} size={46} />
-                  {/* Reunimmaisten kupla ankkuroidaan reunasta, ettei se mene ruudun yli */}
+                  {/* The bubble of the outermost emotes is anchored to the edge, so that it does not go
+                      past the screen */}
                   <ChatBubble bubble={bubbles[p.userId] ?? null} side={index === 0 ? 'up-start' : index === 3 ? 'up-end' : 'up'} />
                   {p.isHost && <span className="slot-host">Host</span>}
                   {(matchWins[p.userId] ?? 0) > 0 && (

@@ -6,12 +6,12 @@ import { normalizeFriendCode } from '../../src/utils/friendCode';
 import { generateRoomCode } from '../../src/utils/roomCode';
 
 describe('clampNumber', () => {
-  it('rajaa välille ja pyöristää', () => {
+  it('limits to the range and rounds', () => {
     expect(clampNumber(50, 1, 10, 3)).toBe(10);
     expect(clampNumber(-5, 1, 10, 3)).toBe(1);
     expect(clampNumber(4.6, 1, 10, 3)).toBe(5);
   });
-  it('korvaa kelvottoman syötteen oletuksella', () => {
+  it('replaces invalid input with the default', () => {
     expect(clampNumber('7', 1, 10, 3)).toBe(3);
     expect(clampNumber(NaN, 1, 10, 3)).toBe(3);
     expect(clampNumber({}, 1, 10, 3)).toBe(3);
@@ -19,26 +19,26 @@ describe('clampNumber', () => {
 });
 
 describe('parseRoomCode', () => {
-  it('normalisoi kelvollisen koodin', () => {
+  it('normalises a valid code', () => {
     expect(parseRoomCode(' ab2c ')).toBe('AB2C');
   });
-  it('hylkää väärän pituiset ja muut tyypit', () => {
+  it('rejects the wrong length and other types', () => {
     expect(parseRoomCode('ABC')).toBeNull();
     expect(parseRoomCode('ABCDE')).toBeNull();
     expect(parseRoomCode('AB-C')).toBeNull();
     expect(parseRoomCode(1234)).toBeNull();
     expect(parseRoomCode(undefined)).toBeNull();
   });
-  it('generoitu huonekoodi kelpaa aina', () => {
+  it('a generated room code is always valid', () => {
     for (let i = 0; i < 200; i++) expect(parseRoomCode(generateRoomCode())).not.toBeNull();
   });
 });
 
 describe('validateUsername', () => {
-  it('hyväksyy ääkköset ja tiivistää välilyönnit', () => {
+  it('accepts ä and ö and collapses spaces', () => {
     expect(validateUsername('  Äijä   Öhö ')).toEqual({ ok: true, username: 'Äijä Öhö' });
   });
-  it('hylkää liian lyhyen, liian pitkän ja näkymättömät merkit', () => {
+  it('rejects a name that is too short, too long or has invisible characters', () => {
     expect(validateUsername('a').ok).toBe(false);
     expect(validateUsername('x'.repeat(21)).ok).toBe(false);
     expect(validateUsername('Ville\u202E').ok).toBe(false);
@@ -48,37 +48,37 @@ describe('validateUsername', () => {
 });
 
 describe('validatePassword', () => {
-  it('vaatii 8–72 tavua', () => {
+  it('requires 8–72 bytes', () => {
     expect(validatePassword('kuusi7m')).not.toBeNull();
     expect(validatePassword('kuusi7mr')).toBeNull();
-    expect(validatePassword('ä'.repeat(37))).not.toBeNull(); // 74 tavua
+    expect(validatePassword('ä'.repeat(37))).not.toBeNull(); // 74 bytes
   });
 
-  it('hylkää yleiset vuotaneet ja triviaalit salasanat', () => {
+  it('rejects common leaked and trivial passwords', () => {
     for (const weak of ['12345678', 'Salasana123', 'QWERTY2026!', 'password1', 'aaaaaaaaa', '98765432', 'iloveyou']) {
       expect(validatePassword(weak), weak).not.toBeNull();
     }
   });
 
-  it('hylkää oman nimimerkin, myös numeroilla jatkettuna', () => {
+  it('rejects the own username, also with digits added', () => {
     expect(validatePassword('VilleKoo', 'villekoo')).not.toBeNull();
     expect(validatePassword('villekoo2026', 'VilleKoo')).not.toBeNull();
     expect(validatePassword('villekoo2026', 'Matti')).toBeNull();
   });
 
-  it('heikkouden tarkistus pysyy nopeana pitkälläkin syötteellä (ei ReDoS)', () => {
+  it('the weakness check stays fast with long input (no ReDoS)', () => {
     const started = performance.now();
     expect(isWeakPassword(`a${'0'.repeat(100_000)}x`)).toBe(false);
     expect(performance.now() - started).toBeLessThan(500);
   });
 
-  it('ei vaadi koostumussääntöjä: pitkä tavallinen lause kelpaa', () => {
+  it('has no composition rules: a long ordinary sentence is fine', () => {
     expect(validatePassword('punainen polkupyörä')).toBeNull();
   });
 });
 
 describe('validateEmail', () => {
-  it('sähköposti on valinnainen ja normalisoidaan', () => {
+  it('the e-mail address is optional and gets normalised', () => {
     expect(validateEmail('')).toEqual({ ok: true, email: null });
     expect(validateEmail(' Matti@Example.COM ')).toEqual({ ok: true, email: 'matti@example.com' });
     expect(validateEmail('ei-sahkoposti').ok).toBe(false);
@@ -86,25 +86,25 @@ describe('validateEmail', () => {
 });
 
 describe('cleanChatText', () => {
-  it('poistaa ohjaus- ja suunnanvaihtomerkit ja tiivistää välit', () => {
+  it('removes control characters and direction marks, and collapses spaces', () => {
     expect(cleanChatText('moi\u202E  kaikki\n')).toBe('moi kaikki');
   });
-  it('tyhjä tai muu kuin teksti hylätään', () => {
+  it('drops an empty message or anything other than text', () => {
     expect(cleanChatText('   ')).toBeNull();
     expect(cleanChatText(123)).toBeNull();
   });
-  it('katkaisee pituuden merkkeinä, ei katkaise emojia kesken', () => {
+  it('cuts the length in characters and never in the middle of an emoji', () => {
     const text = cleanChatText('😀'.repeat(CHAT_MAX_LENGTH + 10))!;
     expect(Array.from(text)).toHaveLength(CHAT_MAX_LENGTH);
   });
 });
 
 describe('normalizeFriendCode', () => {
-  it('hyväksyy näyttömuodon ja pienet kirjaimet', () => {
+  it('accepts the display form and lower case', () => {
     expect(normalizeFriendCode('k7m-4qx')).toBe('K7M4QX');
   });
-  it('hylkää sekoittuvat merkit ja väärän pituuden', () => {
-    expect(normalizeFriendCode('K7M-4Q0')).toBeNull(); // 0 ei ole aakkostossa
+  it('rejects easily confused characters and the wrong length', () => {
+    expect(normalizeFriendCode('K7M-4Q0')).toBeNull(); // 0 is not in the alphabet
     expect(normalizeFriendCode('K7M4Q')).toBeNull();
     expect(normalizeFriendCode(null)).toBeNull();
   });

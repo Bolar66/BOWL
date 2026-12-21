@@ -22,7 +22,7 @@ describe('useRoomChat', () => {
     return { socket, result, unmount };
   }
 
-  it('laskee muiden viestit lukemattomiksi, kunnes chat avataan', () => {
+  it('counts messages from others as unread until the chat is opened', () => {
     const { socket, result } = setup();
     socket.receive('chat:message', message());
     socket.receive('chat:message', message({ text: 'Hei' }));
@@ -34,7 +34,7 @@ describe('useRoomChat', () => {
     expect(result.current.unread).toBe(0);
   });
 
-  it('oma viesti ei soita ääntä eikä jää lukemattomaksi', () => {
+  it('an own message makes no sound and is not left unread', () => {
     const { socket, result } = setup();
     socket.receive('chat:message', message({ userId: ME, username: 'Minä', text: 'GG' }));
     expect(result.current.unread).toBe(0);
@@ -42,14 +42,14 @@ describe('useRoomChat', () => {
     expect(result.current.lastMessage).toEqual({ name: 'Sinä', text: 'GG' });
   });
 
-  it('emote soittaa äänen mutta ei jää lukemattomaksi', () => {
+  it('an emote makes a sound but is not left unread', () => {
     const { socket, result } = setup();
     socket.receive('chat:message', message({ text: '🔥', emote: true }));
     expect(sfx.chat).toHaveBeenCalledOnce();
     expect(result.current.unread).toBe(0);
   });
 
-  it('kupla häviää, mutta uudempi viesti ei katoa vanhan ajastimen mukana', () => {
+  it('a bubble disappears, but a newer message is not removed by an old timer', () => {
     const { socket, result } = setup();
     socket.receive('chat:message', message({ text: 'eka' }));
     act(() => { vi.advanceTimersByTime(BUBBLE_MS - 100); });
@@ -60,7 +60,7 @@ describe('useRoomChat', () => {
     expect(result.current.bubbles[FRIEND]).toBeUndefined();
   });
 
-  it('emoten kupla on lyhytikäisempi', () => {
+  it('the bubble of an emote has a shorter life', () => {
     const { socket, result } = setup();
     socket.receive('chat:message', message({ text: '🔥', emote: true }));
     expect(result.current.bubbles[FRIEND]?.emote).toBe(true);
@@ -68,7 +68,7 @@ describe('useRoomChat', () => {
     expect(result.current.bubbles[FRIEND]).toBeUndefined();
   });
 
-  it('säilyttää 30 viimeisintä viestiä', () => {
+  it('keeps the 30 latest messages', () => {
     const { socket, result } = setup();
     act(() => result.current.setHistory(Array.from({ length: 30 }, (_, i) => message({ text: `vanha ${i}` }))));
     socket.receive('chat:message', message({ text: 'uusin' }));
@@ -77,7 +77,7 @@ describe('useRoomChat', () => {
     expect(result.current.messages[29]?.text).toBe('uusin');
   });
 
-  it('lopettaa kuuntelun, kun huoneesta poistutaan', () => {
+  it('stops listening when the room is left', () => {
     const { socket, unmount } = setup();
     expect(socket.listenerCount()).toBe(1);
     unmount();

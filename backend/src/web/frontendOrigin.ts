@@ -1,9 +1,9 @@
 import type { Express } from 'express';
 import { createHash } from 'crypto';
 
-// Frontend on julkaisussa omassa osoitteessaan (staattinen sivusto, joka ei nukahda), ja tämä
-// palvelin on pelkkä API. FRONTEND_URL kertoo frontendin osoitteen (useampi pilkulla eroteltuna).
-// Ilman sitä frontend ja API ovat samassa osoitteessa (kehitys, paikallinen tuotantotila).
+// In production the frontend has its own address (a static site that never sleeps) and this server is only
+// the API. FRONTEND_URL tells the frontend's address (several separated by commas). Without it the frontend
+// and the API share one address (development, a local production build).
 export function frontendOrigins(): string[] {
   return (process.env.FRONTEND_URL ?? '')
     .split(',')
@@ -12,22 +12,22 @@ export function frontendOrigins(): string[] {
     .map(url => new URL(url).origin);
 }
 
-// Sähköpostilinkkien (palautus, vahvistus) osoite tulee aina palvelimen asetuksista. Pyynnön Origin- tai
-// Host-otsakkeeseen ei luoteta: muuten hyökkääjä voisi pyytää linkin toisen tunnukselle omalla
-// otsakkeellaan, jolloin uhrin sähköpostiin tulisi linkki hyökkääjän sivulle ja tunniste päätyisi hänelle.
+// The address in e-mail links (reset, verification) always comes from the server's settings. The Origin and
+// Host headers of a request are not trusted: otherwise an attacker could request a link for someone else's
+// account with a header of their own, the victim would get a link to the attacker's site, and the token would
+// end up there.
 export function appLinkOrigin(): string | null {
   const configured = process.env.APP_URL || frontendOrigins()[0];
   if (configured) return configured.replace(/\/+$/, '');
   return process.env.NODE_ENV === 'production' ? null : 'http://localhost:5173';
 }
 
-// Vanha osoite (ennen frontendin siirtoa peli oli tässä osoitteessa).
-// Sivupyyntö saa pienen siirtosivun, joka ohjaa uuteen osoitteeseen samalle polulle ja vie
-// kirjautumisen mukanaan osoitteen #-osassa (ei lähde palvelimille). Ohjaus menee aina
-// kiinteään frontendin osoitteeseen, joten sivua ei voi käyttää ohjaamaan muualle.
-// Pienet asetukset siirtyvät kirjautumisen mukana. Ilmoitusten ja kotinäyttövinkin asetuksia ei siirretä:
-// ilmoitukset ja asennus ovat osoitekohtaisia, joten ne pitää tehdä uudessa osoitteessa uudelleen.
-// Sama lista on frontendissä (src/constants/handoff.ts).
+// The old address (the game was here before the frontend moved). A page request gets a small handoff page,
+// which redirects to the same path at the new address and carries the login in the # part of the URL (never
+// sent to servers). The redirect always goes to the fixed frontend address, so the page cannot be used to
+// redirect elsewhere. Small preferences move along with the login. The settings for notifications and the
+// home screen hint do not move: notifications and installs belong to one address, so they have to be done
+// again at the new one. The same list is in the frontend (src/constants/handoff.ts).
 export const HANDOFF_PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 'bowl-flag-solo-settings'];
 
 export function handoffPage(frontendOrigin: string): string {
@@ -54,7 +54,7 @@ export function handoffPage(frontendOrigin: string): string {
     var user = sessionStorage.getItem('user') || localStorage.getItem('user');
     if (token && user) {
       var u = JSON.parse(user);
-      // Profiilikuva on kuvadataa: se ei mahdu osoitteeseen, ja uusi osoite hakee sen profiilista
+      // The profile picture is image data: it does not fit in the address, and the new address gets it from the profile
       if (typeof u.avatarImage === 'string' && u.avatarImage.length > 500) delete u.avatarImage;
       var prefs = {};
       for (var k = 0; k < PREF_KEYS.length; k++) {
@@ -67,7 +67,7 @@ export function handoffPage(frontendOrigin: string): string {
       for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       hash = '#handoff=' + btoa(bin).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
     }
-  } catch (e) { /* ei kirjautumista siirrettäväksi */ }
+  } catch (e) { /* no login to move */ }
   location.replace(target + path + hash);
 })();
 </script>
@@ -76,9 +76,9 @@ export function handoffPage(frontendOrigin: string): string {
 `;
 }
 
-// Vanhan osoitteen service worker korvataan versiolla, joka tyhjentää välimuistin, poistaa itsensä
-// ja lataa avoimet sivut uudelleen, jolloin ne päätyvät siirtosivulle eivätkä jää vanhaan versioon.
-export const RETIRING_SERVICE_WORKER = `// BOWL on muuttanut: tämä service worker poistaa itsensä
+// The old address's service worker is replaced with a version that empties the cache, removes itself and
+// reloads open pages, which then end up on the handoff page instead of staying in the old version.
+export const RETIRING_SERVICE_WORKER = `// BOWL has moved: this service worker removes itself
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
@@ -89,9 +89,9 @@ self.addEventListener('activate', (event) => {
 });
 `;
 
-// Sivun omat inline-skripti ja -tyyli sallitaan tiivisteellä; mitään muuta ei saa ladata tai ajaa
+// The page's own inline script and style are allowed by hash; nothing else may be loaded or run
 function inlineHash(html: string, tag: 'script' | 'style'): string {
-  // eslint-disable-next-line security/detect-non-literal-regexp -- tag on vakio 'script' tai 'style'
+  // eslint-disable-next-line security/detect-non-literal-regexp -- tag is the constant 'script' or 'style'
   const content = html.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1] ?? '';
   return `'sha256-${createHash('sha256').update(content).digest('base64')}'`;
 }

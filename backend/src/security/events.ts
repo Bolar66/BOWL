@@ -5,22 +5,22 @@ import { clientIp } from '../web/clientIp';
 import { TokenBucket } from '../realtime/tokenBucket';
 import { logger } from '../utils/logger';
 
-// Tietoturvatapahtumat: jokainen tapahtuma kirjoitetaan lokiin (JSON-rivi, kenttä security: true)
-// ja security_events-tauluun, jossa se säilyy 90 päivää (Renderin ilmainen loki katoaa nopeasti).
+// Security events: every event is written to the log (a JSON line with the field security: true) and to the
+// security_events table, where it is kept for 90 days (Render's free log disappears quickly).
 //
-// IP-osoitteesta tallennetaan vain HMAC-tiiviste. Samasta osoitteesta tulevat yritykset voi yhdistää
-// toisiinsa, mutta itse osoitetta ei voi lukea eikä arvata ilman palvelimen avainta. Avain johdetaan
-// JWT_SECRETistä (HKDF), joten erillistä salaisuutta ei tarvita.
+// Only an HMAC of the IP address is stored. Attempts from the same address can be linked to each other, but
+// the address itself cannot be read or guessed without the server's key. The key is derived from JWT_SECRET
+// (HKDF), so no separate secret is needed.
 //
-// Salasanoja, tunnisteita tai sähköpostiosoitteita ei koskaan kirjata.
+// Passwords, tokens and e-mail addresses are never logged.
 
 export type SecurityEventName =
-  | 'login_failed'              // väärä tunnus tai salasana
-  | 'login_locked'              // tunnus lukittui liian monen väärän salasanan jälkeen
+  | 'login_failed'              // wrong username or password
+  | 'login_locked'              // the account was locked after too many wrong passwords
   | 'account_created'
-  | 'password_check_failed'     // väärä nykyinen salasana arkaluonteisessa toiminnossa (varastettu tunniste?)
+  | 'password_check_failed'     // wrong current password in a sensitive action (a stolen token?)
   | 'password_changed'
-  | 'password_set'              // vieras lisäsi salasanan
+  | 'password_set'              // a guest added a password
   | 'password_reset_requested'
   | 'password_reset_completed'
   | 'email_change_requested'
@@ -47,20 +47,20 @@ function hashIp(ip: string): string | null {
   return createHmac('sha256', ipKey).update(ip).digest('hex');
 }
 
-// Hyökkäyksen aikana tapahtumia voi tulla paljon: tietokantaan kirjoitetaan enintään ~2 sekunnissa
-// (purske 120), loput vain lokiin. Näin loki ei voi täyttää tietokantaa.
+// An attack can cause many events: at most about 2 a second are written to the database (a burst of 120), the
+// rest only to the log. That way the log cannot fill up the database.
 const dbBudget = new TokenBucket(120, 2);
 
 export function securityEvent(event: SecurityEventName, { req, userId = null, username = null, details }: EventContext = {}) {
   const ipHash = req ? hashIp(clientIp(req)) : null;
   const level = WARN_EVENTS.has(event) ? 'warn' : 'info';
   const stored = dbBudget.take();
-  logger[level]({ security: true, event, userId, username, ipHash, ...details, ...(stored ? {} : { notStored: true }) }, 'tietoturvatapahtuma');
+  logger[level]({ security: true, event, userId, username, ipHash, ...details, ...(stored ? {} : { notStored: true }) }, 'security event');
   if (!stored) return;
   pool.query(
     'INSERT INTO security_events (event, user_id, username, ip_hash, details) VALUES ($1, $2, $3, $4, $5)',
     [event, userId, username?.slice(0, 50) ?? null, ipHash, details ? JSON.stringify(details) : null]
-  ).catch(err => logger.error({ err, event }, 'Tietoturvatapahtuman tallennus epäonnistui'));
+  ).catch(err => logger.error({ err, event }, 'saving the security event failed'));
 }
 
 export async function purgeOldSecurityEvents(): Promise<void> {

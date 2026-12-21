@@ -1,5 +1,5 @@
-// BOWL-logo: kulho, jossa on eri pelien merkkejä (pallo, noppa ja rengas).
-// Kulhon väri seuraa teemaa (--text), korostukset ovat aksenttiväriä.
+// The BOWL logo: a bowl with tokens from different games (a ball, a die and a ring). The colour of the bowl
+// follows the theme (--text), the highlights are in the accent colour.
 export function BowlMark({ size = 40, className }: { size?: number; className?: string }) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">

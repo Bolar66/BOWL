@@ -8,14 +8,14 @@ import {
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
-// Kivi-paperi-sakset: pelin kulku. Kierros alkaa → valinnat (botit valitsevat itse) → paljastus
-// → seuraava kierros tai pelin loppu. Ajastimet, sydämet, tauot ja yhteyskatkot hoidetaan täällä.
+// Rock-paper-scissors: the course of a game. A round starts → picks (bots pick by themselves) → reveal → next
+// round or the end of the game. Timers, hearts, pauses and lost connections are handled here.
 
 export const RECONNECT_GRACE_MS = 60 * 1000;
 export const PAUSE_GRACE_MS = 5 * 1000;
 const ALL_PICKED_COUNTDOWN_MS = 3 * 1000;
 
-// Pelin aloitus: asetukset talteen, voitot ja sydämet alusta, sitten valmiustarkistus
+// Start of a game: store the settings, reset wins and hearts, then the ready check
 export function beginGame(room: KpslRoom, settings: LobbySettings) {
   room.winsRequired = settings.winsRequired;
   room.mode = settings.mode;
@@ -49,7 +49,7 @@ export function broadcastPauseState(room: KpslRoom) {
   emitToRoom(room, 'game:pause', { paused: waitingNames.length > 0, waitingFor: waitingNames });
 }
 
-// Botit valitsevat ihmismäisellä viiveellä: yleensä muutamassa sekunnissa, joskus vasta loppuhetkillä
+// Bots pick with a human-like delay: usually within a few seconds, sometimes only at the last moment
 function scheduleBotPicks(room: KpslRoom, roundNumber: number, durationMs: number) {
   clearBotPicks(room);
   const mode = room.mode || 'classic';
@@ -76,7 +76,7 @@ export function pauseRound(room: KpslRoom) {
 export function submitPick(room: KpslRoom, userId: number, symbol: unknown) {
   const roundNumber = room.currentRound;
   if (!roundNumber || roundNumber === -1) return;
-  // Vain huoneen pelaajat, ja vain pelimuodon sallimat kädet
+  // Only players in the room, and only hands allowed in this mode
   if (!room.players.some(p => p.userId === userId)) return;
   if (typeof symbol !== 'string' || !symbolsFor(room.mode || 'classic').includes(symbol)) return;
   if (room.roundPaused) return;
@@ -98,7 +98,8 @@ export function checkAllPicked(room: KpslRoom, roundNumber: number) {
   if (pickedUserIds.length >= required.length && required.length > 0 && !room.spedUp && room.timers.round) {
     room.spedUp = true;
     const remainingMs = Math.max((room.roundEndsAt || Date.now()) - Date.now(), 300);
-    // Kun kaikki ovat valinneet, ei odotella turhaan: ajastin hyppää 3 sekuntiin (3–2–1 ja paljastus)
+    // When everyone has picked there is no point in waiting: the timer jumps to 3 seconds (3–2–1 and the
+    // reveal)
     const newRemainingMs = Math.min(remainingMs, ALL_PICKED_COUNTDOWN_MS);
     clearTimeout(room.timers.round);
     room.roundEndsAt = Date.now() + newRemainingMs;
@@ -140,7 +141,7 @@ export function checkAllReady(room: KpslRoom) {
     emitToRoom(room, 'ready:allReady');
 
     const nextRound = (room.lastCompletedRound || 0) + 1;
-    // Tauolla keskeytetty kierros jatkuu samana kierroksena (sydämet ja sivussa olijat säilyvät)
+    // A round interrupted by a pause goes on as the same round (hearts and players sitting out are kept)
     const isResume = room.roundPaused && room.currentRound === nextRound;
     setTimeout(() => {
       if (isLive(room)) startRound(room, nextRound, isResume);
@@ -160,7 +161,7 @@ function startRound(room: KpslRoom, roundNumber: number, isRetry = false) {
 
   const dnfNames = room.players.filter(p => room.dnf.has(p.userId)).map(p => p.username);
   emitToRoom(room, 'round:start', { roundNumber, duration, mode: room.mode, dnf: dnfNames, hearts: heartsSnapshot(room) });
-  logger.info({ room: room.code, round: roundNumber, seconds: duration }, 'kierros alkoi');
+  logger.info({ room: room.code, round: roundNumber, seconds: duration }, 'round started');
 
   scheduleBotPicks(room, roundNumber, duration * 1000);
   room.timers.round = setTimeout(() => handleTimeout(room, roundNumber), duration * 1000);
@@ -170,7 +171,7 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
   if (room.currentRound !== roundNumber) return;
 
   const players = room.players;
-  // Varmuuden vuoksi: botti joka ei jostain syystä ehtinyt valita, valitsee nyt
+  // Just in case: a bot that for some reason did not pick in time picks now
   clearBotPicks(room);
   players.filter(p => p.isBot && !room.dnf.has(p.userId) && room.picks[p.userId] === undefined).forEach(p => {
     room.picks[p.userId] = getRandomSymbol(room.mode || 'classic');
@@ -183,10 +184,10 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
   }
 
   const mode = room.mode || 'classic';
-  // Kerrotaan kaikille kuka ei ehtinyt valita (ja menetti sydämen)
+  // Tells everyone who did not pick in time (and lost a heart)
   emitToRoom(room, 'round:missed', { names: missing.map(p => p.username), retry: players.length === 2 });
 
-  // Kaksinpelissä kierros uusitaan; sydämettömäksi jäänyt häviää kierroksen
+  // With two players the round is replayed; a player who runs out of hearts loses the round
   if (players.length === 2) {
     let restarted = false;
     const autoLosers: number[] = [];
@@ -205,13 +206,13 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
       return;
     }
     if (autoLosers.length === 1) finalizeForcedLoss(room, roundNumber, autoLosers[0]!);
-    // Kumpikaan ei valinnut eikä sydämiä ole jäljellä: peli päättyy ilman voittajaa,
-    // muuten se jatkuisi loputtomina tasapelikierroksina
+    // Neither player picked and no hearts are left: the game ends without a winner,
+    // otherwise it would replay the same round for ever
     else endGameEarly(room, null, 'inactive');
     return;
   }
 
-  // Useamman pelaajan pelissä valitsematta jättänyt saa satunnaisen käden, tai jää sivuun sydänten loputtua
+  // With more players, someone who did not pick gets a random hand, or sits out once the hearts run out
   for (const p of missing) {
     const hearts = room.hearts[p.userId] ?? STARTING_HEARTS;
     if (hearts > 0) {
@@ -221,7 +222,7 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
       room.dnf.add(p.userId);
     }
   }
-  // Jos kukaan ei valinnut ja kaikilta loppuivat sydämet, peli päättyy ilman voittajaa eikä jää jumiin
+  // If nobody picked and everyone is out of hearts, the game ends without a winner instead of getting stuck
   if (players.every(p => room.dnf.has(p.userId))) {
     endGameEarly(room, null, 'inactive');
     return;
@@ -240,7 +241,7 @@ function resolveRound(room: KpslRoom, roundNumber: number) {
   const activeResults = activePlayers.map(p => ({ userId: p.userId, symbol: room.picks[p.userId]! }));
   const { winnerUserIds, isDraw } = determineWinners(activeResults, mode);
 
-  // Tasapeli: sama kierros uudestaan
+  // A draw: the same round again
   if (isDraw && activePlayers.length > 1) {
     emitToRoom(room, 'round:retry', { reason: 'draw' });
     room.picks = {};
@@ -265,7 +266,8 @@ function finalizeForcedLoss(room: KpslRoom, roundNumber: number, loserUserId: nu
   finalizeRound(room, roundNumber, room.players, winner ? [winner.userId] : [], false, new Set());
 }
 
-// Kierroksen tulos: voitot, tilastot, paljastus kaikille, tallennus, ja sitten pelin loppu tai seuraava kierros
+// Result of the round: wins, statistics, the reveal to everyone, saving, and then the end of the game or the
+// next round
 async function finalizeRound(
   room: KpslRoom,
   roundNumber: number,
@@ -298,7 +300,7 @@ async function finalizeRound(
 
   emitToRoom(room, 'round:reveal', { roundNumber, results: resultsOut, winners: winnerNames, isDraw, wins, hearts: heartsSnapshot(room) });
   room.lastReveal = { results: resultsOut, winners: winnerNames, isDraw };
-  logger.info({ room: room.code, round: roundNumber, winners: winnerNames }, 'kierros paljastettu');
+  logger.info({ room: room.code, round: roundNumber, winners: winnerNames }, 'round revealed');
 
   room.currentRound = -1;
   room.lastCompletedRound = roundNumber;
@@ -312,7 +314,7 @@ async function finalizeRound(
         isBot: p.isBot,
         outcome: isDraw ? 'draw' : winnerUserIds.includes(p.userId) ? 'win' : 'loss',
       })));
-    } catch (err) { logger.error({ err }, 'Kierroksen tallennus epäonnistui'); }
+    } catch (err) { logger.error({ err }, 'saving the round failed'); }
   }
 
   if (!hasConnectedPlayers(room)) return;
@@ -330,8 +332,8 @@ async function finalizeRound(
     // Only games played to the win target count as finished; a forfeit ends in endGameEarly
     countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
 
-    // Peli merkitään päättyneeksi heti (ennen tilastojen tallennusta), jotta voittoikkunan
-    // toiminnot toimivat saman tien. Huone säilyy: pelaajat jäävät uusintaa varten.
+    // The game is marked as ended at once (before the statistics are saved), so that the win dialog works
+    // right away. The room is kept: the players stay for a rematch.
     room.started = false;
     clearTimeout(room.timers.nextRound);
     delete room.timers.nextRound;
@@ -341,7 +343,7 @@ async function finalizeRound(
       try {
         const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
         await finalizeGame(gameId, mode, playerWins, room.symbolStats, winnerId);
-      } catch (err) { logger.error({ err }, 'Statsien tallennus epäonnistui'); }
+      } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
     }
     return;
   }
@@ -354,7 +356,8 @@ async function finalizeRound(
   }
 }
 
-// Yhteys ei palannut ajoissa: pelaaja jatkaa bottina, jottei peli jää jumiin
+// The connection did not come back in time: the player continues as a bot, so that the game does not get
+// stuck
 export function convertToBot(room: KpslRoom, userId: number) {
   const player = room.players.find(p => p.userId === userId);
   if (!player || player.isConnected) return;
@@ -375,8 +378,8 @@ export function convertToBot(room: KpslRoom, userId: number) {
   }
 }
 
-// Päättää pelin ennen kuin kukaan on saavuttanut voittorajaa: joko muut poistuivat
-// (jäljelle jäänyt voittaa) tai kumpikaan ei enää valinnut (ei voittajaa)
+// Ends the game before anyone has reached the win target: either the others left (the one who stayed wins) or
+// neither player was picking any more (no winner)
 async function endGameEarly(room: KpslRoom, winnerUserId: number | null, reason: GameOverReason) {
   clearTimeout(room.timers.round); delete room.timers.round;
   clearTimeout(room.timers.nextRound); delete room.timers.nextRound;
@@ -393,17 +396,17 @@ async function endGameEarly(room: KpslRoom, winnerUserId: number | null, reason:
   room.easterEggUsed = false;
   if (winnerUserId !== null) addMatchWin(room, winnerUserId);
   emitToRoom(room, 'game:over', { winner, finalWins: winsSnapshot(room), reason, matchWins: matchWinsSnapshot(room) });
-  logger.info({ room: room.code, reason }, 'peli päättyi');
+  logger.info({ room: room.code, reason }, 'game ended');
 
   if (room.gameId) {
     try {
       const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
       await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winnerUserId);
-    } catch (err) { logger.error({ err }, 'Statsien tallennus epäonnistui'); }
+    } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
   }
 }
 
-// Poistaa pelaajan huoneesta (Exit game, tai yhteyden katkeaminen kun peli ei ole käynnissä)
+// Removes a player from the room (exit game, or a lost connection when no game is running)
 export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   const player = room.players.find(p => p.userId === userId);
   if (!player) return;
@@ -436,11 +439,12 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   if (roundNumber && roundNumber !== -1 && !room.roundPaused) checkAllPicked(room, roundNumber);
 }
 
-// Odotettu pelaaja palasi (tai muuttui botiksi): jatketaan keskeytynyttä kierrosta tai seuraavaan
+// The awaited player came back (or was turned into a bot): continue the interrupted round or move on to the
+// next
 export function checkResumeAfterPlayerReady(room: KpslRoom) {
   broadcastPauseState(room);
   if (anyPlayerWaiting(room)) return;
-  // Valmiustarkistuksen aikana peli jatkuu vasta kun kaikki ovat valmiita (checkAllReady)
+  // During a ready check the game goes on only when everyone is ready (checkAllReady)
   if (room.awaitingReady) return;
 
   if (room.roundPaused) {
@@ -455,8 +459,8 @@ export function checkResumeAfterPlayerReady(room: KpslRoom) {
   }
 }
 
-// Pelaajan yhteys katkesi kesken pelin: lyhyt katkos (esim. sivun päivitys) ei keskeytä kierrosta,
-// pidempi tauottaa pelin, ja minuutin jälkeen pelaaja muuttuu botiksi.
+// A player's connection dropped during a game: a short break (e.g. a page reload) does not interrupt the
+// round, a longer one pauses the game, and after a minute the player is turned into a bot.
 export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
   player.isConnected = false;
   if (player.isHost) {
@@ -478,8 +482,8 @@ export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
   emitToRoom(room, 'room:players', { players: room.players });
 }
 
-// Kuka tahansa voi pysäyttää pelin; se jatkuu, kun kaikki ovat kuitanneet olevansa valmiita.
-// Kesken kierroksen pysäytetty kierros aloitetaan tauon jälkeen alusta (valintoja ei paljasteta).
+// Anyone can pause the game; it goes on when everyone has confirmed being ready. A round paused midway starts
+// over after the pause (the picks are not revealed).
 export function manualPause(room: KpslRoom, player: RoomPlayer) {
   const roundNumber = room.currentRound;
   if (roundNumber && roundNumber !== -1 && room.timers.round) {

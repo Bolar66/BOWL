@@ -7,8 +7,8 @@ import { countedUsage, defaultQuery, poolMock, tokenVersions } from './mocks';
 import { clearTokenVersionCache } from '../../src/auth/tokens';
 import { clearEmailCooldowns } from '../../src/auth/emailVerification';
 
-// Tietoturvatestit: tunnistus, oikeudet, syötteiden rajaus ja hyökkäysskenaariot.
-// Tietokanta on korvike (mocks.ts); jokainen testi kertoo, mitä "tietokannassa" on.
+// Security tests: authentication, permissions, limits on input, and attack scenarios. The database is a
+// stand-in (mocks.ts); each test says what is in "the database".
 
 const FRONTEND = 'https://bowl.example';
 process.env.FRONTEND_URL = FRONTEND;
@@ -21,7 +21,7 @@ vi.mock('../../src/utils/mailer', () => mailer);
 const PASSWORD = 'oikea-salasana';
 const HASH = bcrypt.hashSync(PASSWORD, 4);
 
-// Käyttäjä 7 "tietokannassa": tunnuksellinen, sähköposti asetettu
+// User 7 in "the database": a registered account with an e-mail address
 const user7 = () => ({
   id: 7, username: 'Ville', password_hash: HASH, token_version: tokenVersions.get(7) ?? 0, email: 'ville@example.com',
   avatar_emoji: null, avatar_color: null, avatar_image: null, friend_code: 'ABC234', bio: null, banner_image: null, created_at: new Date(),
@@ -57,28 +57,28 @@ const api = (path: string, init: RequestInit & { token?: string; json?: unknown 
     body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
   });
 
-describe('kirjautumistunnisteet (JWT)', () => {
-  it('kelvollinen tunniste hyväksytään', async () => {
+describe('login tokens (JWT)', () => {
+  it('a valid token is accepted', async () => {
     expect((await api('/api/profile/me', { token: tokenFor(7, 'Ville') })).status).toBe(200);
   });
 
-  it('väärällä avaimella allekirjoitettu tunniste hylätään', async () => {
+  it('a token signed with the wrong key is rejected', async () => {
     const forged = jwt.sign({ userId: 7, username: 'Ville', tv: 0 }, 'arvattu-avain');
     expect((await api('/api/profile/me', { token: forged })).status).toBe(401);
   });
 
-  it('allekirjoittamaton tunniste (alg: none) hylätään', async () => {
+  it('an unsigned token (alg: none) is rejected', async () => {
     const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(JSON.stringify({ userId: 7, username: 'Ville', tv: 0 })).toString('base64url');
     expect((await api('/api/profile/me', { token: `${header}.${payload}.` })).status).toBe(401);
   });
 
-  it('vanhentunut tunniste hylätään', async () => {
+  it('an expired token is rejected', async () => {
     const expired = jwt.sign({ userId: 7, username: 'Ville', tv: 0, exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_SECRET!);
     expect((await api('/api/profile/me', { token: expired })).status).toBe(401);
   });
 
-  it('salasanan vaihto mitätöi vanhat tunnisteet ja antaa uuden', async () => {
+  it('changing the password revokes old tokens and gives a new one', async () => {
     const old = tokenFor(7, 'Ville');
     const res = await api('/api/profile/password', { method: 'POST', token: old, json: { password: 'uusi-salasana', currentPassword: PASSWORD } });
     expect(res.status).toBe(200);
@@ -87,7 +87,7 @@ describe('kirjautumistunnisteet (JWT)', () => {
     expect((await api('/api/profile/me', { token })).status).toBe(200);
   });
 
-  it('tunniste kelpaa 7 päivää ja uusitaan voimassa olevalla tunnisteella', async () => {
+  it('a token is valid for 7 days and can be renewed with a valid token', async () => {
     const res = await api('/api/auth/refresh', { method: 'POST', token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(200);
     const { token } = await res.json() as { token: string };
@@ -97,19 +97,19 @@ describe('kirjautumistunnisteet (JWT)', () => {
     expect((await api('/api/profile/me', { token })).status).toBe(200);
   });
 
-  it('vanhentunutta tai mitätöityä tunnistetta ei voi uusia', async () => {
+  it('an expired or revoked token cannot be renewed', async () => {
     const expired = jwt.sign({ userId: 7, username: 'Ville', tv: 0, exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_SECRET!);
     expect((await api('/api/auth/refresh', { method: 'POST', token: expired })).status).toBe(401);
-    tokenVersions.set(7, 1); // salasana vaihdettu toisella laitteella
+    tokenVersions.set(7, 1); // the password was changed on another device
     expect((await api('/api/auth/refresh', { method: 'POST', token: tokenFor(7, 'Ville') })).status).toBe(401);
   });
 
-  it('poistetun käyttäjän tunniste ei kelpaa', async () => {
+  it('the token of a deleted user is not valid', async () => {
     tokenVersions.set(7, null);
     expect((await api('/api/profile/me', { token: tokenFor(7, 'Ville') })).status).toBe(401);
   });
 
-  it('mitätöidyllä tunnisteella ei saa reaaliaikayhteyttä', async () => {
+  it('a revoked token does not give a real-time connection', async () => {
     tokenVersions.set(7, 3);
     const socket = connect(`${url}/presence`, { auth: { token: tokenFor(7, 'Ville', 2) }, transports: ['websocket'], forceNew: true, reconnection: false });
     const error = await new Promise<Error>(resolve => socket.once('connect_error', resolve));
@@ -117,7 +117,7 @@ describe('kirjautumistunnisteet (JWT)', () => {
     expect(error.message).toBe('Virheellinen token');
   });
 
-  it('mitätöinti katkaisee jo avoimen yhteyden', async () => {
+  it('revoking closes a connection that is already open', async () => {
     const socket = connect(`${url}/presence`, { auth: { token: tokenFor(7, 'Ville') }, transports: ['websocket'], forceNew: true, reconnection: false });
     await new Promise<void>(resolve => socket.once('connect', () => resolve()));
     const disconnected = new Promise<string>(resolve => socket.once('disconnect', resolve));
@@ -126,31 +126,31 @@ describe('kirjautumistunnisteet (JWT)', () => {
   });
 });
 
-describe('tilin kaappauksen esto', () => {
-  it('sähköpostia ei voi vaihtaa ilman nykyistä salasanaa', async () => {
+describe('against account takeover', () => {
+  it('the e-mail address cannot be changed without the current password', async () => {
     const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email: 'hyokkaaja@example.com' } });
     expect(res.status).toBe(403);
     expect(poolMock.query.mock.calls.some(([sql]) => /UPDATE users SET .*email/i.test(sql as string))).toBe(false);
   });
 
-  it('väärä salasana ei kelpaa, oikea kelpaa', async () => {
+  it('a wrong password is rejected and the right one accepted', async () => {
     const change = (currentPassword: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email: 'uusi@example.com', currentPassword } });
     expect((await change('arvaus')).status).toBe(403);
     expect((await change(PASSWORD)).status).toBe(200);
   });
 
-  it('muut profiilin muutokset eivät vaadi salasanaa', async () => {
+  it('other profile changes do not need the password', async () => {
     const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email: 'ville@example.com', bio: 'moi' } });
     expect(res.status).toBe(200);
   });
 
-  it('tiliä ei voi poistaa ilman salasanaa', async () => {
+  it('the account cannot be deleted without the password', async () => {
     const res = await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville'), json: {} });
     expect(res.status).toBe(403);
     expect(poolMock.query.mock.calls.some(([sql]) => /DELETE FROM users/i.test(sql as string))).toBe(false);
   });
 
-  it('palautuslinkki osoittaa aina omaan sivustoon, vaikka pyyntö väittäisi muuta', async () => {
+  it('the reset link always points to our own site, whatever the request claims', async () => {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
       /FROM users WHERE email IS NOT NULL/i.test(sql) ? { rows: [user7()], rowCount: 1 } : defaultQuery(sql, params));
     const res = await api('/api/auth/forgot', {
@@ -164,7 +164,7 @@ describe('tilin kaappauksen esto', () => {
     expect(text).not.toContain('evil.example');
   });
 
-  it('palautuspyynnön vastaus on sama, oli tunnusta tai ei', async () => {
+  it('the answer to a reset request is the same whether or not the account exists', async () => {
     const unknown = await (await api('/api/auth/forgot', { method: 'POST', json: { identifier: 'eiole' } })).json();
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
       /FROM users WHERE email IS NOT NULL/i.test(sql) ? { rows: [user7()], rowCount: 1 } : defaultQuery(sql, params));
@@ -172,10 +172,10 @@ describe('tilin kaappauksen esto', () => {
     expect(known).toEqual(unknown);
   });
 
-  it('palautuslinkki toimii vain kerran ja kirjaa kaikki laitteet ulos', async () => {
+  it('a reset link works only once and logs out all devices', async () => {
     let used = false;
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
-      // Tunniste merkitään käytetyksi samassa kyselyssä, jossa se tarkistetaan (ei kilpatilannetta)
+      // The token is marked as used in the same query that checks it (no race condition)
       if (/UPDATE password_resets SET used_at = now\(\)\s+WHERE token_hash/i.test(sql)) {
         if (used) return { rows: [], rowCount: 0 };
         used = true;
@@ -191,8 +191,8 @@ describe('tilin kaappauksen esto', () => {
   });
 });
 
-describe('sähköpostin vahvistus', () => {
-  // "Tietokanta", jossa osoite taken@example.com kuuluu jo toiselle tunnukselle
+describe('e-mail verification', () => {
+  // A "database" where the address taken@example.com already belongs to another account
   const withTakenAddress = () => poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
     if (/FROM users WHERE LOWER\(email\) = \$1/i.test(sql)) {
       return params[0] === 'taken@example.com' ? { rows: [{ id: 99 }], rowCount: 1 } : { rows: [], rowCount: 0 };
@@ -204,7 +204,7 @@ describe('sähköpostin vahvistus', () => {
     api('/api/auth/register', { method: 'POST', json: { username, password: 'pitka-salasana', email } });
   const mailTo = (address: string) => mailer.sendMail.mock.calls.filter(([to]) => to === address);
 
-  it('rekisteröinti ei paljasta, onko sähköposti jo toisen käytössä', async () => {
+  it('signing up does not reveal whether an e-mail address is already in use', async () => {
     withTakenAddress();
     const free = await register('vapaa@example.com', 'Uusi1');
     const taken = await register('taken@example.com', 'Uusi2');
@@ -213,21 +213,21 @@ describe('sähköpostin vahvistus', () => {
     const pending = async (res: Response) => ((await res.json()) as { emailPending: boolean }).emailPending;
     expect(await pending(taken)).toBe(true);
     expect(await pending(free)).toBe(true);
-    // Osoite ei tallennu tunnukseen ennen vahvistusta
+    // The address is not stored on the account before it is verified
     expect(poolMock.query.mock.calls.some(([sql]) => /INSERT INTO users \([^)]*email/i.test(sql as string))).toBe(false);
   });
 
-  it('vapaaseen osoitteeseen lähtee vahvistuslinkki, varattuun vain ilmoitus ilman linkkiä', async () => {
+  it('a free address gets a verification link, a taken one only a notice without a link', async () => {
     withTakenAddress();
     await register('vapaa@example.com', 'Uusi1');
-    clearEmailCooldowns(); // korvike antaa molemmille saman käyttäjä-id:n
+    clearEmailCooldowns(); // the stand-in gives both the same user id
     await register('taken@example.com', 'Uusi2');
     await vi.waitFor(() => expect(mailer.sendMail).toHaveBeenCalledTimes(2));
     expect(mailTo('vapaa@example.com')[0]![2]).toContain(`${FRONTEND}/vahvista?token=`);
     expect(mailTo('taken@example.com')[0]![2]).not.toContain('token=');
   });
 
-  it('profiilin uusi osoite odottaa vahvistusta, ja vastaus on sama, oli osoite varattu tai ei', async () => {
+  it('a new address in the profile waits for verification, and the answer is the same whether or not it is taken', async () => {
     withTakenAddress();
     const change = (email: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email, currentPassword: PASSWORD } });
     const free = await change('vapaa@example.com');
@@ -240,7 +240,7 @@ describe('sähköpostin vahvistus', () => {
     expect(inserts.map(([, params]) => (params as unknown[])[1])).toEqual(['vapaa@example.com', 'taken@example.com']);
   });
 
-  it('vahvistuslinkki toimii vain kerran ja ottaa osoitteen käyttöön', async () => {
+  it('a verification link works only once and takes the address into use', async () => {
     let used = false;
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
       if (/DELETE FROM email_verifications WHERE token_hash/i.test(sql)) {
@@ -257,7 +257,7 @@ describe('sähköpostin vahvistus', () => {
     expect(updates.map(([, params]) => params)).toEqual([['vapaa@example.com', 7]]);
   });
 
-  it('sama käyttäjä voi lähettää vain yhden viestin minuutissa (postilaatikon täyttämisen esto)', async () => {
+  it('one user can send only one message a minute (against filling an inbox)', async () => {
     withTakenAddress();
     const change = (email: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email, currentPassword: PASSWORD } });
     for (const email of ['a@example.com', 'b@example.com', 'c@example.com']) expect((await change(email)).status).toBe(200);
@@ -265,25 +265,25 @@ describe('sähköpostin vahvistus', () => {
     expect(mailer.sendMail).toHaveBeenCalledTimes(1);
   });
 
-  it('virheellinen vahvistuslinkki hylätään kysymättä tietokannalta', async () => {
+  it('an invalid verification link is rejected without a database query', async () => {
     const res = await api('/api/auth/verify-email', { method: 'POST', json: { token: "x' OR 1=1 --" } });
     expect(res.status).toBe(400);
     expect(poolMock.query.mock.calls.some(([sql]) => /email_verifications/i.test(sql as string))).toBe(false);
   });
 });
 
-describe('kirjautumisen arvailu', () => {
-  it('tunnus lukittuu hetkeksi liian monen väärän salasanan jälkeen', async () => {
+describe('guessing passwords', () => {
+  it('an account is locked for a while after too many wrong passwords', async () => {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
       /FROM users WHERE username = \$1/i.test(sql) ? { rows: [{ ...user7(), username: 'Arvattava' }], rowCount: 1 } : defaultQuery(sql, params));
     const login = (password: string) => api('/api/auth/login', { method: 'POST', json: { username: 'Arvattava', password } });
     for (let i = 0; i < 10; i++) expect((await login(`arvaus-${i}`)).status).toBe(401);
-    // Lukossa myös oikealla salasanalla: arvaaja ei saa tietää osuneensa
+    // Locked even with the right password: someone guessing must not learn that they got it right
     expect((await login(PASSWORD)).status).toBe(429);
   });
 });
 
-// Tallennetut tietoturvatapahtumat (INSERT INTO security_events) kyselykorvikkeen kutsuista
+// The stored security events (INSERT INTO security_events) from the calls to the query stand-in
 type StoredEvent = { event: string; userId: number | null; username: string | null; ipHash: string | null; details: Record<string, unknown> | null };
 function storedEvents(): StoredEvent[] {
   return poolMock.query.mock.calls
@@ -294,13 +294,14 @@ function storedEvents(): StoredEvent[] {
     });
 }
 
-describe('tietoturvatapahtumien loki', () => {
+describe('security event log', () => {
   beforeEach(() => { poolMock.query.mockClear(); });
 
-  it('väärä salasana ja lukitus kirjataan; IP vain tiivisteenä, salasanaa ei koskaan', async () => {
+  it('a wrong password and a lockout are logged; the IP only as a hash, the password never', async () => {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
       /FROM users WHERE username = \$1/i.test(sql) ? { rows: [{ ...user7(), id: 27, username: 'Lokitettava' }], rowCount: 1 } : defaultQuery(sql, params));
-    // Oma testiosoite (dokumentaatiokäyttöön varattu), ettei IP-kohtainen raja jaa kiintiötä muiden testien kanssa
+    // An own test address (reserved for documentation), so the limit per IP address does not share its quota
+    // with other tests
     const headers = { 'X-Forwarded-For': '203.0.113.7' };
     const login = (password: string) => api('/api/auth/login', { method: 'POST', headers, json: { username: 'Lokitettava', password } });
     for (let i = 0; i < 10; i++) await login(`salainen-arvaus-${i}`);
@@ -311,7 +312,7 @@ describe('tietoturvatapahtumien loki', () => {
     expect(failed).toHaveLength(10);
     expect(failed[0]).toMatchObject({ userId: 27, username: 'Lokitettava', details: { reason: 'wrong_password' } });
     expect(events.filter(e => e.event === 'login_locked')).toHaveLength(1);
-    // IP-tiiviste: 64 heksamerkkiä, sama joka kerta, ei itse osoitetta
+    // IP hash: 64 hex characters, the same every time, not the address itself
     expect(failed[0]!.ipHash).toMatch(/^[a-f0-9]{64}$/);
     expect(new Set(failed.map(e => e.ipHash)).size).toBe(1);
     const allParams = JSON.stringify(poolMock.query.mock.calls.filter(([sql]) => /security_events/i.test(sql as string)));
@@ -319,21 +320,21 @@ describe('tietoturvatapahtumien loki', () => {
     expect(allParams).not.toContain('203.0.113.7');
   });
 
-  it('tuntematon tunnus kirjataan ilman syötettyä nimeä (se voi olla vahingossa kirjoitettu salasana)', async () => {
+  it('an unknown account is logged without the typed name (it may be a password entered by accident)', async () => {
     await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.8' }, json: { username: 'Salasana123vahingossa', password: 'x' } });
     await new Promise(r => setTimeout(r, 20));
     const [event] = storedEvents();
     expect(event).toMatchObject({ event: 'login_failed', userId: null, username: null, details: { reason: 'unknown_user' } });
   });
 
-  it('väärä nykyinen salasana arkaluonteisessa toiminnossa kirjataan', async () => {
+  it('a wrong current password in a sensitive action is logged', async () => {
     const res = await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville'), json: { currentPassword: 'väärä' } });
     expect(res.status).toBe(403);
     await new Promise(r => setTimeout(r, 20));
     expect(storedEvents()).toEqual([expect.objectContaining({ event: 'password_check_failed', userId: 7, details: { action: 'account_delete' } })]);
   });
 
-  it('salasanan vaihto ja tilin poisto kirjataan', async () => {
+  it('changing the password and deleting the account are logged', async () => {
     const token = tokenFor(7, 'Ville');
     expect((await api('/api/profile/password', { method: 'POST', token, json: { currentPassword: PASSWORD, password: 'Uusi-Pitkä-Lause-42' } })).status).toBe(200);
     expect((await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville', 1), json: { currentPassword: PASSWORD } })).status).toBe(200);
@@ -348,7 +349,7 @@ describe('tietoturvatapahtumien loki', () => {
     expect(countedUsage()).toEqual(['account_guest', 'account_registered']);
   });
 
-  it('vanhat tapahtumat poistetaan 90 päivän jälkeen', async () => {
+  it('old events are deleted after 90 days', async () => {
     const { purgeOldSecurityEvents } = await import('../../src/security/events');
     await purgeOldSecurityEvents();
     const call = poolMock.query.mock.calls.find(([sql]) => /DELETE FROM security_events/i.test(sql as string));
@@ -356,9 +357,9 @@ describe('tietoturvatapahtumien loki', () => {
   });
 });
 
-describe('salasanan arvailu varastetulla tunnisteella', () => {
-  it('salasanaa vahvistavia yrityksiä rajoitetaan käyttäjää kohden', async () => {
-    // Oma käyttäjä (17), ettei muiden testien yritykset kuluta samaa kiintiötä
+describe('guessing the password with a stolen token', () => {
+  it('attempts to confirm the password are limited per user', async () => {
+    // An own user (17), so that attempts in other tests do not use up the same quota
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
       !/SELECT token_version/i.test(sql) && /FROM users WHERE id = \$1/i.test(sql) && params[0] === 17
         ? { rows: [{ ...user7(), id: 17 }], rowCount: 1 }
@@ -369,13 +370,13 @@ describe('salasanan arvailu varastetulla tunnisteella', () => {
     for (let i = 0; i < 21; i++) statuses.push((await attempt(i)).status);
     expect(statuses.slice(0, 20).every(s => s === 403)).toBe(true);
     expect(statuses[20]).toBe(429);
-    // Rajan ylitys näkyy tietoturvalokissa
+    // Hitting the limit shows in the security log
     expect(storedEvents().some(e => e.event === 'rate_limited' && e.userId === 17 && e.details?.limit === 'sensitive')).toBe(true);
   });
 });
 
-describe('syötteiden rajaus', () => {
-  it('push-tilaus hyväksyy vain selainvalmistajien ilmoituspalvelut (SSRF-esto)', async () => {
+describe('limits on input', () => {
+  it('a push subscription accepts only the push services of browser vendors (against SSRF)', async () => {
     const subscribe = (endpoint: string) => api('/api/push/subscribe', {
       method: 'POST', token: tokenFor(7, 'Ville'), json: { subscription: { endpoint, keys: { p256dh: 'x', auth: 'y' } } },
     });
@@ -392,37 +393,37 @@ describe('syötteiden rajaus', () => {
     }
   });
 
-  it('nimimerkissä ei voi sekoittaa kirjoitusjärjestelmiä (esiintyminen toisena)', async () => {
-    const res = await api('/api/auth/guest', { method: 'POST', json: { username: 'Vіlle' } }); // kyrillinen і
+  it('a username cannot mix writing systems (impersonation)', async () => {
+    const res = await api('/api/auth/guest', { method: 'POST', json: { username: 'Vіlle' } }); // Cyrillic і
     expect(res.status).toBe(400);
   });
 
-  it('liian suuri pyyntö hylätään ennen käsittelyä', async () => {
+  it('a request that is too large is rejected before it is handled', async () => {
     const res = await api('/api/feedback', { method: 'POST', token: tokenFor(7, 'Ville'), json: { category: 'bug', message: 'x'.repeat(20_000) } });
     expect(res.status).toBe(413);
   });
 
-  it('liian suuri käyttäjätunniste ei kaada kyselyä', async () => {
+  it('a user id that is too large does not break the query', async () => {
     const res = await api('/api/friends/99999999999/profile', { token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(400);
   });
 });
 
-describe('oikeudet', () => {
-  it('vieraan pelaajan profiili ei näy muille kuin kavereille', async () => {
+describe('permissions', () => {
+  it('the profile of a player who is not a friend is not visible', async () => {
     const res = await api('/api/friends/8/profile', { token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(403);
   });
 
-  it('ilman kirjautumista rajapinta ei vastaa', async () => {
+  it('the API does not answer without a login', async () => {
     for (const path of ['/api/profile/me', '/api/friends', '/api/flags/records?level=easy&count=10']) {
       expect((await api(path)).status, path).toBe(401);
     }
   });
 });
 
-describe('tietoturvaotsakkeet', () => {
-  it('rajapinnan vastauksiin ei voi upottaa eikä ajaa skriptejä', async () => {
+describe('security headers', () => {
+  it('API responses cannot be embedded and cannot run scripts', async () => {
     const res = await api('/api/health');
     expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
     expect(res.headers.get('x-frame-options')).toBe('DENY');
@@ -430,7 +431,7 @@ describe('tietoturvaotsakkeet', () => {
     expect(res.headers.get('x-powered-by')).toBeNull();
   });
 
-  it('vanhan osoitteen siirtosivu sallii vain oman skriptinsä', async () => {
+  it('the handoff page at the old address allows only its own script', async () => {
     const csp = (await api('/pelit')).headers.get('content-security-policy') ?? '';
     expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).not.toContain('unsafe-inline');

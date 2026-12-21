@@ -2,7 +2,7 @@ import { randomInt } from 'crypto';
 import { pool } from '../db/pool';
 import { isUniqueViolation } from './errors';
 
-// Kaverikoodi: 6 merkkiä ilman helposti sekoittuvia merkkejä (0/O, 1/I/L). Näytetään muodossa K7M-4QX.
+// Friend code: 6 characters without easily confused ones (0/O, 1/I/L). Shown as K7M-4QX.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function randomCode() {
@@ -11,7 +11,7 @@ function randomCode() {
   return code;
 }
 
-// Hyväksyy muodot "K7M-4QX", "k7m4qx" jne.; palauttaa normalisoidun koodin tai null
+// Accepts forms such as "K7M-4QX" and "k7m4qx"; returns the normalised code or null
 export function normalizeFriendCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const code = value.toUpperCase().replace(/[\s-]/g, '');
@@ -20,7 +20,7 @@ export function normalizeFriendCode(value: unknown): string | null {
   return code;
 }
 
-// Antaa käyttäjälle uuden koodin (myös vaihdettaessa); yritetään uudelleen, jos koodi sattuu olemaan käytössä
+// Gives the user a new code (also when replacing one); tries again if the code happens to be in use
 export async function assignFriendCode(userId: number): Promise<string> {
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = randomCode();
@@ -28,8 +28,8 @@ export async function assignFriendCode(userId: number): Promise<string> {
       await pool.query('UPDATE users SET friend_code = $1 WHERE id = $2', [code, userId]);
       return code;
     } catch (err) {
-      if (!isUniqueViolation(err)) throw err; // muu kuin uniikkiusvirhe
+      if (!isUniqueViolation(err)) throw err; // something other than a uniqueness error
     }
   }
-  throw new Error('Kaverikoodin luonti epäonnistui');
+  throw new Error('Creating a friend code failed');
 }

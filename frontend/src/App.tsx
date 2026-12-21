@@ -6,8 +6,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
 
-// Sivut ladataan vasta, kun niille mennään: ensimmäinen lataus sisältää vain sovelluksen rungon
-// ja avattavan sivun, ja esim. pelihuoneet animaatioineen haetaan vasta peliin tultaessa.
+// Pages are loaded only when they are opened: the first load has only the shell of the app and the page being
+// opened, and e.g. the game rooms with their animations are fetched when a game is entered.
 const Register = lazy(() => import('./pages/Register'));
 const Login = lazy(() => import('./pages/Login'));
 const Lobby = lazy(() => import('./pages/Lobby'));
@@ -26,21 +26,22 @@ const FlagRoom = lazy(() => import('./pages/FlagRoom'));
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
   const location = useLocation();
-  // Muistetaan minne oltiin menossa (esim. kaverin jakama huonelinkki). Omaa profiilia ei muisteta:
-  // sieltä kirjaudutaan ulos ja poistetaan tili, eikä uuden kirjautumisen kuulu palata sinne.
+  // Remembers where the user was going (e.g. a room link shared by a friend). The own profile is not
+  // remembered: that is where people log out and delete their account, and a new login should not lead back
+  // there.
   const from = location.pathname === '/profile' ? undefined : location.pathname;
   return token ? <>{children}</> : <Navigate to="/login" replace state={{ from }} />;
 }
 
 function AppRoutes() {
   const location = useLocation();
-  // Valikoissa soi rauhallinen musiikki; pelihuone vaihtaa itse pelimusiikkiin
+  // The menus have calm music; a game room switches to the game music by itself
   useEffect(() => {
     if (!location.pathname.startsWith('/room/') && !/^\/lippu\/./.test(location.pathname)) setMusic('menu');
   }, [location.pathname]);
 
   return (
-    // Taustaväri pysyy paikallaan sillä välin, kun sivun koodi latautuu (yleensä alle sekunti)
+    // Keeps the background colour in place while the code of the page loads (usually less than a second)
     <Suspense fallback={<div className="lobby-page" aria-busy="true" />}>
       <Routes>
         <Route path="/register" element={<Register />} />
@@ -53,7 +54,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* Vanhat linkit (/lobby) ohjataan KPSL:n aulaan */}
+        {/* Old links (/lobby) lead to the KPSL lobby */}
         <Route path="/lobby" element={<Navigate to="/kpsl" replace />} />
         <Route
           path="/kpsl"

@@ -1,7 +1,7 @@
 import { pool } from './pool';
 import { generateRoomCode } from '../utils/roomCode';
 
-// Huoneeseen lisätyillä boteilla on negatiivinen id eikä käyttäjäriviä — niitä ei tallenneta
+// Bots added to a room have a negative id and no user row, so they are not saved
 const isRealUser = (userId: number) => userId > 0;
 
 export async function getGameIdByRoomCode(roomCode: string): Promise<number | null> {
@@ -23,10 +23,10 @@ export async function getLatestGameByRoomCode(
   return row ? { id: row.id, status: row.status, hostUserId: row.host_user_id } : null;
 }
 
-// Merkitsee pelin alkaneeksi ja varmistaa että kaikilla pelaajilla on game_players-rivi
-// (myös niillä jotka liittyivät huoneeseen edellisen pelin jälkeen)
-// Pelirivi luodaan jo huonetta avattaessa lobbyn oletuksilla, joten aloitushetken
-// asetukset (tila ja voittoon vaadittavat) päivitetään tässä historiaa ja tilastoja varten.
+// Marks the game as started and makes sure every player has a game_players row (including those who joined
+// the room after the previous game). The game row is created with the default settings when the room is
+// opened, so the settings at the start (mode and wins needed) are updated here for the history and
+// statistics.
 export async function markGameStarted(
   gameId: number,
   playerUserIds: number[],
@@ -90,7 +90,7 @@ export async function finalizeGame(
     );
   }
 
-  // Peli lasketaan bottipeliksi, jos siinä oli vain yksi oikea pelaaja (muut botteja)
+  // A game counts as a bot game if it had only one real player (the rest were bots)
   const realPlayers = await pool.query('SELECT COUNT(*)::int AS n FROM game_players WHERE game_id = $1', [gameId]);
   const vsBots = realPlayers.rows[0].n < 2;
 
@@ -113,8 +113,8 @@ export async function finalizeGame(
   }
 }
 
-// Luo kokonaan uuden games-rivin uusinnalle (eri room_code teknisesti, koska sarake on uniikki),
-// mutta pelaajille näkyvä socket-huonekoodi pysyy koko ajan samana.
+// Creates a new games row for a rematch (technically with another room_code, because the column is unique),
+// while the socket room code that players see stays the same.
 export async function createGameRow(
   mode: string,
   winsRequired: number,
@@ -141,7 +141,7 @@ export async function createGameRow(
 
   return gameId;
 }
-// Haetaan pelaajan profiilikuva huoneeseen liityttäessä
+// Fetches the player's profile picture when they join a room
 export async function getUserAvatar(userId: number): Promise<{ avatarEmoji: string | null; avatarColor: string | null; avatarImage: string | null }> {
   const result = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);
   const row = result.rows[0];

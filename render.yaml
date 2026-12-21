@@ -1,8 +1,10 @@
-# Render-julkaisu: kaksi palvelua.
-#   bowl       frontend staattisena sivustona, bowl-weur.onrender.com (CDN, ei nukahda → oma latausnäkymä näkyy heti)
-#   kpsl-peli  backend: REST-rajapinta ja Socket.IO (ilmainen palvelu nukahtaa, herää ~minuutissa).
-#              Vanha osoite ohjaa sivupyynnöt frontendiin ja siirtää kirjautumisen kerran mukana.
-# Käyttö: Render → New → Blueprint → valitse tämä repo. DATABASE_URL kysytään luonnin yhteydessä.
+# Release on Render: two services.
+# bowl       the frontend as a static site, bowl-weur.onrender.com (CDN, never sleeps → our own waiting view
+#            shows at once)
+# kpsl-peli  the backend: REST API and Socket.IO (the free service falls asleep and wakes up in about a
+#            minute). The old address redirects page requests to the frontend and moves the login along once.
+# To use: Render → New → Blueprint → choose this repo. DATABASE_URL is asked for when the services are
+# created.
 services:
   - type: web
     name: kpsl-peli
@@ -13,23 +15,23 @@ services:
     buildCommand: >-
       npm ci --prefix backend --include=dev &&
       npm run build --prefix backend
-    # Tietokannan migraatiot ajetaan aina ennen käynnistystä (ajetut ohitetaan).
-    # migrate:up käyttää --no-lock: Neonin yhteyspooleri pitäisi lukon voimassa ja seuraava käynnistys kaatuisi.
+    # Database migrations always run before the start (ones already run are skipped). migrate:up uses
+    # --no-lock: Neon's connection pooler would keep the lock, and the next start would fail.
     startCommand: npm run migrate:up --prefix backend && npm start --prefix backend
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_VERSION # sama kuin .nvmrc ja CI
+      - key: NODE_VERSION # same as .nvmrc and CI
         value: "24"
       - key: NODE_ENV
         value: production
-      # Frontendin osoite: CORS sallii vain sen, ja vanhan osoitteen sivut ohjaavat sinne
+      # The address of the frontend: CORS allows only this, and pages at the old address redirect there
       - key: FRONTEND_URL
         value: https://bowl-weur.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      # Salasanan palautuksen sähköpostit (esim. Gmail: smtp.gmail.com, portti 465, sovellussalasana)
+      # E-mails for password reset (e.g. Gmail: smtp.gmail.com, port 465, an app password)
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -38,13 +40,13 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
-      # Palautuslinkkien osoite. Tyhjänä käytetään FRONTEND_URL:ia.
+      # The address in reset links. If empty, FRONTEND_URL is used.
       - key: APP_URL
         sync: false
-      # Pelaajien palaute lähetetään tähän osoitteeseen (tallentuu myös tietokantaan)
+      # Feedback from players is sent to this address (it is also stored in the database)
       - key: FEEDBACK_EMAIL
         sync: false
-      # Push-ilmoitukset (pelikutsut, kaveripyynnöt). Avainpari: npx web-push generate-vapid-keys
+      # Push notifications (game invites, friend requests). Key pair: npx web-push generate-vapid-keys
       - key: VAPID_PUBLIC_KEY
         sync: false
       - key: VAPID_PRIVATE_KEY
@@ -60,14 +62,14 @@ services:
     staticPublishPath: frontend/dist
     pullRequestPreviewsEnabled: false
     envVars:
-      - key: NODE_VERSION # sama kuin .nvmrc ja CI
+      - key: NODE_VERSION # same as .nvmrc and CI
         value: "24"
-      # Rajapinnan osoite (backend) ja sivuston oma osoite linkin esikatselukuvaa varten
+      # The address of the API (backend), and the site's own address for the link preview image
       - key: VITE_SERVER_URL
         value: https://kpsl-peli.onrender.com
       - key: VITE_PUBLIC_URL
         value: https://bowl-weur.onrender.com
-    # Sovelluksen sivut (esim. /room/ABCD) ovat kaikki index.html:ssä; olemassa olevat tiedostot tarjoillaan sellaisenaan
+    # The pages of the app (e.g. /room/ABCD) are all in index.html; files that exist are served as they are
     routes:
       - type: rewrite
         source: /*
@@ -88,12 +90,12 @@ services:
       - path: /*
         name: Strict-Transport-Security
         value: max-age=31536000
-      # Sisältöturvakäytäntö: vain omat skriptit, yhteydet vain omaan API:in (sama kuin
-      # frontend/vite.config.ts:n contentSecurityPolicy, jota vite preview käyttää)
+      # Content Security Policy: only our own scripts, connections only to our own API (the same as
+      # contentSecurityPolicy in frontend/vite.config.ts, which vite preview uses)
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://kpsl-peli.onrender.com; connect-src 'self' https://kpsl-peli.onrender.com wss://kpsl-peli.onrender.com; font-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-      # Hashatut tiedostot eivät koskaan muutu
+      # Hashed files never change
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable

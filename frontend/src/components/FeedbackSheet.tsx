@@ -10,7 +10,7 @@ const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
   { value: 'other', label: '💬 Muu' },
 ];
 
-// Palaute testaajilta: tyyppi ja vapaa teksti. Laitetiedot lisätään palvelimella automaattisesti.
+// Feedback from testers: a type and free text. The server adds the device details automatically.
 export default function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
   const [category, setCategory] = useState<FeedbackCategory>('bug');

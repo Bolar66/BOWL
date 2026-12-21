@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface CountdownRingProps {
-  // Kokonaisina sekunteina näytettävä luku (päivittyy Room-sivulta)
+  // The number shown, in whole seconds (updated by the Room page)
   countdown: number;
-  // Kierroksen loppuhetki (Date.now()-aikaa) ja kierroksen alkuperäinen pituus — rengas piirretään näistä
+  // The end of the round (in Date.now() time) and its original length; the ring is drawn from these
   endsAt: number | null;
   totalMs: number;
-  // Valmiustilanne: ulkokehällä yksi lohko per pelaaja, joka syttyy valinnan lukittuessa
+  // Readiness: one segment per player on the outer ring, which lights up when the pick is locked
   picked: number;
   players: number;
 }
@@ -20,14 +20,14 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const OUTER = 55;
 const CHANT: Record<number, string> = { 3: 'Kivi', 2: 'Paperi', 1: 'Sakset!', 0: 'Nyt!' };
 
-// Väri liukuu ajan mukana: vihreä → oranssi → punainen
+// The colour changes with time: green → orange → red
 function ringColor(fraction: number) {
   if (fraction > 0.5) return 'var(--accent-line)';
   if (fraction > 0.25) return 'var(--warn)';
   return 'var(--danger)';
 }
 
-// Ulkokehän lohko kaarena (asteina, 0 = ylhäällä)
+// A segment of the outer ring as an arc (in degrees, 0 = top)
 function arcPath(fromDeg: number, toDeg: number) {
   const point = (deg: number) => {
     const rad = ((deg - 90) * Math.PI) / 180;
@@ -41,11 +41,11 @@ export default function CountdownRing({ countdown, endsAt, totalMs, picked, play
   const shown = useRef(1);
   const urgent = countdown <= 3;
   const allReady = players > 0 && picked >= players;
-  // Viimeiset sekunnit huudetaan kuin oikeassa pelissä: kivi… paperi… sakset!
+  // The last seconds are called out as in the real game: rock… paper… scissors!
   const chant = CHANT[countdown];
 
-  // Rengas päivitetään joka ruudunpäivityksellä suoraan DOMiin, joten se tyhjenee sileästi eikä sekunti
-  // kerrallaan. Kun aika lyhenee yhtäkkiä (kaikki valitsivat), rengas liukuu pehmeästi uuteen kohtaan.
+  // The ring is updated directly in the DOM on every frame, so it empties smoothly and not one second at a
+  // time. When the time suddenly gets shorter (everyone has picked), the ring glides to its new position.
   useEffect(() => {
     let frame = 0;
     let last = performance.now();

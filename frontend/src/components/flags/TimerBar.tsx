@@ -5,8 +5,8 @@ import { flagFx } from '../../constants/sound';
 import type { AnswerMark, FlagQuestion } from './types';
 import { useQuestionProgress } from './useQuestionProgress';
 
-// GeoGuessr-tyylinen ajastin: aika kuluu loppuun asti kaikilla, ja vastanneiden profiilikuvat jäävät
-// palkkiin vastaushetken kohdalle. Viimeisillä kolmella sekunnilla palkki sykkii ja sydän lyö.
+// A GeoGuessr-style timer: the time runs to the end for everyone, and the profile pictures of those who have
+// answered stay on the bar where they answered. In the last three seconds the bar pulses and a heart beats.
 export default function TimerBar({ question, stopped, marks, myUserId, nextInMs }: { question: FlagQuestion; stopped: boolean; marks: AnswerMark[]; myUserId?: number; nextInMs?: number }) {
   const bar = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
@@ -27,12 +27,12 @@ export default function TimerBar({ question, stopped, marks, myUserId, nextInMs 
       flagFx.heartbeat(left === 1);
     }
   });
-  // Tauko tai paljastus poistaa kiireen tehosteen
+  // A pause or a reveal removes the effect of hurry
   useEffect(() => {
     if (stopped) document.querySelector('.flag-room')?.classList.remove('urgent');
   }, [stopped]);
-  // Paljastuksen aikana palkki jatkaa tyhjenemistä samaan suuntaan harmaana siitä, mihin se pysähtyi,
-  // kunnes seuraava lippu tulee. Näin vanha aika ei jää näkyviin eikä palkki kelaudu takaisin.
+  // During the reveal the bar goes on emptying in the same direction in grey, from where it stopped, until
+  // the next flag comes. The old time is not left on the screen and the bar does not wind back.
   useEffect(() => {
     if (!nextInMs || !fill.current || !seconds.current) return;
     const el = fill.current;

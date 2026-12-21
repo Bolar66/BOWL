@@ -9,7 +9,7 @@ export interface Profile {
   avatarColor: string | null;
   avatarImage: string | null;
   email: string | null;
-  // Uusi osoite, joka odottaa vahvistuslinkin avaamista (vanha pysyy käytössä siihen asti)
+  // A new address waiting for its verification link to be opened (the old one stays in use until then)
   pendingEmail: string | null;
   friendCode: string | null;
   bio: string | null;
@@ -66,7 +66,7 @@ export interface OpponentRow {
   wins: number;
 }
 
-// Rivit pelimuodoittain ja vastustajatyypeittäin; profiilisivu suodattaa ja laskee yhteen
+// Rows by game mode and type of opponent; the profile page filters and adds them up
 export interface ProfileStats {
   range: StatsRange;
   games: GameStatRow[];
@@ -82,8 +82,8 @@ async function request<T>(token: string, path: string, method = 'GET', body?: un
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json();
-  // 401 = kirjautuminen ei enää kelpaa (vanhentunut, mitätöity tai tili poistettu). 403 = ei oikeutta
-  // tähän toimintoon (esim. väärä nykyinen salasana), jolloin näytetään palvelimen viesti.
+  // 401 = the login is no longer valid (expired, revoked, or the account was deleted). 403 = not allowed to
+  // do this (e.g. a wrong current password), in which case the server's message is shown.
   if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
   if (!res.ok) throw new Error(data.error || 'Jokin meni pieleen');
   return data;
@@ -100,17 +100,17 @@ export function regenerateFriendCode(token: string) {
 export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>
   & { currentPassword?: string };
 
-// Sähköpostin vaihto vaatii nykyisen salasanan (paitsi vierailta)
+// Changing the e-mail address needs the current password (except for guests)
 export function updateMyProfile(token: string, changes: ProfileChanges) {
   return request<{ profile: Profile; token: string }>(token, '/me', 'PATCH', changes);
 }
 
-// Tilin poisto vaatii nykyisen salasanan (paitsi vierailta)
+// Deleting the account needs the current password (except for guests)
 export function deleteMyAccount(token: string, currentPassword?: string) {
   return request<{ ok: true }>(token, '/me', 'DELETE', { currentPassword });
 }
 
-// Salasanan vaihto kirjaa muut laitteet ulos; tämä laite saa uuden tunnisteen
+// Changing the password logs out the other devices; this device gets a new token
 export function setPassword(token: string, password: string, currentPassword?: string) {
   return request<{ profile: Profile; token: string }>(token, '/password', 'POST', { password, currentPassword });
 }

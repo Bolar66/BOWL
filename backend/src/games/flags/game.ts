@@ -10,9 +10,9 @@ import {
   broadcastRoom, connectedPlayers, imageToken, publicQuestion, roomEmit, type Answer, type Room,
 } from './rooms';
 
-// Lippuvisa: pelin kulku. Aloitus → kysymys → vastaukset → paljastus → … → tulokset.
+// Flag quiz: the course of a game. Start → question → answers → reveal → … → results.
 
-// Ajastetut siirtymät kulkevat tämän kautta, jotta tauko voi pysäyttää ja jatkaa niitä
+// Timed steps go through this function, so that a pause can stop and resume them
 export function schedule(room: Room, fn: () => void, ms: number) {
   clearTimeout(room.timer);
   room.scheduled = { fn, dueAt: Date.now() + ms };
@@ -31,7 +31,7 @@ function resumeGame(room: Room) {
   const paused = room.paused;
   if (!paused) return;
   room.paused = null;
-  // Kysymyksen kello siirtyy tauon verran eteenpäin, joten vastausaikaa ei kulu tauolla
+  // The question's clock moves forward by the length of the pause, so no answer time is lost
   room.questionStartedAt += Date.now() - paused.at;
   const next = room.scheduled;
   if (next) schedule(room, next.fn, paused.remainingMs);
@@ -50,14 +50,14 @@ export function startGame(room: Room) {
   room.index = -1;
   room.lastReveal = null;
   room.lastOver = null;
-  // Pelin aikana poistuneet eivät jää seuraavaan peliin
+  // Players who left during the game are not carried over to the next one
   for (const p of [...room.players.values()]) if (p.sockets.size === 0) room.players.delete(p.userId);
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, correct: 0, half: 0, answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set(), streak: 0 });
   }
   room.playKind = room.practice ? 'practice' : room.players.size > 1 ? 'friends' : 'solo';
   countUsage(`flags_started_${room.playKind}`);
-  room.phase = 'starting'; // lyhyt valmistautumistauko ennen ensimmäistä lippua
+  room.phase = 'starting'; // a short moment to get ready before the first flag
   broadcastRoom(room);
   roomEmit(room, 'fq:starting', { inMs: FIRST_QUESTION_DELAY_MS, hintsLeft: room.settings.hints });
   schedule(room, () => nextQuestion(room), FIRST_QUESTION_DELAY_MS);
@@ -106,9 +106,10 @@ export function submitAnswer(room: Room, userId: number, index: number, value: u
   if (!result) return;
   const answer: Answer = { ...result, points: scoreAnswer(result.correctness, elapsedMs, q.timeMs), elapsedMs };
   room.answers.set(userId, answer);
-  // Vastausaika kerrotaan muille (ajastimeen merkitään, milloin kukin vastasi); oikeellisuus vasta paljastuksessa
+  // The answer time is told to the others (the timer marks when each player answered); whether it was correct
+  // only at the reveal
   roomEmit(room, 'fq:answered', { userId, elapsedMs });
-  // Kaikki paikalla olevat vastasivat: paljastus heti
+  // Everyone present has answered: reveal at once
   if (connectedPlayers(room).every(p => room.answers.has(p.userId))) {
     schedule(room, () => revealQuestion(room), room.solo ? 150 : 600);
   }
@@ -121,7 +122,7 @@ export function revealQuestion(room: Room) {
   for (const p of room.players.values()) {
     const a = room.answers.get(p.userId) ?? null;
     p.results[room.index] = a;
-    // Putki: kolmannesta peräkkäisestä täysin oikeasta alkaen lisäpisteitä
+    // Streak: extra points from the third fully correct answer in a row
     p.streak = a?.correctness === 'full' ? p.streak + 1 : 0;
     if (!a) continue;
     if (p.streak >= 3) {
@@ -144,7 +145,7 @@ export function revealQuestion(room: Room) {
     kind: q.kind,
     correctOption: q.options ? q.options.indexOf(q.code) : null,
     truth: q.kind === 'trueFalse' ? q.claim === q.code : null,
-    // Kuinka pitkään paljastus näkyy: asiakas näyttää sen "seuraava lippu" -palkkina
+    // How long the reveal stays up: the client shows it as a "next flag" bar
     nextInMs: room.solo ? SOLO_REVEAL_MS : REVEAL_MS,
     results: [...room.players.values()].map(p => {
       const a = room.answers.get(p.userId);
@@ -160,7 +161,7 @@ export function revealQuestion(room: Room) {
 }
 
 function factFor(room: Room) {
-  // Vaikein lippu: vähiten oikeita vastauksia; tasatilanteessa se, josta on kerrottavaa
+  // The hardest flag: fewest correct answers; in a tie, the one with a fact to tell
   const players = [...room.players.values()];
   const ranked = room.questions.map((q, i) => ({
     q,
@@ -198,7 +199,7 @@ async function finishGame(room: Room) {
       score: p.score,
       correct: p.correct,
       half: p.half,
-      // Tasapisteillä sama sijoitus
+      // Equal points share the same place
       placement: arr.findIndex(o => o.score === p.score) + 1,
     }));
   const summary = room.questions.map((q, i) => ({
@@ -210,7 +211,7 @@ async function finishGame(room: Room) {
     results: [...room.players.values()].map(p => ({ userId: p.userId, correctness: p.results[i]?.correctness ?? 'none', label: p.results[i]?.label ?? null })),
   }));
 
-  // Yksinpelin ennätys: verrataan aiempaan parhaaseen ennen tallennusta
+  // Solo record: compared with the previous best before saving
   let previousBest: number | null = null;
   const top = standings[0];
   if (room.solo && top && !room.practice) {
@@ -221,7 +222,7 @@ async function finishGame(room: Room) {
         [top.userId, room.settings.level, room.settings.count]
       );
       previousBest = best.rows[0]?.best ?? null;
-    } catch (err) { logger.error({ err }, 'Ennätyksen haku epäonnistui'); }
+    } catch (err) { logger.error({ err }, 'fetching the record failed'); }
   }
 
   room.lastOver = {
@@ -237,8 +238,8 @@ async function finishGame(room: Room) {
   };
   broadcastRoom(room);
   roomEmit(room, 'fq:over', room.lastOver);
-  // Harjoituksia ei tallenneta tilastoihin eikä ennätyksiin
-  if (!room.practice) saveGame(room, standings).catch(err => logger.error({ err }, 'Lippuvisan tallennus epäonnistui'));
+  // Practice games are not saved to the statistics or records
+  if (!room.practice) saveGame(room, standings).catch(err => logger.error({ err }, 'saving the flag quiz failed'));
 }
 
 async function saveGame(room: Room, standings: { userId: number; placement: number }[]) {

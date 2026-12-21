@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { currentSubscription, disablePush, enablePush, pushSupport } from '../constants/push';
 
-// Ilmoitusasetus Kaverit-sivulla: pelikutsut ja kaveripyynnöt puhelimen ilmoituksina
+// The notification setting on the Friends page: game invites and friend requests as notifications on the
+// phone
 export default function PushToggle() {
   const { token } = useAuth();
   const support = pushSupport();

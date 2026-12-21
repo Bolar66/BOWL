@@ -6,7 +6,7 @@ import { RESULT_ICON } from './resultIcons';
 import { shareText } from './shareText';
 import type { FlagOver } from './types';
 
-// Pelin loppu: tulokset, lippufakta, jako ja virheiden harjoittelu
+// The end of the game: results, a fact about a flag, sharing and practice on missed flags
 export default function FlagGameOverView({ over, myUserId, isHost, solo, onReplay, onSettings, onPractice, onExit }: {
   over: FlagOver; myUserId?: number; isHost: boolean; solo: boolean;
   onReplay: () => void; onSettings: () => void; onPractice: (codes: string[]) => void; onExit: () => void;
@@ -24,7 +24,7 @@ export default function FlagGameOverView({ over, myUserId, isHost, solo, onRepla
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch { /* jako peruttiin */ }
+    } catch { /* sharing was cancelled */ }
   }
 
   return (

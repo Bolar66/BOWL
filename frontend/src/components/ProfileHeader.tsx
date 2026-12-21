@@ -15,7 +15,8 @@ interface ProfileHeaderProps {
   children?: ReactNode;
 }
 
-// Profiilin yläosa: taustakuva (tai korostusvärinen oletustausta), profiilikuva, nimi ja bio
+// The top of a profile: cover picture (or a default background in the accent colour), profile picture, name
+// and bio
 export default function ProfileHeader({ user, badge, children }: ProfileHeaderProps) {
   return (
     <section className="profile-header">

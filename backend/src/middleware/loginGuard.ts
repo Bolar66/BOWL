@@ -1,9 +1,9 @@
-// Tunnuskohtainen kirjautumisrajoitus. IP-kohtainen raja (rateLimit) ei yksin riitä, koska
-// hyökkääjä voi vaihtaa IP-osoitetta (esim. VPN tai bottiverkko) ja arvailla yhden tunnuksen
-// salasanaa. Tämä laskee epäonnistuneet yritykset tunnusta kohden.
+// Login limit per account. A limit per IP address (rateLimit) is not enough alone, because an attacker can
+// change IP address (e.g. a VPN or a botnet) and guess one account's password. This counts failed attempts
+// per account.
 //
-// Kompromissi: raja voi lukita tunnuksen myös oikealta omistajalta hetkeksi, jos joku arvailee sen
-// salasanaa. Siksi lukitus on lyhyt eikä pysyvä.
+// Trade-off: the limit can lock the account for its real owner too for a while, if someone is guessing the
+// password. That is why the lock is short and not permanent.
 const MAX_FAILURES = 10;
 const WINDOW_MS = 15 * 60 * 1000;
 
@@ -11,14 +11,14 @@ const failures = new Map<string, { count: number; resetAt: number }>();
 
 const keyFor = (username: string) => username.normalize('NFKC').toLowerCase();
 
-// Palauttaa odotusajan sekunteina, jos tunnus on lukittu
+// Returns the waiting time in seconds if the account is locked
 export function loginLockedFor(username: string): number | null {
   const entry = failures.get(keyFor(username));
   if (!entry || entry.resetAt <= Date.now() || entry.count < MAX_FAILURES) return null;
   return Math.ceil((entry.resetAt - Date.now()) / 1000);
 }
 
-// Palauttaa true, kun tämä yritys lukitsi tunnuksen (tietoturvalokia varten)
+// Returns true when this attempt locked the account (for the security log)
 export function recordLoginFailure(username: string): boolean {
   const key = keyFor(username);
   const now = Date.now();

@@ -4,10 +4,10 @@ import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../../shared/fla
 
 export type { Extra, QuizLevel };
 
-// ---------- Tasot ----------
+// ---------- Levels ----------
 export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse';
-// Vaikeutukset: reveal = pikselöity lippu tarkentuu, piece = laatat aukeavat, mirror = peilikuva.
-// Tunnisteet reveal ja piece säilytetään, jotta tallennetut asetukset toimivat edelleen.
+// Difficulties: reveal = a pixelated flag sharpens, piece = tiles open up, mirror = mirror image. The ids
+// reveal and piece are kept so that saved settings still work.
 export type DisplayKind = 'normal' | 'reveal' | 'piece' | 'mirror';
 
 export const LEVEL_LABEL: Record<QuizLevel, string> = {
@@ -20,13 +20,13 @@ export const LEVEL_LABEL: Record<QuizLevel, string> = {
 type OptionStyle = 'far' | 'mixed' | 'similar';
 
 interface LevelConfig {
-  // Kuinka suuri osa kysymyksistä tulee kustakin tasosta (1 = tunnetuimmat … 4 = alueet)
+  // The share of questions from each tier (1 = best known … 4 = territories)
   tierWeights: Record<1 | 2 | 3 | 4, number>;
-  // Monivalinnan osuus perusvastaustavoista (loput kirjoitetaan)
+  // The share of multiple choice among the basic question types (the rest are typed)
   choiceShare: number;
-  // Lisätavat, jotka tasolla voi olla päällä (Maailmanmatkaajassa vastaus kirjoitetaan aina)
-  // Väärät vaihtoehdot: far = eri maanosista, mixed = mistä tahansa mutta ei samannäköisiä,
-  // similar = ensisijaisesti samannäköiset liput (vain vaikeimmilla tasoilla)
+  // Extras that a level can have on (at the hardest level the answer is always typed). Wrong options: far =
+  // from other continents, mixed = from anywhere but not alike, similar = look-alike flags first (hardest
+  // levels only)
   options: OptionStyle;
 }
 
@@ -46,7 +46,7 @@ export const DEFAULT_EXTRAS: Record<QuizLevel, Extra[]> = {
 
 export const DEFAULT_HINTS: Record<QuizLevel, number> = { tourist: 0, backpacker: 3, globetrotter: 3, lottery: 3 };
 
-// Vastausajat: host valitsee monivalinnan ja kirjoituksen ajan, muut johdetaan niistä
+// Answer times: the host sets the times for multiple choice and typing, the others are derived from them
 export interface AnswerTimes {
   choiceSeconds: number;
   writeSeconds: number;
@@ -58,7 +58,7 @@ function timeFor(kind: AnswerKind, times: AnswerTimes): number {
   if (kind === 'trueFalse') return Math.max(4, Math.round(times.choiceSeconds * 0.6)) * 1000;
   return times.choiceSeconds * 1000;
 }
-// Lisäaika vaikeutetuille kysymyksille. Peilikuva on heti kokonaan näkyvissä, joten se saa vähemmän.
+// Extra time for the harder question types. A mirror image is fully visible from the start, so it gets less.
 const REVEAL_EXTRA_MS = 5_000;
 const MIRROR_EXTRA_MS = 3_000;
 
@@ -66,7 +66,7 @@ const BY_CODE = new Map(COUNTRIES.map(c => [c.code, c]));
 
 export function countryByCode(code: string): Country {
   const country = BY_CODE.get(code);
-  if (!country) throw new Error(`Tuntematon maa ${code}`);
+  if (!country) throw new Error(`Unknown country ${code}`);
   return country;
 }
 
@@ -83,9 +83,9 @@ function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
-// ---------- Vastausten tunnistus ----------
+// ---------- Checking answers ----------
 
-// Kirjainkoko, välimerkit, välilyönnit ja ääkköset eivät vaikuta: "Côte d’Ivoire" = "cotedivoire"
+// Case, punctuation, spaces and accents make no difference: "Côte d’Ivoire" = "cotedivoire"
 export function normalizeName(value: string): string {
   return value
     .toLowerCase()
@@ -95,7 +95,7 @@ export function normalizeName(value: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-// Muokkausetäisyys, jossa myös vierekkäisten kirjainten vaihto (Ruotis → Ruotsi) on yksi virhe
+// Edit distance where swapping two adjacent letters (Ruotis → Ruotsi) also counts as one mistake
 function editDistance(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0]![j] = j;
@@ -117,8 +117,8 @@ const ALL_NAMES = COUNTRIES.map(c => ({ code: c.code, names: acceptedNames(c) })
 
 export type Correctness = 'full' | 'half' | 'wrong';
 
-// Täysi osuma mihin tahansa hyväksyttyyn nimeen = täydet pisteet. Lähes oikein (lyhyissä nimissä
-// yksi virhe, pitkissä kaksi) = puolet, paitsi jos vastaus on toisen maan nimi tai lähempänä sitä.
+// An exact match with any accepted name = full points. Almost right (one mistake in short names, two in long
+// ones) = half, unless the answer is another country's name or closer to it.
 export function checkAnswer(code: string, input: string): Correctness {
   const answer = normalizeName(input);
   if (!answer) return 'wrong';
@@ -145,7 +145,7 @@ export function checkAnswer(code: string, input: string): Correctness {
   return 'wrong';
 }
 
-// ---------- Pisteet ----------
+// ---------- Points ----------
 export const FULL_POINTS = 100;
 export const MAX_SPEED_BONUS = 50;
 
@@ -156,20 +156,20 @@ export function scoreAnswer(correctness: Correctness, elapsedMs: number, timeMs:
   return correctness === 'full' ? points : Math.round(points / 2);
 }
 
-// ---------- Kysymykset ----------
+// ---------- Questions ----------
 export interface Question {
   code: string;
   kind: AnswerKind;
   display: DisplayKind;
-  // Monivalinnan vaihtoehdot (maakoodit), oikea mukana sekoitettuna
+  // Options for multiple choice (country codes), with the correct one shuffled in
   options?: string[];
-  // Totta vai tarua: kysytään "Onko tämä <claim>:n lippu?" (lippu on aina code)
+  // True or false: asks "Is this the flag of <claim>?" (the flag is always code)
   claim?: string;
   timeMs: number;
 }
 
-// Väärät vaihtoehdot. Vaikeilla tasoilla ensin samannäköiset liput, sitten saman maanosan maat.
-// Helpoilla tasoilla samannäköiset jätetään pois ja vaihtoehdot arvotaan eri puolilta maailmaa.
+// Wrong options. On hard levels look-alike flags come first, then countries on the same continent. On easy
+// levels look-alikes are left out and the options are drawn from all over the world.
 function distractors(code: string, pool: Country[], count: number, style: OptionStyle): string[] {
   const country = countryByCode(code);
   const poolCodes = new Set(pool.map(c => c.code));
@@ -193,11 +193,11 @@ function distractors(code: string, pool: Country[], count: number, style: Option
   return [...chosen].slice(0, count);
 }
 
-// Tasojen sekoitus: vaikeimmillakin tasoilla tunnistettavampia lippuja tulee tasaisesti väliin.
+// Mixing the tiers: even on the hardest levels, easier flags come up evenly in between.
 function tierSequence(level: QuizLevel, count: number): (1 | 2 | 3 | 4)[] {
   const weights = LEVELS[level].tierWeights;
   const tiers = ([1, 2, 3, 4] as const).filter(t => weights[t] > 0);
-  // Jaetaan kysymykset painojen mukaan mahdollisimman tasaisesti, sitten sekoitetaan
+  // Questions are divided by weight as evenly as possible, then shuffled
   const total = tiers.reduce((n, t) => n + weights[t], 0);
   const counts = tiers.map(t => ({ t, n: Math.floor((weights[t] / total) * count) }));
   let missing = count - counts.reduce((n, c) => n + c.n, 0);
@@ -206,7 +206,8 @@ function tierSequence(level: QuizLevel, count: number): (1 | 2 | 3 | 4)[] {
     c.n++;
     missing--;
   }
-  // Vaikeat (taso 3–4) jaetaan helppojen väliin enintään kaksi kerrallaan, jos helppoja riittää
+  // Hard ones (tiers 3–4) are spread between the easy ones, at most two in a row if there are enough easy
+  // ones
   const all = shuffle(counts.flatMap(c => Array<1 | 2 | 3 | 4>(c.n).fill(c.t)));
   const easy = all.filter(t => t <= 2);
   const hard = all.filter(t => t >= 3);
@@ -219,14 +220,14 @@ function tierSequence(level: QuizLevel, count: number): (1 | 2 | 3 | 4)[] {
   return gaps.flatMap((g, i) => (i < easy.length ? [...g, easy[i]!] : g));
 }
 
-// Kysymykset arvotaan tason mukaan, tai harjoituksessa annetuista lipuista (practiceCodes)
+// Questions are drawn for the level, or in practice from the given flags (practiceCodes)
 export function generateQuestions(level: QuizLevel, count: number, extras: Extra[], times: AnswerTimes, practiceCodes?: string[]): Question[] {
   const config = LEVELS[level];
   const enabled = extras.filter(e => LEVEL_EXTRAS[level].includes(e));
   const answerExtras = enabled.filter((e): e is 'flagChoice' | 'trueFalse' => e === 'flagChoice' || e === 'trueFalse');
   const displayExtras = enabled.filter((e): e is 'reveal' | 'piece' | 'mirror' => e === 'reveal' || e === 'piece' || e === 'mirror');
   const levelPool = COUNTRIES.filter(c => config.tierWeights[c.tier] > 0);
-  // Monivalinnan väärät vaihtoehdot tulevat tason omista ja sitä helpommista lipuista
+  // Wrong options for multiple choice come from the level's own flags and easier ones
   const maxTier = Math.max(...levelPool.map(c => c.tier));
   const optionPool = COUNTRIES.filter(c => c.tier <= Math.max(maxTier, 2));
 
@@ -245,7 +246,7 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
 
     let kind: AnswerKind = Math.random() < config.choiceShare ? 'choice' : 'write';
     if (answerExtras.length && Math.random() < 0.3) kind = pick(answerExtras);
-    // Vaikeutukset eivät sovi kysymykseen, jossa valitaan lippu
+    // The difficulties do not suit a question where the player picks a flag
     const display: DisplayKind = kind !== 'flagChoice' && displayExtras.length && Math.random() < 0.3 ? pick(displayExtras) : 'normal';
 
     const question: Question = { code: country.code, kind, display, timeMs: timeFor(kind, times) + (display === 'mirror' ? MIRROR_EXTRA_MS : display !== 'normal' ? REVEAL_EXTRA_MS : 0) };
@@ -259,7 +260,7 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
   });
 }
 
-// Vinkki "alkukirjain ja pituus": M _ _ _ _ _ _ _ _ _ (välilyönnit ja väliviivat näkyvät)
+// The "first letter and length" hint: M _ _ _ _ _ _ _ _ _ (spaces and hyphens are shown)
 export function letterHint(code: string): string {
   const name = countryByCode(code).fi;
   return name.split(' ').map((word, w) =>
@@ -267,7 +268,7 @@ export function letterHint(code: string): string {
   ).join('   ');
 }
 
-// Vinkki 50/50: kaksi väärää vaihtoehtoa poistetaan
+// The 50/50 hint: two wrong options are removed
 export function fiftyFiftyHint(question: Question): string[] {
   if (!question.options) return [];
   return shuffle(question.options.filter(c => c !== question.code)).slice(0, 2);

@@ -14,19 +14,20 @@ import MovedGuide from '../components/MovedGuide';
 import { shouldShowMovedGuide } from '../constants/movedGuide';
 import './Lobby.css';
 
-// Tulevat pelit näytetään valikossa lukittuina, jotta pelaajat näkevät mitä on tulossa
+// Coming games are shown locked in the menu, so that players see what is on the way
 const COMING_SOON = [
   { emoji: '🧠', title: 'Tietovisa', text: 'Kuka tietää eniten?' },
   { emoji: '🎲', title: 'Noppapelit', text: 'Tuuria ja taktiikkaa' },
 ];
 
-// Pelivalikko: kirjautumisen jälkeen ensimmäinen näkymä, josta valitaan pelattava peli
+// The game menu: the first view after logging in, where the game is chosen
 export default function GameHub() {
   const { user } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(hasUnseenWhatsNew);
   const [pushPromptOpen, setPushPromptOpen] = useState(shouldPromptPush);
-  // Vanhasta osoitteesta tulleille ohje ensin; se korvaa tällä kertaa ilmoituskysymyksen
+  // Those who came from the old address get the guide first; this time it replaces the question about
+  // notifications
   const [movedOpen, setMovedOpen] = useState(shouldShowMovedGuide);
 
   return (
@@ -35,7 +36,7 @@ export default function GameHub() {
       <FeedbackSheet open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
       <MovedGuide open={movedOpen} onClose={() => { setMovedOpen(false); setPushPromptOpen(false); }} />
       <WhatsNew open={whatsNewOpen && !movedOpen} onClose={() => setWhatsNewOpen(false)} />
-      {/* Ilmoituksista kysytään esittelyn jälkeen */}
+      {/* Notifications are asked about after what's new */}
       <PushPrompt open={pushPromptOpen && !whatsNewOpen && !movedOpen} onClose={() => setPushPromptOpen(false)} />
 
       <motion.main

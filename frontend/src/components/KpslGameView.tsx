@@ -5,7 +5,7 @@ import { roundStatus } from '../constants/roundStatus';
 import { explainWin } from '../constants/symbols';
 import type { KpslRoom } from '../hooks/useKpslRoom';
 
-// Kivi-paperi-saksien pelinäkymä: pöytä, tilarivi ja valintanapit
+// The game view of rock-paper-scissors: the table, the status line and the pick buttons
 export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUserId: number | undefined }) {
   const { revealResults, winners, isDraw, countdown, roundNumber, hasPicked, paused, pickCount } = room;
   const isReveal = revealResults !== null;
@@ -69,7 +69,8 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
       <div className={`status-line ${status.kind}`} aria-live="polite">{status.text ?? '\u00a0'}</div>
 
       <div className="pick-dock">
-        {/* Paljastuksen aikana tulos julistetaan pöydän keskellä, joten nappirivin paikka jää tyhjäksi */}
+        {/* During the reveal the result is announced in the middle of the table, so the place of the
+            buttons is empty */}
         {isReveal ? null : !room.iAmDnf && roundNumber !== null && (
           <PickButtons mode={room.mode} onPick={room.pick} disabled={hasPicked || paused || countdown === null} pickedSymbol={room.pickedSymbol} />
         )}

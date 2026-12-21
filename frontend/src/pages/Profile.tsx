@@ -48,7 +48,7 @@ export default function Profile() {
     } catch (err) {
       setDeleting(false);
       if (err instanceof AuthError) { handleError(err); return; }
-      // Väärä salasana: ikkuna jää auki, jotta salasanan voi kirjoittaa uudelleen
+      // Wrong password: the dialog stays open, so that the password can be typed again
       setDeleteError(err instanceof Error ? err.message : 'Poisto epäonnistui');
     }
   }
@@ -82,7 +82,7 @@ export default function Profile() {
   async function handleSave(changes: Parameters<typeof updateMyProfile>[1]) {
     const data = await updateMyProfile(token!, changes);
     setProfile(data.profile);
-    // Nimimerkki on mukana kirjautumistunnisteessa, joten otetaan uusi tunniste käyttöön
+    // The username is part of the login token, so the new token is taken into use
     setAuth(data.token, {
       id: data.profile.id,
       username: data.profile.username,
@@ -183,7 +183,7 @@ export default function Profile() {
           onSubmit={async (password, current) => {
             const data = await setPassword(token!, password, current);
             setProfile(data.profile);
-            // Salasanan vaihto mitätöi vanhat tunnisteet: tämä laite jatkaa uudella
+            // Changing the password revokes old tokens: this device goes on with the new one
             if (user) setAuth(data.token, user);
           }}
         />

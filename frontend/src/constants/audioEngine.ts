@@ -1,5 +1,5 @@
-// Yhteinen äänimoottori: yksi AudioContext, erilliset väylät musiikille ja efekteille sekä
-// käyttäjän äänenvoimakkuusasetukset. Selaimet sallivat äänen vasta ensimmäisen kosketuksen jälkeen.
+// The shared sound engine: one AudioContext, separate channels for music and effects, and the user's volume
+// settings. Browsers allow sound only after the first touch.
 
 export interface AudioSettings {
   muted: boolean;
@@ -13,7 +13,7 @@ const DEFAULTS: AudioSettings = { muted: false, music: 0.6, sfx: 0.9 };
 function readSettings(): AudioSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    // Vanha mykistysasetus siirretään uuteen muotoon
+    // The old mute setting is moved to the new form
     const legacyMuted = localStorage.getItem('kpsl-muted') === '1';
     return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS, muted: legacyMuted };
   } catch {
@@ -38,15 +38,15 @@ export function updateAudioSettings(change: Partial<AudioSettings>) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch {
-    // Tallennus ei käytössä — asetus säilyy vain tämän käynnin ajan
+    // No storage: the setting lasts only for this visit
   }
   applyVolumes();
   listeners.forEach(l => l());
 }
 
-// ---------- Äänigraafi ----------
-// musiikki → väistö (duck) → taukosuodin → musiikkivoimakkuus ┐
-// efektit → efektivoimakkuus ──────────────────────────────────┴→ päävoimakkuus → kaiuttimet
+// ---------- Audio graph ----------
+// music → ducking (duck) → pause filter → music volume ┐
+// effects → effects volume ────────────────────────────┴→ main volume → speakers
 let ctx: AudioContext | null = null;
 let master: GainNode;
 let musicBus: GainNode;
@@ -54,20 +54,21 @@ let duckGain: GainNode;
 let pauseFilter: BiquadFilterNode;
 let pauseGain: GainNode;
 let sfxBus: GainNode;
-// Oliko sivu taustalla (esim. Safarista poistuttiin): silloin äänet rakennetaan uudelleen
+// Whether the page was in the background (e.g. the user left Safari): the sound is then rebuilt
 let wasHidden = false;
 const recreateListeners = new Set<() => void>();
-// iPhone/iPad (myös iPadOS, joka esittäytyy Macina)
+// iPhone/iPad (including iPadOS, which introduces itself as a Mac)
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// Kuuloaistille tasaisempi säätö: liukusäätimen arvo potenssiin, jotta pienetkin arvot erottuvat
+// A control that feels more even to the ear: the slider value is raised to a power, so that small values can
+// be told apart too
 const curve = (v: number) => v * v;
 
 function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
   master.gain.setTargetAtTime(settings.muted ? 0 : 1, t, 0.05);
-  // Musiikki on taustaa: täysikin arvo jättää tilaa efekteille ja katsomolle
+  // Music is background: even the full value leaves room for the effects and the crowd
   musicBus.gain.setTargetAtTime(curve(settings.music) * 0.55, t, 0.05);
   sfxBus.gain.setTargetAtTime(curve(settings.sfx), t, 0.05);
 }
@@ -88,30 +89,30 @@ function buildGraph() {
   applyVolumes();
 }
 
-// Kun Safari on ollut taustalla, iOS voi jättää äänet mykiksi vaikka ne "heräisivät".
-// Varmin korjaus: vanha äänijärjestelmä suljetaan ja tilalle luodaan uusi käyttäjän kosketuksesta.
+// When Safari has been in the background, iOS may leave the sound mute even if it "wakes up". The surest fix:
+// the old audio system is closed and a new one is created from a touch by the user.
 function recreate() {
-  try { void ctx?.close(); } catch { /* jo suljettu */ }
+  try { void ctx?.close(); } catch { /* already closed */ }
   ctx = null;
   buildGraph();
   wasHidden = false;
   recreateListeners.forEach(l => l());
 }
 
-// Ilmoitus kun äänijärjestelmä on luotu uudelleen (musiikki käynnistetään uudelleen)
+// Tells that the audio system was created again (the music is restarted)
 export function onAudioRecreated(listener: () => void) {
   recreateListeners.add(listener);
 }
 
-// Kutsutaan käyttäjän kosketuksesta: herätetään tai rakennetaan äänet uudelleen tarvittaessa
+// Called from a touch by the user: wakes up or rebuilds the sound when needed
 function handleGesture() {
   if (!ctx || document.hidden) return;
   if (wasHidden || ctx.state === 'closed') recreate();
   else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 
-// Äänet hiljennetään pehmeästi ennen pysäytystä. Jos ääni katkaistaan kesken aaltomuodon,
-// kaiuttimesta kuuluu napsahdus tai piippaus (esim. kun sovellus suljetaan puhelimessa).
+// The sound is faded out softly before it is stopped. If it is cut in the middle of a waveform, the speaker
+// clicks or beeps (e.g. when the app is closed on a phone).
 const FADE_OUT_SECONDS = 0.08;
 let suspendTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -122,29 +123,29 @@ function fadeOutAndSuspend() {
   master.gain.setValueAtTime(master.gain.value, t);
   master.gain.linearRampToValueAtTime(0, t + FADE_OUT_SECONDS);
   clearTimeout(suspendTimer);
-  // Pysäytys vasta hiljennyksen jälkeen. Jos selain jäädyttää sivun ennen sitä, ääni on jo hiljaa.
+  // Stopped only after the fade. If the browser freezes the page before that, the sound is already silent.
   suspendTimer = setTimeout(() => { if (document.hidden) void ctx?.suspend().catch(() => {}); }, FADE_OUT_SECONDS * 1000 + 40);
 }
 
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
   if (document.hidden) {
-    // Ei turhaa akun kulutusta taustalla
+    // No needless battery use in the background
     wasHidden = true;
     fadeOutAndSuspend();
   } else {
     clearTimeout(suspendTimer);
-    // Äänet palaavat pehmeästi samalle tasolle kuin ennen
+    // The sound returns softly to the level it had before
     applyVolumes();
-    // Työpöytäselaimissa herääminen onnistuu heti. iOS:ssä "herännyt" ääni voi silti olla mykkä,
-    // joten siellä seuraava kosketus rakentaa äänet aina uudelleen.
+    // In desktop browsers waking up works at once. On iOS a sound that "woke up" may still be mute, so there
+    // the next touch always rebuilds it.
     if (!IS_IOS) void ctx.resume().then(() => { if (ctx?.state === 'running') wasHidden = false; }).catch(() => {});
   }
 });
 
-// Sivu suljetaan tai siirtyy selaimen välimuistiin: sama pehmeä hiljennys
+// The page is closed or moves to the browser's cache: the same soft fade
 window.addEventListener('pagehide', fadeOutAndSuspend);
-// Palattiin selaimen välimuistista (takaisin-painike): äänet takaisin
+// Back from the browser's cache (the back button): the sound returns
 window.addEventListener('pageshow', (e) => { if (e.persisted && ctx && !document.hidden) { clearTimeout(suspendTimer); applyVolumes(); } });
 
 export function getAudioContext(): AudioContext | null {
@@ -157,18 +158,18 @@ export function getAudioContext(): AudioContext | null {
   }
 }
 
-// Efektien kohde; null jos efektit on mykistetty (ei turhaa laskentaa)
+// The target of the effects; null if they are muted (no needless work)
 export function sfxOutput(): AudioNode | null {
   if (settings.muted || settings.sfx === 0) return null;
   return getAudioContext() ? sfxBus : null;
 }
 
-// Musiikkilähteiden kohde
+// The target of the music sources
 export function musicOutput(): AudioNode | null {
   return getAudioContext() ? duckGain : null;
 }
 
-// Musiikki väistää hetkeksi (esim. paljastus ja aplodit), palaa sitten pehmeästi
+// The music ducks for a moment (e.g. the reveal and applause), then returns softly
 export function duckMusic(level: number, holdSeconds: number) {
   const a = getAudioContext();
   if (!a) return;
@@ -178,7 +179,7 @@ export function duckMusic(level: number, holdSeconds: number) {
   duckGain.gain.setTargetAtTime(1, t + holdSeconds, 0.6);
 }
 
-// Tauolla musiikki vaimenee hieman ja kuulostaa pehmeämmältä (ei liian tukahdutetulta)
+// During a pause the music gets a little quieter and sounds softer (but not too muffled)
 export function setMusicMuffled(muffled: boolean) {
   const a = getAudioContext();
   if (!a) return;
@@ -186,21 +187,22 @@ export function setMusicMuffled(muffled: boolean) {
   pauseGain.gain.setTargetAtTime(muffled ? 0.7 : 1, a.currentTime, 0.25);
 }
 
-// iPhonen äänetön-kytkin hiljentää muuten selaimen äänet; pelin oma mykistys ohjaa ääniä
+// The silent switch of an iPhone would otherwise mute the sound of the browser; the game's own mute controls
+// it
 type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } };
 try {
   const session = (navigator as NavigatorWithAudioSession).audioSession;
   if (session) session.type = 'playback';
 } catch {
-  // Ei tuettu (muut selaimet kuin Safari) — ei vaikutusta
+  // Not supported (browsers other than Safari): no effect
 }
 
-// iOS hyväksyy äänen avauksen vasta kun sormi nostetaan (touchend/click), ei kosketuksen alussa.
-// Kuunnellaan näitä koko ajan, jotta äänet heräävät myös keskeytyksen jälkeen.
+// iOS accepts unlocking the sound only when the finger is lifted (touchend/click), not at the start of a
+// touch. These are listened to all the time, so that the sound also wakes up after an interruption.
 const GESTURES = ['touchend', 'click', 'keydown'] as const;
 GESTURES.forEach(ev => window.addEventListener(ev, handleGesture, { capture: true, passive: true }));
 
-// Ensimmäinen kosketus avaa äänet (selainten automaattisoiton esto)
+// The first touch unlocks the sound (browsers block autoplay)
 export function unlockAudioOnFirstGesture(onUnlock: () => void) {
   const handler = () => {
     if (!getAudioContext()) return;

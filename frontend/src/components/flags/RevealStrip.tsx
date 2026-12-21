@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { RESULT_ICON } from './resultIcons';
 import type { FlagPlayer, FlagReveal, RevealResult } from './types';
 
-// Oikean vastauksen kipinät
+// Sparks for a correct answer
 const BURST = Array.from({ length: 10 }, (_, i) => {
   const angle = (i / 10) * Math.PI * 2;
   return { x: Math.cos(angle) * 46, y: Math.sin(angle) * 26 };
@@ -22,7 +22,7 @@ function Burst() {
   );
 }
 
-// Paljastuksen tulosrivi: oma tulos, pisteet, putki ja muiden tulokset
+// The result row at the reveal: own result, points, streak and the others' results
 export default function RevealStrip({ reveal, mine, myUserId, players }: { reveal: FlagReveal; mine?: RevealResult; myUserId?: number; players: FlagPlayer[] }) {
   const verdict = !mine || mine.correctness === 'none' ? 'Aika loppui' : mine.correctness === 'full' ? 'Oikein!' : mine.correctness === 'half' ? 'Melkein!' : 'Väärin';
   const others = reveal.results.filter(r => r.userId !== myUserId);

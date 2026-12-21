@@ -2,12 +2,12 @@ import type { Socket } from 'socket.io';
 import { CHAT_HISTORY, EMOTES, cleanChatText, nextChatId, type ChatMessage } from '../utils/chat';
 import { TokenBucket } from './tokenBucket';
 
-// Pelihuoneiden yhteinen chat (kivi-paperi-sakset ja lippuvisa): viestin siivous, emotet,
-// historia ja oma tiukempi tahti tulvituksen estoon (5 viestin kertymä, uusi 1,5 s välein).
+// The chat shared by the game rooms (rock-paper-scissors and the flag quiz): cleaning up messages, emotes,
+// history and a stricter limit of its own against flooding (5 messages saved up, a new one every 1.5 s).
 export function createChatComposer(socket: Socket) {
   const bucket = new TokenBucket(5, 1000 / 1500);
 
-  // Palauttaa huoneeseen lähetettävän viestin (ja lisää sen historiaan) tai null, jos viesti hylätään
+  // Returns the message to send to the room (and adds it to the history), or null if the message is dropped
   return (sender: { userId: number; username: string }, data: { text?: unknown; emote?: unknown }, history: ChatMessage[]) => {
     if (!bucket.hasToken()) {
       socket.emit('chat:slowdown');

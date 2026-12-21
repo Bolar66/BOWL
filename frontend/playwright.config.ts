@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// E2E-testit pelaavat oikeassa selaimessa oikeaa backendiä ja tietokantaa vasten.
-// CI:ssä tietokanta on kertakäyttöinen Postgres-kontti (ks. .github/workflows/ci.yml), ei koskaan Neon.
-// Paikallisesti: käynnistä backend ja `vite preview` itse ja anna osoite E2E_BASE_URL:ssa.
+// The E2E tests play in a real browser against a real backend and database. In CI the database is a throwaway
+// Postgres container (see .github/workflows/ci.yml), never Neon. Locally: start the backend and `vite
+// preview` yourself and give the address in E2E_BASE_URL.
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:4173'
 
 export default defineConfig({
@@ -16,7 +16,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
-    // Paikallisesti voi käyttää koneen omaa selainta (esim. PW_CHANNEL=chrome), CI asentaa Chromiumin
+    // Locally the browser of the computer can be used (e.g. PW_CHANNEL=chrome); CI installs Chromium
     channel: process.env.PW_CHANNEL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

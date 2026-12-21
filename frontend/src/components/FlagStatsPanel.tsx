@@ -7,7 +7,7 @@ function percent(part: number, total: number) {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
-// Lippuvisan tilastot omaan ja kaverin profiiliin: yhteenveto ja tasoittaiset tulokset ennätyksineen
+// Flag quiz statistics for the own profile and a friend's: a summary, and results by level with records
 export default function FlagStatsPanel({ stats, range, onRangeChange, own, loading }: {
   stats: FlagStatRow[];
   range: StatsRange;

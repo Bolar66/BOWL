@@ -19,7 +19,7 @@ import './Friends.css';
 
 const PRESENCE_LABEL = { playing: 'Pelaa nyt', online: 'Paikalla', offline: 'Ei paikalla' };
 
-// Kaverin julkinen profiili: taustakuva, bio, keskinäiset ottelut ja tilastot aikaväleittäin
+// A friend's public profile: cover picture, bio, head-to-head games and statistics by time range
 export default function PlayerProfile() {
   const { userId } = useParams();
   const id = Number(userId);

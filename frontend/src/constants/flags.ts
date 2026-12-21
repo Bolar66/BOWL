@@ -1,7 +1,7 @@
 import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../shared/flags';
 
-// Lippuvisan tasojen ja lisätapojen tekstit käyttöliittymää varten. Tasot, sallitut lisätavat ja
-// asetusten vaihtoehdot ovat jaetussa kansiossa (shared/flags.ts); kysymysten arvonta on palvelimella.
+// The texts of the flag quiz levels and extras for the user interface. The levels, allowed extras and setting
+// options are in the shared folder (shared/flags.ts); the questions are drawn on the server.
 export { CHOICE_SECONDS, COUNT_OPTIONS, HINT_OPTIONS, WRITE_SECONDS, type Extra, type QuizLevel, type QuizSettings } from '../../../shared/flags';
 
 const LEVEL_TEXTS: { value: QuizLevel; emoji: string; label: string; text: string }[] = [

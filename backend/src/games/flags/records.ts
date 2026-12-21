@@ -2,7 +2,7 @@ import { pool } from '../../db/pool';
 import type { QuizLevel } from './quiz';
 import { isQuizLevel } from '../../../../shared/flags';
 
-// ---------- Ennätykset ja tilastot ----------
+// ---------- Records and statistics ----------
 export async function getRecords(userId: number, level: QuizLevel, count: number) {
   const result = await pool.query(
     `WITH people AS (

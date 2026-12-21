@@ -1,6 +1,6 @@
 export type StatsGame = 'kpsl' | 'flags';
 
-// Profiilin tilastojen pelivalinta
+// The game picker for statistics in the profile
 export default function GameSwitch({ value, onChange }: { value: StatsGame; onChange: (game: StatsGame) => void }) {
   return (
     <div className="seg game-switch" role="tablist" aria-label="Peli">

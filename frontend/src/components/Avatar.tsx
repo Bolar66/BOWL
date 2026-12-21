@@ -15,7 +15,7 @@ interface AvatarProps {
   className?: string;
 }
 
-// Profiilikuva: oma kuva, emoji tai alkukirjain pelaajan värillä
+// Profile picture: an own picture, an emoji, or the first letter on the player's colour
 export default function Avatar({ player, size = 36, className = '' }: AvatarProps) {
   const background = player.avatarColor || playerColor(player.userId);
   const content = player.avatarImage

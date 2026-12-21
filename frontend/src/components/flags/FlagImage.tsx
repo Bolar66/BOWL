@@ -3,10 +3,9 @@ import { motion } from 'framer-motion';
 import type { FlagQuestion } from './types';
 import { useQuestionProgress } from './useQuestionProgress';
 
-// Lippu ja sen vaikeutukset:
-// reveal = pikselöity lippu tarkentuu, piece = laattoja aukeaa ympäri lippua, mirror = peilikuva.
-// Pikselöinti ja laatat valmistuvat, kun 80 % ajasta on kulunut. Kun pelaaja on vastannut tai aika loppuu,
-// lippu palautuu normaaliksi animaationa.
+// The flag and its difficulties: reveal = a pixelated flag sharpens, piece = tiles open up around the flag,
+// mirror = mirror image. The pixels and tiles are finished when 80 % of the time has passed. When the player
+// has answered or the time runs out, the flag returns to normal with an animation.
 const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, string> = {
   reveal: '👾 Pikselöity',
   piece: '🧩 Laatat',
@@ -18,7 +17,8 @@ const TILE_COLS = 5;
 const TILE_ROWS = 4;
 const TILES_OPEN_AT_START = 2;
 
-// Toistettava sekoitus kysymyksen numerolla: laatat aukeavat samassa järjestyksessä kaikilla pelaajilla
+// A repeatable shuffle seeded by the number of the question: the tiles open in the same order for every
+// player
 function tileOrder(seed: number): number[] {
   const order = Array.from({ length: TILE_COLS * TILE_ROWS }, (_, i) => i);
   let x = (seed + 1) * 2654435761 % 4294967296;
@@ -43,7 +43,8 @@ export default function FlagImage({ src, question, done, verdict }: { src: strin
     const t = Math.min(1, p / 0.8);
     const ease = 1 - (1 - t) * (1 - t);
     if (display === 'reveal' && !done && img.current && canvas.current) {
-      // Piirretään lippu pieneen kankaaseen, jonka CSS venyttää terävin pikselein (image-rendering: pixelated)
+      // The flag is drawn on a small canvas, which CSS stretches with sharp pixels (image-rendering:
+      // pixelated)
       const step = Math.min(PIXEL_STEPS.length - 1, Math.floor(ease * PIXEL_STEPS.length));
       if (step !== lastStep.current && img.current.complete) {
         const cols = PIXEL_STEPS[step]!;
@@ -54,7 +55,7 @@ export default function FlagImage({ src, question, done, verdict }: { src: strin
           c.getContext('2d')?.drawImage(img.current, 0, 0, c.width, c.height);
           lastStep.current = step;
         } catch {
-          // Selain ei osaa piirtää SVG:tä kankaalle: varalla sumennus
+          // The browser cannot draw an SVG on a canvas: blur as a fallback
           c.style.display = 'none';
           img.current.style.visibility = 'visible';
           img.current.style.filter = `blur(${(24 * (1 - ease)).toFixed(1)}px)`;
@@ -68,7 +69,7 @@ export default function FlagImage({ src, question, done, verdict }: { src: strin
     }
   });
 
-  // Kun kysymys päättyy, efektit poistuvat pehmeästi ("aha"-hetki)
+  // When the question ends, the effects fade out softly (the "aha" moment)
   useEffect(() => {
     if (!done || !img.current) return;
     img.current.style.filter = '';

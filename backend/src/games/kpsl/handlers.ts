@@ -17,18 +17,18 @@ import {
   startReadyCheck, submitPick,
 } from './rounds';
 
-// Kivi-paperi-sakset: asiakkaan socket-tapahtumat. Käsittelijät tarkistavat oikeudet ja syötteet
-// ja kutsuvat sitten huone- (rooms.ts) ja pelinkulkufunktioita (rounds.ts).
+// Rock-paper-scissors: socket events from the client. The handlers check permissions and input, then call the
+// room (rooms.ts) and game functions (rounds.ts).
 
-// Viestien määrän rajoitus per yhteys ja tapahtuma: tavallinen pelaaminen lähettää muutaman viestin sekunnissa
+// Limit on messages per connection and event: normal play sends a few messages a second
 const EVENTS_PER_SECOND = 20;
 const EVENT_BURST = 40;
-// Huonekoodien arvailun esto: liian monta hylättyä liittymistä katkaisee yhteyden
+// Against guessing room codes: too many rejected joins close the connection
 const MAX_REJECTED_JOINS = 15;
 
-// Jokainen asiakkaan tapahtuma ajetaan tämän kautta: liian tiheät viestit hylätään, sisältö
-// tarkistetaan skeemalla (realtime/schemas.ts), huonekoodi normalisoidaan, eikä yksittäisen
-// käsittelijän virhe voi kaataa koko palvelinta.
+// Every client event goes through this: messages that come too fast are dropped, the content is checked with
+// a schema (realtime/schemas.ts), the room code is normalised, and an error in one handler cannot bring down
+// the whole server.
 function onEvent<E extends keyof KpslClientPayloads>(
   socket: AuthedSocket,
   event: E,
@@ -39,16 +39,16 @@ function onEvent<E extends keyof KpslClientPayloads>(
     if (!bucket.take()) return;
     const data = parsePayload(kpslSchemas[event], payload) as KpslClientPayloads[E] | null;
     if (!data) {
-      logger.debug({ event, userId: socket.userId }, 'virheellinen socket-viesti hylätty');
+      logger.debug({ event, userId: socket.userId }, 'invalid socket message dropped');
       return;
     }
     const roomCode = parseRoomCode(data.roomCode);
     if (!roomCode) return;
     try {
       const result = handler({ ...data, roomCode });
-      if (result instanceof Promise) result.catch(err => logger.error({ err }, `Virhe tapahtumassa ${event}`));
+      if (result instanceof Promise) result.catch(err => logger.error({ err }, `error in event ${event}`));
     } catch (err) {
-      logger.error({ err }, `Virhe tapahtumassa ${event}`);
+      logger.error({ err }, `error in event ${event}`);
     }
   });
 }
@@ -56,7 +56,8 @@ function onEvent<E extends keyof KpslClientPayloads>(
 export function attachKpsl(namespace: Namespace) {
   setNamespace(namespace);
 
-  // Kaverilista näyttää, kuka pelaa juuri nyt, ja kutsun voi lähettää vain huoneesta, jossa on itse
+  // The friend list shows who is playing right now, and an invite can only be sent from a room the sender is
+  // in
   addRoomResolvers({
     name: 'Kivi, paperi, sakset',
     path: (roomCode) => `/room/${roomCode}`,
@@ -70,7 +71,7 @@ export function attachKpsl(namespace: Namespace) {
     let rejectedJoins = 0;
     const composeChat = createChatComposer(socket);
 
-    // Pelaaja tässä huoneessa tällä yhteydellä (muut tapahtumat kuin liittyminen vaativat tämän)
+    // The player in this room on this connection (every event except joining needs this)
     const me = (roomCode: string) => {
       const room = getRoom(roomCode);
       return { room, player: room?.players.find(p => p.socketId === socket.id) };
@@ -83,13 +84,13 @@ export function attachKpsl(namespace: Namespace) {
         if (rejectedJoins > MAX_REJECTED_JOINS) socket.disconnect(true);
       };
 
-      // Huone ei ole muistissa: tarkistetaan tietokannasta että se on olemassa eikä peli ole jo pelattu
+      // The room is not in memory: check in the database that it exists and has not been played yet
       if (!getRoom(roomCode)) {
         let game;
         try {
           game = await getLatestGameByRoomCode(roomCode);
         } catch (err) {
-          logger.error({ err, room: roomCode }, 'Huoneen haku tietokannasta epäonnistui');
+          logger.error({ err, room: roomCode }, 'fetching the room from the database failed');
           reject('Palvelinvirhe');
           return;
         }
@@ -107,10 +108,10 @@ export function attachKpsl(namespace: Namespace) {
       try {
         avatar = await getUserAvatar(userId);
       } catch (err) {
-        logger.error({ err }, 'Profiilikuvan haku epäonnistui');
+        logger.error({ err }, 'fetching the profile picture failed');
       }
 
-      // Huone on voinut ehtiä poistua odotuksen aikana
+      // The room may have been removed while waiting
       const room = getRoom(roomCode);
       if (!room) { reject('Huonetta ei löytynyt'); return; }
 
@@ -120,7 +121,7 @@ export function attachKpsl(namespace: Namespace) {
       let wasWaiting = false;
 
       if (existing) {
-        // Paluu (sivun päivitys, yhteyskatko tai botiksi muuttunut pelaaja)
+        // Coming back (page reload, lost connection, or a player who was turned into a bot)
         wasWaiting = !existing.isConnected;
         existing.socketId = socket.id;
         existing.isConnected = true;
@@ -138,7 +139,7 @@ export function attachKpsl(namespace: Namespace) {
           existing.wasHost = false;
         }
       } else {
-        // Huoneen luoja on aina host; muuten host on se joka ehti ensin
+        // The creator of the room is always the host; otherwise the host is whoever got there first
         const isCreator = userId === room.creatorId;
         if (isCreator) players.forEach(p => (p.isHost = false));
         const isHost = isCreator || !players.some(p => p.isHost);
@@ -160,7 +161,7 @@ export function attachKpsl(namespace: Namespace) {
       removePlayerFromRoom(room, player.userId);
     });
 
-    // Host voi täyttää vapaita paikkoja boteilla ennen pelin alkua (testaus ja yksinpeli)
+    // The host can fill free seats with bots before the game starts (testing and playing alone)
     onEvent(socket, 'room:addBot', ({ roomCode }) => {
       const { room, player } = me(roomCode);
       if (!room || !player?.isHost || room.started) return;
@@ -201,13 +202,14 @@ export function attachKpsl(namespace: Namespace) {
 
       const settings = sanitizeSettings({ winsRequired, mode, speed, roundGap, firstRoundSeconds, laterRoundSeconds });
       try {
-        // Uusinnassa ("Takaisin lobbyyn") pelirivi on jo luotu, muuten haetaan huonekoodilla
+        // In a rematch ("back to the lobby") the game row already exists, otherwise it is looked up by room
+        // code
         const gameId = room.gameId ?? await getGameIdByRoomCode(roomCode);
         if (!gameId) { socket.emit('error:message', { message: 'Huonetta ei löytynyt' }); return; }
         room.gameId = gameId;
         await markGameStarted(gameId, room.players.map(p => p.userId), settings.mode, settings.winsRequired);
       } catch (err) {
-        logger.error({ err, room: roomCode }, 'Pelin aloitus epäonnistui');
+        logger.error({ err, room: roomCode }, 'starting the game failed');
         socket.emit('error:message', { message: 'Palvelinvirhe' });
         return;
       }
@@ -230,7 +232,7 @@ export function attachKpsl(namespace: Namespace) {
       emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
     });
 
-    // "Pelaa uudestaan": uusi pelirivi tietokantaan, huone ja pelaajat säilyvät
+    // "Play again": a new game row in the database, the room and players stay
     onEvent(socket, 'game:replay', async ({ roomCode, autoStart, mode, winsRequired }) => {
       const { room, player } = me(roomCode);
       if (!room) {
@@ -253,7 +255,7 @@ export function attachKpsl(namespace: Namespace) {
         room.gameId = gameId;
         if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
       } catch (err) {
-        logger.error({ err }, 'Uuden pelin luonti epäonnistui');
+        logger.error({ err }, 'creating the new game failed');
         socket.emit('error:message', { message: 'Palvelinvirhe' });
         return;
       }
@@ -286,7 +288,7 @@ export function attachKpsl(namespace: Namespace) {
       if (room) submitPick(room, userId, symbol);
     });
 
-    // Chat: vain huoneen pelaajat
+    // Chat: only players in the room
     onEvent(socket, 'chat:send', ({ roomCode, text, emote }) => {
       const room = getRoom(roomCode);
       const sender = room?.players.find(p => p.userId === userId);
@@ -295,7 +297,7 @@ export function attachKpsl(namespace: Namespace) {
       if (message) emitToRoom(room, 'chat:message', message);
     });
 
-    // Piilotettu yllätys voittoikkunassa: vain pelin voittaja, kerran per peli, näkyy kaikille
+    // Hidden surprise in the win dialog: only the winner of the game, once per game, visible to everyone
     onEvent(socket, 'easter:light', ({ roomCode }) => {
       const room = getRoom(roomCode);
       const winner = room?.gameOverWinner;
@@ -315,7 +317,7 @@ export function attachKpsl(namespace: Namespace) {
       for (const room of [...allRooms()]) {
         const player = room.players.find(p => p.socketId === socket.id && p.isConnected);
         if (!player) continue;
-        // Aulassa poistuva lähtee huoneesta; pelin aikana paikka pidetään paluuta varten
+        // A player who leaves from the lobby leaves the room; during a game the seat is kept for a return
         if (!room.started) removePlayerFromRoom(room, player.userId);
         else playerDisconnected(room, player);
       }

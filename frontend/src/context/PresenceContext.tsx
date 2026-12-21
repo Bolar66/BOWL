@@ -16,9 +16,9 @@ type Toast =
   | { id: number; kind: 'accepted'; from: FriendUser };
 
 interface PresenceContextType {
-  // Saapuneiden kaveripyyntöjen määrä yläpalkin merkkiin
+  // The number of received friend requests for the badge in the top bar
   incomingCount: number;
-  // Kasvaa aina kun kaverilista on voinut muuttua; Kaverit-sivu hakee silloin listan uudelleen
+  // Goes up whenever the friend list may have changed; the Friends page then fetches the list again
   version: number;
   refresh: () => void;
 }
@@ -27,8 +27,8 @@ const PresenceContext = createContext<PresenceContextType>({ incomingCount: 0, v
 const TOAST_MS = { invite: 20_000, request: 8_000, accepted: 6_000 };
 let nextToastId = 1;
 
-// Sovelluksen laajuinen yhteys: kertoo palvelimelle, että olet paikalla, ja tuo pelikutsut ja
-// kaveripyynnöt näkyviin missä näkymässä tahansa
+// The app-wide connection: tells the server that you are online, and shows game invites and friend requests
+// in any view
 export function PresenceProvider({ children }: { children: ReactNode }) {
   const { token, logout } = useAuth();
   const signedIn = !!token;
@@ -40,13 +40,13 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(() => setVersion(v => v + 1), []);
 
-  // Pyyntöjen määrä haetaan aina kun lista on voinut muuttua
+  // The number of requests is fetched whenever the list may have changed
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
     getFriends(token)
       .then(lists => { if (!cancelled) setIncomingCount(lists.incoming.length); })
-      .catch(() => { /* vierastili tai verkkovirhe: merkki jää näyttämättä */ });
+      .catch(() => { /* a guest account or a network error: no badge */ });
     return () => { cancelled = true; };
   }, [token, version]);
 
@@ -57,7 +57,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     sfx.chat();
   }, []);
 
-  // Laitteen ilmoitustilaus seuraa kirjautunutta käyttäjää
+  // The notification subscription of the device follows the logged-in user
   useEffect(() => {
     if (token) syncPushSubscription(token).catch(() => {});
   }, [token]);
@@ -82,8 +82,8 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     navigate(toast.kind === 'invite' ? toast.path : '/kaverit');
   }
 
-  // Kutsua samaan huoneeseen, jossa jo ollaan, ei näytetä. Kaveripyyntöä ei näytetä
-  // kaverisivulla, koska pyyntö näkyy siellä listassa (ja jäisi muuten näkyviin hyväksymisen jälkeen).
+  // An invite to the room the user is already in is not shown. A friend request is not shown on the friends
+  // page, because it is in the list there (and would otherwise stay on the screen after it was accepted).
   const visible = toasts.filter(t =>
     !(t.kind === 'invite' && location.pathname === t.path) &&
     !(t.kind === 'request' && location.pathname === '/kaverit')
@@ -122,7 +122,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- hook kuuluu samaan tiedostoon kuin Provider
+// eslint-disable-next-line react-refresh/only-export-components -- the hook belongs in the same file as the Provider
 export function usePresence() {
   return useContext(PresenceContext);
 }

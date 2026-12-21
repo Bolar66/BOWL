@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import './Lobby.css';
 import './Profile.css';
 
-// Ylläpitäjän yhteystieto tietosuojaselosteeseen (GDPR edellyttää rekisterinpitäjän yhteystiedot)
+// The maintainer's contact details for the privacy page (GDPR requires the contact details of the controller)
 const CONTACT = 'Ville Kantonen, villekkantonen@gmail.com';
 
 export default function Privacy() {

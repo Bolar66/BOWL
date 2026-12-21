@@ -12,10 +12,10 @@ import {
 
 export { MAX_PLAYERS, isQuizLevel };
 
-// Lippuvisa: huoneiden tila muistissa, asetukset, lippukuvien tunnisteet ja pelaajille
-// lähtevät näkymät (huoneen tiedot ja kysymys ilman oikeaa vastausta).
+// Flag quiz: room state in memory, settings, flag image tokens, and what is sent to the players (room
+// details, and the question without the correct answer).
 
-// Asetusten muoto on jaettu käyttöliittymän kanssa (shared/flags.ts)
+// The settings type is shared with the user interface (shared/flags.ts)
 export type Settings = QuizSettings;
 
 export interface Answer {
@@ -23,7 +23,7 @@ export interface Answer {
   points: number;
   elapsedMs: number;
   label: string;
-  // Putkibonus sisältyy pisteisiin; kerrotaan erikseen paljastuksessa
+  // The streak bonus is part of the points; it is told separately at the reveal
   streakBonus?: number;
   streak?: number;
 }
@@ -41,7 +41,7 @@ export interface Player {
   answered: number;
   answerMs: number;
   hintsLeft: number;
-  // Kysymyskohtaiset tulokset pelin lopun koostetta varten
+  // Results per question for the summary at the end
   results: (Answer | null)[];
   usedHints: Set<string>;
   streak: number;
@@ -59,7 +59,7 @@ export interface Room {
   questions: Question[];
   index: number;
   questionStartedAt: number;
-  // Lippukuvien satunnaiset tunnisteet: kuvan osoite ei paljasta maata
+  // Random tokens for the flag images: the image address does not reveal the country
   images: { flag?: string; options?: string[] };
   answers: Map<number, Answer>;
   timer?: NodeJS.Timeout;
@@ -67,10 +67,10 @@ export interface Room {
   lastReveal: unknown;
   lastOver: unknown;
   emptySince: number | null;
-  // Seuraava ajastettu siirtymä; tauko pysäyttää sen ja jatkaa jäljellä olevalla ajalla
+  // The next timed step; a pause stops it and resumes with the time that was left
   scheduled: { fn: () => void; dueAt: number } | null;
   paused: { byName: string; ready: Set<number>; at: number; remainingMs: number } | null;
-  // Harjoitus: pelataan vain annetut liput, eikä tulosta tallenneta
+  // Practice: only the given flags are played and the result is not saved
   practice: string[] | null;
   // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
   playKind?: FlagPlayKind;
@@ -98,7 +98,7 @@ export function roomEmit(room: Room, event: string, data?: unknown) {
   ns?.to(room.code).emit(event, data);
 }
 
-// ---------- Lippukuvat ----------
+// ---------- Flag images ----------
 export function imageToken(code: string): string {
   const token = randomBytes(12).toString('hex');
   imageTokens.set(token, { code, expires: Date.now() + IMAGE_TTL_MS });
@@ -119,12 +119,12 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
-// ---------- Apufunktiot ----------
+// ---------- Helpers ----------
 export function defaultSettings(level: QuizLevel = 'tourist'): Settings {
   return { level, count: 10, hints: DEFAULT_HINTS[level], extras: [...DEFAULT_EXTRAS[level]], choiceSeconds: 10, writeSeconds: 20 };
 }
 
-// Hyväksytään vain sallittujen listojen arvot; kaikki muu (väärä tyyppi, tuntematon arvo) jätetään huomiotta
+// Only values from the allowed lists are accepted; anything else (wrong type, unknown value) is ignored
 const pick = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
   allowed.includes(value as T) ? value as T : fallback;
 
@@ -136,7 +136,8 @@ export function sanitizeSettings(input: unknown, current: Settings): Settings {
   return {
     level,
     count: pick(COUNT_OPTIONS, s.count, current.count),
-    // Tason vaihto palauttaa tason oletusvinkit ja -lisätavat, ellei niitä annettu samalla
+    // Changing the level restores that level's default hints and extras, unless they were given at the same
+    // time
     hints: pick(HINT_OPTIONS, s.hints, levelChanged ? DEFAULT_HINTS[level] : current.hints),
     extras: Array.isArray(extras)
       ? EXTRAS.filter(e => extras.includes(e))
@@ -194,7 +195,7 @@ export function publicQuestion(room: Room) {
       : q.kind === 'flagChoice'
         ? room.images.options!.map(token => ({ image: `/api/flags/img/${token}` }))
         : null,
-    // "Valitse lippu" ja "totta vai tarua" näyttävät maan nimen
+    // "Pick the flag" and "true or false" show the country's name
     name: q.kind === 'flagChoice' ? countryByCode(q.code).fi : q.kind === 'trueFalse' ? countryByCode(q.claim!).fi : null,
     timeMs: q.timeMs,
     remainingMs: Math.max(0, q.timeMs - elapsed),

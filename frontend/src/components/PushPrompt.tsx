@@ -3,8 +3,8 @@ import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
 import { enablePush, markPushPrompted } from '../constants/push';
 
-// Kysytään kerran pelivalikossa. Puhelin näyttää oman lupaikkunansa vasta napautuksen jälkeen,
-// joten ilmoituksia ei voi kytkeä päälle kysymättä.
+// Asked once in the game menu. The phone shows its own permission dialog only after a tap, so notifications
+// cannot be turned on without asking.
 export default function PushPrompt({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
   const [busy, setBusy] = useState(false);

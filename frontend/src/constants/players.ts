@@ -1,4 +1,4 @@
-// Jokaiselle pelaajalle oma väri, jotta saman alkukirjaimen pelaajat erottuvat
+// A colour for each player, so that players with the same first letter can be told apart
 const PLAYER_COLORS = ['#7DD3FC', '#F9A8D4', '#FDBA74', '#A7F3D0', '#C4B5FD', '#FDE68A', '#FCA5A5', '#99F6E4'];
 
 export function playerColor(userId: number): string {
@@ -10,11 +10,11 @@ export function initial(username: string): string {
   return username.charAt(0).toUpperCase();
 }
 
-// Lyhyt värinä puhelimessa (ei tue kaikki selaimet, esim. iPhone — silloin ei tehdä mitään)
+// A short vibration on a phone (not every browser supports it, e.g. iPhone; then nothing happens)
 export function haptic(pattern: number | number[]) {
   try {
     navigator.vibrate?.(pattern);
   } catch {
-    // ei tuettu
+    // not supported
   }
 }

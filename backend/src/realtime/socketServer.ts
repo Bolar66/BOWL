@@ -7,18 +7,18 @@ import { attachKpsl } from '../games/kpsl/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
 import { onTokensRevoked } from '../auth/tokens';
 
-// Reaaliaikayhteydet. Jokainen nimiavaruus vaatii kirjautumisen (JWT):
-//   /          kivi-paperi-sakset
-//   /flags     lippuvisa
-//   /presence  sovelluksen laajuinen paikallaolo ja ilmoitukset (kutsut, kaveripyynnöt)
+// Real-time connections. Every namespace requires a login (JWT):
+// /          rock-paper-scissors
+// /flags     flag quiz
+// /presence  app-wide presence and notices (invites, friend requests)
 export function createSocketServer(httpServer: HttpServer): Server {
-  // Sama CORS-rajaus kuin REST-rajapinnalla. Yhteydet tunnistetaan JWT:llä (ei evästeitä),
-  // joten vieraan sivun avaama yhteys ei pääse käyttäjän tunnuksiin käsiksi.
-  // Pelien viestit ovat pieniä: 16 kt riittää reilusti (oletus 1 Mt antaisi tulvittaa muistia)
+  // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
+  // connection opened by another site cannot use the visitor's account. Game messages are small: 16 kB is
+  // plenty (the default of 1 MB would let someone flood the memory)
   const io = new Server(httpServer, { cors: { origin: frontendOrigins() }, maxHttpBufferSize: 16 * 1024 });
   io.use(authenticateSocket);
 
-  // Mitätöidyn kirjautumisen (salasanan vaihto, palautus, tilin poisto) yhteydet katkaistaan heti
+  // Connections of a revoked login (password change or reset, account deletion) are closed at once
   onTokensRevoked(userId => {
     for (const ns of io._nsps.values()) {
       for (const socket of ns.sockets.values() as Iterable<AuthedSocket>) {

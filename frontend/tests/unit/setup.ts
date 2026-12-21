@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { MotionGlobalConfig } from 'framer-motion';
 import { afterEach } from 'vitest';
 
-// Animaatiot ohitetaan: ikkunat ja painikkeet ilmestyvät ja poistuvat heti
+// Animations are skipped: dialogs and buttons appear and disappear at once
 MotionGlobalConfig.skipAnimations = true;
 
 afterEach(() => cleanup());

@@ -1,8 +1,8 @@
-// Yleisimpiä vuotaneita salasanoja ja niiden perussanoja (NIST SP 800-63B: uutta salasanaa ei saa
-// valita tunnetuista vuotaneista tai helposti arvattavista). Lista on sovelluksen mukana, joten
-// salasanaa ei lähetetä mihinkään ulkoiseen palveluun tarkistettavaksi.
+// The most common leaked passwords and their base words (NIST SP 800-63B: a new password must not be a known
+// leaked or easily guessed one). The list ships with the app, so a password is never sent to an outside
+// service to be checked.
 
-// Tarkat osumat (pienillä kirjaimilla). Alle 8 merkin salasanat hylätään jo pituuden takia.
+// Exact matches (lower case). Passwords under 8 characters are already rejected for their length.
 const COMMON = new Set([
   '12345678', '123456789', '1234567890', '12345678910', '87654321', '11111111', '00000000', '88888888',
   '12341234', '11223344', '12121212', '01234567', '98765432', '147258369', '123123123', '11112222',
@@ -14,23 +14,23 @@ const COMMON = new Set([
   'computer', 'internet', 'michelle', 'jennifer', 'charlie1', 'liverpool', 'chelsea1', 'midnight',
   'mustang1', 'shadow12', 'master12', 'dragon12', 'monkey12', 'abcd1234', 'abc12345', 'abcdefgh',
   'qwer1234', 'asdf1234', 'zaq12wsx', 'test1234', 'testtest', 'hello123', 'loveyou1', 'freedom1',
-  // Suomenkieliset ja suomalaiset suosikit
+  // Finnish favourites
   'salasana', 'salasana1', 'salasana12', 'salasana123', 'salasana!', 'salasanani', 'tunnussana',
   'suomi100', 'suomi123', 'suomi2017', 'perkele1', 'perkele123', 'jokerit1', 'leijonat', 'hyvinvointi',
   'kissakala', 'koirakissa', 'kesaloma', 'joulupukki', 'mansikka', 'aurinko1', 'rakkaus1', 'sisukas1',
   'helsinki', 'helsinki1', 'tampere1', 'turku123', 'kalakukko', 'mammutti',
-  // Tämän sovelluksen nimet
+  // Names from this app
   'bowl1234', 'bowlbowl', 'kpslpeli', 'kpsl1234', 'kivipaperisakset', 'kivipaperi', 'lippuvisa',
 ]);
 
-// Perussanat, joiden perään on lisätty vain numeroita tai merkkejä (esim. "salasana2026!", "qwerty99")
+// Base words followed only by digits or symbols (e.g. "salasana2026!", "qwerty99")
 const BASE_WORDS = new Set([
   'password', 'salasana', 'qwerty', 'qwertz', 'azerty', 'asdfgh', 'zxcvbn', 'iloveyou', 'letmein',
   'welcome', 'admin', 'test', 'abc', 'abcd', 'monkey', 'dragon', 'master', 'shadow', 'football',
   'tervetuloa', 'perkele', 'suomi', 'kissa', 'koira', 'bowl', 'kpsl', 'lippuvisa', 'moikka', 'hei',
 ]);
 
-// Sama merkki toistettuna tai pelkkä nouseva/laskeva numerosarja
+// One character repeated, or just a rising or falling run of digits
 function isTrivial(password: string): boolean {
   if (/^(.)\1+$/.test(password)) return true;
   if (!/^\d+$/.test(password)) return false;
@@ -39,8 +39,8 @@ function isTrivial(password: string): boolean {
   return (step === 1 || step === -1) && digits.every((d, i) => i === 0 || d - (digits[i - 1] ?? 0) === step);
 }
 
-// Poistaa lopusta numerot ja merkit ("salasana2026!" → "salasana"). Silmukka käy merkkijonon läpi
-// kerran; vastaava säännöllinen lauseke ([\d\W_]+$) voisi olla hidas pitkillä numerosarjoilla (ReDoS).
+// Removes digits and symbols from the end ("salasana2026!" → "salasana"). The loop goes through the string
+// once; the matching regular expression ([\d\W_]+$) could be slow on long runs of digits (ReDoS).
 function stripSuffix(text: string): string {
   const chars = [...text];
   let end = chars.length;
@@ -48,7 +48,7 @@ function stripSuffix(text: string): string {
   return chars.slice(0, end).join('');
 }
 
-/** Onko salasana tunnettu, triviaali tai sama kuin nimimerkki (pienillä ja isoilla kirjaimilla ei väliä) */
+/** Whether the password is well known, trivial or the same as the username (ignoring case) */
 export function isWeakPassword(password: string, username?: string): boolean {
   const lower = password.toLowerCase();
   if (COMMON.has(lower) || isTrivial(lower)) return true;

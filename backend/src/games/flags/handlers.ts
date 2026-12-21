@@ -14,10 +14,10 @@ import { logger } from '../../utils/logger';
 import { flagSchemas } from '../../realtime/schemas';
 import type { FlagClientPayloads } from '../../../../shared/socketEvents';
 
-// Lippuvisa (/flags-nimiavaruus): asiakkaan socket-tapahtumat. Sama moottori hoitaa yksinpelin
-// (huone yhdelle) ja moninpelin. Käsittelijät tarkistavat oikeudet ja kutsuvat game.ts:n funktioita.
+// Flag quiz (the /flags namespace): socket events from the client. The same engine runs solo games (a room
+// for one) and multiplayer. The handlers check permissions and call the functions in game.ts.
 
-// Pyyntörajoitus per yhteys (kaikki tapahtumat yhteensä)
+// Rate limit per connection (all events together)
 const EVENT_BURST = 30;
 const EVENTS_PER_SECOND = 15;
 
@@ -38,7 +38,7 @@ export function attachFlagQuiz(namespace: Namespace) {
     const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
     const composeChat = createChatComposer(socket);
 
-    // Pyyntörajoitus, skeematarkistus (realtime/schemas.ts) ja virheiden eristys kuten pelihuoneissa
+    // Rate limit, schema check (realtime/schemas.ts) and error isolation, as in the rock-paper-scissors rooms
     const on = <E extends keyof FlagClientPayloads>(
       event: E,
       handler: (data: FlagClientPayloads[E], ack?: (res: unknown) => void) => unknown,
@@ -47,14 +47,14 @@ export function attachFlagQuiz(namespace: Namespace) {
         if (!bucket.take()) return;
         const result = flagSchemas[event].safeParse(data);
         if (!result.success) {
-          logger.debug({ event, userId }, 'virheellinen socket-viesti hylätty');
+          logger.debug({ event, userId }, 'invalid socket message dropped');
           return;
         }
         const payload = result.data as FlagClientPayloads[E];
         try {
           await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
-          logger.error({ err }, `Lippuvisa ${event}`);
+          logger.error({ err }, `flag quiz ${event}`);
           socket.emit('fq:error', { message: 'Palvelinvirhe' });
         }
       });
@@ -69,13 +69,14 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (!player) return;
       player.sockets.delete(socket.id);
       if (player.sockets.size > 0) return;
-      // Aulassa poistuva lähtee kokonaan; pelin aikana tulos säilyy ja paluu on mahdollinen
+      // A player who leaves from the lobby is gone for good; during a game the score is kept and coming back
+      // is possible
       if (room.phase === 'lobby') room.players.delete(userId);
       if (connectedPlayers(room).length === 0) room.emptySince = Date.now();
       ensureHost(room);
       broadcastRoom(room);
       checkAllReady(room);
-      // Jos poistuja oli ainoa, jota odotettiin, paljastetaan heti
+      // If the player who left was the only one being waited for, reveal at once
       if (room.phase === 'question' && !room.paused && connectedPlayers(room).length > 0
         && connectedPlayers(room).every(p => room.answers.has(p.userId))) {
         schedule(room, () => revealQuestion(room), 300);
@@ -83,7 +84,7 @@ export function attachFlagQuiz(namespace: Namespace) {
     };
 
     on('fq:create', async ({ solo, level, practice }, ack) => {
-      // Harjoitus virheistä: vain tunnettuja lippuja, ilman tuplia
+      // Practice on missed flags: only known flags, no duplicates
       const codes = Array.isArray(practice)
         ? [...new Set(practice.filter((c: unknown) => typeof c === 'string' && VALID_CODES.has(c)))].slice(0, MAX_PRACTICE) as string[]
         : null;
@@ -145,7 +146,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       startGame(room);
     });
 
-    // Tauko: kuka tahansa voi pysäyttää; peli jatkuu, kun kaikki paikalla olevat ovat valmiita
+    // Pause: anyone can stop the game; it goes on when everyone present is ready
     on('fq:pause', () => {
       const room = currentRoom;
       const player = room?.players.get(userId);
@@ -172,7 +173,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (currentRoom && typeof index === 'number') submitAnswer(currentRoom, userId, index, value);
     });
 
-    // Vinkit näkyvät vain pyytäjälle (kaikille hänen yhteyksilleen)
+    // Hints are shown only to the player who asked (on all of their connections)
     on('fq:hint', ({ index, type }) => {
       const room = currentRoom;
       const player = room?.players.get(userId);

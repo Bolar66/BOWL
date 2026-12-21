@@ -1,8 +1,8 @@
 import { randomInt } from 'crypto';
 
-// Ei sekoittuvia merkkejä: ei O, 0, I, 1.
-// Koodi arvotaan kryptografisella satunnaisluvulla: Math.random() on ennustettavissa aiemmista
-// tuloksista, jolloin seuraavat huonekoodit voisi arvata ja liittyä vieraisiin huoneisiin.
+// No easily confused characters: no O, 0, I or 1. The code is drawn with a cryptographic random number:
+// Math.random() can be predicted from earlier results, which would let someone guess the next room codes and
+// join other people's rooms.
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function generateRoomCode(): string {
