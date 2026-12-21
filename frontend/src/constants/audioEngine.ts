@@ -92,7 +92,7 @@ function buildGraph() {
 // When Safari has been in the background, iOS may leave the sound mute even if it "wakes up". The surest fix:
 // the old audio system is closed and a new one is created from a touch by the user.
 function recreate() {
-  try { void ctx?.close(); } catch { /* jo suljettu */ }
+  try { void ctx?.close(); } catch { /* already closed */ }
   ctx = null;
   buildGraph();
   wasHidden = false;

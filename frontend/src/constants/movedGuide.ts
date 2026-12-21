@@ -3,7 +3,7 @@
 const STORAGE_KEY = 'bowl-moved-guide';
 
 export function markMovedGuidePending() {
-  try { localStorage.setItem(STORAGE_KEY, 'pending'); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, 'pending'); } catch { /* private browsing */ }
 }
 
 export function shouldShowMovedGuide() {
@@ -11,5 +11,5 @@ export function shouldShowMovedGuide() {
 }
 
 export function markMovedGuideSeen() {
-  try { localStorage.setItem(STORAGE_KEY, 'seen'); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, 'seen'); } catch { /* private browsing */ }
 }

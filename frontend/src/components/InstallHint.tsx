@@ -30,7 +30,7 @@ export default function InstallHint() {
 
   function dismiss() {
     setDismissed(true);
-    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* yksityinen selaus */ }
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* private browsing */ }
   }
 
   return (

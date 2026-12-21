@@ -121,7 +121,7 @@ export default function Friends() {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }
-    } catch { /* jako peruttiin */ }
+    } catch { /* sharing was cancelled */ }
   }
 
   async function newCode() {

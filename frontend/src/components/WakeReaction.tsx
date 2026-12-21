@@ -25,7 +25,7 @@ function readBest(): number | null {
 }
 
 function writeBest(ms: number) {
-  try { localStorage.setItem(BEST_KEY, String(ms)); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(BEST_KEY, String(ms)); } catch { /* private browsing */ }
 }
 
 interface WakeReactionProps {

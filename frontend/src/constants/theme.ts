@@ -13,7 +13,7 @@ function readPreference(): ThemePreference {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
     if (value === 'dark' || value === 'light') return value;
-  } catch { /* yksityinen selaus */ }
+  } catch { /* private browsing */ }
   return 'system';
 }
 
@@ -31,7 +31,7 @@ media.addEventListener('change', () => {
 
 export function setThemePreference(next: ThemePreference) {
   preference = next;
-  try { localStorage.setItem(STORAGE_KEY, next); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, next); } catch { /* private browsing */ }
   apply();
   listeners.forEach(fn => fn());
 }

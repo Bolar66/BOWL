@@ -83,7 +83,7 @@ export function shouldPromptPush() {
 }
 
 export function markPushPrompted() {
-  try { localStorage.setItem(PROMPT_KEY, '1'); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(PROMPT_KEY, '1'); } catch { /* private browsing */ }
 }
 
 function pushOptedOut() {
@@ -94,5 +94,5 @@ export function setPushOptOut(off: boolean) {
   try {
     if (off) localStorage.setItem(OPT_OUT_KEY, '1');
     else localStorage.removeItem(OPT_OUT_KEY);
-  } catch { /* yksityinen selaus */ }
+  } catch { /* private browsing */ }
 }

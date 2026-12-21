@@ -24,7 +24,7 @@ export default function FlagGameOverView({ over, myUserId, isHost, solo, onRepla
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch { /* jako peruttiin */ }
+    } catch { /* sharing was cancelled */ }
   }
 
   return (

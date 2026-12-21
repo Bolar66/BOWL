@@ -8,5 +8,5 @@ export function hasUnseenWhatsNew() {
 }
 
 export function markWhatsNewSeen() {
-  try { localStorage.setItem(STORAGE_KEY, WHATS_NEW_VERSION); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(STORAGE_KEY, WHATS_NEW_VERSION); } catch { /* private browsing */ }
 }

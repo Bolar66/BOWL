@@ -56,7 +56,7 @@ function loadSoloSettings(): Partial<QuizSettings> | null {
 }
 
 function saveSoloSettings(settings: QuizSettings) {
-  try { localStorage.setItem(SOLO_SETTINGS_KEY, JSON.stringify(settings)); } catch { /* yksityinen selaus */ }
+  try { localStorage.setItem(SOLO_SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private browsing */ }
 }
 
 // The room of the flag quiz: lobby and settings, questions and reveals, pause and final result (solo and
@@ -270,7 +270,7 @@ export default function FlagRoom() {
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch { /* jako peruttiin */ }
+    } catch { /* sharing was cancelled */ }
   }
 
   function leave() {
