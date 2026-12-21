@@ -110,18 +110,42 @@ function handleGesture() {
   else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 
+// Äänet hiljennetään pehmeästi ennen pysäytystä. Jos ääni katkaistaan kesken aaltomuodon,
+// kaiuttimesta kuuluu napsahdus tai piippaus (esim. kun sovellus suljetaan puhelimessa).
+const FADE_OUT_SECONDS = 0.08;
+let suspendTimer: ReturnType<typeof setTimeout> | undefined;
+
+function fadeOutAndSuspend() {
+  if (!ctx || ctx.state === 'closed') return;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setValueAtTime(master.gain.value, t);
+  master.gain.linearRampToValueAtTime(0, t + FADE_OUT_SECONDS);
+  clearTimeout(suspendTimer);
+  // Pysäytys vasta hiljennyksen jälkeen. Jos selain jäädyttää sivun ennen sitä, ääni on jo hiljaa.
+  suspendTimer = setTimeout(() => { if (document.hidden) void ctx?.suspend().catch(() => {}); }, FADE_OUT_SECONDS * 1000 + 40);
+}
+
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
   if (document.hidden) {
     // Ei turhaa akun kulutusta taustalla
     wasHidden = true;
-    void ctx.suspend().catch(() => {});
-  } else if (!IS_IOS) {
+    fadeOutAndSuspend();
+  } else {
+    clearTimeout(suspendTimer);
+    // Äänet palaavat pehmeästi samalle tasolle kuin ennen
+    applyVolumes();
     // Työpöytäselaimissa herääminen onnistuu heti. iOS:ssä "herännyt" ääni voi silti olla mykkä,
     // joten siellä seuraava kosketus rakentaa äänet aina uudelleen.
-    void ctx.resume().then(() => { if (ctx?.state === 'running') wasHidden = false; }).catch(() => {});
+    if (!IS_IOS) void ctx.resume().then(() => { if (ctx?.state === 'running') wasHidden = false; }).catch(() => {});
   }
 });
+
+// Sivu suljetaan tai siirtyy selaimen välimuistiin: sama pehmeä hiljennys
+window.addEventListener('pagehide', fadeOutAndSuspend);
+// Palattiin selaimen välimuistista (takaisin-painike): äänet takaisin
+window.addEventListener('pageshow', (e) => { if (e.persisted && ctx && !document.hidden) { clearTimeout(suspendTimer); applyVolumes(); } });
 
 export function getAudioContext(): AudioContext | null {
   try {
