@@ -1,5 +1,7 @@
 import GameTable, { type TablePlayer } from './GameTable';
+import NextRound from './NextRound';
 import PickButtons from './PickButtons';
+import RoundProclamation from './RoundProclamation';
 import { roundProclamation } from '../constants/proclamation';
 import { roundStatus } from '../constants/roundStatus';
 import { explainWin } from '../constants/symbols';
@@ -52,6 +54,10 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     roundRunning: roundNumber !== null && countdown !== null,
   });
 
+  // The next round starts by itself in the fast speed, unless this round decided the game
+  const decided = room.wins.some(w => w.wins >= room.winsRequired);
+  const nextRoundSoon = isReveal && !decided && !room.gameOver && !room.readyCheckActive && room.settings.speed === 'fast';
+
   return (
     <main className="game">
       <GameTable
@@ -63,15 +69,16 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
         paused={paused}
         isRevealPhase={isReveal}
         isDraw={isDraw}
-        proclamation={proclamation}
+        drawNotice={room.drawNotice}
       />
 
-      <div className={`status-line ${status.kind}`} aria-live="polite">{status.text ?? '\u00a0'}</div>
+      <div className={`status-line ${status.kind}`} aria-live="polite">
+        {status.text ?? (nextRoundSoon ? <NextRound seconds={room.settings.roundGap} /> : '\u00a0')}
+      </div>
 
-      <div className="pick-dock">
-        {/* During the reveal the result is announced in the middle of the table, so the place of the
-            buttons is empty */}
-        {isReveal ? null : !room.iAmDnf && roundNumber !== null && (
+      <div className={`pick-dock ${room.mode}`}>
+        {/* During the reveal the result is announced in the place of the buttons */}
+        {isReveal ? proclamation && <RoundProclamation {...proclamation} /> : !room.iAmDnf && roundNumber !== null && (
           <PickButtons mode={room.mode} onPick={room.pick} disabled={hasPicked || paused || countdown === null} pickedSymbol={room.pickedSymbol} />
         )}
       </div>

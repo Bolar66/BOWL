@@ -1,14 +1,15 @@
+import type { IconName } from '../components/Icon';
 import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../shared/flags';
 
-// The texts of the flag quiz levels and extras for the user interface. The levels, allowed extras and setting
+// The texts of the flag quiz levels and extras for the user interface (the emoji is for the shared result). The levels, allowed extras and setting
 // options are in the shared folder (shared/flags.ts); the questions are drawn on the server.
 export { CHOICE_SECONDS, COUNT_OPTIONS, HINT_OPTIONS, WRITE_SECONDS, type Extra, type QuizLevel, type QuizSettings } from '../../../shared/flags';
 
-const LEVEL_TEXTS: { value: QuizLevel; emoji: string; label: string; text: string }[] = [
-  { value: 'tourist', emoji: '🧳', label: 'Turisti', text: 'Tunnetuimmat liput, neljä vaihtoehtoa' },
-  { value: 'backpacker', emoji: '🎒', label: 'Reppureissaaja', text: 'Tunnetut ja vähän vaikeammat, valitse tai kirjoita' },
-  { value: 'globetrotter', emoji: '🌍', label: 'Maailmanmatkaaja', text: 'Vaikeat liput ja alueet, kirjoita nimi' },
-  { value: 'lottery', emoji: '🎲', label: 'Arpajaiset', text: 'Kaikki liput ja kaikki tavat sekaisin' },
+const LEVEL_TEXTS: { value: QuizLevel; icon: IconName; emoji: string; label: string; text: string }[] = [
+  { value: 'tourist', icon: 'suitcase', emoji: '🧳', label: 'Turisti', text: 'Tunnetuimmat liput, neljä vaihtoehtoa' },
+  { value: 'backpacker', icon: 'backpack', emoji: '🎒', label: 'Reppureissaaja', text: 'Tunnetut ja vähän vaikeammat, valitse tai kirjoita' },
+  { value: 'globetrotter', icon: 'globe', emoji: '🌍', label: 'Maailmanmatkaaja', text: 'Vaikeat liput ja alueet, kirjoita nimi' },
+  { value: 'lottery', icon: 'dice', emoji: '🎲', label: 'Arpajaiset', text: 'Kaikki liput ja kaikki tavat sekaisin' },
 ];
 
 export const LEVELS = LEVEL_TEXTS.map(l => ({ ...l, extras: LEVEL_EXTRAS[l.value] }));

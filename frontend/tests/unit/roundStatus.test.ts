@@ -13,8 +13,8 @@ describe('roundStatus', () => {
   });
 
   it('shows after the pick how many players are ready', () => {
-    expect(status({ hasPicked: true })).toEqual({ text: 'Valinta lukittu · 1/3 valmiina', kind: 'accent' });
-    expect(status({ hasPicked: true, pickCount: { picked: 2, total: 2 } }).text).toBe('Valinta lukittu · 2/2 valmiina');
+    expect(status({ hasPicked: true })).toEqual({ text: 'Valinta lukittu, 1/3 valmiina', kind: 'accent' });
+    expect(status({ hasPicked: true, pickCount: { picked: 2, total: 2 } }).text).toBe('Valinta lukittu, 2/2 valmiina');
   });
 
   it('a pause comes before a replay, and a replay before the reveal', () => {

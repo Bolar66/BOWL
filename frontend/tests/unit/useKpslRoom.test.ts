@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setMusic } from '../../src/constants/music';
 import { crowdFx, sfx } from '../../src/constants/sound';
-import { useKpslRoom } from '../../src/hooks/useKpslRoom';
+import { FINAL_REVEAL_MS, useKpslRoom } from '../../src/hooks/useKpslRoom';
 import type { KpslSocket } from '../../src/hooks/useSocket';
 import { FakeSocket } from './fakeSocket';
 
@@ -68,6 +68,17 @@ describe('useKpslRoom', () => {
     expect(result.current.countdown).toBe(7);
   });
 
+  it('a late tick of the counter does not bring the time back after the round has ended', () => {
+    const { socket, result } = setup();
+    socket.receive('round:start', { ...start, duration: 1 });
+    // The result and the last tick arrive before React has had time to render in between
+    act(() => {
+      socket.receive('round:reveal', reveal(['Ville']));
+      vi.advanceTimersByTime(100);
+    });
+    expect(result.current.countdown).toBeNull();
+  });
+
   it('a winning streak grows with wins, survives a draw and breaks at a loss', () => {
     const { socket, result } = setup();
     socket.receive('round:reveal', reveal(['Ville']));
@@ -85,9 +96,9 @@ describe('useKpslRoom', () => {
   it('tells who did not pick in time', () => {
     const { socket, result } = setup();
     socket.receive('round:missed', { names: ['Ville'], retry: true });
-    expect(result.current.retryMessage).toBe('Et ehtinyt valita — −1 ❤, kierros uusitaan');
+    expect(result.current.retryMessage).toBe('Et ehtinyt valita: yksi sydän pois, kierros uusitaan');
     socket.receive('round:missed', { names: ['Aino', 'Ville'], retry: false });
-    expect(result.current.retryMessage).toBe('Sinä ja Aino ei ehtinyt valita — −1 ❤, käsi arvottiin');
+    expect(result.current.retryMessage).toBe('Sinä ja Aino ette ehtineet valita: yksi sydän pois, käsi arvottiin');
   });
 
   it('the game ends, and a rematch uses the same settings', () => {
@@ -101,6 +112,32 @@ describe('useKpslRoom', () => {
     expect(socket.sent.at(-1)).toEqual({ event: 'game:replay', payload: { roomCode: 'ABCD', autoStart: true, mode: 'classic', winsRequired: 3 } });
     socket.receive('game:reset', { mode: 'classic', winsRequired: 3 });
     expect(result.current.inGame).toBe(false);
+  });
+
+  it('shows the deciding round before the result of the game', () => {
+    const { socket, result } = setup();
+    const over = { winner: 'Ville', finalWins: [], matchWins: [] };
+    socket.receive('round:reveal', reveal(['Ville']));
+    socket.receive('game:over', over);
+    expect(result.current.gameOver).toBe(false);
+    act(() => { vi.advanceTimersByTime(FINAL_REVEAL_MS); });
+    expect(result.current.gameOver).toBe(true);
+    // When the others leave, there is nothing to wait for
+    socket.receive('ready:check', { reason: 'game-start', readyNames: [], total: 2, mode: 'classic', winsRequired: 3 });
+    socket.receive('game:over', { ...over, reason: 'forfeit' });
+    expect(result.current.gameOver).toBe(true);
+  });
+
+  it('a draw is announced in the middle of the table, and the message stays while the others pick', () => {
+    const { socket, result } = setup();
+    socket.receive('round:retry', { reason: 'draw' });
+    socket.receive('round:start', start);
+    socket.receive('pick:count', { picked: 1, total: 2, pickedNames: ['Aino'] });
+    expect(result.current).toMatchObject({ drawNotice: true, retryMessage: 'Tasapeli — uusi yritys!' });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(result.current.drawNotice).toBe(false);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(result.current.retryMessage).toBe('');
   });
 
   it('logs out only for an invalid token, not for a network error', () => {

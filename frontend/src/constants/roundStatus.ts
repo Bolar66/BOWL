@@ -23,7 +23,7 @@ export function roundStatus(s: RoundStatusInput): RoundStatus {
   if (s.retryMessage) return { text: s.retryMessage, kind: 'warn' };
   if (s.isReveal) return { text: null, kind: 'info' };
   if (s.iAmDnf) return { text: 'Sydämet loppuivat — katsot tämän kierroksen sivusta', kind: 'info' };
-  if (s.hasPicked) return { text: `Valinta lukittu · ${s.pickCount?.picked ?? 1}/${s.pickCount?.total ?? s.playerCount} valmiina`, kind: 'accent' };
+  if (s.hasPicked) return { text: `Valinta lukittu, ${s.pickCount?.picked ?? 1}/${s.pickCount?.total ?? s.playerCount} valmiina`, kind: 'accent' };
   if (s.roundRunning) return { text: 'Valitse käsi ennen kuin aika loppuu', kind: 'info' };
   return { text: null, kind: 'info' };
 }

@@ -1,21 +1,26 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Avatar from '../Avatar';
 import { apiAsset } from '../../config';
-import { RESULT_ICON } from './resultIcons';
+import BowlArt from '../BowlArt';
+import Icon from '../Icon';
+import ResultList from '../ResultList';
+import { overSummary } from './overSummary';
+import ResultIcon from './ResultIcon';
 import { shareText } from './shareText';
 import type { FlagOver } from './types';
 
-// The end of the game: results, a fact about a flag, sharing and practice on missed flags
-export default function FlagGameOverView({ over, myUserId, isHost, solo, onReplay, onSettings, onPractice, onExit }: {
-  over: FlagOver; myUserId?: number; isHost: boolean; solo: boolean;
+// The end of the game: results, a fact about a flag, sharing and practice on missed flags. The bowl is the
+// trophy: it holds the flags the player recognised, and the winner rises from it.
+export default function FlagGameOverView({ over, myUserId, isHost, hostName, onReplay, onSettings, onPractice, onExit }: {
+  over: FlagOver; myUserId?: number; isHost: boolean; hostName: string;
   onReplay: () => void; onSettings: () => void; onPractice: (codes: string[]) => void; onExit: () => void;
 }) {
   const [showSummary, setShowSummary] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { title, winners, alone } = overSummary(over, myUserId);
   const me = over.standings.find(s => s.userId === myUserId);
-  const winner = over.standings[0];
-  const missed = over.summary.filter(q => q.results.find(r => r.userId === myUserId)?.correctness !== 'full').map(q => q.code);
+  const mine = (q: FlagOver['summary'][number]) => q.results.find(r => r.userId === myUserId);
+  const missed = over.summary.filter(q => mine(q)?.correctness !== 'full').map(q => q.code);
+  const recognised = over.summary.filter(q => mine(q)?.correctness === 'full').map(q => apiAsset(q.image));
 
   async function share() {
     const text = shareText(over, myUserId);
@@ -28,80 +33,74 @@ export default function FlagGameOverView({ over, myUserId, isHost, solo, onRepla
   }
 
   return (
-    <motion.div className="flag-over" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="flag-over-head">
-        <span className="flag-over-trophy" aria-hidden="true">{over.practice ? '📚' : solo ? (over.newRecord ? '🏆' : '🎯') : me?.placement === 1 ? '🏆' : '🏁'}</span>
-        <h1>{solo || over.practice ? `${me?.score ?? 0} pistettä` : winner?.userId === myUserId ? 'Voitit!' : `${winner?.username} voitti`}</h1>
-        <p className="muted">{over.practice ? 'Harjoitus' : over.levelLabel} · {over.count} lippua{me ? ` · ${me.correct} oikein` : ''}</p>
-        {solo && over.newRecord && <span className="record-badge">Uusi ennätys!</span>}
-        {solo && !over.newRecord && !over.practice && over.previousBest !== null && <span className="faint">Ennätyksesi: {over.previousBest}</span>}
-      </div>
+    <div className="flag-over">
+      <section className="flag-over-head">
+        <BowlArt pieces="flags" drop heroes={winners} flags={winners.length > 0 ? recognised.slice(0, 2) : recognised} />
+        <h1>{title}</h1>
+        {me && <p className="muted">{me.correct}/{over.count} lippua oikein, {over.practice ? 'harjoitus' : `taso ${over.levelLabel}`}</p>}
+        {alone && over.newRecord && <span className="record-badge"><Icon name="trophy" />Uusi ennätys</span>}
+        {alone && !over.newRecord && !over.practice && over.previousBest !== null && <p className="muted">Ennätyksesi on {over.previousBest.toLocaleString('fi-FI')}</p>}
+      </section>
 
-      {!solo && !over.practice && (
-        <ol className="standings flag-standings">
-          {over.standings.map(s => (
-            <li key={s.userId} className={`${s.placement === 1 ? 'first' : ''} ${s.userId === myUserId ? 'me' : ''}`}>
-              <span className="standing-rank">{['🥇', '🥈', '🥉'][s.placement - 1] ?? `${s.placement}.`}</span>
-              <Avatar player={{ userId: s.userId, username: s.username, avatarEmoji: s.avatarEmoji, avatarColor: s.avatarColor, avatarImage: s.avatarImage }} size={32} />
-              <span className="standing-name">{s.userId === myUserId ? 'Sinä' : s.username}</span>
-              <span className="faint">{s.correct} ✓</span>
-              <b className="standing-wins">{s.score}</b>
-            </li>
-          ))}
-        </ol>
+      {!alone && (
+        <ResultList
+          myUserId={myUserId}
+          rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} oikein` }))}
+        />
       )}
 
-      {over.fact && (
-        <section className="card flag-fact">
-          <img src={apiAsset(over.fact.image)} alt={over.fact.name} draggable={false} />
-          <div>
-            <p className="eyebrow">Tiesitkö? · {over.fact.name}</p>
-            <p>{over.fact.text}</p>
-          </div>
-        </section>
-      )}
-
-      <div className="over-tools">
-        <button className="btn btn-secondary" onClick={share}>{copied ? 'Kopioitu ✓' : '📤 Jaa tulos'}</button>
-        {missed.length > 0 && <button className="btn btn-secondary" onClick={() => onPractice(missed)}>📚 Harjoittele virheet ({missed.length})</button>}
+      <div className="flag-over-actions">
+        {isHost ? (
+          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Pelaa uudestaan</button>
+        ) : (
+          <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName} aloittaa uuden pelin</p>
+        )}
+        {missed.length > 0 && (
+          <button className="btn btn-secondary btn-block" onClick={() => onPractice(missed)}><Icon name="book" />Harjoittele virheet ({missed.length})</button>
+        )}
+        <div className="over-tools">
+          <button className="btn btn-ghost" onClick={share}><Icon name={copied ? 'check' : 'share'} />{copied ? 'Kopioitu' : 'Jaa tulos'}</button>
+          {isHost && !over.practice && <button className="btn btn-ghost" onClick={onSettings}>Asetukset</button>}
+          <button className="btn btn-ghost" onClick={onExit}>Poistu</button>
+        </div>
       </div>
 
-      <button className="btn btn-ghost btn-block" onClick={() => setShowSummary(s => !s)} aria-expanded={showSummary}>
-        {showSummary ? 'Piilota liput' : 'Näytä kaikki liput'}
-      </button>
-      <AnimatePresence initial={false}>
+      <div className="flag-over-more">
+        {over.fact && (
+          <section className="flag-fact">
+            <img src={apiAsset(over.fact.image)} alt="" draggable={false} />
+            <div>
+              <h2>{over.fact.name}</h2>
+              {/* The name is already in the heading */}
+              <p>{over.fact.text.replace(`${over.fact.name}: `, '')}</p>
+            </div>
+          </section>
+        )}
+
+        <button className="disclosure" onClick={() => setShowSummary(s => !s)} aria-expanded={showSummary}>
+          <span className="disclosure-text"><b>Pelin liput</b><span>Mikä meni oikein ja mikä väärin</span></span>
+          <Icon name="down" />
+        </button>
         {showSummary && (
-          <motion.ul className="flag-summary" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <ul className="flag-summary">
             {over.summary.map(q => {
-              const result = q.results.find(r => r.userId === myUserId);
+              const result = mine(q);
               const correctCount = q.results.filter(r => r.correctness === 'full').length;
               return (
                 <li key={q.index}>
                   <img src={apiAsset(q.image)} alt="" draggable={false} />
                   <span className="summary-name">
                     {q.name}
-                    {result?.label && result.correctness !== 'full' && <span className="faint"> · vastasit {result.label}</span>}
+                    {result?.label && result.correctness !== 'full' && <span>Vastasit: {result.label}</span>}
                   </span>
-                  {!solo && <span className="faint">{correctCount}/{q.results.length}</span>}
-                  <span className={`flag-result-icon ${result?.correctness ?? 'none'}`}>{RESULT_ICON[result?.correctness ?? 'none']}</span>
+                  {!alone && <span className="muted">{correctCount}/{q.results.length} tiesi</span>}
+                  <ResultIcon result={result?.correctness ?? 'none'} />
                 </li>
               );
             })}
-          </motion.ul>
+          </ul>
         )}
-      </AnimatePresence>
-
-      <div className="sheet-actions">
-        {isHost ? (
-          <>
-            <button className="btn btn-primary btn-block" onClick={onReplay}>Pelaa uudestaan</button>
-            {!over.practice && <button className="btn btn-secondary btn-block" onClick={onSettings}>Muuta asetuksia</button>}
-          </>
-        ) : (
-          <p className="faint waiting-host">Odotetaan, että host aloittaa uuden pelin…</p>
-        )}
-        <button className="btn btn-ghost btn-block" onClick={onExit}>Poistu</button>
       </div>
-    </motion.div>
+    </div>
   );
 }

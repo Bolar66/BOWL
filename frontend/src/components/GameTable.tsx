@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Avatar, { type AvatarData } from './Avatar';
 import CountdownRing from './CountdownRing';
-import { computeLayout } from './tableLayout';
+import Hearts from './Hearts';
+import Icon from './Icon';
+import { computeLayout, type Point } from './tableLayout';
 import ChatBubble, { type BubbleData } from './ChatBubble';
+import { colorOf } from '../constants/players';
 import { SYMBOL_INFO } from '../constants/symbols';
-import RoundProclamation from './RoundProclamation';
-import type { Proclamation } from '../constants/proclamation';
 
 export interface TablePlayer extends AvatarData {
   hearts: number;
@@ -33,11 +34,12 @@ interface GameTableProps {
   paused: boolean;
   isRevealPhase: boolean;
   isDraw: boolean;
-  // The announcement of the round in the middle of the table during the reveal
-  proclamation: Proclamation | null;
+  // A round ended in a draw a moment ago, and the same round is being played again
+  drawNotice: boolean;
 }
 
-const MAX_HEARTS = 3;
+// The winning hand rises to the middle of the bowl when the cards have turned
+const RISE_DELAY = 0.7;
 
 // The size of the field is tracked, so that the layout updates e.g. when a phone is turned
 function useElementSize<T extends HTMLElement>() {
@@ -60,7 +62,7 @@ function useElementSize<T extends HTMLElement>() {
 function WinsRing({ wins, required, size }: { wins: number; required: number; size: number }) {
   const r = size / 2 - 2;
   const c = 2 * Math.PI * r;
-  const gap = required > 1 ? Math.min(6, c / required / 3) : 0;
+  const gap = required > 1 ? Math.min(8, c / required / 3) : 0;
   const seg = c / required - gap;
   return (
     <svg className="wins-ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
@@ -71,7 +73,7 @@ function WinsRing({ wins, required, size }: { wins: number; required: number; si
           cy={size / 2}
           r={r}
           fill="none"
-          strokeWidth={3}
+          strokeWidth={4}
           strokeLinecap="round"
           className={i < wins ? 'won' : ''}
           strokeDasharray={`${seg} ${c - seg}`}
@@ -82,8 +84,10 @@ function WinsRing({ wins, required, size }: { wins: number; required: number; si
   );
 }
 
-function PlayCard({ player, isRevealPhase, isDraw, index }: {
+function PlayCard({ player, isRevealPhase, isDraw, index, toCenter }: {
   player: TablePlayer; isRevealPhase: boolean; isDraw: boolean; index: number;
+  // The way from the place of the card to the middle of the bowl, for the only winner of the round
+  toCenter: Point | null;
 }) {
   const revealed = isRevealPhase && !player.isDnf;
   const lost = revealed && !isDraw && !player.isWinner;
@@ -98,31 +102,31 @@ function PlayCard({ player, isRevealPhase, isDraw, index }: {
   else if (revealed) state = player.isWinner ? 'winner' : lost ? 'lost' : 'draw';
   else if (player.hasPicked) state = 'locked';
 
+  const rise = state === 'winner' && toCenter;
   return (
     <motion.div
       className={`play-card ${state}`}
-      animate={{ y: state === 'winner' ? -8 : 0, scale: state === 'winner' ? 1.12 : state === 'lost' ? 0.92 : 1 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 18 }}
+      animate={{
+        x: rise ? toCenter.x : 0,
+        y: rise ? toCenter.y : 0,
+        scale: rise ? 1.65 : state === 'winner' ? 1.18 : state === 'lost' ? 0.9 : 1,
+      }}
+      transition={{ type: 'spring', stiffness: 260, damping: 22, delay: revealed ? RISE_DELAY : 0 }}
     >
       <motion.div
         className="play-card-inner"
         initial={false}
         animate={{ rotateY: revealed ? 180 : 0 }}
-        transition={{ duration: 0.55, delay: revealed ? index * 0.09 : 0, ease: [0.3, 0.7, 0.2, 1] }}
+        transition={{ duration: 0.5, delay: revealed ? index * 0.08 : 0, ease: [0.3, 0.7, 0.2, 1] }}
       >
         <div className="play-card-face back">
-          {player.isDnf ? (
-            <span className="card-dnf">💤</span>
-          ) : player.hasPicked ? (
-            <span className="card-mark">✓</span>
-          ) : (
-            // While a player is thinking, a slow streak of light glides over the back of the card (only
-            // transform, so the motion is smooth)
-            <span className="card-shimmer" role="img" aria-label="miettii" />
-          )}
+          {player.isDnf
+            ? <Icon name="sleep" size={30} />
+            : <svg className="card-bowl" viewBox="0 0 40 40"><path d="M4 17h32a16 15 0 0 1-32 0Z" /><path d="M14.5 34.5h11" /></svg>}
+          {state === 'locked' && <span className="card-check"><Icon name="check" size={16} /></span>}
         </div>
         <div className="play-card-face front">
-          <span className="card-emoji">{symbol?.emoji ?? '❓'}</span>
+          {symbol && <span className="card-emoji">{symbol.emoji}</span>}
           <span className="card-label">{symbol?.label ?? 'Ei valintaa'}</span>
         </div>
       </motion.div>
@@ -130,144 +134,138 @@ function PlayCard({ player, isRevealPhase, isDraw, index }: {
   );
 }
 
+// What the cards show, in words for a screen reader
+function spokenState(player: TablePlayer, isRevealPhase: boolean) {
+  const name = player.isMe ? 'Sinä' : player.username;
+  if (player.isDnf) return `${name}: ei mukana tällä kierroksella`;
+  if (isRevealPhase) {
+    const hand = player.revealedSymbol ? SYMBOL_INFO[player.revealedSymbol]?.label : null;
+    return `${name}: ${hand ?? 'ei valintaa'}${player.isWinner ? ', voitti kierroksen' : ''}`;
+  }
+  return `${name}: ${player.hasPicked ? 'valinnut' : 'miettii'}`;
+}
+
 export default function GameTable({
-  players, winsRequired, countdown, endsAt, totalMs, paused, isRevealPhase, isDraw, proclamation,
+  players, winsRequired, countdown, endsAt, totalMs, paused, isRevealPhase, isDraw, drawNotice,
 }: GameTableProps) {
   const meIndex = Math.max(players.findIndex(p => p.isMe), 0);
   const ordered = [...players.slice(meIndex), ...players.slice(0, meIndex)];
   const { ref, w, h } = useElementSize<HTMLDivElement>();
   const layout = computeLayout(w, h, Math.min(ordered.length, 4));
+  const { center } = layout;
   // The last seconds always get a red glow, even when everyone has already picked (atmosphere)
   const urgent = countdown !== null && countdown <= 3 && !paused && !isRevealPhase;
-  const iWon = isRevealPhase && !isDraw && ordered[0]?.isWinner;
-  // With four players the side cards are at the middle height of the table, so the announcement moves between
-  // them and the own card. The offset is divided by the scale, because the middle part is scaled on small
-  // screens.
-  const proclamationOffset = ordered.length >= 4 && layout.seats[1] && h > 0
-    ? ((layout.seats[0]!.card.y + layout.seats[1].card.y) / 2 - h / 2) / layout.scale
-    : 0;
+  const onlyWinner = isRevealPhase && !isDraw && ordered.filter(p => p.isWinner).length === 1;
 
   return (
     <div
       ref={ref}
-      style={{ '--s': layout.scale } as React.CSSProperties}
+      style={{ '--s': layout.scale, '--ps': layout.plateScale, '--cx': `${center.x}px`, '--cy': `${center.y}px`, '--field': `${w}px` } as CSSProperties}
       data-urgency={urgent ? countdown : undefined}
-      className={`table-field players-${ordered.length} ${urgent ? 'urgent' : ''} ${iWon ? 'celebrate' : ''} ${isRevealPhase ? 'revealing' : ''}`}
+      className={`table-field ${urgent && !drawNotice ? 'urgent' : ''} ${isRevealPhase ? 'revealing' : ''} ${drawNotice ? 'noticing' : ''}`}
     >
-      <div className="table-felt" style={{ ...layout.table, borderRadius: layout.table.width / 2 }} aria-hidden="true">
-        <div className="table-sweep" />
-        <div className="table-glow" />
+      <div className="table-bowl" style={layout.bowl} aria-hidden="true">
+        <div className="table-basin"><div className="table-glow" /></div>
       </div>
+
+      <AnimatePresence>
+        {w > 0 && onlyWinner && (
+          <motion.div
+            key="disc"
+            className="winner-disc"
+            initial={{ opacity: 0, scale: 0.2 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.2 } }}
+            transition={{ type: 'spring', stiffness: 240, damping: 20, delay: RISE_DELAY }}
+            aria-hidden="true"
+          />
+        )}
+      </AnimatePresence>
 
       <div className="table-center">
         <AnimatePresence mode="wait" initial={false}>
           {paused ? (
             <motion.div key="paused" className="table-paused" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-              ❙❙
+              <Icon name="pause" size={40} />
             </motion.div>
-          ) : proclamation ? (
-            <RoundProclamation key="proclamation" {...proclamation} offsetY={proclamationOffset} />
+          ) : drawNotice ? (
+            <motion.div key="draw" className="table-word draw" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
+              Tasapeli
+            </motion.div>
           ) : countdown !== null ? (
-            <motion.div key="timer" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}>
-              <CountdownRing countdown={countdown} endsAt={endsAt} totalMs={totalMs} picked={ordered.filter(p => p.hasPicked).length} players={ordered.filter(p => !p.isDnf).length} />
+            <motion.div key="timer" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}>
+              <CountdownRing
+                countdown={countdown}
+                endsAt={endsAt}
+                totalMs={totalMs}
+                players={ordered.filter(p => !p.isDnf).map(p => ({ id: p.userId, color: colorOf(p), picked: p.hasPicked }))}
+              />
             </motion.div>
           ) : null}
         </AnimatePresence>
       </div>
 
-      <AnimatePresence>
-        {w > 0 && isRevealPhase && !isDraw && ordered.map((player, i) => player.isWinner && (
-          <motion.div
-            key={`spot-${player.userId}`}
-            className="spotlight"
-            style={{ left: layout.seats[i]?.seat.x, top: layout.seats[i]?.seat.y }}
-            initial={{ opacity: 0, scale: 0.4 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, delay: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
-            aria-hidden="true"
-          />
-        ))}
-      </AnimatePresence>
-
       {w > 0 && ordered.map((player, i) => {
-        const { seat, card, side } = layout.seats[i] ?? layout.seats[0]!;
-        const status = !player.isConnected && !player.isBot ? 'Yhdistää…' : null;
+        const { plate, card, upright } = layout.seats[i] ?? layout.seats[0]!;
+        const connecting = !player.isConnected && !player.isBot;
+        const rises = onlyWinner && player.isWinner;
+        const s = layout.scale;
         return (
-          <div key={player.userId}>
-            <div className="card-slot" style={{ left: card.x, top: card.y }}>
-              <PlayCard player={player} isRevealPhase={isRevealPhase} isDraw={isDraw} index={i} />
+          <div key={player.userId} style={{ '--player': colorOf(player) } as CSSProperties}>
+            <div className={`card-slot ${rises ? 'rising' : ''}`} style={{ left: card.x, top: card.y }} aria-hidden="true">
+              <PlayCard
+                player={player} isRevealPhase={isRevealPhase} isDraw={isDraw} index={i}
+                toCenter={rises ? { x: (center.x - card.x) / s, y: (center.y - card.y) / s } : null}
+              />
             </div>
 
             <div
               className={[
                 'seat',
-                side ? 'side' : '',
+                upright ? 'upright' : 'row',
                 player.isMe ? 'me' : '',
-                player.hasPicked && !isRevealPhase ? 'picked' : '',
                 player.isDnf ? 'dnf' : '',
                 isRevealPhase && !isDraw ? (player.isWinner ? 'winner' : 'loser') : '',
               ].join(' ')}
-              style={{ left: seat.x, top: seat.y }}
+              style={{ left: plate.x, top: plate.y }}
             >
+              <span className="sr-only">{spokenState(player, isRevealPhase)}</span>
               <div className="seat-avatar">
-                <WinsRing wins={player.wins} required={winsRequired} size={58} />
-                <Avatar player={player} size={44} />
-                <ChatBubble bubble={player.bubble} side={seat.x > w / 2 + 10 ? 'left' : 'right'} />
+                <WinsRing wins={player.wins} required={winsRequired} size={56} />
+                <Avatar player={player} size={42} />
+                <ChatBubble bubble={player.bubble} side={plate.x > w / 2 + 10 ? 'left' : 'right'} />
                 {(player.matchWins > 0 || player.leaf) && (
                   <span className="match-wins" title={`${player.matchWins} pelivoittoa tässä huoneessa`}>
-                    {player.matchWins > 0 && `👑${player.matchWins}`}{player.leaf && '🍃'}
+                    {player.matchWins > 0 && <><Icon name="trophy" size={12} />{player.matchWins}</>}{player.leaf && '🍃'}
                   </span>
                 )}
-              <AnimatePresence>
-                {player.streak >= 2 && (
-                  <motion.span
-                    key={player.streak}
-                    className="streak"
-                    initial={{ scale: 0, rotate: -20 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    exit={{ scale: 0 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 15, delay: 0.6 }}
-                    title={`${player.streak} kierrosvoittoa putkeen`}
-                  >
-                    🔥{player.streak}
-                  </motion.span>
-                )}
-              </AnimatePresence>
                 <AnimatePresence>
-                  {isRevealPhase && player.isWinner && !isDraw && (
+                  {player.streak >= 2 && (
                     <motion.span
-                      className="plus-one"
-                      initial={{ opacity: 0, y: 0 }}
-                      animate={{ opacity: [0, 1, 1, 0], y: -34 }}
-                      transition={{ duration: 1.4, delay: 0.5 }}
+                      key={player.streak}
+                      className="streak"
+                      initial={{ scale: 0, rotate: -20 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      exit={{ scale: 0 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 15, delay: 0.6 }}
+                      title={`${player.streak} kierrosvoittoa putkeen`}
                     >
-                      +1
+                      <Icon name="flame" size={12} />{player.streak}
                     </motion.span>
                   )}
                 </AnimatePresence>
               </div>
               <div className="seat-tag">
-                <div className="seat-name">
-                  {player.isMe ? 'Sinä' : player.username}
-                </div>
+                <div className="seat-name" title={player.username}>{player.isMe ? 'Sinä' : player.username}</div>
                 <div className="seat-meta">
-                  {status ? (
-                    <span className="seat-status">{status}</span>
-                  ) : (
-                    <span
-                      className="lives"
-                      aria-label={`${player.hearts} sydäntä jäljellä`}
-                      title={`${player.hearts}/${MAX_HEARTS} sydäntä — myöhästyminen vie yhden`}
-                    >
-                      {Array.from({ length: MAX_HEARTS }).map((_, h) => (
-                        <span key={h} className={h < player.hearts ? 'life' : 'life lost'} />
-                      ))}
-                    </span>
+                  {connecting ? <span className="seat-status">Yhdistää…</span> : (
+                    <>
+                      <Hearts left={player.hearts} />
+                      <span className="seat-wins" role="img" aria-label={`${player.wins}/${winsRequired} kierrosvoittoa`} title="Kierrosvoitot">
+                        {player.wins}<small>/{winsRequired}</small>
+                      </span>
+                    </>
                   )}
-                  <span className={`seat-wins ${player.wins > 0 ? 'has' : ''}`} aria-label={`${player.wins}/${winsRequired} kierrosvoittoa`}>
-                    {player.wins}<small>/{winsRequired}</small>
-                  </span>
                 </div>
               </div>
             </div>

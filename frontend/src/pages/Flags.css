@@ -1,406 +1,284 @@
-/* ---------- Flag quiz menu ---------- */
-.flag-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.card.flag-mode {
+/* ---------- Front page of the flag quiz ---------- */
+.flag-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 6px; }
+.flag-mode {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 16px;
-  text-align: left;
+  padding: 18px 16px 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light), 0 5px 0 var(--piece-edge);
   color: var(--text);
+  text-align: left;
   cursor: pointer;
-  font: inherit;
-  transition: transform 0.15s var(--ease), border-color 0.15s ease;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
 }
-.card.flag-mode:active { transform: scale(0.97); }
-.card.flag-mode.accent { border-color: var(--accent-line); }
-.card.flag-mode b { font-size: 16px; font-family: var(--font-display); }
-.card.flag-mode span:last-child { font-size: 13px; color: var(--text-2); }
-.flag-mode-emoji { font-size: 28px; margin-bottom: 4px; }
+.flag-mode:hover:not(:disabled) { background: var(--piece-hover); }
+.flag-mode:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
+.flag-mode.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge); }
+.flag-mode.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.flag-mode b { font-family: var(--font-display); font-size: 20px; line-height: 1.1; letter-spacing: -0.02em; margin-top: 10px; }
+.flag-mode > span { font-size: 14px; line-height: 1.35; opacity: 0.85; }
 
-.records-card { display: flex; flex-direction: column; gap: 10px; }
-.records-card .section-head { margin-bottom: 0; }
-.level-seg button { padding-inline: 4px; }
-/* The names of the levels fit only in a wide bar. The limit is measured from the bar's own width
-   (container query) and not from the window: the content column is narrow on a computer too, and the
-   names used to spill over the card. */
-.level-seg { container-type: inline-size; }
-@container (max-width: 520px) {
-  /* In a narrow bar only the chosen level shows its name, the others just the emoji */
-  .seg.level-seg button { font-size: 18px; }
-  .seg.level-seg button:not(.active) .level-seg-label { display: none; }
-  .seg.level-seg button.active { flex: 2.2; font-size: 13px; }
-  .seg.level-seg button.active > span[aria-hidden] { font-size: 16px; }
-}
-/* A very narrow screen (e.g. a phone 320 px wide): no names at all, the name is shown as a tooltip
-   (title) */
-@container (max-width: 280px) {
-  .seg.level-seg button.active { flex: 1; font-size: 18px; }
-  .seg.level-seg button.active .level-seg-label { display: none; }
-}
-.record-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.record-list li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); }
-.record-list li.me { background: var(--accent-soft); }
-.record-rank { width: 26px; text-align: center; }
-.record-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.record-score { font-family: var(--font-display); font-size: 17px; }
+.records-card { display: flex; flex-direction: column; gap: 12px; }
+/* The levels with their names, two and two */
+.level-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.level-seg button { min-height: 44px; padding-inline: 6px; }
+@media (max-width: 959px) { .level-seg .icon { display: none; } }
+.record-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.record-list li { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.record-list li + li { border-top: 1px solid var(--border); }
+.record-list li.me .record-name { font-weight: 700; }
+.record-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.record-score { font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }
 
-/* ---------- Flag quiz room ---------- */
-.flag-main { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
-.flag-lobby { display: flex; flex-direction: column; gap: 14px; }
+/* ---------- Waiting room of the flag quiz ---------- */
 .center-text { text-align: center; margin-top: 40px; }
-.waiting-host { text-align: center; margin: 8px 0; }
-.flag-start { position: sticky; bottom: 12px; z-index: 5; }
-.btn-lg { min-height: 54px; font-size: 17px; }
+.solo-intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.solo-intro .bowl-art { width: 118px; flex-shrink: 0; --bowl: var(--rim); }
 
-.flag-settings { display: flex; flex-direction: column; gap: 14px; }
-.flag-settings .section-head { margin-bottom: 0; }
-.level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.flag-settings { display: flex; flex-direction: column; gap: 16px; }
+.level-grid { display: grid; gap: 8px; }
 .level-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text);
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 1px 14px;
+  min-height: 62px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 16px;
+  background: var(--well);
+  color: var(--text-2);
   text-align: left;
-  font: inherit;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.level-card.active { border-color: var(--accent-line); background: var(--accent-soft); }
+.level-card:hover:not(:disabled):not(.active) { background: var(--surface-2); color: var(--text); }
+/* The chosen level is a bone-coloured piece, like the room code and the hands */
+.level-card.active { background: var(--chosen); color: var(--chosen-ink); box-shadow: 0 4px 0 var(--chosen-edge); }
 .level-card:disabled { cursor: default; }
-.flag-settings.readonly .level-card:not(.active) { opacity: 0.5; }
-.level-card b { font-size: 14px; }
-.level-card span:last-child { font-size: 12px; color: var(--text-2); line-height: 1.3; }
-.level-emoji { font-size: 22px; }
-.setting-row { display: flex; flex-direction: column; gap: 6px; }
-.extra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.flag-settings.readonly .level-card:not(.active) { opacity: 0.55; }
+.level-card b { font-size: 16px; font-family: var(--font-display); letter-spacing: -0.01em; }
+.level-card .icon { grid-row: 1 / 3; }
+.level-card span { font-size: 13px; line-height: 1.35; }
+.extra-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .extra-toggle {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
+  gap: 2px;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--text-2);
   text-align: left;
-  font: inherit;
   cursor: pointer;
 }
-.extra-toggle b { font-size: 13px; }
-.extra-toggle span { font-size: 11px; color: var(--text-3); }
-.extra-toggle.on { border-color: var(--accent-line); background: var(--accent-soft); }
-.extra-toggle:disabled { cursor: default; opacity: 0.45; }
+.extra-toggle b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.extra-toggle span { font-size: 13px; line-height: 1.3; }
+.extra-toggle.on { background: var(--piece); color: var(--text); box-shadow: inset 0 1px 0 var(--piece-light), 0 3px 0 var(--piece-edge); }
+.extra-toggle.on .icon { color: var(--accent-text); }
+.extra-toggle:disabled { cursor: default; opacity: 0.5; }
 .extra-toggle.on:disabled { opacity: 1; }
+.disclosure.open .icon, .disclosure[aria-expanded="true"] .icon { rotate: 180deg; }
 
-/* Players */
-.flag-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; }
-.flag-players li { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
-.flag-players li.away { opacity: 0.4; }
-.flag-player-avatar { position: relative; display: inline-flex; }
-.answered-mark {
-  position: absolute;
-  right: -4px;
-  bottom: -2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 11px;
-  font-weight: 800;
+/* ---------- Countdown: the bowl from above ---------- */
+.flag-countdown { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; min-height: calc(100dvh - 180px); }
+.countdown-dial { position: relative; width: min(280px, 70vw); aspect-ratio: 1; display: grid; place-items: center; }
+.countdown-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.countdown-basin { fill: var(--basin-2); }
+.countdown-track { fill: none; stroke: var(--surface-3); stroke-width: 11; }
+.countdown-ring { fill: none; stroke: var(--rim); stroke-width: 11; stroke-linecap: round; }
+.flag-countdown-num { display: grid; position: relative; }
+.flag-countdown-num > span { grid-area: 1 / 1; text-align: center; font-family: var(--font-display); font-size: 140px; font-weight: 700; line-height: 1; letter-spacing: -0.05em; color: var(--text); }
+.flag-countdown-num > span.go { font-size: 76px; align-self: center; color: var(--accent-text); }
+.countdown-caption { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 500; color: var(--text-2); }
+
+/* ---------- Question ---------- */
+.flag-main { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px; }
+/* The question fills the screen: the flag at the top, the options within reach of the thumb */
+.flag-room.asking .flag-main { flex: 1; }
+.flag-question { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.flag-question:focus { outline: none; }
+
+/* The frame has the shape of the flag pictures (4:3), so there are never empty bars around a flag */
+.flag-frame {
+  --flag-h: 36dvh;
+  position: relative;
+  width: min(100%, calc(var(--flag-h) * 4 / 3));
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 8px 0 var(--surface-2);
+}
+.flag-frame img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
+.flag-prompt-slot { min-height: 48px; margin-block: auto; display: flex; align-items: center; justify-content: center; }
+.flag-prompt { margin: 0; text-align: center; font-size: 18px; font-weight: 500; color: var(--text-2); }
+.flag-prompt b { color: var(--text); }
+.flag-correct-name { margin: 0; text-align: center; font-family: var(--font-display); font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+
+.flag-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+.flag-option {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.flag-player-name { font-size: 12px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.flag-players li.me .flag-player-name { color: var(--accent-text); font-weight: 600; }
-.flag-player-score { font-family: var(--font-display); font-size: 14px; }
-.flag-status { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.flag-status p { margin: 0; font-size: 12px; }
-
-/* Countdown */
-.flag-countdown { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 50dvh; }
-.countdown-dial { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
-.countdown-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.countdown-track { fill: none; stroke: var(--surface-3); stroke-width: 6; }
-.countdown-ring { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--accent-soft)); }
-.flag-countdown-num { display: grid; }
-.flag-countdown-num > span { grid-area: 1 / 1; text-align: center; font-family: var(--font-display); font-size: 88px; font-weight: 700; line-height: 1; color: var(--text); }
-.flag-countdown-num > span.go { font-size: 48px; color: var(--accent-text); }
-
-/* Question */
-.flag-question { display: flex; flex-direction: column; gap: 14px; }
-
-.flag-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 34dvh;
-  margin: 0 auto;
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--surface-2);
-  box-shadow: 0 10px 30px var(--shadow-color), 0 0 0 1px var(--border);
-}
-.flag-frame img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
-.flag-prompt { margin: 0; text-align: center; font-size: 16px; color: var(--text-2); }
-.flag-prompt b { color: var(--text); }
-.flag-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.flag-options.two .flag-option { min-height: 64px; font-size: 18px; }
-.flag-option {
-  position: relative;
-  min-height: 56px;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  gap: 8px;
+  min-height: 68px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 18px;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light), 0 5px 0 var(--piece-edge);
   color: var(--text);
-  font: inherit;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.2;
   cursor: pointer;
-  transition: transform 0.12s var(--ease), border-color 0.15s ease, background 0.15s ease, opacity 0.2s ease;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease, opacity 0.2s ease;
 }
-.flag-option:active:not(:disabled) { transform: scale(0.96); }
-.flag-option.picked { border-color: var(--accent-line); background: var(--accent-soft); }
-.flag-option:disabled:not(.picked) { opacity: 0.45; cursor: default; }
-.flag-option.yes.picked { background: var(--accent-soft); }
-.flag-option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.flag-options.two .flag-option { min-height: 84px; font-size: 22px; }
+.flag-option:disabled { cursor: default; color: var(--text); }
+@media (hover: hover) { .flag-option:hover:not(:disabled) { background: var(--piece-hover); } }
+.flag-option:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
+/* The chosen option lies pressed in bone white until the reveal */
+.flag-option.picked { background: var(--chosen); color: var(--chosen-ink); transform: translateY(4px); box-shadow: 0 1px 0 var(--chosen-edge); }
+.flag-option.correct { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge); }
+.flag-option.wrong { background: var(--danger); color: var(--danger-ink); transform: translateY(4px); box-shadow: none; }
+.flag-option.faded { opacity: 0.4; }
+.flag-option.removed { opacity: 0.18; box-shadow: none; transform: translateY(4px); }
+.option-mark { stroke-width: 3; }
+
+.kind-flagChoice > .flag-prompt { margin-block: auto; font-size: 18px; }
+.kind-flagChoice > .flag-prompt b { display: block; font-family: var(--font-display); font-size: 38px; line-height: 1.1; letter-spacing: -0.035em; margin-top: 4px; overflow-wrap: anywhere; }
+.flag-option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .flag-option-img {
   position: relative;
   aspect-ratio: 4 / 3;
   padding: 0;
-  border-radius: var(--radius);
-  border: 2px solid var(--border);
+  border: none;
+  border-radius: 16px;
   background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 6px 0 var(--surface-2);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.12s var(--ease), border-color 0.15s ease, opacity 0.2s ease;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.2s ease;
 }
 .flag-option-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.flag-option-img.picked { border-color: var(--accent-line); }
-.flag-option-img:disabled:not(.picked) { opacity: 0.35; cursor: default; }
-.flag-write { display: flex; flex-wrap: wrap; gap: 8px; }
-.flag-write .input { flex: 1; min-width: 0; font-size: 18px; }
-.flag-letters { width: 100%; margin: 0; white-space: pre-wrap; text-align: center; font-family: var(--font-display); font-size: 20px; letter-spacing: 0.08em; color: var(--accent-text); }
-.flag-hint-row { min-height: 36px; display: flex; justify-content: center; align-items: center; font-size: 13px; }
+.flag-option-img:active:not(:disabled) { transform: scale(0.97); }
+.flag-option-img:disabled { cursor: default; }
+.flag-option-img.picked { box-shadow: 0 0 0 5px var(--text); }
+.flag-option-img.correct { box-shadow: 0 0 0 5px var(--accent-line); }
+.flag-option-img.wrong { box-shadow: 0 0 0 5px var(--danger); }
+.flag-option-img.faded { opacity: 0.4; }
+.flag-option-img.removed { opacity: 0.12; }
+.flag-option-img .option-mark { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.flag-option-img.wrong .option-mark { background: var(--danger); color: var(--danger-ink); }
+.flag-option-img .key-hint { background: var(--bg); color: var(--text); opacity: 1; border-color: transparent; }
 
-/* Reveal */
-.flag-reveal { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.flag-answer-name { margin: 4px 0 0; font-size: 26px; text-align: center; }
-.flag-verdict { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 700; padding: 8px 22px; border-radius: 999px; }
-.flag-verdict.full { background: var(--accent-soft); color: var(--accent-text); }
-.flag-verdict.half { background: var(--warn-soft); color: var(--warn); }
-.flag-verdict.wrong, .flag-verdict.none { background: var(--danger-soft); color: var(--danger); }
-.flag-your-answer { margin: 0; font-size: 13px; }
-.flag-others { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.flag-others li { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); font-size: 13px; }
-.flag-others li.full .flag-result-icon { color: var(--accent-text); }
-.flag-others li.half .flag-result-icon { color: var(--warn); }
-.flag-others li.wrong .flag-result-icon, .flag-others li.none .flag-result-icon { color: var(--danger); }
-.flag-result-icon { font-weight: 800; }
-
-/* End of the game */
-.flag-over { display: flex; flex-direction: column; gap: 14px; }
-.flag-over-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding-top: 8px; }
-.flag-over-head h1 { margin: 0; font-size: 30px; }
-.flag-over-head p { margin: 0; }
-.flag-over-trophy { font-size: 52px; line-height: 1; }
-.record-badge { padding: 4px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; }
-.flag-standings { margin: 0; }
-.flag-standings li { gap: 10px; }
-.flag-standings li.me .standing-name { color: var(--accent-text); font-weight: 600; }
-.flag-fact { display: flex; gap: 12px; align-items: flex-start; }
-.flag-fact img { width: 72px; flex-shrink: 0; border-radius: 6px; box-shadow: 0 0 0 1px var(--border); }
-.flag-fact p { margin: 0; font-size: 14px; line-height: 1.45; }
-.flag-fact .eyebrow { margin-bottom: 4px; }
-.flag-summary { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.flag-summary li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
-.flag-summary li:first-child { border-top: none; }
-.flag-summary img { width: 40px; border-radius: 4px; box-shadow: 0 0 0 1px var(--border); }
-.summary-name { flex: 1; min-width: 0; }
-.flag-summary .flag-result-icon { width: 22px; text-align: center; }
-.flag-result-icon.full { color: var(--accent-text); }
-.flag-result-icon.half { color: var(--warn); }
-.flag-result-icon.wrong, .flag-result-icon.none { color: var(--danger); }
-.setting-row { align-items: stretch; text-align: left; }
-.setting-row .seg { display: flex; width: 100%; }
-.setting-row .seg button { flex: 1; }
-.flag-settings .section-head { text-align: left; }
-
-/* ---------- Reveal in the question ---------- */
-.flag-option.correct, .flag-option-img.correct { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); opacity: 1 !important; box-shadow: 0 0 0 2px var(--accent-line); }
-.flag-option.wrong, .flag-option-img.wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--text); opacity: 1 !important; box-shadow: 0 0 0 2px var(--danger); }
-.flag-option.faded, .flag-option-img.faded { opacity: 0.35; }
-.flag-option.correct::before { content: '✓ '; color: var(--accent-text); }
-.flag-option.wrong::before { content: '✗ '; color: var(--danger); }
-.flag-correct-name { margin: 0; text-align: center; font-family: var(--font-display); font-size: 24px; font-weight: 700; }
+.flag-write { display: flex; flex-wrap: wrap; gap: 10px; }
+.flag-write .input { flex: 1; min-width: 0; min-height: 58px; font-size: 20px; font-weight: 500; }
+.flag-write .btn { min-height: 58px; }
+.flag-letters { width: 100%; margin: 0; white-space: pre-wrap; text-align: center; font-family: var(--font-display); font-size: 24px; font-weight: 500; letter-spacing: 0.1em; }
 .flag-write .input.result-full { border-color: var(--accent-line); background: var(--accent-soft); }
 .flag-write .input.result-half { border-color: var(--warn); background: var(--warn-soft); }
 .flag-write .input.result-wrong, .flag-write .input.result-none { border-color: var(--danger); background: var(--danger-soft); }
-.flag-write .input:disabled, .flag-write .input:read-only { opacity: 1; color: var(--text); }
+.flag-write .input:read-only { opacity: 1; color: var(--text); }
 
-.reveal-strip { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; }
-.flag-prompt-slot { min-height: 32px; display: flex; align-items: center; justify-content: center; }
-.reveal-strip .flag-verdict { position: relative; }
-.points-pop { font-family: var(--font-display); }
-.streak-line { margin: 0; font-size: 14px; font-weight: 700; color: var(--warn); }
-.topbar-streak { color: var(--warn); }
-.burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-.burst span { position: absolute; width: 7px; height: 7px; margin: -3px; border-radius: 50%; background: var(--accent); }
+/* The hint button and, at the reveal, the own result share the same place, so nothing moves */
+.flag-foot { min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.flag-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; min-height: 22px; font-size: 15px; color: var(--text-2); }
+.flag-note .icon { color: var(--warn); }
+.hint-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--surface-3); font-size: 13px; }
+.flag-verdict { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+.flag-verdict b { display: inline-block; color: var(--text); }
+.flag-verdict.full { color: var(--accent-text); }
+.flag-verdict.half { color: var(--warn); }
+.flag-verdict.wrong, .flag-verdict.none { color: var(--danger); }
 
 /* Wrong answer: a short shake */
 .flag-question.shake .flag-frame, .flag-question.shake .flag-option-grid { animation: flag-shake 0.4s ease; }
-@keyframes flag-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-
-/* The last seconds: the bar pulses */
-
-/* On a touch screen the flag of a typed question is smaller for the whole question, so that the field and
-   the button fit above the keyboard. The size does not change during the question or at the reveal. */
-@media (pointer: coarse) {
-  .flag-question.kind-write .flag-frame { max-height: 22dvh; width: auto; aspect-ratio: 4 / 3; }
-  .flag-question.kind-write { gap: 8px; }
-}
+@keyframes flag-shake { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
 
 /* During a pause the question is hidden, so that the pause cannot be used for thinking */
 .flag-question.paused { visibility: hidden; }
 
-/* ---------- Settings ---------- */
-.more-settings {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 2px;
-  border: none;
-  border-top: 1px solid var(--border);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-.more-settings .faint { font-weight: 400; font-size: 12px; }
+/* The players: the best first */
+.flag-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; }
+.flag-players li { display: flex; align-items: center; gap: 12px; }
+.flag-players li.away { opacity: 0.45; }
+.flag-player-avatar { position: relative; display: inline-flex; }
+.flag-player-text { display: flex; flex-direction: column; line-height: 1.15; }
+.flag-player-name { font-size: 13px; color: var(--text-2); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flag-player-score { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-display); font-size: 18px; font-variant-numeric: tabular-nums; }
+.flag-player-gain { font-size: 14px; font-weight: 600; color: var(--accent-text); }
 
-/* ---------- End of the game ---------- */
-.over-tools { display: flex; gap: 8px; flex-wrap: wrap; }
-.over-tools .btn { flex: 1 1 140px; min-height: 44px; font-size: 14px; }
-.flag-rules { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--text-2); text-align: left; }
-.flag-rules b { color: var(--text); }
+/* The result of one answer as a token */
+.result-token, .answered-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--surface-3); color: var(--text); }
+.result-token .icon, .answered-mark .icon { stroke-width: 3.2; }
+.result-token.full { background: var(--accent); color: var(--accent-ink); }
+.result-token.half { background: var(--warn); color: var(--warn-ink); }
+.result-token.wrong { background: var(--danger); color: var(--danger-ink); }
+.flag-player-avatar .result-token, .answered-mark { position: absolute; right: -6px; bottom: -4px; width: 22px; height: 22px; box-shadow: 0 0 0 3px var(--bg); }
+.answered-mark { background: var(--text); color: var(--bg); }
 
-/* ---------- GeoGuessr-style timer ---------- */
-.flag-timer-wrap { display: flex; align-items: center; gap: 10px; padding-top: 12px; }
-.flag-timer {
-  position: relative;
-  flex: 1;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: visible;
-}
-.flag-timer-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 12px var(--accent-soft), 0 0 2px var(--accent);
-  transform-origin: left center;
-  transition: background 0.4s ease, box-shadow 0.4s ease;
-}
-.flag-timer-fill[data-level="mid"] { background: var(--warn); box-shadow: 0 0 12px var(--warn-soft); }
-.flag-timer-fill[data-level="low"] { background: var(--danger); box-shadow: 0 0 16px var(--danger-soft), 0 0 3px var(--danger); }
-.flag-timer.urgent .flag-timer-fill { animation: timer-pulse 0.5s ease-in-out infinite alternate; }
-@keyframes timer-pulse { to { filter: brightness(1.35); box-shadow: 0 0 22px var(--danger), 0 0 4px var(--danger); } }
-.flag-timer-seconds {
-  min-width: 28px;
-  text-align: right;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
+/* ---------- Timer: the time runs to the end for everyone ---------- */
+.flag-timer-wrap { display: flex; align-items: center; gap: 12px; height: 34px; }
+.flag-timer { position: relative; flex: 1; height: 14px; border-radius: 999px; background: var(--well); }
+.flag-timer-fill { height: 100%; border-radius: 999px; background: var(--rim); transform-origin: left center; transition: background 0.4s ease; }
+.flag-timer-fill[data-level="mid"] { background: var(--warn); }
+.flag-timer-fill[data-level="low"] { background: var(--danger); }
+/* Reveal: the bar empties towards the next flag in a neutral colour */
+.flag-timer-fill[data-level="next"] { background: var(--border-strong); transition: none; }
+.flag-timer-slot { width: 36px; display: grid; place-items: center end; color: var(--text-2); }
+.flag-timer-slot > * { grid-area: 1 / 1; }
+.flag-timer-seconds { font-family: var(--font-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; color: var(--text); }
 .flag-room.urgent .flag-timer-seconds { color: var(--danger); }
-/* Reveal: the bar fills towards the next flag in a neutral colour */
-.flag-timer-fill[data-level="next"] { background: var(--text-3); box-shadow: none; transition: none; }
-.flag-timer-wrap.is-next .flag-timer-seconds { display: none; }
-.flag-next-label { font-size: 12px; font-weight: 600; color: var(--text-3); min-width: 28px; text-align: right; }
 /* The profile pictures of those who have answered, on the bar where they answered */
-.timer-mark {
-  position: absolute;
-  top: 50%;
-  margin: -12px 0 0 -12px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg), 0 3px 8px var(--shadow-color);
-  z-index: 2;
-}
-.timer-mark.me { box-shadow: 0 0 0 2px var(--accent-line), 0 3px 8px var(--shadow-color); z-index: 3; }
+.timer-mark { position: absolute; top: 50%; display: flex; margin: -13px 0 0 -13px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg); z-index: 2; }
+.timer-mark.me { box-shadow: 0 0 0 3px var(--text); z-index: 3; }
 
-/* Hurry: a red glow at the edges of the screen */
-.flag-room::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 0 transparent;
-  transition: box-shadow 0.3s ease;
-  z-index: 40;
-}
-.flag-room.urgent::after { box-shadow: inset 0 0 70px 6px rgba(255, 60, 60, 0.35); animation: vignette 0.5s ease-in-out infinite alternate; }
-@keyframes vignette { to { box-shadow: inset 0 0 90px 12px rgba(255, 60, 60, 0.5); } }
+/* Hurry: the edges of the screen turn red */
+.flag-room::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 4px var(--danger); transition: opacity 0.4s ease; z-index: 40; }
+.flag-room.urgent::after { opacity: 0.4; }
 
 /* ---------- Top bar: points and progress ---------- */
-.topbar-score { display: inline-flex; align-items: baseline; gap: 4px; font-family: var(--font-display); }
-.topbar-score b { font-size: 24px; font-weight: 700; line-height: 1; display: inline-block; }
-.topbar-score small { font-size: 12px; color: var(--text-3); }
-.topbar-streak { margin-left: 6px; font-size: 14px; color: var(--warn); font-weight: 700; display: inline-block; }
-.topbar-progress { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.topbar-progress .progress-dots { margin-top: 0; }
-.q-count { font-size: 12px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.progress-dots { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; justify-content: center; max-width: 220px; }
-.progress-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--surface-3); transition: background 0.3s ease, transform 0.3s var(--ease); }
-.progress-dots i.current { background: var(--text-3); transform: scale(1.35); }
+.topbar-score { display: inline-flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text-2); }
+.topbar-score b { display: inline-block; font-family: var(--font-display); font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.topbar-streak { display: inline-flex; align-items: center; gap: 2px; align-self: center; color: var(--warn); font-weight: 700; font-size: 15px; }
+.progress-dots { width: 100%; max-width: 480px; display: flex; gap: 4px; margin-bottom: 14px; }
+.progress-dots i { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-3); transition: background 0.3s ease; }
+.progress-dots i.current { background: var(--text); }
 .progress-dots i.full { background: var(--accent); }
 .progress-dots i.half { background: var(--warn); }
 .progress-dots i.wrong, .progress-dots i.none { background: var(--danger); }
 
-/* ---------- Flag: shine and the glow at the reveal ---------- */
-.flag-frame { perspective: 600px; transition: box-shadow 0.3s ease; }
-.flag-shine {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
-  transform: translateX(-120%);
-  animation: flag-shine 1.1s 0.15s ease-out forwards;
-}
-@keyframes flag-shine { to { transform: translateX(120%); } }
-.flag-frame.is-correct { box-shadow: 0 0 0 3px var(--accent-line), 0 0 34px var(--accent-soft), 0 10px 30px var(--shadow-color); }
-.flag-frame.is-half { box-shadow: 0 0 0 3px var(--warn), 0 10px 30px var(--shadow-color); }
-.flag-frame.is-wrong { box-shadow: 0 0 0 3px var(--danger), 0 0 30px var(--danger-soft), 0 10px 30px var(--shadow-color); }
-
-
-
 /* ---------- Flag difficulties ---------- */
 .flag-effect-badge {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 10px;
+  left: 10px;
   z-index: 3;
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 8px;
   border-radius: 999px;
-  background: rgba(10, 12, 9, 0.72);
-  color: #f2f5e6;
-  font-size: 12px;
-  font-weight: 700;
+  background: #14170F;
+  color: #F3F5EA;
+  font-size: 13px;
+  font-weight: 600;
   pointer-events: none;
   transition: opacity 0.4s ease;
 }
@@ -411,9 +289,132 @@
 .flag-pixels { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity 0.5s ease; }
 .flag-frame.effect-reveal.effect-on img { visibility: hidden; }
 .flag-frame.effect-reveal.effect-off .flag-pixels { opacity: 0; }
-/* Tiles: a grid covers the flag, and tiles open up at random places */
-/* No gaps between the tiles, so that the flag does not show through; the seams are drawn with a shadow */
+/* Tiles: a grid covers the flag, and tiles open up at random places. No gaps between the tiles, so that the
+   flag does not show through; the seams are drawn with a shadow. */
 .flag-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 1fr); }
-.flag-tiles span { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); transition: opacity 0.35s ease, transform 0.35s ease; }
+.flag-tiles span { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); transition: opacity 0.35s ease, transform 0.35s ease; }
 .flag-tiles span.open { opacity: 0; transform: scale(0.85); }
 .flag-frame.effect-piece.effect-off .flag-tiles span { opacity: 0; transform: scale(0.85); }
+
+/* ---------- End of the game ---------- */
+.flag-over { display: flex; flex-direction: column; gap: 22px; padding-top: 6px; }
+.flag-over-head { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.flag-over-head .bowl-art { width: 230px; --bowl: var(--rim); }
+.flag-over-head h1 { font-size: clamp(34px, 10vw, 44px); letter-spacing: -0.04em; margin-top: 8px; overflow-wrap: anywhere; }
+.record-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border-radius: 999px; background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+.flag-over-actions { display: flex; flex-direction: column; gap: 8px; }
+.over-tools { display: flex; justify-content: center; }
+.over-tools .btn { flex: 1; padding: 0 8px; font-size: 15px; }
+.flag-over-more { display: flex; flex-direction: column; gap: 18px; }
+.flag-fact { display: flex; gap: 16px; align-items: flex-start; padding: 18px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.flag-fact img { width: 92px; flex-shrink: 0; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-strong); }
+.flag-fact h2 { font-size: 18px; margin-bottom: 4px; }
+.flag-fact p { font-size: 15px; }
+.flag-summary { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.flag-summary li { display: flex; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--border); font-size: 15px; }
+.flag-summary img { width: 52px; border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong); }
+.summary-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; }
+.summary-name span { font-size: 14px; font-weight: 400; color: var(--text-2); }
+
+.flag-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: var(--text-2); }
+.flag-rules b { color: var(--text); }
+
+/* On a touch screen the flag of a typed question is smaller for the whole question, so that the field and
+   the button fit above the keyboard. The size does not change during the question or at the reveal. */
+@media (pointer: coarse) {
+  .flag-question.kind-write { gap: 8px; }
+  .flag-question.kind-write .flag-frame { --flag-h: 22dvh; }
+  .flag-question.kind-write .flag-prompt-slot { margin-block: 0; }
+}
+/* Alone on a tall phone there is room for one option per row */
+@media (max-width: 959px) and (min-height: 800px) {
+  .flag-room.solo .flag-options:not(.two) { grid-template-columns: 1fr; }
+  .flag-room.solo .flag-options:not(.two) .flag-option { min-height: 60px; }
+}
+@media (max-width: 959px) and (max-height: 740px) {
+  .flag-question { gap: 8px; }
+  .flag-frame { --flag-h: 30dvh; }
+  .flag-option { min-height: 58px; }
+  .flag-prompt-slot { min-height: 38px; }
+  .kind-flagChoice > .flag-prompt b { font-size: 30px; }
+  .flag-correct-name { font-size: 25px; }
+  .flag-foot { min-height: 58px; }
+}
+
+/* Wide screen: the flag on the left, the answers on the right */
+@media (min-width: 960px) {
+  .flag-main, .progress-dots { max-width: var(--page); }
+  /* The place does not depend on the kind of the question, so that nothing jumps from one to the next */
+  .flag-room.asking .flag-main { gap: 32px; padding: clamp(8px, 5dvh, 56px) 0 32px; }
+  .flag-question {
+    flex: 0 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-areas: "timer timer" "flag ." "flag prompt" "flag answers" "flag foot";
+    grid-template-rows: auto 1fr auto auto 1fr;
+    gap: 0 56px;
+  }
+  .flag-question .flag-timer-wrap { grid-area: timer; margin-bottom: 26px; }
+  .flag-question .flag-frame { --flag-h: calc(100dvh - 320px); grid-area: flag; margin: 0; border-radius: 28px; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 0 var(--surface-2); }
+  .flag-prompt-slot { grid-area: prompt; justify-content: flex-start; min-height: 60px; margin: 0 0 12px; }
+  .flag-prompt { font-size: 22px; text-align: left; }
+  .flag-correct-name { font-size: 44px; text-align: left; }
+  .flag-options, .flag-write { grid-area: answers; margin: 0; }
+  .flag-options:not(.two) { grid-template-columns: 1fr; gap: 14px; }
+  .flag-option { min-height: 70px; font-size: 19px; }
+  .flag-foot { grid-area: foot; align-items: flex-start; justify-content: flex-start; min-height: 96px; padding-top: 24px; }
+  .flag-verdict { font-size: 38px; }
+  .flag-question.kind-flagChoice { display: flex; flex-direction: column; align-items: center; }
+  .flag-question.kind-flagChoice .flag-timer-wrap { align-self: stretch; margin-bottom: 8px; }
+  .flag-question.kind-flagChoice > .flag-prompt { font-size: 22px; margin: 0 0 20px; }
+  .kind-flagChoice > .flag-prompt b { display: inline; font-size: 44px; margin-left: 10px; }
+  .flag-question.kind-flagChoice .flag-option-grid { width: min(820px, calc((100dvh - 370px) * 4 / 3)); gap: 20px; margin: 0; }
+  .flag-question.kind-flagChoice .flag-foot { align-items: center; }
+  .flag-players { gap: 12px 28px; }
+
+  .solo-intro { flex-direction: column; align-items: flex-start; gap: 26px; }
+  .solo-intro .bowl-art { width: min(380px, 44dvh); }
+
+  .flag-over { display: grid; grid-template-columns: 1fr 480px; grid-template-rows: auto auto 1fr; gap: 24px 72px; align-items: start; padding-top: 28px; }
+  .flag-over-head .bowl-art { width: min(340px, 40dvh); }
+  .flag-over-head h1 { font-size: 60px; }
+  .flag-over-head { grid-column: 1; grid-row: 1 / 3; }
+  .flag-over > .result-list { grid-column: 2; grid-row: 1; }
+  .flag-over-actions { grid-column: 1; grid-row: 3; width: 100%; max-width: 420px; justify-self: center; }
+  .flag-over-more { grid-column: 2; grid-row: 2 / 4; }
+  .flag-over-more:nth-child(3) { grid-row: 1 / 4; }
+}
+@media (min-width: 960px) and (max-height: 800px) {
+  .flag-option { min-height: 58px; }
+  .flag-options:not(.two) { gap: 12px; }
+}
+/* A narrow phone: the longest names fit on one line */
+@media (max-width: 379px) { .flag-option { padding: 8px 4px; font-size: 15px; } }
+
+/* A phone on its side: the flag on the left and the answers on the right, all of it on the screen at once */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  .flag-main, .progress-dots { max-width: 760px; }
+  .flag-room.asking .flag-main { padding: 0 0 12px; gap: 10px; }
+  .flag-question {
+    flex: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "timer timer" "flag prompt" "flag answers" "flag foot";
+    grid-template-rows: auto auto auto 1fr;
+    gap: 6px 24px;
+  }
+  .flag-question .flag-timer-wrap { grid-area: timer; margin: 0; }
+  .flag-question .flag-frame, .flag-question.kind-write .flag-frame { --flag-h: calc(100dvh - 168px); grid-area: flag; width: calc(var(--flag-h) * 4 / 3); margin: 0; border-radius: 16px; }
+  .flag-prompt-slot, .flag-question.kind-write .flag-prompt-slot { grid-area: prompt; min-height: 34px; margin: 0; justify-content: flex-start; }
+  .flag-prompt { font-size: 17px; text-align: left; }
+  .flag-correct-name { font-size: 24px; text-align: left; }
+  .flag-options, .flag-options:not(.two), .flag-write { grid-area: answers; margin: 0; }
+  .flag-options:not(.two) { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .flag-option, .flag-options.two .flag-option { min-height: 52px; font-size: 16px; }
+  .flag-foot { grid-area: foot; min-height: 48px; padding: 0; align-items: flex-start; }
+  .flag-verdict { font-size: 26px; }
+  .flag-question.kind-flagChoice { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "timer timer" "prompt answers" "foot answers"; grid-template-rows: auto 1fr auto; align-items: stretch; }
+  .flag-question.kind-flagChoice > .flag-prompt { grid-area: prompt; align-self: center; margin: 0; font-size: 17px; }
+  .kind-flagChoice > .flag-prompt b { display: block; margin: 4px 0 0; font-size: 30px; }
+  .flag-question.kind-flagChoice .flag-option-grid { grid-area: answers; gap: 10px; width: calc((100dvh - 172px) * 4 / 3); margin: 0; }
+}

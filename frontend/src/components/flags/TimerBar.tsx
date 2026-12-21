@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import Avatar from '../Avatar';
+import Icon from '../Icon';
 import { flagFx } from '../../constants/sound';
 import type { AnswerMark, FlagQuestion } from './types';
 import { useQuestionProgress } from './useQuestionProgress';
@@ -63,12 +64,15 @@ export default function TimerBar({ question, stopped, marks, myUserId, nextInMs 
             transition={{ type: 'spring', stiffness: 600, damping: 20 }}
             title={`${m.player.username}: ${(m.elapsedMs / 1000).toFixed(1)} s`}
           >
-            <Avatar player={{ userId: m.player.userId, username: m.player.username, avatarEmoji: m.player.avatarEmoji, avatarColor: m.player.avatarColor, avatarImage: m.player.avatarImage }} size={22} />
+            <Avatar player={m.player} size={26} />
           </motion.span>
         ))}
       </div>
-      <span ref={seconds} className="flag-timer-seconds" aria-hidden="true">{Math.ceil(question.remainingMs / 1000)}</span>
-      {nextInMs ? <span className="flag-next-label" aria-hidden="true">Seuraava</span> : null}
+      {/* The place of the number stays the same size at the reveal, so that the bar does not change length */}
+      <span className="flag-timer-slot" aria-hidden="true">
+        <span ref={seconds} className="flag-timer-seconds">{Math.ceil(question.remainingMs / 1000)}</span>
+        {nextInMs ? <Icon name="next" size={22} /> : null}
+      </span>
     </div>
   );
 }

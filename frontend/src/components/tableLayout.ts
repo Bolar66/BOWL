@@ -1,84 +1,140 @@
 // The layout of the game table: pure calculation, so that it can be tested on its own with every field size.
+//
+// The table is the bowl seen from above. The players sit on its rim, and their cards lie in the bowl between
+// the seat and the timer in the middle. The largest scale where nothing overlaps is chosen, so the same
+// calculation gives a tall table on a phone and a wide one on a computer.
 
 export interface Point { x: number; y: number }
-export interface SeatLayout { seat: Point; card: Point; side?: boolean }
+export interface Box extends Point { w: number; h: number }
+export interface SeatLayout {
+  plate: Point;
+  card: Point;
+  // An upright plate has the name under the avatar, otherwise the name is beside it
+  upright: boolean;
+}
 export interface TableLayout {
-  table: { left: number; top: number; width: number; height: number };
+  bowl: { left: number; top: number; width: number; height: number };
+  center: Point;
   seats: SeatLayout[];
-  // The scale of all parts of the table (avatars, cards, timer) on small screens
+  // The scale of the cards and the timer
   scale: number;
+  // The plates have a scale of their own: their text has to stay readable on the smallest screens too
+  plateScale: number;
 }
 
 // The full sizes of the parts (in pixels), multiplied by the scale
 export const SIZES = {
-  avatarHalf: 29,
-  tagHeight: 34,
-  tagWidth: 96,
-  sideTagWidth: 78,
-  cardWidth: 54,
-  cardHeight: 74,
-  timer: 84,
-  timer4: 72,
+  card: { w: 72, h: 98 },
+  timer: { w: 104, h: 104 },
+  rowPlate: { w: 160, h: 60 },
+  uprightPlate: { w: 104, h: 108 },
+  gap: 8,
 };
 
-// The field height where everything fits at full size; a lower field is scaled
-const FULL_SIZE_HEIGHT = 520;
-const MIN_SCALE = 0.62;
+const MAX_SCALE = { tall: 1.3, wide: 1.6 };
+const MIN_SCALE = 0.5;
+const PLATE_SCALE = { min: 0.88, max: 1.3 };
+// From this ratio on, the seats are placed around a wide bowl
+const WIDE_RATIO = 1.2;
+const MARGIN = 2;
 
-export function layoutScale(w: number, h: number, count: number): number {
-  // With four players the side seats take up width, so a narrow screen is scaled too
-  const fullWidth = count === 4 ? 400 : 340;
-  return Math.max(MIN_SCALE, Math.min(1, h / FULL_SIZE_HEIGHT, w / fullWidth));
+export function computeLayout(w: number, h: number, count: number): TableLayout {
+  const wide = w > h * WIDE_RATIO;
+  let scale = wide ? MAX_SCALE.wide : MAX_SCALE.tall;
+  let layout = layoutAt(w, h, count, scale, wide);
+  while (scale > MIN_SCALE && !fits(layout, w, h)) {
+    scale = Math.max(MIN_SCALE, scale - 0.02);
+    layout = layoutAt(w, h, count, scale, wide);
+  }
+  return layout;
 }
 
-// Calculates the table and the seats from the real size of the field, so that nothing overlaps. The table is
-// a vertical "stadium" (straight sides, round ends). The players sit at the edge of the table: the own player
-// at the bottom, the others clockwise. The cards are a measured distance from the avatar towards the middle
-// of the table.
-export function computeLayout(w: number, h: number, count: number): TableLayout {
-  const s = layoutScale(w, h, count);
-  const avatarHalf = SIZES.avatarHalf * s;
-  const side = Math.round(w * (count === 4 ? 0.12 : 0.15));
-  const top = Math.round(36 * s);
-  // Room for the name tag is left below the own seat
-  const bottom = h - Math.round(68 * s);
-  const width = w - side * 2;
-  const height = Math.max(bottom - top, 0);
-  const r = Math.min(width / 2, height / 2);
+function layoutAt(w: number, h: number, count: number, scale: number, wide: boolean): TableLayout {
+  const plateScale = Math.min(PLATE_SCALE.max, Math.max(PLATE_SCALE.min, scale));
+  const row = { w: SIZES.rowPlate.w * plateScale, h: SIZES.rowPlate.h * plateScale };
+  const upright = { w: SIZES.uprightPlate.w * plateScale, h: SIZES.uprightPlate.h * plateScale };
+  const card = { w: SIZES.card.w * scale, h: SIZES.card.h * scale };
+  const timer = SIZES.timer.h * scale;
   const cx = w / 2;
-  const center = { x: cx, y: (top + bottom) / 2 };
 
-  const toward = (from: Point, dist: number): Point => {
-    const dx = center.x - from.x;
-    const dy = center.y - from.y;
-    const len = Math.hypot(dx, dy) || 1;
-    return { x: from.x + (dx / len) * dist, y: from.y + (dy / len) * dist };
+  // Two players on a wide table face each other from the ends of the bowl; otherwise the own seat is at the
+  // bottom
+  const duel = wide && count === 2;
+  const topPlate = count < 2 || duel || (wide && count === 3) ? 0 : count === 4 && !wide ? upright.h : row.h;
+  const bottomPlate = duel ? 0 : row.h;
+
+  // The rim passes through the middle of the plates
+  let top = topPlate / 2 + MARGIN + (topPlate ? 0 : 6);
+  let bottom = h - bottomPlate / 2 - MARGIN - (bottomPlate ? 0 : 16);
+  let a = wide ? cx - upright.w / 2 - MARGIN : cx - MARGIN;
+  // The bowl stays a bowl: not a long trough in either direction
+  const maxHeight = a * 2 * 1.45;
+  if (bottom - top > maxHeight) {
+    const extra = (bottom - top - maxHeight) / 2;
+    top += extra;
+    bottom -= extra;
+  }
+  const b = Math.max((bottom - top) / 2, 1);
+  a = Math.min(a, b * 2);
+  const cy = (top + bottom) / 2;
+  const onRim = (x: number) => cy - b * Math.sqrt(Math.max(0, 1 - ((x - cx) / a) ** 2));
+
+  // A card halfway between the inner edge of the plate and the timer
+  const between = (plateEdge: number, center: number) =>
+    (plateEdge + center + Math.sign(plateEdge - center) * (timer / 2)) / 2;
+  const seatAbove = (x: number, size: { h: number }, isUpright: boolean): SeatLayout => {
+    const y = onRim(x);
+    const centered = Math.abs(x - cx) < 1;
+    const nearPlate = y + size.h / 2 + SIZES.gap * scale + card.h / 2;
+    return {
+      plate: { x, y },
+      card: { x: x + (cx - x) * 0.12, y: centered ? between(y + size.h / 2, cy) : nearPlate },
+      upright: isUpright,
+    };
   };
-  // A point on the arc at the top end of the table, with the angle measured from straight up
-  const onTopArc = (deg: number): Point => {
-    const rad = (deg * Math.PI) / 180;
-    return { x: cx + r * Math.sin(rad), y: top + r - r * Math.cos(rad) };
+  const seatAside = (side: -1 | 1, lift: number): SeatLayout => {
+    const y = cy - b * lift;
+    const x = cx + side * a * Math.sqrt(1 - lift ** 2);
+    return { plate: { x, y }, card: { x: between(x - side * (upright.w / 2), cx), y }, upright: true };
   };
 
-  const me: SeatLayout = { seat: { x: cx, y: bottom }, card: { x: cx, y: bottom - 75 * s } };
-  // The name and hearts of a player at the top are below the avatar, so the card is right under them
-  const topSeat = (p: Point): SeatLayout => ({ seat: p, card: { x: p.x, y: p.y + 122 * s } });
-  // Diagonal seats (3 players): the card is under the name tag, a little towards the middle
-  const diagonalSeat = (p: Point): SeatLayout => {
-    const inward = toward(p, 30 * s);
-    return { seat: p, card: { x: inward.x, y: p.y + 122 * s } };
-  };
-  const sideSeat = (x: number): SeatLayout => {
-    const p = { x, y: center.y - 12 * s };
-    // The card is next to the avatar and a little higher, so that it does not touch the name tag
-    return { seat: p, card: { x: x + Math.sign(cx - x) * (avatarHalf + 38 * s), y: p.y - 16 * s }, side: true };
-  };
-
+  const me: SeatLayout = { plate: { x: cx, y: bottom }, card: { x: cx, y: between(bottom - row.h / 2, cy) }, upright: false };
   let seats: SeatLayout[];
   if (count <= 1) seats = [me];
-  else if (count === 2) seats = [me, topSeat(onTopArc(0))];
-  else if (count === 3) seats = [me, diagonalSeat(onTopArc(-58)), diagonalSeat(onTopArc(58))];
-  else seats = [me, sideSeat(side), topSeat(onTopArc(0)), sideSeat(w - side)];
+  else if (duel) seats = [seatAside(-1, 0), seatAside(1, 0)];
+  else if (count === 2) seats = [me, seatAbove(cx, row, false)];
+  else if (wide) {
+    seats = count === 3
+      ? [me, seatAside(-1, 0.12), seatAside(1, 0.12)]
+      : [me, seatAside(-1, 0), seatAbove(cx, row, false), seatAside(1, 0)];
+  } else if (count === 3) {
+    const x = Math.max(row.w / 2 + MARGIN, cx * 0.42);
+    seats = [me, seatAbove(x, row, false), seatAbove(w - x, row, false)];
+  } else {
+    const x = upright.w / 2 + MARGIN;
+    seats = [me, seatAbove(x, upright, true), seatAbove(cx, upright, true), seatAbove(w - x, upright, true)];
+  }
 
-  return { table: { left: side, top, width, height }, seats, scale: s };
+  return { bowl: { left: cx - a, top, width: a * 2, height: b * 2 }, center: { x: cx, y: cy }, seats, scale, plateScale };
+}
+
+// Every part of the table as a box (x and y are its middle): the timer, and the plate and card of each seat
+export function boxes(layout: TableLayout): Box[] {
+  const { scale, plateScale } = layout;
+  const sized = (p: Point, size: { w: number; h: number }, s: number): Box => ({ ...p, w: size.w * s, h: size.h * s });
+  return [
+    sized(layout.center, SIZES.timer, scale),
+    ...layout.seats.flatMap(seat => [
+      sized(seat.plate, seat.upright ? SIZES.uprightPlate : SIZES.rowPlate, plateScale),
+      sized(seat.card, SIZES.card, scale),
+    ]),
+  ];
+}
+
+export function fits(layout: TableLayout, w: number, h: number): boolean {
+  const all = boxes(layout);
+  const gap = (SIZES.gap * layout.scale) / 2;
+  const inside = all.every(p => p.x - p.w / 2 >= 0 && p.x + p.w / 2 <= w && p.y - p.h / 2 >= 0 && p.y + p.h / 2 <= h);
+  return inside && all.every((p, i) => all.slice(i + 1).every(q =>
+    Math.abs(p.x - q.x) >= (p.w + q.w) / 2 + gap || Math.abs(p.y - q.y) >= (p.h + q.h) / 2 + gap));
 }

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUBBLE_MS, EMOTE_BUBBLE_MS, type ChatMessage } from '../../src/constants/chat';
 import { sfx } from '../../src/constants/sound';
-import { useRoomChat } from '../../src/hooks/useRoomChat';
+import { SLOWDOWN_NOTICE_MS, useRoomChat } from '../../src/hooks/useRoomChat';
 import { FakeSocket } from './fakeSocket';
 
 vi.mock('../../src/constants/sound', () => ({ sfx: { chat: vi.fn() } }));
@@ -77,9 +77,17 @@ describe('useRoomChat', () => {
     expect(result.current.messages[29]?.text).toBe('uusin');
   });
 
+  it('tells for a moment that messages are sent too fast', () => {
+    const { socket, result } = setup();
+    socket.receive('chat:slowdown');
+    expect(result.current.notice).toBe('Hidasta vähän — liian monta viestiä lyhyessä ajassa');
+    act(() => { vi.advanceTimersByTime(SLOWDOWN_NOTICE_MS); });
+    expect(result.current.notice).toBe('');
+  });
+
   it('stops listening when the room is left', () => {
     const { socket, unmount } = setup();
-    expect(socket.listenerCount()).toBe(1);
+    expect(socket.listenerCount()).toBe(2);
     unmount();
     expect(socket.listenerCount()).toBe(0);
   });

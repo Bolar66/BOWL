@@ -1,4 +1,4 @@
-import { initial, playerColor } from '../constants/players';
+import { colorOf, initial } from '../constants/players';
 
 export interface AvatarData {
   userId: number;
@@ -17,7 +17,7 @@ interface AvatarProps {
 
 // Profile picture: an own picture, an emoji, or the first letter on the player's colour
 export default function Avatar({ player, size = 36, className = '' }: AvatarProps) {
-  const background = player.avatarColor || playerColor(player.userId);
+  const background = colorOf(player);
   const content = player.avatarImage
     ? null
     : player.avatarEmoji || (player.isBot && player.userId < 0 ? '🤖' : initial(player.username));

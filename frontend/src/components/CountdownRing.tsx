@@ -7,22 +7,21 @@ interface CountdownRingProps {
   // The end of the round (in Date.now() time) and its original length; the ring is drawn from these
   endsAt: number | null;
   totalMs: number;
-  // Readiness: one segment per player on the outer ring, which lights up when the pick is locked
-  picked: number;
-  players: number;
+  // One segment per player on the outer ring; it takes the player's colour when the pick is locked
+  players: { id: number; color: string; picked: boolean }[];
 }
 
 const SIZE = 120;
 const C = SIZE / 2;
-const STROKE = 6;
-const RADIUS = 44;
+const STROKE = 9;
+const RADIUS = 41;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const OUTER = 55;
 const CHANT: Record<number, string> = { 3: 'Kivi', 2: 'Paperi', 1: 'Sakset!', 0: 'Nyt!' };
 
-// The colour changes with time: green → orange → red
+// The colour changes with time: the colour of the bowl → orange → red
 function ringColor(fraction: number) {
-  if (fraction > 0.5) return 'var(--accent-line)';
+  if (fraction > 0.5) return 'var(--rim)';
   if (fraction > 0.25) return 'var(--warn)';
   return 'var(--danger)';
 }
@@ -36,13 +35,12 @@ function arcPath(fromDeg: number, toDeg: number) {
   return `M ${point(fromDeg)} A ${OUTER} ${OUTER} 0 ${toDeg - fromDeg > 180 ? 1 : 0} 1 ${point(toDeg)}`;
 }
 
-export default function CountdownRing({ countdown, endsAt, totalMs, picked, players }: CountdownRingProps) {
+export default function CountdownRing({ countdown, endsAt, totalMs, players }: CountdownRingProps) {
   const arcRef = useRef<SVGCircleElement>(null);
   const shown = useRef(1);
-  const urgent = countdown <= 3;
-  const allReady = players > 0 && picked >= players;
   // The last seconds are called out as in the real game: rock… paper… scissors!
   const chant = CHANT[countdown];
+  const picked = players.filter(p => p.picked).length;
 
   // The ring is updated directly in the DOM on every frame, so it empties smoothly and not one second at a
   // time. When the time suddenly gets shorter (everyone has picked), the ring glides to its new position.
@@ -57,51 +55,64 @@ export default function CountdownRing({ countdown, endsAt, totalMs, picked, play
       const arc = arcRef.current;
       if (arc) {
         arc.setAttribute('stroke-dashoffset', String(CIRCUMFERENCE * (1 - shown.current)));
-        arc.style.stroke = allReady ? 'var(--accent-line)' : ringColor(shown.current);
+        arc.style.stroke = ringColor(shown.current);
       }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [endsAt, totalMs, allReady]);
+  }, [endsAt, totalMs]);
 
-  const gap = players > 1 ? 14 : 0;
-  const span = 360 / Math.max(players, 1);
+  const gap = players.length > 1 ? 16 : 0;
+  const span = 360 / Math.max(players.length, 1);
 
+  // mode="wait": the word leaves the bowl before the numbers of the next round come in its place
   return (
-    <div className={`countdown ${urgent && !allReady ? 'urgent' : ''} ${allReady ? 'all-ready' : ''}`}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-        <circle className="cd-face" cx={C} cy={C} r={RADIUS + 6} />
-        <circle className="cd-track" cx={C} cy={C} r={RADIUS} strokeWidth={STROKE} />
-        <circle
-          ref={arcRef}
-          className="cd-arc"
-          cx={C} cy={C} r={RADIUS}
-          strokeWidth={STROKE}
-          strokeDasharray={CIRCUMFERENCE}
-          transform={`rotate(-90 ${C} ${C})`}
-        />
-        {players > 1 && Array.from({ length: players }, (_, i) => (
-          <path
-            key={i}
-            className={`cd-seg ${i < picked ? 'on' : ''}`}
-            d={arcPath(i * span + gap / 2, (i + 1) * span - gap / 2)}
-          />
-        ))}
-        {allReady && <circle key="burst" className="cd-burst" cx={C} cy={C} r={RADIUS} />}
-      </svg>
-      <span className="sr-only" aria-live="polite">{picked}/{players} valinnut</span>
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={countdown}
-          className={`countdown-num ${chant ? 'chant' : ''}`}
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.2, 0.8, 0.2, 1] } }}
-          exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
-        >
-          {chant ?? countdown}
-        </motion.span>
+    <>
+      <span className="sr-only" aria-live="polite">{picked}/{players.length} valinnut</span>
+      <AnimatePresence mode="wait" initial={false}>
+        {chant ? (
+          <motion.span
+            key={chant}
+            className={`table-word ${countdown <= 1 ? 'last' : ''}`}
+            initial={{ opacity: 0, scale: 1.35 }}
+            animate={{ opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 520, damping: 26 } }}
+            exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.09 } }}
+          >
+            {chant}
+          </motion.span>
+        ) : (
+          <motion.div
+            key="ring"
+            className="countdown"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1, transition: { duration: 0.2 } }}
+            exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.09 } }}
+          >
+            <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+              <circle className="cd-face" cx={C} cy={C} r={RADIUS} />
+              <circle className="cd-track" cx={C} cy={C} r={RADIUS} strokeWidth={STROKE} />
+              <circle
+                ref={arcRef}
+                className="cd-arc"
+                cx={C} cy={C} r={RADIUS}
+                strokeWidth={STROKE}
+                strokeDasharray={CIRCUMFERENCE}
+                transform={`rotate(-90 ${C} ${C})`}
+              />
+              {players.length > 1 && players.map((p, i) => (
+                <path
+                  key={p.id}
+                  className="cd-seg"
+                  style={p.picked ? { stroke: p.color } : undefined}
+                  d={arcPath(i * span + gap / 2, (i + 1) * span - gap / 2)}
+                />
+              ))}
+            </svg>
+            <span className="countdown-num">{countdown}</span>
+          </motion.div>
+        )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
 import { AuthError, createGame } from '../api/games';
@@ -11,8 +10,13 @@ import {
 } from '../api/friends';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import BackLink from '../components/BackLink';
+import Icon from '../components/Icon';
 import Modal from '../components/Modal';
+import PushPrompt from '../components/PushPrompt';
 import PushToggle from '../components/PushToggle';
+import { shouldPromptPush } from '../constants/push';
+import { usePageTitle } from '../hooks/usePageTitle';
 import './Lobby.css';
 import './Friends.css';
 
@@ -55,6 +59,8 @@ export default function Friends() {
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmNewCode, setConfirmNewCode] = useState(false);
+  const [pushPromptOpen, setPushPromptOpen] = useState(shouldPromptPush);
+  usePageTitle('Kaverit');
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
@@ -138,20 +144,17 @@ export default function Friends() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<Link to="/pelit" className="back-link"><span aria-hidden="true">←</span> Pelit</Link>} />
+      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
 
-      <motion.main
-        className="lobby-main"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-      >
-        <div className="lobby-hero"><h1>Kaverit</h1></div>
-        {error && <p className="alert alert-danger" role="alert">{error}</p>}
+      <main className="lobby-main split">
+        <div className="split-head">
+          <h1 className="page-title">Kaverit</h1>
+          {error && <p className="alert alert-danger" role="alert">{error}</p>}
+        </div>
 
         {profile?.isGuest && (
-          <section className="card guest-card">
-            <p className="eyebrow">Kaverit vaativat tunnuksen</p>
+          <section className="card guest-card split-top">
+            <h2>Kaverit vaativat tunnuksen</h2>
             <p className="muted">Pelaat vieraana. Lisää salasana profiilissa, niin saat oman kaverikoodin ja voit lisätä kavereita.</p>
             <Link to="/profile" className="btn btn-primary btn-block">Lisää salasana</Link>
           </section>
@@ -159,17 +162,18 @@ export default function Friends() {
 
         {profile && !profile.isGuest && (
           <>
+            <div className="split-top">
             <section className="card code-card">
-              <p className="eyebrow">Sinun kaverikoodisi</p>
+              <h2>Sinun koodisi</h2>
               <div className="my-code">{profile.friendCode ? formatFriendCode(profile.friendCode) : '…'}</div>
               <div className="code-actions">
-                <button className="btn btn-primary" onClick={copyCode}>{copied ? 'Kopioitu ✓' : 'Jaa koodi'}</button>
+                <button className="btn btn-primary" onClick={copyCode}><Icon name={copied ? 'check' : 'share'} />{copied ? 'Kopioitu' : 'Jaa koodi'}</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setConfirmNewCode(true)} disabled={busy === 'code'}>Vaihda koodi</button>
               </div>
             </section>
 
             <section className="card add-card">
-              <p className="eyebrow">Lisää kaveri</p>
+              <h2>Lisää kaveri</h2>
               <input
                 className="input code-input"
                 placeholder="K7M-4QX"
@@ -196,7 +200,9 @@ export default function Friends() {
                 </ul>
               )}
             </section>
+            </div>
 
+            <div className="split-main">
             {lists && lists.incoming.length > 0 && (
               <section className="card">
                 <div className="section-head"><h2>Kaveripyynnöt</h2><span className="count-badge">{lists.incoming.length}</span></div>
@@ -204,7 +210,7 @@ export default function Friends() {
                   {lists.incoming.map(u => (
                     <UserRow key={u.id} user={u}>
                       <button className="btn btn-primary btn-sm" onClick={() => run(`accept-${u.id}`, () => acceptFriendRequest(token!, u.id))} disabled={busy === `accept-${u.id}`}>Hyväksy</button>
-                      <button className="icon-btn small" onClick={() => run(`decline-${u.id}`, () => removeFriend(token!, u.id))} aria-label={`Hylkää ${u.username}`}>✕</button>
+                      <button className="icon-btn" onClick={() => run(`decline-${u.id}`, () => removeFriend(token!, u.id))} aria-label={`Hylkää ${u.username}`}><Icon name="cross" size={20} /></button>
                     </UserRow>
                   ))}
                 </ul>
@@ -246,10 +252,15 @@ export default function Friends() {
               </section>
             )}
 
-            <PushToggle />
+            </div>
+
+            <div className="split-bottom"><PushToggle /></div>
           </>
         )}
-      </motion.main>
+      </main>
+
+      {/* Notifications are asked about once there is a friend who could send an invite */}
+      <PushPrompt open={pushPromptOpen && !!lists && lists.friends.length > 0} onClose={() => setPushPromptOpen(false)} />
 
       <Modal open={confirmNewCode} label="Vaihda kaverikoodi" onBackdrop={() => setConfirmNewCode(false)}>
         <h2 className="sheet-title">Vaihdetaanko koodi?</h2>

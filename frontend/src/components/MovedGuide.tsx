@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Icon from './Icon';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
 import { getMyProfile } from '../api/profile';
@@ -67,7 +68,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
   return (
     <Modal open={open} label="BOWL muutti" onBackdrop={close}>
       <div className="moved-guide">
-        <div className="whats-new-emoji" aria-hidden="true">🏠</div>
+        <span className="token-art"><Icon name="home" size={42} /></span>
         <h2 className="sheet-title">BOWL muutti uuteen osoitteeseen</h2>
         <p className="sheet-sub">Olet yhä kirjautuneena, ja tilastosi ovat tallessa. Uusi osoite aukeaa heti, eikä palvelimen heräämistä tarvitse odottaa tyhjän sivun kanssa.</p>
 
@@ -88,7 +89,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
             <div>
               <b>Uusi osoite</b>
               <p><span className="moved-address">{address}</span> — päivitä kirjanmerkki tai jaa tämä linkki kavereille.</p>
-              <button className="btn btn-secondary btn-sm" onClick={copyLink}>{copied ? 'Kopioitu ✓' : 'Kopioi linkki'}</button>
+              <button className="btn btn-secondary btn-sm" onClick={copyLink}>{copied ? 'Kopioitu' : 'Kopioi linkki'}</button>
             </div>
           </li>
 
@@ -98,7 +99,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
               <div>
                 <b>Lisää BOWL kotinäytölle</b>
                 {standalone ? (
-                  <p>✓ BOWL on jo kotinäytölläsi. Poista vanha BOWL-kuvake, jos sellainen on vielä jäljellä.</p>
+                  <p><Icon name="check" size={16} className="inline-check" />BOWL on jo kotinäytölläsi. Poista vanha BOWL-kuvake, jos sellainen on vielä jäljellä.</p>
                 ) : (
                   <>
                     <p>Poista ensin vanha BOWL-kuvake, koska se avaa vanhan osoitteen.{' '}
@@ -119,7 +120,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
                 {support === 'needs-install' ? (
                   <p>Avaa BOWL kotinäytöltä ja ota ilmoitukset käyttöön Kaverit-sivun alareunasta. iPhonessa ne toimivat vain kotinäytön sovelluksessa.</p>
                 ) : push === 'done' ? (
-                  <p>✓ Ilmoitukset ovat päällä.</p>
+                  <p><Icon name="check" size={16} className="inline-check" />Ilmoitukset ovat päällä.</p>
                 ) : (
                   <>
                     <p>Ilmoitukset pitää ottaa uudessa osoitteessa uudelleen käyttöön.</p>

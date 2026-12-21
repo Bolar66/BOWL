@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AuthError } from '../api/games';
 import { createFlagRoom, getFlagRecords, type FlagRecord } from '../api/flags';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import BackLink from '../components/BackLink';
+import BowlArt from '../components/BowlArt';
+import Icon from '../components/Icon';
+import JoinRoomForm from '../components/JoinRoomForm';
 import { COUNT_OPTIONS, LEVELS, type QuizLevel } from '../constants/flags';
 import './Lobby.css';
 import './Flags.css';
-
-const ROOM_CODE_CHARS = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 
 const RECORD_RETRIES = 10;
 const RECORD_RETRY_MS = 3000;
@@ -21,7 +22,6 @@ export default function FlagMenu() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<'solo' | 'room' | null>(null);
   const [error, setError] = useState('');
-  const [joinCode, setJoinCode] = useState('');
   const [level, setLevel] = useState<QuizLevel>('tourist');
   const [count, setCount] = useState(10);
   const [records, setRecords] = useState<{ key: string; list: FlagRecord[] | null } | null>(null);
@@ -70,61 +70,39 @@ export default function FlagMenu() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<Link to="/pelit" className="back-link"><span aria-hidden="true">←</span> Pelit</Link>} />
+      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
 
-      <motion.main
-        className="lobby-main"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-      >
-        <div className="lobby-hero">
-          <h1>Lippuvisa</h1>
-          <p className="muted">Tunnistatko maailman liput? Pelaa yksin tai haasta kaverit.</p>
-        </div>
+      <main className="lobby-main game-home">
+        <section className="game-intro">
+          <h1 className="page-title">Lippuvisa</h1>
+          <BowlArt pieces="flags" />
+          <p className="muted game-lead">Tunnistatko maailman liput? Mitä nopeammin vastaat oikein, sitä enemmän pisteitä saat.</p>
+        </section>
 
+        <div className="game-actions">
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
 
         <div className="flag-mode-grid">
-          <button className="card flag-mode" onClick={() => start(true)} disabled={busy !== null}>
-            <span className="flag-mode-emoji" aria-hidden="true">🎯</span>
-            <b>{busy === 'solo' ? 'Avataan…' : 'Yksinpeli'}</b>
-            <span>Harjoittele ja tee ennätyksiä</span>
-          </button>
-          <button className="card flag-mode accent" onClick={() => start(false)} disabled={busy !== null}>
-            <span className="flag-mode-emoji" aria-hidden="true">👥</span>
+          <button className="flag-mode primary" onClick={() => start(false)} disabled={busy !== null}>
+            <Icon name="friends" size={28} />
             <b>{busy === 'room' ? 'Luodaan…' : 'Pelaa kavereiden kanssa'}</b>
             <span>Luo huone ja kutsu kaverit</span>
           </button>
+          <button className="flag-mode" onClick={() => start(true)} disabled={busy !== null}>
+            <Icon name="target" size={28} />
+            <b>{busy === 'solo' ? 'Avataan…' : 'Yksinpeli'}</b>
+            <span>Harjoittele ja tee ennätyksiä</span>
+          </button>
         </div>
 
-        <section className="card lobby-card">
-          <div>
-            <p className="eyebrow">Onko sinulla koodi?</p>
-            <h2 className="lobby-card-title">Liity huoneeseen</h2>
-          </div>
-          <form className="join-form" onSubmit={(e) => { e.preventDefault(); if (joinCode.length === 4) navigate(`/lippu/${joinCode}`); }}>
-            <input
-              className="input code-input"
-              placeholder="ABCD"
-              maxLength={4}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label="Huonekoodi"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(ROOM_CODE_CHARS, '').slice(0, 4))}
-            />
-            <button className="btn btn-secondary" type="submit" disabled={joinCode.length !== 4}>Liity</button>
-          </form>
-        </section>
+        <JoinRoomForm onJoin={(code) => navigate(`/lippu/${code}`)} disabled={busy !== null} />
 
         <section className="card records-card">
-          <div className="section-head"><h2>Ennätykset</h2><span className="faint">yksinpeli</span></div>
+          <div className="section-head"><h2>Yksinpelin ennätykset</h2></div>
           <div className="seg level-seg" role="tablist" aria-label="Taso">
             {LEVELS.map(l => (
               <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label} aria-label={l.label}>
-                <span aria-hidden="true">{l.emoji}</span> <span className="level-seg-label">{l.label}</span>
+                <Icon name={l.icon} size={18} /><span className="level-seg-label">{l.label}</span>
               </button>
             ))}
           </div>
@@ -143,7 +121,7 @@ export default function FlagMenu() {
             <ol className="record-list">
               {shownRecords.map((r, i) => (
                 <li key={r.userId} className={r.isMe ? 'me' : ''}>
-                  <span className="record-rank">{['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`}</span>
+                  <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                   <Avatar player={{ userId: r.userId, username: r.username, avatarEmoji: r.avatarEmoji, avatarColor: r.avatarColor, avatarImage: r.avatarImage }} size={30} />
                   <span className="record-name">{r.isMe ? 'Sinä' : r.username}</span>
                   <b className="record-score">{r.best.toLocaleString('fi-FI')}</b>
@@ -152,7 +130,8 @@ export default function FlagMenu() {
             </ol>
           )}
         </section>
-      </motion.main>
+        </div>
+      </main>
     </div>
   );
 }

@@ -1,20 +1,26 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import Icon from '../Icon';
 import KeyHint from '../KeyHint';
 import { apiAsset } from '../../config';
 import { useNumberKeys } from '../../hooks/useNumberKeys';
 import FlagImage from './FlagImage';
 import RevealStrip from './RevealStrip';
 import TimerBar from './TimerBar';
-import type { AnswerMark, FlagPlayer, FlagQuestion, FlagReveal, HintState } from './types';
+import type { AnswerMark, FlagQuestion, FlagReveal, HintState } from './types';
 
-// The question and its reveal. The reveal is shown in the same view: the correct option in green, the own
-// wrong one in red
-export default function FlagQuestionView({ question, reveal, myUserId, players, marks, answered, myAnswer, hint, hintsLeft, paused, onAnswer, onHint }: {
+// The correct option and the own wrong one also get a mark, so that they do not depend on the colour alone
+function OptionMark({ state }: { state: string }) {
+  if (state !== 'correct' && state !== 'wrong') return null;
+  return <Icon name={state === 'correct' ? 'check' : 'cross'} size={20} className="option-mark" />;
+}
+
+// The question and its reveal. The reveal is shown in the same view: the correct option in lime, the own
+// wrong one in red.
+export default function FlagQuestionView({ question, reveal, myUserId, marks, answered, myAnswer, hint, hintsLeft, paused, onAnswer, onHint }: {
   question: FlagQuestion;
   reveal: FlagReveal | null;
   myUserId?: number;
-  players: FlagPlayer[];
   marks: AnswerMark[];
   answered: boolean;
   myAnswer: string | number | boolean | null;
@@ -26,6 +32,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
 }) {
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   const shown = reveal && reveal.index === question.index ? reveal : null;
   const locked = answered || !!shown || paused;
   const removed = hint?.index === question.index ? hint.removed ?? [] : [];
@@ -38,6 +45,9 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
   // is never disabled after answering but set to readOnly, and the keyboard does not close in between.
   useLayoutEffect(() => {
     if (question.kind === 'write') input.current?.focus({ preventScroll: true });
+    // The button that had the focus was removed with the previous question: a keyboard user goes on from the
+    // start of this one
+    else if (document.activeElement === document.body) view.current?.focus({ preventScroll: true });
   }, [question.index, question.kind]);
 
   // Keys: 1–4 for the options, 1 and 2 for true or false. In a typed question the field gets the keys itself.
@@ -53,6 +63,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
 
   // The colour of an option at the reveal
   const optionState = (i: number) => {
+    if (removed.includes(i)) return 'removed';
     if (!shown) return myAnswer === i ? 'picked' : '';
     if (i === shown.correctOption) return 'correct';
     if (myAnswer === i) return 'wrong';
@@ -66,7 +77,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
   };
 
   return (
-    <div className={`flag-question kind-${question.kind} ${mine && (mine.correctness === 'wrong' || mine.correctness === 'none') ? 'shake' : ''} ${paused ? 'paused' : ''}`}>
+    <div ref={view} tabIndex={-1} className={`flag-question kind-${question.kind} ${mine && (mine.correctness === 'wrong' || mine.correctness === 'none') ? 'shake' : ''} ${paused ? 'paused' : ''}`}>
       <TimerBar question={question} stopped={!!shown || paused} marks={marks} myUserId={myUserId} nextInMs={shown?.nextInMs} />
 
       {question.kind === 'flagChoice' ? (
@@ -83,6 +94,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
                 aria-keyshortcuts={String(i + 1)}
               >
                 <img src={apiAsset(o.image)} alt="" draggable={false} />
+                <OptionMark state={optionState(i)} />
                 <KeyHint k={i + 1} />
               </button>
             ))}
@@ -90,7 +102,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
         </>
       ) : (
         <>
-          <FlagImage src={apiAsset(question.image!)} question={question} done={locked} verdict={mine ? (mine.correctness === 'full' ? 'correct' : mine.correctness === 'half' ? 'half' : 'wrong') : undefined} />
+          <FlagImage src={apiAsset(question.image!)} question={question} done={locked} />
           {/* The same place shows the question and, at the reveal, the correct answer, so nothing jumps */}
           <div className="flag-prompt-slot" aria-live="polite">
             {shown ? (
@@ -108,7 +120,8 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
         <div className="flag-options">
           {question.options!.map((o, i) => (
             <button key={i} className={`flag-option ${optionState(i)}`} disabled={locked || removed.includes(i)} onClick={() => onAnswer(i)} aria-keyshortcuts={String(i + 1)}>
-              {o.label}
+              <span>{o.label}</span>
+              <OptionMark state={optionState(i)} />
               <KeyHint k={i + 1} />
             </button>
           ))}
@@ -117,14 +130,14 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
 
       {question.kind === 'trueFalse' && (
         <div className="flag-options two">
-          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)} aria-keyshortcuts="1">Totta<KeyHint k={1} /></button>
-          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)} aria-keyshortcuts="2">Tarua<KeyHint k={2} /></button>
+          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)} aria-keyshortcuts="1"><span>Totta</span><OptionMark state={boolState(true)} /><KeyHint k={1} /></button>
+          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)} aria-keyshortcuts="2"><span>Tarua</span><OptionMark state={boolState(false)} /><KeyHint k={2} /></button>
         </div>
       )}
 
       {question.kind === 'write' && (
         <form className="flag-write" onSubmit={(e) => { e.preventDefault(); if (!locked && text.trim()) onAnswer(text.trim()); }}>
-          {letters && !shown && <p className="flag-letters" aria-label="Vinkki">{letters}</p>}
+          {letters && <p className="flag-letters"><span className="sr-only">Vinkki: </span>{letters}</p>}
           <input
             ref={input}
             className={`input ${shown ? `result-${mine?.correctness ?? 'none'}` : ''}`}
@@ -140,21 +153,23 @@ export default function FlagQuestionView({ question, reveal, myUserId, players, 
             onChange={(e) => setText(e.target.value)}
             aria-label="Maan nimi"
           />
-          {/* Pressing the button does not take the focus from the field, so the keyboard does not close */}
-          {!shown && <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>}
+          {/* Pressing the button does not take the focus from the field, so the keyboard does not close. The
+              button keeps its place at the reveal, so that the field does not change size. */}
+          <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>
         </form>
       )}
 
       {shown ? (
-        <RevealStrip reveal={shown} mine={mine} myUserId={myUserId} players={players} />
+        <RevealStrip reveal={shown} mine={mine} />
       ) : (
-        <div className="flag-hint-row">
+        <div className="flag-foot">
           {answered ? (
-            <span className="faint">Vastaus lukittu</span>
-          ) : canFifty ? (
-            <button className="btn btn-ghost btn-sm" onClick={() => onHint('fifty')}>💡 50/50 <span className="faint">({hintsLeft})</span></button>
-          ) : canLetters ? (
-            <button className="btn btn-ghost btn-sm" onClick={() => onHint('letters')}>💡 Alkukirjain <span className="faint">({hintsLeft})</span></button>
+            <p className="flag-note">Vastaus lukittu</p>
+          ) : canFifty || canLetters ? (
+            <button className="btn btn-secondary btn-sm" onClick={() => onHint(canFifty ? 'fifty' : 'letters')}>
+              <Icon name="bulb" />{canFifty ? 'Poista kaksi väärää' : 'Näytä alkukirjain'}
+              <span className="hint-count">{hintsLeft}<span className="sr-only"> vinkkiä jäljellä</span></span>
+            </button>
           ) : null}
         </div>
       )}

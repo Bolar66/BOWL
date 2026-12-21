@@ -2,6 +2,7 @@ import Modal from './Modal';
 import { updateAudioSettings } from '../constants/audioEngine';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import { sfx } from '../constants/sound';
+import Icon from './Icon';
 
 function Slider({ label, value, onChange, onRelease, disabled }: {
   label: string; value: number; onChange: (v: number) => void; onRelease?: () => void; disabled: boolean;
@@ -42,7 +43,7 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
         aria-checked={!settings.muted}
         onClick={() => updateAudioSettings({ muted: !settings.muted })}
       >
-        <span>{settings.muted ? '🔇 Äänet pois' : '🔊 Äänet päällä'}</span>
+        <span className="sound-toggle-label"><Icon name={settings.muted ? 'soundOff' : 'sound'} size={22} />{settings.muted ? 'Äänet pois' : 'Äänet päällä'}</span>
         <span className="switch"><span /></span>
       </button>
 
@@ -62,7 +63,7 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
       />
 
       <p className="sheet-sub" style={{ marginTop: 0 }}>
-        Musiikki: “Lofi again” (omfgdude) ja “Kuia” (cinameng), CC0 · OpenGameArt.org
+        Musiikki: “Lofi again” (omfgdude) ja “Kuia” (cinameng), CC0, OpenGameArt.org
       </p>
       <button className="btn btn-primary btn-block" onClick={onClose}>Valmis</button>
     </Modal>

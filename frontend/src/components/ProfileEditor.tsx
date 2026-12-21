@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import Modal from './Modal';
+import { colorOf } from '../constants/players';
 import Avatar from './Avatar';
 import type { Profile, ProfileChanges } from '../api/profile';
 
@@ -132,8 +133,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
 
       <div className="editor-banner">
         <div
-          className={`profile-banner ${banner ? '' : 'empty'}`}
-          style={banner ? { backgroundImage: `url(${banner})` } : undefined}
+          className="profile-banner"
+          style={banner ? { backgroundImage: `url(${banner})` } : { backgroundColor: colorOf(preview) }}
           aria-hidden="true"
         />
         <div className="editor-banner-actions">
@@ -162,12 +163,12 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       </label>
 
       <label className="field">
-        <span className="field-label">Bio <span className="faint">— näkyy kavereille ({bio.length}/{BIO_MAX})</span></span>
-        <input className="input" maxLength={BIO_MAX} placeholder="Kivi ei petä koskaan 🪨" value={bio} onChange={(e) => setBio(e.target.value)} />
+        <span className="field-label">Bio <span className="faint">(näkyy kavereille, {bio.length}/{BIO_MAX})</span></span>
+        <input className="input" maxLength={BIO_MAX} placeholder="Kivi ei petä koskaan" value={bio} onChange={(e) => setBio(e.target.value)} />
       </label>
 
       <label className="field">
-        <span className="field-label">Sähköposti <span className="faint">— salasanan palautukseen, ei näy muille</span></span>
+        <span className="field-label">Sähköposti <span className="faint">(salasanan palautukseen, ei näy muille)</span></span>
         <input className="input" type="email" autoComplete="email" placeholder="nimi@esimerkki.fi" value={email} onChange={(e) => setEmail(e.target.value)} />
         {profile.pendingEmail && <span className="faint">Odottaa vahvistusta: {profile.pendingEmail}</span>}
         {emailChanged && email.trim() && <span className="faint">Uusi osoite otetaan käyttöön, kun avaat siihen lähetettävän vahvistuslinkin.</span>}
@@ -175,13 +176,13 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
 
       {needsPassword && (
         <label className="field">
-          <span className="field-label">Nykyinen salasana <span className="faint">— vahvistaa sähköpostin vaihdon</span></span>
+          <span className="field-label">Nykyinen salasana <span className="faint">(vahvistaa sähköpostin vaihdon)</span></span>
           <input className="input" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
         </label>
       )}
 
       <div className="field">
-        <span className="field-label">Emoji {image && <span className="faint">— näkyy kun omaa kuvaa ei ole</span>}</span>
+        <span className="field-label">Emoji {image && <span className="faint">(näkyy, kun omaa kuvaa ei ole)</span>}</span>
         <div className="emoji-grid">
           <button className={`emoji-opt ${emoji === null ? 'active' : ''}`} onClick={() => setEmoji(null)} aria-label="Alkukirjain">
             {(username || profile.username).charAt(0).toUpperCase()}

@@ -35,8 +35,8 @@ export default function PushToggle() {
       <div className="section-head"><h2>Ilmoitukset</h2></div>
       <p className="muted push-text">Saat ilmoituksen, kun kaveri kutsuu sinut peliin, lähettää kaveripyynnön tai hyväksyy pyyntösi.</p>
       {support === 'supported' && (
-        <button className={`btn btn-block ${enabled ? 'btn-secondary' : 'btn-primary'}`} onClick={toggle} disabled={busy || enabled === null}>
-          {busy ? 'Hetki…' : enabled ? 'Ilmoitukset päällä — poista käytöstä' : 'Ota ilmoitukset käyttöön'}
+        <button className="btn btn-secondary btn-block" onClick={toggle} disabled={busy || enabled === null}>
+          {busy ? 'Hetki…' : enabled ? 'Poista ilmoitukset käytöstä' : 'Ota ilmoitukset käyttöön'}
         </button>
       )}
       {support === 'needs-install' && (

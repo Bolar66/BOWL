@@ -9,6 +9,7 @@ import { getFriends, type FriendUser } from '../api/friends';
 import Avatar from '../components/Avatar';
 import { sfx } from '../constants/sound';
 import { syncPushSubscription } from '../constants/push';
+import Icon from '../components/Icon';
 
 type Toast =
   | { id: number; kind: 'invite'; from: FriendUser; roomCode: string; game: string; path: string }
@@ -84,6 +85,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
   // An invite to the room the user is already in is not shown. A friend request is not shown on the friends
   // page, because it is in the list there (and would otherwise stay on the screen after it was accepted).
+  const inRoom = /^\/(room|lippu)\/./.test(location.pathname);
   const visible = toasts.filter(t =>
     !(t.kind === 'invite' && location.pathname === t.path) &&
     !(t.kind === 'request' && location.pathname === '/kaverit')
@@ -106,14 +108,14 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
             >
               <Avatar player={{ userId: t.from.id, ...t.from }} size={38} />
               <div className="toast-text">
-                {t.kind === 'invite' && <><b>{t.from.username}</b> kutsuu sinut peliin<span>{t.game}</span></>}
+                {t.kind === 'invite' && <><b>{t.from.username}</b> kutsuu sinut peliin<span>{t.game}{inRoom && '. Jos liityt, poistut tästä huoneesta.'}</span></>}
                 {t.kind === 'request' && <><b>{t.from.username}</b> haluaa kaveriksesi</>}
                 {t.kind === 'accepted' && <><b>{t.from.username}</b> hyväksyi kaveripyyntösi</>}
               </div>
               <button className="btn btn-primary btn-sm" onClick={() => open(t)}>
                 {t.kind === 'invite' ? 'Liity' : 'Näytä'}
               </button>
-              <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Sulje ilmoitus">✕</button>
+              <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Sulje ilmoitus"><Icon name="cross" size={18} /></button>
             </motion.div>
           ))}
         </AnimatePresence>

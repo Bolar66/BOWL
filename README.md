@@ -9,7 +9,9 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 
 ![Game menu, a rock-paper-scissors round with the ring timer, the round winner announced at the table, and a flag quiz question with the tiles effect](docs/screenshots.png)
 
-<img src="docs/gameplay.gif" alt="One round of rock-paper-scissors against three bots" width="280">
+![The same table on a wide screen, seen from above as a bowl with the players around its rim](docs/wide-screen.png)
+
+<img src="docs/gameplay.gif" alt="One round of rock-paper-scissors against two bots" width="280">
 
 ## Features
 
@@ -31,6 +33,7 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 - Room chat with emotes
 - Web Push notifications for invites and friend requests
 - Installable as a PWA, light and dark theme, sound effects and music
+- Layouts of their own for a phone, a phone on its side and a wide screen; the bowl drawings and icons are SVG in the code
 
 **Accessibility**
 - Number keys pick hands and quiz answers, with key hints on desktop
@@ -183,9 +186,9 @@ No secrets are stored in the repository; on Render they are set in the service s
 - **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 60 Vitest and Testing Library tests in jsdom
+**Frontend:** 115 Vitest and Testing Library tests in jsdom
 
-- Logic: round announcements, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
+- Logic: round announcements, the seats around the table for 2 to 4 players, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
 - Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over) and the chat shared by both games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`

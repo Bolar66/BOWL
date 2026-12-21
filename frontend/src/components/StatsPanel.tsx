@@ -36,13 +36,16 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
   label: string; options: [T, string, number?][]; value: T; onChange: (v: T) => void;
 }) {
   return (
-    <div className="seg" role="tablist" aria-label={label}>
-      {options.map(([v, text, count]) => (
-        <button key={v} role="tab" aria-selected={value === v} className={value === v ? 'active' : ''} onClick={() => onChange(v)}>
-          {text}
-          {count !== undefined && <span className="seg-count"> {count}</span>}
-        </button>
-      ))}
+    <div className="setting">
+      <span className="setting-label">{label}</span>
+      <div className="seg" role="radiogroup" aria-label={label}>
+        {options.map(([v, text, count]) => (
+          <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'active' : ''} onClick={() => onChange(v)}>
+            {text}
+            {count !== undefined && <span className="seg-count"> {count}</span>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -86,6 +89,13 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
 
   return (
     <div className={`stats-panel ${loading ? 'loading' : ''}`}>
+      <section className="stat-grid">
+        <div className="stat"><span className="stat-num">{shown.games}</span><span className="stat-label">Pelit</span></div>
+        <div className="stat"><span className="stat-num">{shown.wins}</span><span className="stat-label">Voitot</span></div>
+        <div className="stat"><span className="stat-num">{percent(shown.wins, shown.games)}<small> %</small></span><span className="stat-label">Voitettu</span></div>
+        <div className="stat"><span className="stat-num">{shown.roundWins}</span><span className="stat-label">Kierrosvoitot</span></div>
+      </section>
+
       <Segmented label="Aikaväli" options={RANGES} value={range} onChange={onRangeChange} />
       <Segmented
         label="Pelimuoto"
@@ -95,17 +105,10 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
       />
       <Segmented
         label="Vastustajat"
-        options={[['all', 'Kaikki'], ['players', 'Kavereita vastaan'], ['bots', 'Botteja vastaan']]}
+        options={[['all', 'Kaikki'], ['players', 'Pelaajat'], ['bots', 'Botit']]}
         value={opponentView}
         onChange={setOpponentView}
       />
-
-      <section className="stat-grid">
-        <div className="stat"><span className="stat-num">{shown.games}</span><span className="stat-label">Pelejä</span></div>
-        <div className="stat"><span className="stat-num accent">{shown.wins}</span><span className="stat-label">Voittoja</span></div>
-        <div className="stat"><span className="stat-num">{percent(shown.wins, shown.games)}%</span><span className="stat-label">Voitto-%</span></div>
-        <div className="stat"><span className="stat-num">{shown.roundWins}</span><span className="stat-label">Kierrosvoittoja</span></div>
-      </section>
 
       <section className="card">
         <div className="section-head">
@@ -128,12 +131,12 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
                 <div className="pick-stats-body">
                   <div className="pick-stats-top">
                     <span>{SYMBOL_INFO[r.symbol]?.label}</span>
-                    <span className="faint">{percent(r.count, totalPicks)}% · voitti {percent(r.wins, r.decided)}%</span>
+                    <span className="faint">valittu {percent(r.count, totalPicks)} %, voitti {percent(r.wins, r.decided)} %</span>
                   </div>
                   <div className="score-bar">
                     <motion.div
                       className="score-fill"
-                      style={{ background: favorite?.symbol === r.symbol ? 'var(--accent)' : undefined }}
+                      style={{ background: favorite?.symbol === r.symbol ? 'var(--text)' : undefined }}
                       initial={{ width: 0 }}
                       animate={{ width: `${percent(r.count, totalPicks)}%` }}
                       transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
@@ -145,7 +148,7 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
           </ul>
         )}
         {totalDecided > 0 && (
-          <p className="faint pick-stats-foot">{totalDecided} ratkaistua kierrosta, joista voitti {percent(totalRoundWins, totalDecided)}%</p>
+          <p className="faint pick-stats-foot">{totalDecided} ratkaistua kierrosta, joista voitti {percent(totalRoundWins, totalDecided)} %</p>
         )}
       </section>
 
@@ -161,7 +164,7 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
             <ol className="opponents">
               {topOpponents.map((o, i) => (
                 <li key={o.username}>
-                  <span className="opponent-rank">{['🥇', '🥈', '🥉'][i]}</span>
+                  <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                   <span className="opponent-name">{o.username}</span>
                   <span className="opponent-score">
                     <b>{o.wins}</b> voittoa <span className="faint">/ {o.games} peliä</span>
@@ -181,8 +184,8 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
               <li key={g.id}>
                 <span className={`result-pill ${g.won ? 'won' : ''}`}>{g.won ? 'Voitto' : 'Häviö'}</span>
                 <span className="recent-main">
-                  {MODE_LABEL[g.mode] ?? g.mode}{g.vsBots ? ' · botit' : ''}
-                  <span className="faint"> · {g.myWins}/{g.winsRequired}{!g.won && g.winner ? ` · voittaja ${g.winner}` : ''}</span>
+                  {MODE_LABEL[g.mode] ?? g.mode}{g.vsBots ? ', botit' : ''}
+                  <span className="recent-detail">{g.myWins}/{g.winsRequired} kierrosta{!g.won && g.winner ? `, voittaja ${g.winner}` : ''}</span>
                 </span>
                 <span className="faint recent-date">{new Date(g.playedAt).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' })}</span>
               </li>
