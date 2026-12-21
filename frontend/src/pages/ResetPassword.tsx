@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { resetPassword } from '../api/auth';
 import './Auth.css';
 
-// Sivu, jolle sähköpostin palautuslinkki ohjaa: uuden salasanan asetus
+// The page that the reset link in the e-mail leads to: setting a new password
 export default function ResetPassword() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
@@ -53,7 +53,8 @@ export default function ResetPassword() {
               <span className="field-label">Uusi salasana</span>
               <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 8 merkkiä"
                 value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
-                // Sivulla on vain uuden salasanan kenttä, joten kursori valmiina auttaa näppäimistön käyttäjää
+                // The page has only the field for the new password, so having the cursor ready helps keyboard
+                // users
                 // eslint-disable-next-line jsx-a11y-x/no-autofocus
                 autoFocus />
             </label>

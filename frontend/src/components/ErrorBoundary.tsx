@@ -4,7 +4,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-// Odottamaton virhe näkymässä näyttää selkeän ilmoituksen tyhjän valkoisen sivun sijaan
+// An unexpected error in a view shows a clear message instead of an empty white page
 export default class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false };
 
@@ -13,7 +13,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
   }
 
   componentDidCatch(error: unknown) {
-    console.error('Näkymän virhe:', error);
+    console.error('Error in the view:', error);
   }
 
   render() {

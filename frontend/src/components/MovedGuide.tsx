@@ -9,8 +9,9 @@ import { markMovedGuideSeen } from '../constants/movedGuide';
 
 type PushState = 'idle' | 'busy' | 'done';
 
-// Kerran näytettävä ohje vanhasta osoitteesta tulleille: uusi osoite, kotinäyttö ja ilmoitukset.
-// Kirjautuminen ja asetukset siirtyivät jo, mutta asennus ja ilmoitukset ovat osoitekohtaisia.
+// A guide shown once to those who came from the old address: the new address, the home screen and
+// notifications. The login and settings have already moved, but installs and notifications belong to one
+// address.
 export default function MovedGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
   const [, rerender] = useState(0);
@@ -40,7 +41,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
       await navigator.clipboard.writeText(window.location.origin);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch { /* leikepöytä ei käytössä: osoite näkyy tekstinä */ }
+    } catch { /* no clipboard: the address is shown as text */ }
   }
 
   async function allowPush() {
@@ -58,7 +59,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
 
   function close() {
     markMovedGuideSeen();
-    // Ohje korvaa tällä kertaa erillisen ilmoituskysymyksen
+    // This time the guide replaces the separate question about notifications
     markPushPrompted();
     onClose();
   }

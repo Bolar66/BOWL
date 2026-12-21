@@ -18,7 +18,7 @@ interface ProfileEditorProps {
   onSave: (changes: ProfileChanges) => Promise<void>;
 }
 
-// Pienentää valitun kuvan neliöksi, jotta se mahtuu tietokantaan ja latautuu nopeasti
+// Shrinks the chosen picture to a square, so that it fits in the database and loads quickly
 async function resizeImage(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
@@ -30,7 +30,8 @@ async function resizeImage(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.82);
 }
 
-// Taustakuva rajataan keskeltä 3:1-muotoon. Laatua lasketaan tarvittaessa, jotta kuva mahtuu tallennusrajaan.
+// The cover picture is cropped from the middle to 3:1. The quality is lowered if needed, so that the picture
+// fits the size limit.
 async function resizeBanner(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const ratio = BANNER_WIDTH / BANNER_HEIGHT;
@@ -58,13 +59,14 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
-  // Sähköpostin vaihto vaatii nykyisen salasanan, jottei pelkällä kirjautumisella voi kaapata tiliä
+  // Changing the e-mail address needs the current password, so that a login alone is not enough to take over
+  // the account
   const emailChanged = email.trim().toLowerCase() !== (profile.email ?? '');
   const needsPassword = emailChanged && !profile.isGuest;
   const fileInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
-  // Lomake täytetään uudelleen joka kerta kun ikkuna avataan
+  // The form is filled in again every time the dialog opens
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);

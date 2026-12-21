@@ -3,8 +3,9 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const BACKEND_URL = 'http://localhost:3001'
 
-// Linkin esikatselukuva tarvitsee täydellisen osoitteen. Julkaisussa se annetaan buildissa (VITE_PUBLIC_URL);
-// muuten __ORIGIN__ jää paikalleen ja backend korvaa sen tarjoillessaan sivun (paikallinen tuotantotila).
+// The link preview image needs an absolute URL. In production it is given in the build (VITE_PUBLIC_URL);
+// otherwise __ORIGIN__ stays in place and the backend replaces it when it serves the page (a local production
+// build).
 function publicOrigin(origin: string | undefined): Plugin {
   return {
     name: 'public-origin',
@@ -12,10 +13,10 @@ function publicOrigin(origin: string | undefined): Plugin {
   }
 }
 
-// Sisältöturvakäytäntö (CSP): selain saa ajaa vain tämän sivuston omia skriptejä ja ottaa yhteyttä vain
-// omaan API:in. Kirjautumistunniste on selaimen muistissa, joten tämä on tärkein suoja XSS:ää vastaan:
-// vaikka sivulle onnistuttaisiin syöttämään skripti, sitä ei ajeta eikä tunnistetta voi lähettää muualle.
-// Julkaisussa sama käytäntö on render.yaml:ssa (staattisen sivuston otsakkeet); vite preview käyttää tätä.
+// Content Security Policy (CSP): the browser may run only this site's own scripts and connect only to its own
+// API. The login token is in the browser's storage, so this is the most important protection against XSS:
+// even if a script were injected into the page, it would not run and the token could not be sent elsewhere.
+// In production the same policy is in render.yaml (headers of the static site); vite preview uses this one.
 export function contentSecurityPolicy(apiUrl: string | undefined): string {
   const api = apiUrl ? new URL(apiUrl).origin : ''
   const ws = api.replace(/^http/, 'ws')
@@ -42,8 +43,9 @@ export default defineConfig(({ mode }) => ({
   build: {
     rolldownOptions: {
       output: {
-        // Kirjastot (React, framer-motion, Socket.IO…) omaan tiedostoonsa: ne muuttuvat harvoin, joten
-        // selain pitää ne välimuistissa julkaisusta toiseen ja hakee uudelleen vain muuttuneen sovelluskoodin.
+        // Libraries (React, framer-motion, Socket.IO…) go into a file of their own: they rarely change, so
+        // the browser keeps them in the cache from one release to the next and fetches only the changed app
+        // code.
         codeSplitting: {
           groups: [{ name: 'vendor', test: /node_modules/ }],
         },
@@ -54,10 +56,11 @@ export default defineConfig(({ mode }) => ({
     headers: { 'Content-Security-Policy': contentSecurityPolicy(loadEnv(mode, process.cwd()).VITE_SERVER_URL) },
   },
   server: {
-    // Kuuntele myös lähiverkossa, jotta kaverit pääsevät samasta verkosta osoitteella http://<oma-ip>:5173
+    // Also listen on the local network, so that friends on the same network can join at http://<own-ip>:5173
     host: true,
-    // Jaettu koodi (../shared) on frontend-kansion ulkopuolella. Sallitaan vain se, ei koko repoa:
-    // palvelin näkyy lähiverkossa, eikä esim. backend/.env saa olla luettavissa sen kautta.
+    // The shared code (../shared) is outside the frontend folder. Only that folder is allowed, not the whole
+    // repo: the server is visible on the local network, and e.g. backend/.env must not be readable through
+    // it.
     fs: { allow: ['.', '../shared'] },
     proxy: {
       '/api': BACKEND_URL,

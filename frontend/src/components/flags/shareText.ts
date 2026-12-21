@@ -2,7 +2,7 @@ import { LEVEL_BY_VALUE } from '../../constants/flags';
 import { SHARE_SQUARE } from './resultIcons';
 import type { FlagOver } from './types';
 
-// Tuloksen jakoteksti: taso, pisteet ja värillinen ruutu jokaisesta lipusta
+// The text for sharing a result: level, points and a coloured square for each flag
 export function shareText(over: FlagOver, myUserId?: number) {
   const me = over.standings.find(s => s.userId === myUserId);
   const level = LEVEL_BY_VALUE[over.level];

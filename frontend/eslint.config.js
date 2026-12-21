@@ -15,7 +15,7 @@ export default defineConfig([
       tseslint.configs.recommended,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
-      // Saavutettavuus: alt-tekstit, nimettömät painikkeet, roolit, näppäimistökäyttö jne.
+      // Accessibility: alt texts, unnamed buttons, roles, keyboard use, etc.
       jsxA11y.configs.recommended,
     ],
     languageOptions: {

@@ -1,12 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 
-// Repon juurikansio (jossa ovat backend/ ja frontend/). Haetaan ylöspäin tämän tiedoston sijainnista,
-// koska syvyys vaihtelee: kehityksessä backend/src/web, käännettynä backend/dist/backend/src/web.
+// The root folder of the repo (which contains backend/ and frontend/). Searched upwards from this file,
+// because the depth varies: backend/src/web in development, backend/dist/backend/src/web when compiled.
 function findRepoRoot(start: string): string {
   let dir = start;
   for (;;) {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- kansiot haetaan tämän tiedoston sijainnista, ei käyttäjän syötteestä
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folders are found from the location of this file, not from user input
     if (fs.existsSync(path.join(dir, 'frontend')) && fs.existsSync(path.join(dir, 'backend'))) return dir;
     const parent = path.dirname(dir);
     if (parent === dir) return path.resolve(start, '../../..');

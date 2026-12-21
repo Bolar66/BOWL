@@ -33,13 +33,13 @@ interface GameTableProps {
   paused: boolean;
   isRevealPhase: boolean;
   isDraw: boolean;
-  // Kierroksen julistus pöydän keskellä paljastuksen aikana
+  // The announcement of the round in the middle of the table during the reveal
   proclamation: Proclamation | null;
 }
 
 const MAX_HEARTS = 3;
 
-// Seurataan kentän kokoa, jotta asettelu päivittyy esim. puhelinta käännettäessä
+// The size of the field is tracked, so that the layout updates e.g. when a phone is turned
 function useElementSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -56,7 +56,7 @@ function useElementSize<T extends HTMLElement>() {
   return { ref, ...size };
 }
 
-// Avatarin ympärillä oleva rengas: yksi lohko per tarvittava voitto, voitetut lohkot täytettyinä
+// The ring around an avatar: one segment per win needed, with the won segments filled
 function WinsRing({ wins, required, size }: { wins: number; required: number; size: number }) {
   const r = size / 2 - 2;
   const c = 2 * Math.PI * r;
@@ -87,7 +87,7 @@ function PlayCard({ player, isRevealPhase, isDraw, index }: {
 }) {
   const revealed = isRevealPhase && !player.isDnf;
   const lost = revealed && !isDraw && !player.isWinner;
-  // Muistetaan viimeisin paljastettu käsi, jotta kortti näyttää sen vielä kääntyessään takaisin nurin
+  // The latest revealed hand is remembered, so that the card still shows it while turning back face down
   const [lastSymbol, setLastSymbol] = useState(player.revealedSymbol);
   if (player.revealedSymbol && player.revealedSymbol !== lastSymbol) setLastSymbol(player.revealedSymbol);
   const symbolKey = player.revealedSymbol ?? lastSymbol;
@@ -116,7 +116,8 @@ function PlayCard({ player, isRevealPhase, isDraw, index }: {
           ) : player.hasPicked ? (
             <span className="card-mark">✓</span>
           ) : (
-            // Miettiessä kortin selän yli liukuu hidas valojuova (vain transform, joten liike on sileä)
+            // While a player is thinking, a slow streak of light glides over the back of the card (only
+            // transform, so the motion is smooth)
             <span className="card-shimmer" role="img" aria-label="miettii" />
           )}
         </div>
@@ -136,11 +137,12 @@ export default function GameTable({
   const ordered = [...players.slice(meIndex), ...players.slice(0, meIndex)];
   const { ref, w, h } = useElementSize<HTMLDivElement>();
   const layout = computeLayout(w, h, Math.min(ordered.length, 4));
-  // Viimeiset sekunnit korostetaan punaisella hehkulla aina, myös kun kaikki ovat jo valinneet (tunnelma)
+  // The last seconds always get a red glow, even when everyone has already picked (atmosphere)
   const urgent = countdown !== null && countdown <= 3 && !paused && !isRevealPhase;
   const iWon = isRevealPhase && !isDraw && ordered[0]?.isWinner;
-  // Neljällä pelaajalla sivukortit ovat pöydän keskikorkeudella, joten julistus siirretään niiden ja
-  // oman kortin väliin. Siirto jaetaan skaalalla, koska keskiosa skaalataan pienillä näytöillä.
+  // With four players the side cards are at the middle height of the table, so the announcement moves between
+  // them and the own card. The offset is divided by the scale, because the middle part is scaled on small
+  // screens.
   const proclamationOffset = ordered.length >= 4 && layout.seats[1] && h > 0
     ? ((layout.seats[0]!.card.y + layout.seats[1].card.y) / 2 - h / 2) / layout.scale
     : 0;

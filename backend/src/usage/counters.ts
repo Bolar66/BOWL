@@ -21,5 +21,5 @@ export function countUsage(metric: UsageMetric): void {
     `INSERT INTO usage_daily (day, metric, count) VALUES ((now() AT TIME ZONE 'Europe/Helsinki')::date, $1, 1)
      ON CONFLICT (day, metric) DO UPDATE SET count = usage_daily.count + 1`,
     [metric]
-  ).catch(err => logger.error({ err, metric }, 'Käyttölaskurin päivitys epäonnistui'));
+  ).catch(err => logger.error({ err, metric }, 'updating the usage counter failed'));
 }

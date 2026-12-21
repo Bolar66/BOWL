@@ -1,5 +1,5 @@
-// Socket-tapahtumien määrän rajoitus (token bucket): kertymä täyttyy tasaisesti, ja jokainen
-// hyväksytty viesti kuluttaa yhden. Tavallinen pelaaminen ei osu rajaan, tulvitus osuu.
+// Limits the number of socket events (token bucket): the bucket fills at a steady rate, and each accepted
+// message uses one token. Normal play does not reach the limit, flooding does.
 export class TokenBucket {
   private tokens: number;
   private last = Date.now();
@@ -8,7 +8,7 @@ export class TokenBucket {
     this.tokens = burst;
   }
 
-  // Lisää ajan kuluessa kertyneet ja kertoo, onko yksi käytettävissä (ei kuluta)
+  // Adds the tokens gained over time and tells whether one is available (does not use it)
   hasToken(): boolean {
     const now = Date.now();
     this.tokens = Math.min(this.burst, this.tokens + ((now - this.last) / 1000) * this.perSecond);

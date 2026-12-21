@@ -1,6 +1,6 @@
-// Kivi-paperi-sakset: säännöt ja asetusten rajat, joita sekä palvelin että käyttöliittymä käyttävät.
-// Palvelin ratkaisee kierrokset näillä säännöillä, ja käyttöliittymä näyttää samat säännöt pelaajalle,
-// joten ne eivät voi erota toisistaan. Tässä kansiossa ei ole riippuvuuksia eikä ajonaikaista tilaa.
+// Rock-paper-scissors: the rules and setting limits used by both the server and the user interface. The
+// server decides the rounds with these rules and the user interface shows the same rules to the player, so
+// they cannot drift apart. This folder has no dependencies and no run-time state.
 
 export type Mode = 'classic' | 'extended';
 export type Speed = 'fast' | 'relaxed';
@@ -10,7 +10,8 @@ export const SYMBOLS_BY_MODE: Record<Mode, string[]> = {
   extended: ['rock', 'paper', 'scissors', 'lizard', 'spock'],
 };
 
-// Kuka voittaa kenet ja millä verbillä. "object" on hävinnyt käsi lauseen objektina (oikea sijamuoto).
+// Who beats whom, and with which verb. "object" is the losing hand as the object of the Finnish sentence (in
+// the right case).
 export interface Rule { from: string; to: string; verb: string; object: string; modes: Mode[] }
 
 export const RULES: Rule[] = [
@@ -37,7 +38,7 @@ export function beats(mode: Mode, winner: string, loser: string): boolean {
 export const MAX_PLAYERS = 4;
 export const STARTING_HEARTS = 3;
 
-// Hostin valitsemat asetukset ennen pelin alkua — näytetään myös muille pelaajille
+// The settings chosen by the host before the game starts; the other players see them too
 export interface LobbySettings {
   mode: Mode;
   winsRequired: number;
@@ -47,8 +48,8 @@ export interface LobbySettings {
   roundGap: number;
 }
 
-// Numeroasetusten rajat ja oletusarvot. Palvelin rajaa saamansa arvot näihin, ja aulan valitsimet
-// käyttävät samoja rajoja.
+// Limits and defaults of the number settings. The server limits the values it gets to these, and the controls
+// in the lobby use the same limits.
 export const SETTING_LIMITS = {
   winsRequired: { min: 1, max: 10, default: 3 },
   firstRoundSeconds: { min: 5, max: 20, default: 15 },

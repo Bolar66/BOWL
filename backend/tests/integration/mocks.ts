@@ -1,9 +1,9 @@
 import { vi } from 'vitest';
 
-// Tietokannan korvikkeet integraatiotesteille: pelilogiikka ajetaan oikeasti, mutta mitään ei
-// kirjoiteta tietokantaan. Testit voivat tarkistaa, mitä olisi tallennettu.
+// Database stand-ins for the integration tests: the game logic really runs, but nothing is written to a
+// database. Tests can check what would have been saved.
 
-// Huoneet, jotka "on luotu" REST-rajapinnan kautta (KPSL-huone syntyy POST /api/games -kutsulla)
+// Rooms that "were created" through the REST API (a KPSL room is created with POST /api/games)
 export const lobbyGames = new Map<string, { id: number; status: string; hostUserId: number }>();
 
 export const gameQueriesMock = {
@@ -16,11 +16,11 @@ export const gameQueriesMock = {
   getUserAvatar: vi.fn(async () => ({ avatarEmoji: null, avatarColor: null, avatarImage: null })),
 };
 
-// Kirjautumistunnisteiden versiot (auth/tokens.ts tarkistaa ne jokaisella pyynnöllä).
-// Puuttuva käyttäjä = versio 0, jotta testien tunnisteet kelpaavat; poistettu = null.
+// Versions of login tokens (auth/tokens.ts checks them on every request). A missing user = version 0, so that
+// the tokens in the tests are valid; deleted = null.
 export const tokenVersions = new Map<number, number | null>();
 
-// Oletuskäsittely: tyhjä tulos, lisäyksille tunniste. Testi voi korvata tämän (mockImplementation).
+// Default handling: an empty result, and an id for inserts. A test can replace this (mockImplementation).
 export interface QueryResult { rows: any[]; rowCount: number }
 
 export async function defaultQuery(sql: string, params: unknown[] = []): Promise<QueryResult> {
@@ -38,7 +38,7 @@ export async function defaultQuery(sql: string, params: unknown[] = []): Promise
   return { rows: [], rowCount: 0 };
 }
 
-// Suorat kyselyt (lippuvisa ja reitit)
+// Direct queries (the flag quiz and the routes)
 export const poolMock = {
   query: vi.fn(defaultQuery),
   on: vi.fn(),
@@ -55,6 +55,6 @@ export function countedUsage(): string[] {
     });
 }
 
-// Lippuvisan arvotut kysymykset talteen, jotta testi tietää oikeat vastaukset
-// (pelaajille lähtevä kysymys ei paljasta maata)
+// Keeps the questions drawn for the flag quiz, so that the test knows the correct answers (the question sent
+// to players does not reveal the country)
 export const generatedQuestions: import('../../src/games/flags/quiz').Question[][] = [];

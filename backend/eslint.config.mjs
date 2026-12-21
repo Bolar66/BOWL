@@ -3,7 +3,7 @@ import globals from 'globals';
 import security from 'eslint-plugin-security';
 import tseslint from 'typescript-eslint';
 
-// Sama perusta kuin frontendissä (typescript-eslint) sekä tietoturvasäännöt (eslint-plugin-security)
+// Same base as in the frontend (typescript-eslint) plus security rules (eslint-plugin-security)
 export default tseslint.config(
   { ignores: ['dist', 'migrations', 'coverage'] },
   {
@@ -12,14 +12,14 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      // Hälyttää jokaisesta obj[key]-hausta. Koodissa avaimet ovat numeroita (käyttäjä-id, indeksi) tai
-      // ennalta tarkistettuja vakioita (esim. palautteen tyyppi Set-listasta), joten sääntö on pelkkää kohinaa.
+      // Warns about every obj[key] lookup. The keys in this code are numbers (user id, index) or constants
+      // checked beforehand (e.g. the feedback type against a Set), so the rule is only noise.
       'security/detect-object-injection': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
     },
   },
   {
-    // Testit lukevat socket-viestejä, joiden rakenne tarkistetaan expect-väitteillä; tuotantokoodissa any on kielletty
+    // Tests read socket messages whose shape is checked with expect; in production code any is not allowed
     files: ['tests/**/*.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

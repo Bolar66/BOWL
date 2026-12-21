@@ -52,7 +52,7 @@ function toProfile(row: ProfileRow) {
 
 async function loadUser(userId: number): Promise<ProfileRow | null> {
   const result = await pool.query(
-    // pending_email: vahvistusta odottava uusi osoite (näytetään vain omistajalle)
+    // pending_email: a new address waiting for verification (shown only to the owner)
     `SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at,
             (SELECT v.email FROM email_verifications v WHERE v.user_id = users.id AND v.expires_at > now() ORDER BY v.created_at DESC LIMIT 1) AS pending_email
        FROM users WHERE id = $1`,
@@ -61,11 +61,10 @@ async function loadUser(userId: number): Promise<ProfileRow | null> {
   return result.rows[0] ?? null;
 }
 
-// Arkaluonteiset muutokset (sähköposti, tilin poisto) vaativat nykyisen salasanan. Pelkällä
-// kirjautumistunnisteella ei siis voi vaihtaa sähköpostia ja kaapata tiliä palautuslinkillä.
-// Vierailla ei ole salasanaa, joten heiltä sitä ei kysytä.
-// Väärä salasana arkaluonteisessa toiminnossa kirjataan: se voi tarkoittaa, että joku yrittää
-// käyttää varastettua kirjautumistunnistetta
+// Sensitive changes (e-mail, account deletion) need the current password. A login token alone is therefore
+// not enough to change the e-mail address and take over the account with a reset link. Guests have no
+// password, so they are not asked for one. A wrong password in a sensitive action is logged: it may mean that
+// someone is trying to use a stolen login token
 async function confirmPassword(req: AuthRequest, action: string): Promise<'ok' | 'wrong' | 'missing-user'> {
   const user = await loadUser(req.userId!);
   if (!user) return 'missing-user';
@@ -76,12 +75,12 @@ async function confirmPassword(req: AuthRequest, action: string): Promise<'ok' |
   return ok ? 'ok' : 'wrong';
 }
 
-// Oma profiili ja tilastot (?range=all|last5|last20|30d)
+// Own profile and statistics (?range=all|last5|last20|30d)
 router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const user = await loadUser(req.userId!);
     if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
-    // Tunnukselliselle annetaan kaverikoodi ensimmäisellä kerralla
+    // A registered account gets a friend code the first time
     if (!user.friend_code && user.password_hash !== GUEST_PASSWORD_MARKER) {
       user.friend_code = await assignFriendCode(user.id);
     }
@@ -92,12 +91,12 @@ router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => 
     ]);
     res.json({ profile: toProfile(user), stats, flagStats });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Kaverikoodin vaihto uuteen (vanha lakkaa toimimasta)
+// Replacing the friend code with a new one (the old one stops working)
 router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const user = await loadUser(req.userId!);
@@ -106,12 +105,12 @@ router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Res
     const friendCode = await assignFriendCode(user.id);
     res.json({ friendCode });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Nimimerkin ja profiilikuvan muokkaus
+// Editing the username and profile picture
 router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   const { username, avatarEmoji, avatarColor, avatarImage, email, bio, bannerImage } = req.body ?? {};
   const updates: string[] = [];
@@ -135,8 +134,8 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       if (current && (current.email ?? null) !== checked.email) {
         const confirmed = await confirmPassword(req, 'email_change');
         if (confirmed === 'wrong') return res.status(403).json({ error: 'Sähköpostin vaihto vaatii nykyisen salasanan', field: 'currentPassword' });
-        // Osoitteen poisto tapahtuu heti. Uusi osoite odottaa vahvistusta, ja vanha pysyy käytössä
-        // siihen asti. Vastaus ei kerro, onko uusi osoite jo toisen käytössä.
+        // Removing the address takes effect at once. A new address waits for verification, and the old one
+        // stays in use until then. The answer does not reveal whether the new address is already in use.
         if (checked.email === null) {
           set('email', null);
           await cancelEmailVerification(req.userId!);
@@ -170,9 +169,9 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     }
     if (bio !== undefined) {
       if (bio !== null && typeof bio !== 'string') return res.status(400).json({ error: 'Virheellinen bio' });
-      // Ohjausmerkit ja näkymättömät merkit pois, rivinvaihdot välilyönneiksi
+      // Removes control characters and invisible characters, turns line breaks into spaces
       const clean = typeof bio === 'string'
-        // eslint-disable-next-line no-control-regex -- ohjausmerkkien poisto on tämän säännöllisen lausekkeen tarkoitus
+        // eslint-disable-next-line no-control-regex -- removing control characters is the purpose of this expression
         ? bio.replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()
         : '';
       if (clean.length > MAX_BIO_LENGTH) return res.status(400).json({ error: `Bio voi olla enintään ${MAX_BIO_LENGTH} merkkiä` });
@@ -196,19 +195,19 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     }
 
     const user = await loadUser(req.userId!);
-    // Tili poistettiin samaan aikaan toisella laitteella
+    // The account was deleted on another device at the same time
     if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
-    // Nimimerkki on mukana tunnisteessa, joten annetaan aina tuore tunniste
+    // The username is part of the token, so a fresh token is always issued
     res.json({ profile: toProfile(user), token: signToken(user) });
   } catch (err) {
-    // Samanaikainen muutos ehti varata saman nimen
+    // A change at the same time took the same name
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Salasanan asetus: vieras tallentaa profiilinsa, tai tavallinen käyttäjä vaihtaa salasanan
+// Setting a password: a guest saves their profile, or a regular user changes the password
 router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   const { password, currentPassword } = req.body ?? {};
   const passwordError = validatePassword(password, req.username);
@@ -218,8 +217,8 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
     const user = await loadUser(req.userId!);
     if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
 
-    // Vieraalla ei ole salasanaa: hän asettaa ensimmäisen. Muuten nykyinen salasana tarkistetaan.
-    // (CodeQL merkitsi tämän ehdon, koska käyttäjän syöte vaikuttaa siihen; se on itse salasanan tarkistus.)
+    // A guest has no password and sets the first one. Otherwise the current password is checked. (CodeQL
+    // flagged this condition because user input affects it; it is the password check itself.)
     const isGuest = user.password_hash === GUEST_PASSWORD_MARKER;
     if (!isGuest) {
       const valid = typeof currentPassword === 'string' && currentPassword.length <= 200 && await verifyPassword(currentPassword, user.password_hash);
@@ -231,20 +230,20 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
 
     const hash = await hashPassword(password);
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.userId]);
-    // Salasanan vaihto kirjaa muut laitteet ulos; tämä laite saa uuden tunnisteen
+    // Changing the password logs out the other devices; this device gets a new token
     await revokeTokens(req.userId!);
     securityEvent(isGuest ? 'password_set' : 'password_changed', { req, userId: req.userId, username: req.username });
     const updated = await loadUser(req.userId!);
     if (!updated) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
     res.json({ profile: toProfile(updated), token: signToken(updated) });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Tilin ja kaikkien tietojen pysyvä poisto (GDPR: oikeus tulla unohdetuksi).
-// Tietokannan viiteavaimet poistavat käyttäjän pelirivit, valinnat ja tilastot (ON DELETE CASCADE).
+// Permanent deletion of the account and all its data (GDPR: the right to be forgotten). Foreign keys in the
+// database delete the user's game rows, picks and statistics (ON DELETE CASCADE).
 router.delete('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   try {
     const confirmed = await confirmPassword(req, 'account_delete');
@@ -254,7 +253,7 @@ router.delete('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest,
     securityEvent('account_deleted', { req, userId: req.userId, username: req.username });
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

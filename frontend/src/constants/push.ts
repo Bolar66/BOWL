@@ -1,8 +1,8 @@
 import { API_URL } from '../config';
 import { isIos, isStandalone } from './install';
 
-// Push-ilmoitukset: selain tilaa ilmoitukset service workerin kautta ja tilaus tallennetaan palvelimelle.
-// iPhonessa ilmoitukset toimivat vain kotinäytölle lisätyssä sovelluksessa (iOS 16.4+).
+// Push notifications: the browser subscribes through the service worker, and the subscription is stored on
+// the server. On an iPhone notifications work only in an app added to the home screen (iOS 16.4+).
 
 export type PushSupport = 'supported' | 'needs-install' | 'unsupported' | 'dev';
 
@@ -41,7 +41,8 @@ export async function enablePush(token: string): Promise<void> {
   await subscribe(token);
 }
 
-// Tilaus luodaan (tai haetaan olemassa oleva) ja tallennetaan palvelimelle. Vaatii annetun luvan.
+// Creates the subscription (or gets the existing one) and stores it on the server. Needs a permission that
+// has been given.
 async function subscribe(token: string): Promise<void> {
   const keyRes = await fetch(`${API_URL}/push/key`).then(r => r.json());
   if (!keyRes.publicKey) throw new Error('Ilmoitukset eivät ole vielä käytössä palvelimella');
@@ -63,14 +64,16 @@ export async function disablePush(token: string): Promise<void> {
   await subscription.unsubscribe();
 }
 
-// Jos laitteelle on jo annettu lupa, ilmoitukset kytketään päälle automaattisesti ja tilaus liitetään
-// nykyiseen käyttäjään (sama laite, eri tunnus). Käyttäjän itse poistamaa tilausta ei palauteta.
+// If the device already has the permission, notifications are turned on automatically and the subscription is
+// linked to the current user (same device, different account). A subscription the user has removed is not
+// restored.
 export async function syncPushSubscription(token: string): Promise<void> {
   if (pushSupport() !== 'supported' || Notification.permission !== 'granted' || pushOptedOut()) return;
   await subscribe(token);
 }
 
-// Kertaluonteinen kysymys pelivalikossa: näytetään, jos lupaa ei ole vielä kysytty eikä kysymystä ohitettu
+// A one-time question in the game menu: shown if the permission has not been asked yet and the question was
+// not skipped
 const PROMPT_KEY = 'bowl-push-prompted';
 const OPT_OUT_KEY = 'bowl-push-off';
 

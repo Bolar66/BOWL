@@ -2,7 +2,7 @@ import { apiAsset } from '../../config';
 import RevealStrip from './RevealStrip';
 import type { FlagPlayer, FlagReveal } from './types';
 
-// Varanäkymä, kun palataan huoneeseen kesken paljastuksen (kysymystä ei ole tallessa)
+// A fallback view for coming back to the room during a reveal (the question is not stored)
 export default function FlagRevealView({ reveal, myUserId, players }: { reveal: FlagReveal; myUserId?: number; players: FlagPlayer[] }) {
   const mine = reveal.results.find(r => r.userId === myUserId);
   return (

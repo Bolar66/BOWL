@@ -43,7 +43,7 @@ const SLIDES = [
   },
 ];
 
-// Uudistusten esittely: avautuu kerran pelivalikossa ja on avattavissa uudelleen linkistä
+// What's new: opens once in the game menu and can be opened again from a link
 export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);

@@ -11,17 +11,17 @@ interface ChatSheetProps {
   onClose: () => void;
 }
 
-// Chat-ikkuna: viestihistoria, emotet, pikafraasit ja vapaa teksti
+// The chat dialog: message history, emotes, quick phrases and free text
 export default function ChatSheet({ open, messages, myUserId, onSend, onClose }: ChatSheetProps) {
   const [text, setText] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
 
-  // Uusin viesti näkyviin
+  // Scrolls the latest message into view
   useEffect(() => {
     if (open) logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [open, messages.length]);
 
-  // Lähetys sulkee ikkunan, jotta kupla näkyy heti pöydässä
+  // Sending closes the dialog, so that the bubble is seen on the table at once
   function sendAndClose(message: { text?: string; emote?: string }) {
     onSend(message);
     onClose();

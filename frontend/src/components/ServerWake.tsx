@@ -7,10 +7,10 @@ const SHOW_AFTER_MS = 1500;
 const REQUEST_TIMEOUT_MS = 8000;
 const RETRY_MS = 2000;
 
-// Ilmainen palvelin nukahtaa, kun kukaan ei pelaa, ja herääminen kestää jopa minuutin.
-// Sivu tulee silloin välimuistista (service worker), ja tämä näkymä kertoo mitä odotetaan.
-// Odotellessa voi pelata reaktiotestiä. Jos käyttäjä on pelannut, näkymä ei sulkeudu kesken,
-// vaan kertoo palvelimen heränneen ja odottaa "Jatka"-painallusta.
+// The free server falls asleep when nobody is playing, and waking up takes up to a minute. The page then
+// comes from the cache (service worker), and this view tells what is being waited for. A reaction test can be
+// played while waiting. If the user has played, the view does not close in the middle of it but tells that
+// the server is awake and waits for the "Jatka" button.
 export default function ServerWake() {
   const [waking, setWaking] = useState(false);
   const [awake, setAwake] = useState(false);
@@ -31,7 +31,7 @@ export default function ServerWake() {
         try {
           const res = await fetch(`${API_URL}/health`, { signal: controller.signal, cache: 'no-store' });
           if (res.ok) break;
-        } catch { /* palvelin ei vielä vastaa */ }
+        } catch { /* the server does not answer yet */ }
         finally { clearTimeout(abort); }
         await new Promise(r => setTimeout(r, RETRY_MS));
       }

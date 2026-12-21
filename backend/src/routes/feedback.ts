@@ -12,7 +12,7 @@ const MAX_MESSAGE = 1000;
 
 router.use(rateLimit({ name: 'feedback', windowMs: 10 * 60 * 1000, max: 8, message: 'Kiitos palautteista! Odota hetki ennen seuraavaa.' }));
 
-// Palaute tallennetaan tietokantaan ja lähetetään ylläpitäjälle sähköpostina, jos FEEDBACK_EMAIL on asetettu
+// Feedback is stored in the database and sent to the maintainer by e-mail if FEEDBACK_EMAIL is set
 router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   const { category, message, page } = req.body ?? {};
   if (typeof category !== 'string' || !CATEGORIES.has(category)) return res.status(400).json({ error: 'Valitse palautteen tyyppi' });
@@ -28,7 +28,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     );
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     return res.status(500).json({ error: 'Palautteen tallennus epäonnistui' });
   }
 
@@ -38,7 +38,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       to,
       `BOWL-palaute: ${CATEGORY_LABEL[category]} (${req.username})`,
       `${text}\n\n— ${req.username}\nSivu: ${pagePath ?? '-'}\nLaite: ${userAgent}`
-    ).catch(err => logger.error({ err }, 'Palautesähköposti epäonnistui'));
+    ).catch(err => logger.error({ err }, 'sending the feedback e-mail failed'));
   }
 });
 

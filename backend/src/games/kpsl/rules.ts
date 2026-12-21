@@ -1,8 +1,8 @@
 import { clampNumber } from '../../utils/validation';
 import { MAX_PLAYERS, SETTING_LIMITS, STARTING_HEARTS, SYMBOLS_BY_MODE, beats, type LobbySettings, type Mode, type Speed } from '../../../../shared/kpsl';
 
-// Kivi-paperi-sakset: pelin säännöt puhtaina funktioina, ilman huoneen tilaa. Sääntötaulukko ja
-// asetusten rajat ovat jaetussa kansiossa (shared/kpsl.ts), josta myös käyttöliittymä ne lukee.
+// Rock-paper-scissors: the rules as pure functions, without any room state. The rule table and the setting
+// limits are in the shared folder (shared/kpsl.ts), where the user interface reads them too.
 
 export { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed };
 
@@ -15,8 +15,8 @@ export function getRandomSymbol(mode: Mode): string {
   return symbols[Math.floor(Math.random() * symbols.length)]!;
 }
 
-// Monen pelaajan kierros: voittaja on se käsi, jota mikään muu esillä oleva käsi ei voita.
-// Jos sellaisia on useampi tai ei yhtään (esim. kivi, paperi ja sakset kaikki), kierros on tasapeli.
+// A round with many players: the winning hand is the one that no other hand on the table beats. If there are
+// several or none (e.g. rock, paper and scissors are all there), the round is a draw.
 export function determineWinners(
   results: { userId: number; symbol: string | null }[],
   mode: Mode

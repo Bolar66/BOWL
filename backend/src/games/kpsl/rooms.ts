@@ -4,8 +4,8 @@ import { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed
 import type { KpslPlayKind } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 
-// Kivi-paperi-sakset: huoneiden tila muistissa. Jokainen huone on yksi olio; huoneen
-// siivous on yksi poisto kartasta (ajastimet pysäytetään ensin).
+// Rock-paper-scissors: room state in memory. Each room is one object, and cleaning up a room is one delete
+// from the map (timers are stopped first).
 
 export interface RoomPlayer {
   socketId: string;
@@ -26,12 +26,12 @@ export interface RevealResult { username: string; symbol: string | null; dnf: bo
 
 export interface KpslRoom {
   code: string;
-  // Huoneen luoja on aina host palatessaan
+  // The creator of the room is always the host when they come back
   creatorId?: number;
   players: RoomPlayer[];
   lobbySettings?: LobbySettings;
 
-  // Käynnissä olevan pelin asetukset (game:start / game:replay)
+  // Settings of the current game (game:start / game:replay)
   gameId?: number;
   started: boolean;
   mode?: Mode;
@@ -43,36 +43,36 @@ export interface KpslRoom {
   // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
   playKind?: KpslPlayKind;
 
-  // Kierroksen tila. currentRound = -1 kierrosten välissä.
+  // State of the round. currentRound = -1 between rounds.
   currentRound?: number;
   lastCompletedRound?: number;
   picks: Record<number, string>;
   wins: Record<number, number>;
   hearts: Record<number, number>;
-  // Sydämensä menettäneet ovat kierroksen sivussa (did not finish)
+  // Players who ran out of hearts sit out the round (did not finish)
   dnf: Set<number>;
   symbolStats: Record<number, Record<string, SymbolStat>>;
   roundPaused: boolean;
   pendingNextRound?: number;
   roundEndsAt?: number;
-  // Kaikki valitsivat: ajastin on jo lyhennetty
+  // Everyone has picked: the timer has already been shortened
   spedUp: boolean;
 
-  // Valmiustarkistus (pelin alku, rauhallisen tahdin kierrosväli, tauko)
+  // Ready check (start of the game, the break between rounds at a relaxed pace, a pause)
   awaitingReady: boolean;
   readyPlayers: Set<number>;
   readyReason?: ReadyReason;
   pausedByName?: string;
 
-  // Tallessa, jotta uudelleen liittyvälle (esim. sivun päivitys) voidaan lähettää koko pelin tila
+  // Kept so that the full game state can be sent to a player who rejoins (e.g. after a page reload)
   lastReveal?: { results: RevealResult[]; winners: string[]; isDraw: boolean };
-  // undefined = peli ei ole päättynyt; null = päättyi ilman voittajaa
+  // undefined = the game has not ended; null = it ended without a winner
   gameOverWinner?: string | null;
-  // Miksi peli päättyi ennen aikojaan: muut poistuivat, tai kumpikaan ei enää valinnut
+  // Why the game ended early: the others left, or neither player was picking any more
   gameOverReason?: GameOverReason;
-  // Piilotettu yllätys: pelin voittaja voi laukaista sen kerran per peli
+  // Hidden surprise: the winner of the game can set it off once per game
   easterEggUsed: boolean;
-  // Kokonaisten pelien voitot samassa huoneessa ("Pelaa uudestaan" -kierrokset yhteen laskettuna)
+  // Full games won in this room (added up over "play again" games)
   matchWins: Record<number, number>;
   chat: ChatMessage[];
 
@@ -104,7 +104,7 @@ export function allRooms(): IterableIterator<KpslRoom> {
   return rooms.values();
 }
 
-// Ajastin voi laueta huoneen jo poistuttua (tai saman koodin uudelle huoneelle): silloin ei tehdä mitään
+// A timer may fire after the room is gone (or for a new room with the same code): then nothing is done
 export function isLive(room: KpslRoom): boolean {
   return rooms.get(room.code) === room;
 }
@@ -132,11 +132,11 @@ export function cleanupRoom(room: KpslRoom) {
   Object.values(room.timers.pauseGrace).forEach(t => clearTimeout(t));
   clearBotPicks(room);
   if (isLive(room)) rooms.delete(room.code);
-  logger.info({ room: room.code }, 'huone siivottu');
+  logger.info({ room: room.code }, 'room cleaned up');
 }
 
-// Palauttaa syyn miksi käyttäjä ei voi liittyä huoneeseen, null jos voi,
-// tai undefined jos huone ei ole muistissa (silloin päätös tehdään tietokannan perusteella)
+// Returns the reason why the user cannot join the room, null if they can, or undefined if the room is not in
+// memory (the decision is then made from the database)
 export function getRoomJoinError(roomCode: string, userId: number): string | null | undefined {
   const room = rooms.get(roomCode);
   if (!room) return undefined;
@@ -146,14 +146,14 @@ export function getRoomJoinError(roomCode: string, userId: number): string | nul
   return null;
 }
 
-// Lisätyt botit saavat negatiivisen id:n, jolla ne erottaa oikeista käyttäjistä
+// Added bots get a negative id, which tells them apart from real users
 const BOT_NAMES = ['Robo-Kalle', 'Bitti-Liisa', 'Sirpa-3000', 'Turbo-Teppo'];
 let nextBotUserId = -1;
 
 export function addBot(room: KpslRoom): RoomPlayer {
   const takenNames = new Set(room.players.map(p => p.username));
   const name = BOT_NAMES.find(n => !takenNames.has(n)) ?? `Botti ${room.players.length + 1}`;
-  // Botit eivät ole "yhdistettyjä", jotta huone siivotaan kun viimeinen ihminen lähtee
+  // Bots are not "connected", so the room is cleaned up when the last person leaves
   const bot: RoomPlayer = {
     socketId: '', userId: nextBotUserId--, username: name,
     isHost: false, wasHost: false, isConnected: false, isBot: true,
@@ -196,8 +196,8 @@ export function readyNames(room: KpslRoom, players: RoomPlayer[] = room.players)
   return players.filter(p => room.readyPlayers.has(p.userId)).map(p => p.username);
 }
 
-// Liittyvälle pelaajalle koko pelin nykytila, jotta sivun päivitys tai yhteyden
-// katkeaminen ei pudota häntä väärään näkymään.
+// The full state of the game for a player who joins, so that a page reload or a lost connection does not
+// leave them in the wrong view.
 export type GameOverReason = 'forfeit' | 'inactive';
 
 export function roomStateFor(room: KpslRoom, userId: number) {

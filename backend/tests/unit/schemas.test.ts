@@ -3,18 +3,18 @@ import { flagSchemas, kpslSchemas, parsePayload } from '../../src/realtime/schem
 import { beats, RULES, SETTING_LIMITS, SYMBOLS_BY_MODE } from '../../../shared/kpsl';
 import { sanitizeSettings } from '../../src/games/kpsl/rules';
 
-// Socket-viestien skeemat: oikean muotoiset viestit (sellaisina kuin frontend ne lähettää) menevät
-// läpi, väärän muotoiset hylätään, ja asetuksissa väärä kenttä jätetään pois hylkäämättä koko viestiä.
+// Schemas for socket messages: messages of the right shape (as the frontend sends them) pass, messages of the
+// wrong shape are dropped, and in settings a wrong field is left out without dropping the whole message.
 
-describe('kivi-paperi-sakset-viestit', () => {
-  it('hyväksyy frontendin lähettämät viestit', () => {
+describe('rock-paper-scissors messages', () => {
+  it('accepts the messages sent by the frontend', () => {
     expect(parsePayload(kpslSchemas['pick:submit'], { roomCode: 'ABC123', symbol: 'rock' })).toEqual({ roomCode: 'ABC123', symbol: 'rock' });
     expect(parsePayload(kpslSchemas['game:replay'], { roomCode: 'ABC123', autoStart: true, mode: 'extended', winsRequired: 5 }))
       .toEqual({ roomCode: 'ABC123', autoStart: true, mode: 'extended', winsRequired: 5 });
     expect(parsePayload(kpslSchemas['chat:send'], { roomCode: 'ABC123', emote: '👍' })).toMatchObject({ emote: '👍' });
   });
 
-  it('hylkää väärän muotoiset viestit', () => {
+  it('drops messages of the wrong shape', () => {
     expect(parsePayload(kpslSchemas['pick:submit'], { roomCode: 'ABC123', symbol: 42 })).toBeNull();
     expect(parsePayload(kpslSchemas['pick:submit'], { symbol: 'rock' })).toBeNull();
     expect(parsePayload(kpslSchemas['room:join'], 'ABC123')).toBeNull();
@@ -24,23 +24,23 @@ describe('kivi-paperi-sakset-viestit', () => {
     expect(parsePayload(kpslSchemas['room:join'], { roomCode: 'x'.repeat(1000) })).toBeNull();
   });
 
-  it('asetuksissa väärä kenttä jätetään pois, muut säilyvät', () => {
+  it('in settings a wrong field is left out and the others are kept', () => {
     const data = parsePayload(kpslSchemas['settings:update'], {
       roomCode: 'ABC123', settings: { mode: 'tuntematon', winsRequired: '5', roundGap: 4 },
     });
     expect(data?.settings).toEqual({ roundGap: 4 });
-    // Puuttuvat asetukset eivät hylkää viestiä
+    // Missing settings do not drop the message
     expect(parsePayload(kpslSchemas['settings:update'], { roomCode: 'ABC123', settings: 'roskaa' })?.settings).toEqual({});
   });
 
-  it('ylimääräiset kentät eivät päädy käsittelijälle', () => {
+  it('extra fields do not reach the handler', () => {
     const data = parsePayload(kpslSchemas['room:join'], { roomCode: 'ABC123', __proto__: { admin: true }, isHost: true });
     expect(data).toEqual({ roomCode: 'ABC123' });
   });
 });
 
-describe('lippuvisan viestit', () => {
-  it('hyväksyy vastauksen tekstinä, numerona tai totuusarvona', () => {
+describe('flag quiz messages', () => {
+  it('accepts an answer as text, a number or a boolean', () => {
     for (const value of ['Suomi', 2, true]) {
       expect(parsePayload(flagSchemas['fq:answer'], { index: 0, value })).toEqual({ index: 0, value });
     }
@@ -48,24 +48,24 @@ describe('lippuvisan viestit', () => {
     expect(parsePayload(flagSchemas['fq:answer'], { index: '0', value: 'Suomi' })).toBeNull();
   });
 
-  it('tuntemattomat lisätavat jätetään pois ja tunnetut säilyvät', () => {
+  it('unknown extras are left out and known ones kept', () => {
     const data = parsePayload(flagSchemas['fq:settings'], { settings: { level: 'backpacker', extras: ['mirror', 'huijaus', 'reveal'] } });
     expect(data?.settings).toEqual({ level: 'backpacker', extras: ['reveal', 'mirror'] });
   });
 
-  it('vinkin tyyppi on rajattu', () => {
+  it('the type of hint is limited', () => {
     expect(parsePayload(flagSchemas['fq:hint'], { index: 1, type: 'fifty' })).toEqual({ index: 1, type: 'fifty' });
     expect(parsePayload(flagSchemas['fq:hint'], { index: 1, type: 'answer' })).toBeNull();
   });
 
-  it('valmis-viesti tulkitaan kuten ennenkin (vain false perii valmiuden)', () => {
+  it('the ready message is read as before (only false takes readiness back)', () => {
     expect(parsePayload(flagSchemas['fq:ready'], { ready: false })).toEqual({ ready: false });
     expect(parsePayload(flagSchemas['fq:ready'], {})).toEqual({ ready: true });
   });
 });
 
-describe('jaetut säännöt (shared/kpsl.ts)', () => {
-  it('jokainen käsi voittaa täsmälleen puolet muista ja jokainen pari ratkeaa', () => {
+describe('shared rules (shared/kpsl.ts)', () => {
+  it('every hand beats exactly half of the others and every pair has a result', () => {
     for (const mode of ['classic', 'extended'] as const) {
       const symbols = SYMBOLS_BY_MODE[mode];
       for (const a of symbols) {
@@ -76,7 +76,7 @@ describe('jaetut säännöt (shared/kpsl.ts)', () => {
     expect(RULES.every(r => SYMBOLS_BY_MODE.extended.includes(r.from) && SYMBOLS_BY_MODE.extended.includes(r.to))).toBe(true);
   });
 
-  it('palvelin rajaa asetukset samoihin rajoihin, joita aula käyttää', () => {
+  it('the server limits the settings to the same range as the lobby', () => {
     const low = sanitizeSettings({ winsRequired: -5, firstRoundSeconds: 0, laterRoundSeconds: 0, roundGap: 0 });
     const high = sanitizeSettings({ winsRequired: 99, firstRoundSeconds: 99, laterRoundSeconds: 99, roundGap: 99 });
     for (const key of ['winsRequired', 'firstRoundSeconds', 'laterRoundSeconds', 'roundGap'] as const) {

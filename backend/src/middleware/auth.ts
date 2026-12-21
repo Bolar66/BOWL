@@ -6,8 +6,8 @@ export interface AuthRequest extends Request {
   username?: string;
 }
 
-// REST-pyyntöjen tunnistus: "Authorization: Bearer <token>". Väärä, vanhentunut tai mitätöity
-// tunniste → 401 (frontend kirjaa käyttäjän ulos). 403 tarkoittaa vain "ei oikeutta tähän".
+// Authentication of REST requests: "Authorization: Bearer <token>". A wrong, expired or revoked token → 401
+// (the frontend logs the user out). 403 only means "not allowed to do this".
 export function authenticateToken(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers['authorization'];
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
@@ -19,7 +19,7 @@ export function authenticateToken(req: AuthRequest, res: Response, next: NextFun
     req.username = claims.username;
     next();
   }).catch(err => {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   });
 }

@@ -1,7 +1,6 @@
-// Push-tilauksen osoite tulee selaimelta, ja palvelin lähettää siihen pyynnön, kun käyttäjälle
-// tulee kutsu. Ilman rajausta kuka tahansa voisi tallentaa osoitteeksi esim. sisäverkon palvelun
-// ja saada palvelimen lähettämään sinne pyyntöjä (SSRF). Siksi sallitaan vain selainvalmistajien
-// omat ilmoituspalvelut.
+// The address of a push subscription comes from the browser, and the server sends a request to it when the
+// user gets an invite. Without a limit anyone could store the address of, say, an internal service and make
+// the server send requests there (SSRF). That is why only the browser vendors' own push services are allowed.
 const ALLOWED_HOST_SUFFIXES = [
   'fcm.googleapis.com', // Chrome, Edge (Android), Opera, Samsung Internet
   'push.services.mozilla.com', // Firefox
@@ -17,7 +16,7 @@ export function isAllowedPushEndpoint(value: unknown): value is string {
   } catch {
     return false;
   }
-  // Vain https oletusportissa, ei tunnuksia osoitteessa
+  // Only https on the default port, no credentials in the address
   if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;
   const host = url.hostname.toLowerCase();
   return ALLOWED_HOST_SUFFIXES.some(suffix => host === suffix || host.endsWith(`.${suffix}`));

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-// Pelien näppäinkomennot: numero 1–9 valitsee vaihtoehdon samassa järjestyksessä kuin painikkeet.
-// actions[0] on näppäin 1; null tarkoittaa, ettei vaihtoehtoa voi juuri nyt valita.
-// Komennot eivät laukea tekstikentässä kirjoitettaessa eivätkä silloin, kun jokin ikkuna on auki
-// (esim. taukovalikko), jottei taustalla oleva peli reagoi.
+// Keyboard shortcuts for the games: the numbers 1–9 choose an option in the same order as the buttons.
+// actions[0] is key 1; null means the option cannot be chosen right now. The shortcuts do not fire while
+// typing in a text field or when a dialog is open (e.g. the pause menu), so that the game behind it does not
+// react.
 export function useNumberKeys(actions: readonly ((() => void) | null)[], enabled = true) {
   const latest = useRef(actions);
   useEffect(() => { latest.current = actions; });

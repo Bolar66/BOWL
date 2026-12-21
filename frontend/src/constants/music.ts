@@ -1,8 +1,8 @@
 import { getAudioContext, musicOutput, onAudioRecreated, setMusicMuffled, unlockAudioOnFirstGesture } from './audioEngine';
 import { preloadCrowd } from './sound';
 
-// Taustamusiikki (CC0, OpenGameArt): valikoissa rauhallinen lo-fi, pelissä intensiivisempi lo-fi techno.
-// Kappaleet on normalisoitu samaan äänenvoimakkuuteen (−20 LUFS), joten vaihto ei hyppää.
+// Background music (CC0, OpenGameArt): calm lo-fi in the menus, more intense lo-fi techno in a game. The
+// tracks are normalised to the same loudness (−20 LUFS), so the change does not jump.
 export type MusicTrack = 'menu' | 'game';
 
 const TRACKS: Record<MusicTrack, string> = {
@@ -28,7 +28,7 @@ function load(track: MusicTrack): Promise<AudioBuffer | null> {
   return p;
 }
 
-// MP3-tiedoston alussa ja lopussa on koodekin lisäämää hiljaisuutta: luuppi rajataan äänen kohdalle
+// An MP3 file has silence added by the codec at the start and end: the loop is limited to the sound
 function loopBounds(buffer: AudioBuffer): [number, number] {
   const data = buffer.getChannelData(0);
   const threshold = 0.0005;
@@ -45,7 +45,7 @@ async function switchTo(track: MusicTrack | null) {
   if (!a || !out) return;
   if (playing?.track === track) return;
 
-  // Vanha kappale hiipuu pois
+  // The old track fades out
   if (playing) {
     const old = playing;
     playing = null;
@@ -55,7 +55,7 @@ async function switchTo(track: MusicTrack | null) {
   if (!track) return;
 
   const buffer = await load(track);
-  // Toive saattoi muuttua latauksen aikana
+  // The wanted track may have changed during the load
   if (!buffer || wanted !== track || playing) return;
 
   const source = a.createBufferSource();
@@ -72,7 +72,7 @@ async function switchTo(track: MusicTrack | null) {
   playing = { track, source, gain };
 }
 
-// Asettaa soitettavan kappaleen. Soitto alkaa vasta kun käyttäjä on koskettanut sivua.
+// Sets the track to play. It starts only after the user has touched the page.
 export function setMusic(track: MusicTrack | null) {
   wanted = track;
   if (unlocked) void switchTo(track);
@@ -81,13 +81,13 @@ export function setMusic(track: MusicTrack | null) {
 unlockAudioOnFirstGesture(() => {
   unlocked = true;
   void switchTo(wanted);
-  // Molemmat kappaleet ladataan valmiiksi taustalla, jotta vaihto pelin alkaessa on välitön
+  // Both tracks are loaded in the background beforehand, so that the change at the start of a game is instant
   void load('menu');
   void load('game');
   preloadCrowd();
 });
 
-// Piilotettu yllätys: musiikki hidastuu ja vaimenee hetkeksi, kuin kaikki menisi slow motioniin
+// Hidden surprise: the music slows down and fades for a moment, as if everything went into slow motion
 export function setMusicHazy(hazy: boolean) {
   const a = getAudioContext();
   if (!a || !playing) return;
@@ -95,7 +95,7 @@ export function setMusicHazy(hazy: boolean) {
   setMusicMuffled(hazy);
 }
 
-// Äänijärjestelmä luotiin uudelleen (Safarista palattiin): vanha soitin on mykkä, käynnistetään uusi
+// The audio system was created again (back from Safari): the old player is mute, so a new one is started
 onAudioRecreated(() => {
   playing = null;
   if (unlocked) void switchTo(wanted);

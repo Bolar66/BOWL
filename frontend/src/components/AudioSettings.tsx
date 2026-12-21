@@ -28,7 +28,7 @@ function Slider({ label, value, onChange, onRelease, disabled }: {
   );
 }
 
-// Äänenvoimakkuuden säätö: kaikkien äänten mykistys, musiikki ja efektit erikseen
+// Volume control: mute everything, music and effects separately
 export default function AudioSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const settings = useAudioSettings();
 
@@ -57,7 +57,7 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
         value={settings.sfx}
         disabled={settings.muted}
         onChange={(v) => updateAudioSettings({ sfx: v })}
-        // Kuultava esimerkki säädön jälkeen
+        // An example to hear after the change
         onRelease={() => sfx.pick()}
       />
 

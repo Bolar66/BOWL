@@ -11,8 +11,8 @@ test('plays a round of rock-paper-scissors against a bot', async ({ page, guest 
   await page.getByRole('button', { name: /^Aloita/ }).click();
   await page.getByRole('button', { name: 'Olen valmis' }).click();
 
-  // Valitaan käsi painikkeella. Kun botti on valinnut, palvelin ratkaisee kierroksen:
-  // voittaja julistetaan pöydän keskellä, tasapelistä alkaa uusi yritys.
+  // Picks a hand with a button. When the bot has picked, the server decides the round: the winner is
+  // announced in the middle of the table, and a draw starts a new try.
   const rock = page.getByRole('button', { name: /Kivi/ });
   await expect(rock).toBeEnabled({ timeout: 20_000 });
   await rock.click();
@@ -31,7 +31,7 @@ test('answers a question in the solo flag quiz', async ({ page, guest }) => {
   await expect(page).toHaveURL(/\/lippu\/[A-Z0-9]{4}$/);
   await page.getByRole('button', { name: 'Aloita', exact: true }).click();
 
-  // Taso voi kysyä vaihtoehdoilla tai kirjoittamalla; kumpikin vastaustapa käy
+  // The level can ask with options or by typing; either way of answering is fine
   const option = page.locator('.flag-option').first();
   const input = page.getByRole('textbox');
   await expect(option.or(input)).toBeVisible({ timeout: 20_000 });

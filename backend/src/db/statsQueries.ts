@@ -6,8 +6,8 @@ export function parseRange(value: unknown): StatsRange {
   return value === 'last5' || value === 'last20' || value === '30d' ? value : 'all';
 }
 
-// Käyttäjän päättyneet pelit. Vanhoista peleistä ei ole voittajaa tallessa — silloin voittaja on se,
-// jolla on tarvittava määrä voittoja. Peli on bottipeli, jos siinä ei ollut muita oikeita pelaajia.
+// The user's finished games. Old games have no stored winner; for them the winner is the player with the
+// required number of wins. A game is a bot game if it had no other real players.
 const USER_GAMES = `
   SELECT g.id, g.mode, g.created_at, g.wins_required, gp.wins, w.username AS winner,
          (g.winner_user_id = $1 OR (g.winner_user_id IS NULL AND gp.wins >= g.wins_required)) AS won,
@@ -17,7 +17,7 @@ const USER_GAMES = `
     LEFT JOIN users w ON w.id = g.winner_user_id
    WHERE gp.user_id = $1 AND g.status = 'finished'`;
 
-// Aikaväli rajaa pelit: viimeiset N peliä tai viimeiset 30 päivää
+// The range limits the games: the last N games or the last 30 days
 function rangedGames(range: StatsRange) {
   if (range === 'last5') return `SELECT * FROM (${USER_GAMES}) ug ORDER BY id DESC LIMIT 5`;
   if (range === 'last20') return `SELECT * FROM (${USER_GAMES}) ug ORDER BY id DESC LIMIT 20`;
@@ -35,8 +35,8 @@ export async function getUserStats(userId: number, range: StatsRange, { includeO
     [userId]
   );
 
-  // Koko historia tulee valmiiksi lasketusta stats-taulusta (kattaa myös ajalta ennen kierrosten
-  // lopputuloksen tallennusta). Rajatut aikavälit lasketaan kierrosten valinnoista.
+  // The full history comes ready-made from the stats table (it also covers the time before round outcomes
+  // were stored). Limited ranges are counted from the picks in each round.
   const symbols = range === 'all'
     ? await pool.query(
       `SELECT mode, vs_bots, symbol, SUM(count)::int AS count, SUM(wins)::int AS wins,
@@ -76,7 +76,7 @@ export async function getUserStats(userId: number, range: StatsRange, { includeO
     games: summary.rows.map(r => ({ mode: r.mode, vsBots: r.vs_bots, games: r.games, wins: r.wins, roundWins: r.round_wins })),
     symbols: symbols.rows.map(r => ({
       mode: r.mode, vsBots: r.vs_bots, symbol: r.symbol, count: r.count, wins: r.wins, losses: r.losses, draws: r.draws,
-      // Kierrokset, joiden lopputulos tiedetään (vanhoilta kierroksilta se puuttuu rajatuissa aikaväleissä)
+      // Rounds whose outcome is known (old rounds do not have it in limited ranges)
       decided: r.decided,
     })),
     recent: recent.rows.map(r => ({
@@ -87,7 +87,7 @@ export async function getUserStats(userId: number, range: StatsRange, { includeO
   };
 }
 
-// Keskinäiset ottelut: yhteiset päättyneet pelit ja kummankin voitot niistä
+// Head-to-head: finished games together and how many each of the two won
 export async function getHeadToHead(meId: number, otherId: number) {
   const result = await pool.query(
     `SELECT COUNT(*)::int AS games,
@@ -103,9 +103,9 @@ export async function getHeadToHead(meId: number, otherId: number) {
   return { games: row.games, myWins: row.my_wins, theirWins: row.their_wins };
 }
 
-// ---------- Lippuvisa ----------
+// ---------- Flag quiz ----------
 
-// Käyttäjän lippuvisapelit aikavälin mukaan
+// The user's flag quiz games in the given range
 function flagGames(range: StatsRange) {
   const base = `
     SELECT g.id, g.level, g.question_count, g.solo, g.created_at, fp.score, fp.correct, fp.half, fp.answer_ms, fp.placement,
@@ -119,7 +119,7 @@ function flagGames(range: StatsRange) {
   return base;
 }
 
-// Tasoittain: pelit, moninpelien voitot, oikeiden osuus, keskimääräinen vastausaika ja yksinpelin ennätykset
+// By level: games, multiplayer wins, share of correct answers, average answer time and solo records
 export async function getFlagStats(userId: number, range: StatsRange) {
   const result = await pool.query(
     `SELECT level,
@@ -143,13 +143,13 @@ export async function getFlagStats(userId: number, range: StatsRange) {
     correct: r.correct,
     half: r.half,
     questions: r.questions,
-    // Keskimääräinen aika oikeaan vastaukseen millisekunteina
+    // Average time to a correct answer in milliseconds
     avgAnswerMs: r.correct > 0 ? Math.round(Number(r.answer_ms) / r.correct) : null,
     bestSolo: r.best_solo,
   }));
 }
 
-// Lippuvisan keskinäiset ottelut: yhteiset moninpelit ja kummankin parempi sijoitus
+// Flag quiz head-to-head: multiplayer games together and which of the two placed better
 export async function getFlagHeadToHead(meId: number, otherId: number) {
   const result = await pool.query(
     `SELECT COUNT(*)::int AS games,

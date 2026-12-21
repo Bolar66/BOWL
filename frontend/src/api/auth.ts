@@ -59,7 +59,7 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
-// Vaihtaa voimassa olevan tunnisteen uuteen (7 päivää eteenpäin). 401 = tunniste ei enää kelpaa.
+// Exchanges a valid token for a new one (another 7 days). 401 = the token is no longer valid.
 export async function refreshToken(token: string): Promise<string> {
   const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
@@ -68,17 +68,18 @@ export async function refreshToken(token: string): Promise<string> {
   return data.token;
 }
 
-// Palautuslinkin pyyntö nimimerkillä tai sähköpostilla
+// Requests a reset link with a username or e-mail address
 export function requestPasswordReset(identifier: string) {
   return postJson<{ ok: true; message: string }>('/auth/forgot', { identifier });
 }
 
-// Sähköpostin vahvistus linkin tunnisteella (ei vaadi kirjautumista: linkki voi aueta eri laitteella)
+// Verifies an e-mail address with the token from a link (no login needed: the link may open on another
+// device)
 export function verifyEmail(token: string) {
   return postJson<{ ok: true; email: string }>('/auth/verify-email', { token });
 }
 
-// Uuden salasanan asetus palautuslinkin tunnisteella
+// Sets a new password with the token from a reset link
 export function resetPassword(token: string, password: string) {
   return postJson<{ ok: true }>('/auth/reset', { token, password });
 }

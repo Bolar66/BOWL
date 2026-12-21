@@ -1,10 +1,10 @@
 exports.shorthands = undefined;
 
-// Kaverit: kaverikoodi, julkinen profiili (bio ja taustakuva), kaverisuhteet, push-tilaukset
-// sekä kierrosvalintojen lopputulos aikavälikohtaisia tilastoja varten.
+// Friends: friend code, public profile (bio and cover picture), friendships, push subscriptions, and the
+// outcome of each pick for statistics over a time range.
 exports.up = (pgm) => {
   pgm.addColumns('users', {
-    // Kuusi merkkiä ilman väliviivaa (näytetään muodossa K7M-4QX). Annetaan tunnukselle ensimmäisellä tarpeella.
+    // Six characters without the hyphen (shown as K7M-4QX). Given to an account when it is first needed.
     friend_code: { type: 'varchar(6)', unique: true },
     bio: { type: 'varchar(80)' },
     banner_image: { type: 'text' },
@@ -18,7 +18,7 @@ exports.up = (pgm) => {
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
     accepted_at: { type: 'timestamptz' },
   });
-  // Sama pari vain kerran, kumpaan suuntaan tahansa
+  // A pair exists only once, in either direction
   pgm.createIndex('friendships', ['LEAST(requester_id, addressee_id)', 'GREATEST(requester_id, addressee_id)'], {
     name: 'friendships_pair_unique', unique: true,
   });
@@ -34,7 +34,7 @@ exports.up = (pgm) => {
   });
   pgm.createIndex('push_subscriptions', 'user_id');
 
-  // 'win' | 'loss' | 'draw'; vanhoilla riveillä tyhjä
+  // 'win' | 'loss' | 'draw'; empty on old rows
   pgm.addColumns('round_picks', { outcome: { type: 'varchar(4)' } });
 };
 

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { FlagQuestion } from './types';
 
-// Kysymyksen ajan kuluminen ajastimelle ja lipun efekteille.
-// Päivitetään JavaScriptillä eikä CSS-animaatioilla: "vähennä liikettä" -asetus nopeuttaa CSS-animaatiot
-// välittömiksi, jolloin ajastin ja lipun vaikeutukset eivät toimisi.
+// The progress of a question's time for the timer and the flag effects. Updated with JavaScript instead of
+// CSS animations: the "reduce motion" setting makes CSS animations instant, and the timer and the
+// difficulties of the flag would not work.
 export function useQuestionProgress(question: FlagQuestion, stopped: boolean, apply: (progress: number, remainingMs: number) => void) {
   const applyRef = useRef(apply);
   useEffect(() => { applyRef.current = apply; });

@@ -1,6 +1,6 @@
 import type { QuizSettings } from '../../constants/flags';
 
-// Palvelimen viestien muodot (lippuvisa)
+// The shapes of the messages from the server (flag quiz)
 export interface FlagPlayer {
   userId: number;
   username: string;
@@ -45,7 +45,7 @@ export interface FlagReveal {
   correctOption: number | null;
   truth: boolean | null;
   results: RevealResult[];
-  // Kuinka kauan paljastus näkyy ennen seuraavaa lippua
+  // How long the reveal is shown before the next flag
   nextInMs?: number;
 }
 
@@ -67,7 +67,7 @@ export interface HintState {
   removed?: number[];
 }
 
-// Vastauksen merkki ajastimessa: kuka vastasi ja kuinka paljon aikaa oli silloin kulunut
+// The mark of an answer on the timer: who answered and how much time had passed
 export interface AnswerMark {
   player: FlagPlayer;
   elapsedMs: number;

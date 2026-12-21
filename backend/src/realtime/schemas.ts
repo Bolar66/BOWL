@@ -2,16 +2,17 @@ import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
 import type { FlagClientPayloads, KpslClientPayloads } from '../../../shared/socketEvents';
 
-// Socket-viestien skeemat: jokainen selaimen viesti tarkistetaan näillä ennen käsittelijää.
-// Väärän muotoinen viesti (esim. symbol numerona tai puuttuva huonekoodi) hylätään kokonaan, joten
-// käsittelijät saavat oikean tyyppistä dataa eivätkä joudu arvailemaan.
+// Schemas for socket messages: every message from the browser is checked with these before its handler runs.
+// A message of the wrong shape (e.g. a symbol as a number, or a missing room code) is dropped completely, so
+// the handlers get data of the right type and do not have to guess.
 //
-// Asetuksissa väärä kenttä ei hylkää koko viestiä: se jätetään pois (.catch), ja palvelin käyttää
-// nykyistä tai oletusarvoa. Näin esim. selaimeen tallennetut vanhat asetukset eivät estä pelaamista.
-// Arvojen rajat (esim. 1–10 voittoa) tarkistetaan edelleen pelin sanitizeSettings-funktioissa.
+// In settings, a wrong field does not drop the whole message: the field is left out (.catch) and the server
+// uses the current or default value. Old settings saved in a browser, for example, do not stop anyone from
+// playing. The limits of the values (e.g. 1–10 wins) are still checked in the games' sanitizeSettings
+// functions.
 //
-// `satisfies` sitoo skeemat jaettuihin tyyppeihin (shared/socketEvents.ts): jos frontendin
-// lähettämä muoto muuttuu, kääntäjä huomauttaa, ettei skeema enää vastaa sitä.
+// `satisfies` ties the schemas to the shared types (shared/socketEvents.ts): if the shape sent by the
+// frontend changes, the compiler reports that the schema no longer matches it.
 
 const roomCode = z.string().max(32);
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
@@ -53,7 +54,7 @@ export const kpslSchemas = {
   'game:pauseToggle': roomOnly,
 } satisfies { [E in keyof KpslClientPayloads]: z.ZodType<KpslClientPayloads[E]> };
 
-// Tuntemattomat lisätavat jätetään pois, tunnetut säilyvät (kuten ennen skeemoja)
+// Unknown extras are left out and known ones kept (as before the schemas)
 const flagSettings = z.object({
   level: optional(z.enum(QUIZ_LEVELS)),
   count: optional(z.number()),
@@ -76,7 +77,7 @@ export const flagSchemas = {
   'fq:settings': z.object({ settings: flagSettings.catch({}) }),
   'fq:start': z.object({ settings: optional(flagSettings) }),
   'fq:pause': noPayload,
-  // Puuttuva tai outo arvo tarkoittaa "valmis", kuten ennenkin
+  // A missing or odd value means "ready", as before
   'fq:ready': z.object({ ready: z.boolean().catch(true) }),
   'fq:toLobby': noPayload,
   'fq:answer': z.object({ index: z.number().int(), value: z.union([z.string().max(200), z.number(), z.boolean()]) }),
@@ -84,7 +85,7 @@ export const flagSchemas = {
   'chat:send': z.object(chat),
 } satisfies { [E in keyof FlagClientPayloads]: z.ZodType<FlagClientPayloads[E]> };
 
-// Yhteinen tarkistus: palauttaa tarkistetun datan tai null (viesti hylätään)
+// The shared check: returns the checked data or null (the message is dropped)
 export function parsePayload<S extends z.ZodType>(schema: S, payload: unknown): z.output<S> | null {
   const result = schema.safeParse(payload);
   return result.success ? result.data : null;

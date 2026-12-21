@@ -1,9 +1,9 @@
 import nodemailer from 'nodemailer';
 import { logger } from '../utils/logger';
 
-// Sähköpostin lähetys SMTP:llä (esim. Gmail sovellussalasanalla). Asetukset ympäristömuuttujista:
-//   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
-// Jos asetuksia ei ole (kehitys), viesti tulostetaan palvelimen lokiin lähettämisen sijaan.
+// Sending e-mail over SMTP (e.g. Gmail with an app password). Settings from environment variables: SMTP_HOST,
+// SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM. Without the settings (development) the message is printed to
+// the server log instead of being sent.
 const configured = !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
 const transporter = configured
@@ -17,14 +17,14 @@ const transporter = configured
 
 export async function sendMail(to: string, subject: string, text: string): Promise<void> {
   if (!transporter) {
-    // Kehityksessä viesti (esim. palautuslinkki) näkyy lokissa. Julkaistussa versiossa sisältöä ei
-    // koskaan kirjoiteta lokiin, koska palautuslinkillä pääsee tiliin käsiksi.
+    // In development the message (e.g. a reset link) is shown in the log. In production the content is never
+    // logged, because a reset link gives access to the account.
     if (process.env.NODE_ENV === 'production') {
-      logger.error('Sähköpostia ei voitu lähettää: SMTP-asetukset puuttuvat');
+      logger.error('the e-mail could not be sent: the SMTP settings are missing');
       return;
     }
-    // JSON-muotoilu: käyttäjän syöte ei voi lisätä lokiin omia rivejään (lokin väärentäminen)
-    logger.info({ mail: { to, subject, text } }, 'sähköposti ei käytössä');
+    // JSON formatting: user input cannot add lines of its own to the log (log forging)
+    logger.info({ mail: { to, subject, text } }, 'e-mail is not set up');
     return;
   }
   await transporter.sendMail({

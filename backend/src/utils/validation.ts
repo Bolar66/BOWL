@@ -1,29 +1,29 @@
 import { isWeakPassword } from '../auth/commonPasswords';
 
-// Asiakkaalta tulevaan dataan ei voi luottaa: apufunktiot syötteiden tarkistamiseen.
+// Data from the client cannot be trusted: helpers for checking input.
 
-// Numero sallitulle välille; kaikki muu (teksti, NaN, objektit) korvataan oletusarvolla
+// Limits a number to the allowed range; anything else (text, NaN, objects) is replaced with the default
 export function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback;
   return Math.min(Math.max(n, min), max);
 }
 
-// Käyttäjän tunniste osoitteessa (esim. /api/friends/42): positiivinen kokonaisluku, joka mahtuu
-// tietokannan integer-tyyppiin. Muuten esim. 99999999999 aiheuttaisi tietokantavirheen (500).
+// A user id in an address (e.g. /api/friends/42): a positive integer that fits the database's integer type.
+// Otherwise e.g. 99999999999 would cause a database error (500).
 export function parseUserId(value: unknown): number | null {
   const n = typeof value === 'string' && /^\d{1,10}$/.test(value) ? Number(value) : NaN;
   return Number.isInteger(n) && n > 0 && n <= 2_147_483_647 ? n : null;
 }
 
-// Huonekoodit ovat 4 merkkiä (A–Z, 2–9). Palauttaa normalisoidun koodin tai null.
+// Room codes have 4 characters (A–Z, 2–9). Returns the normalised code or null.
 export function parseRoomCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const code = value.trim().toUpperCase();
   return /^[A-Z0-9]{4}$/.test(code) ? code : null;
 }
 
-// Kirjoitusjärjestelmät, joita nimimerkissä ei saa sekoittaa. Japani (kanjit ja kanat) ja korea
-// (hangul ja kanjit) käyttävät luonnostaan useampaa, joten ne ovat omia ryhmiään.
+// Writing systems that must not be mixed in a username. Japanese (kanji and kana) and Korean (hangul and
+// hanja) naturally use more than one, so they are groups of their own.
 const SCRIPT_GROUPS: [string, RegExp][] = [
   ['latin', /\p{Script=Latin}/u],
   ['cyrillic', /\p{Script=Cyrillic}/u],
@@ -37,8 +37,8 @@ const SCRIPT_GROUPS: [string, RegExp][] = [
   ['devanagari', /\p{Script=Devanagari}/u],
 ];
 
-// Monessa kirjoitusjärjestelmässä on latinalaisen näköisiä kirjaimia (kyrillinen "а", kreikkalainen
-// "ο"). Jos niitä saisi sekoittaa, "Vіlle" näyttäisi kaverilistassa samalta kuin "Ville".
+// Many writing systems have letters that look Latin (Cyrillic "а", Greek "ο"). If they could be mixed,
+// "Vіlle" would look the same as "Ville" in a friend list.
 function mixesScripts(text: string): boolean {
   const groups = new Set<string>();
   for (const ch of text) {
@@ -49,10 +49,9 @@ function mixesScripts(text: string): boolean {
   return false;
 }
 
-// Nimimerkki: 2–20 merkkiä, kirjaimet (myös ääkköset), numerot, välilyönti, _ - .
-// Estää näkymättömät ja suunnanvaihtomerkit sekä kirjoitusjärjestelmien sekoittamisen, joilla
-// voisi esiintyä toisena pelaajana. NFKC-normalisointi yhdistää samannäköiset merkkimuodot
-// (esim. leveä "Ｖ" → "V" ja erillinen pistemerkki + a → ä).
+// Username: 2–20 characters, letters (including ä and ö), digits, space, _ - . Blocks invisible characters,
+// direction marks and mixed writing systems, which could be used to impersonate another player. NFKC
+// normalisation merges look-alike forms (e.g. full-width "Ｖ" → "V", and a separate diaeresis + a → ä).
 export function validateUsername(value: unknown, min = 2): { ok: true; username: string } | { ok: false; error: string } {
   if (typeof value !== 'string') return { ok: false, error: 'Nimimerkki vaaditaan' };
   const username = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
@@ -70,10 +69,10 @@ export function validateUsername(value: unknown, min = 2): { ok: true; username:
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-// Uuden salasanan sääntö (NIST SP 800-63B): vähintään 8 merkkiä, ei tunnettu vuotanut tai triviaali
-// salasana eikä oma nimimerkki. Muita koostumussääntöjä (iso kirjain, erikoismerkki) ei vaadita.
-// Yläraja: bcrypt käyttää vain 72 ensimmäistä tavua, ja hyvin pitkät salasanat hidastavat palvelinta.
-// Vanhat, lyhyemmät salasanat toimivat kirjautumisessa edelleen; sääntö koskee vain uusia.
+// The rule for a new password (NIST SP 800-63B): at least 8 characters, not a known leaked or trivial
+// password, and not the user's own username. No other composition rules (capital letter, symbol). Upper
+// limit: bcrypt uses only the first 72 bytes, and very long passwords slow down the server. Old, shorter
+// passwords still work for logging in; the rule applies only to new ones.
 export function validatePassword(value: unknown, username?: string): string | null {
   if (typeof value !== 'string' || value.length < MIN_PASSWORD_LENGTH) return `Salasanan pituus vähintään ${MIN_PASSWORD_LENGTH} merkkiä`;
   if (Buffer.byteLength(value) > 72) return 'Salasana on liian pitkä (enintään 72 merkkiä)';
@@ -81,7 +80,7 @@ export function validatePassword(value: unknown, username?: string): string | nu
   return null;
 }
 
-// Sähköposti on valinnainen; tyhjä merkkijono tarkoittaa ettei sähköpostia ole
+// The e-mail address is optional; an empty string means there is none
 export function validateEmail(value: unknown): { ok: true; email: string | null } | { ok: false; error: string } {
   if (value === undefined || value === null || value === '') return { ok: true, email: null };
   if (typeof value !== 'string') return { ok: false, error: 'Virheellinen sähköpostiosoite' };

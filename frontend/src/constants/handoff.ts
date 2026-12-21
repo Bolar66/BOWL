@@ -2,17 +2,18 @@ import { SERVER_URL } from '../config';
 import { writeStored } from '../context/authStorage';
 import { markMovedGuidePending } from './movedGuide';
 
-// Kertaluontoinen kirjautumisen siirto vanhasta osoitteesta (backendin osoite, jossa peli ennen oli).
-// Selain pitää kirjautumisen osoitekohtaisesti, joten vanha osoite lähettää sen tänne osoitteen
-// #-osassa, joka ei koskaan lähde palvelimelle. Siirto hyväksytään vain, kun sivulle tultiin
-// vanhasta osoitteesta: vieras sivu ei voi kirjata käyttäjää sisään toisen tunnuksella.
-// Merkki AuthContextille: hae profiilikuva kerran siirron jälkeen
+// A one-time move of the login from the old address (the backend's address, where the game used to be). A
+// browser keeps a login per address, so the old address sends it here in the # part of the URL, which is
+// never sent to a server. The move is accepted only when the visitor came from the old address: another site
+// cannot log the user in to someone else's account. A mark for AuthContext: fetch the profile picture once
+// after the move
 export const HANDOFF_SYNC_KEY = 'bowl-handoff-sync';
 
 function receiveLoginHandoff() {
   const match = /^#handoff=([A-Za-z0-9_-]+)$/.exec(window.location.hash);
   if (!match) return;
-  // Kertaluontoinen data pois osoiteriviltä ja selaimen historiasta heti, käytettiin sitä tai ei
+  // The one-time data is removed from the address bar and the browser history at once, whether it was used or
+  // not
   history.replaceState(history.state, '', window.location.pathname + window.location.search);
 
   if (!SERVER_URL || !document.referrer) return;
@@ -27,13 +28,13 @@ function receiveLoginHandoff() {
     writeStored('user', JSON.stringify(data.user));
     sessionStorage.setItem(HANDOFF_SYNC_KEY, '1');
     markMovedGuidePending();
-    // Asetuksista hyväksytään vain tunnetut avaimet (sama lista kuin backendin siirtosivulla)
+    // Of the settings only known keys are accepted (the same list as on the backend's handoff page)
     for (const key of PREF_KEYS) {
       const value = data.prefs?.[key];
       if (typeof value === 'string' && value.length <= 2000) localStorage.setItem(key, value);
     }
   } catch {
-    // Virheellinen siirto: käyttäjä kirjautuu tavalliseen tapaan
+    // An invalid handoff: the user logs in the usual way
   }
 }
 

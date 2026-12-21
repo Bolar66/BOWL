@@ -15,7 +15,7 @@ const ROOM_CODE_CHARS = /[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g;
 const RECORD_RETRIES = 10;
 const RECORD_RETRY_MS = 3000;
 
-// Lippuvisan aula: yksinpeli, oma huone kavereille, liittyminen koodilla ja ennätykset
+// The lobby of the flag quiz: solo game, an own room for friends, joining with a code, and records
 export default function FlagMenu() {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -32,8 +32,8 @@ export default function FlagMenu() {
   }, [logout]);
 
   const recordKey = `${level}-${count}`;
-  // Ennätykset haetaan uudelleen muutaman sekunnin välein, jos haku epäonnistuu
-  // (esim. palvelin vasta herää): lista ei jää jumiin latausnäkymään.
+  // The records are fetched again every few seconds if the request fails (e.g. the server is just waking up):
+  // the list does not get stuck in the loading view.
   useEffect(() => {
     if (!token) return;
     let cancelled = false;

@@ -8,7 +8,8 @@ export interface BubbleData {
 
 type Side = 'left' | 'right' | 'up' | 'up-start' | 'up-end';
 
-// Emotesta lentävät pienet kopiot: suunnat kiinteästi, jotta uudelleenpiirto ei muuta animaatiota
+// Small copies flying from an emote: the directions are fixed, so that a re-render does not change the
+// animation
 const FLOATERS = [
   { x: -26, y: -46, rotate: -25, delay: 0.1 },
   { x: 4, y: -62, rotate: 10, delay: 0.22 },
@@ -36,8 +37,9 @@ function EmoteBurst({ text }: { text: string }) {
   );
 }
 
-// Puhekupla profiilikuvan vieressä. Suunta valitaan niin, että kupla aukeaa näytön keskustaa kohti.
-// Emotet näytetään isona ilman kuplaa: ne pomppaavat esiin heilahtaen ja niistä lentää pieniä kopioita.
+// A speech bubble next to the profile picture. The direction is chosen so that the bubble opens towards the
+// middle of the screen. Emotes are shown large without a bubble: they pop out with a swing, and small copies
+// fly from them.
 export default function ChatBubble({ bubble, side }: { bubble: BubbleData | null; side: Side }) {
   return (
     <AnimatePresence>

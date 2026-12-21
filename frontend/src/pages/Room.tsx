@@ -21,26 +21,28 @@ const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
   inactive: 'Kukaan ei valinnut kättä, eikä sydämiä ollut enää jäljellä',
 };
 
-// Kivi-paperi-saksien huone: kokoaa näkymän osat. Pelin tila ja viestit ovat hookissa useKpslRoom.
+// The room of rock-paper-scissors: puts the parts of the view together. The state of the game and the
+// messages are in the hook useKpslRoom.
 export default function Room() {
-  // Reitti /room/:roomCode takaa koodin; tyhjä merkkijono vain tyyppien vuoksi
+  // The route /room/:roomCode guarantees the code; the empty string is only for the types
   const { roomCode = '' } = useParams();
   const { token, user, logout } = useAuth();
   const { socket, connected } = useSocket(token);
   const navigate = useNavigate();
   const location = useLocation();
-  // Vanhentunut tai virheellinen kirjautuminen: kirjaudutaan ulos, jolloin päädytään kirjautumissivulle
+  // An expired or invalid login: the user is logged out, which leads to the login page
   const room = useKpslRoom({ socket, roomCode, user, onAuthRejected: logout });
   const { players, mode, winsRequired, chat, amInRoom } = room;
   const [audioOpen, setAudioOpen] = useState(false);
 
-  // Kaverilistan "Kutsu peliin" luo huoneen ja välittää kutsuttavan tänne. Kutsu lähetetään vasta kun olet itse
-  // huoneessa (palvelin tarkistaa sen). Tila tyhjennetään heti, ettei kutsua lähetetä uudelleen esim. sivun päivityksessä.
+  // "Kutsu peliin" in the friend list creates a room and passes the friend to invite here. The invite is sent
+  // only when you are in the room yourself (the server checks it). The state is cleared at once, so that the
+  // invite is not sent again e.g. on a page reload.
   const inviteFriendId = (location.state as { inviteFriendId?: number } | null)?.inviteFriendId;
   useEffect(() => {
     if (!inviteFriendId || !amInRoom || !token || !roomCode) return;
     navigate(location.pathname, { replace: true, state: null });
-    inviteFriend(token, inviteFriendId, roomCode).catch(err => console.warn('Kutsu epäonnistui', err));
+    inviteFriend(token, inviteFriendId, roomCode).catch(err => console.warn('The invite failed', err));
   }, [inviteFriendId, amInRoom, token, roomCode, navigate, location.pathname]);
 
   function exit() {
@@ -103,7 +105,7 @@ export default function Room() {
       />
 
       <PauseMenu
-        // Äänisäätöjen ollessa auki taukovalikko piilotetaan, jotta säätimet ovat päällimmäisenä
+        // While the sound settings are open, the pause menu is hidden, so that the controls are on top
         visible={isManualPause && !audioOpen && !chat.isOpen}
         iAmReady={room.iAmReady}
         readyCount={room.readyNames.length}

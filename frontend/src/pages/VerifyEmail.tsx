@@ -6,13 +6,13 @@ import './Auth.css';
 
 type State = { status: 'loading' } | { status: 'done'; email: string } | { status: 'error'; message: string };
 
-// Sivu, jolle sähköpostin vahvistuslinkki ohjaa. Linkki toimii ilman kirjautumista, koska sen voi
-// avata eri laitteella kuin sillä, jolla osoite lisättiin.
+// The page that the verification link in the e-mail leads to. The link works without a login, because it can
+// be opened on another device than the one where the address was added.
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const [state, setState] = useState<State>(() => token ? { status: 'loading' } : { status: 'error', message: 'Linkki on virheellinen.' });
-  // Linkki toimii vain kerran: kehitystilan tuplakutsu ei saa kuluttaa sitä toiseen kertaan
+  // The link works only once: the double call in development mode must not use it up a second time
   const sent = useRef(false);
 
   useEffect(() => {

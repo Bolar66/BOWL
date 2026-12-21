@@ -3,7 +3,7 @@ import { MODE_LABEL } from '../constants/symbols';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import type { KpslRoom } from '../hooks/useKpslRoom';
 
-// Pelihuoneen yläpalkki: tauko tai poistuminen, kierroksen tiedot, chat ja äänet
+// The top bar of the game room: pause or leave, details of the round, chat and sound
 export default function KpslTopbar({ room, onExit, onOpenAudio }: {
   room: KpslRoom; onExit: () => void; onOpenAudio: () => void;
 }) {

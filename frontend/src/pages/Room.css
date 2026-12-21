@@ -1,4 +1,4 @@
-/* ---------- Sivupohja ---------- */
+/* ---------- Page base ---------- */
 .room-page {
   min-height: 100dvh;
   display: flex;
@@ -49,7 +49,7 @@
 .rejected h1 { font-size: 22px; }
 .rejected-icon { font-size: 40px; }
 
-/* ---------- Odotushuone ---------- */
+/* ---------- Waiting room ---------- */
 .room-lobby {
   width: 100%;
   max-width: 440px;
@@ -90,7 +90,7 @@
 
 .lobby-section { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
 
-/* Pelaajat avatar-rivinä */
+/* The players as a row of avatars */
 .player-slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .player-slots li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .slot-avatar {
@@ -255,8 +255,8 @@
   50% { opacity: 1; transform: scale(1.1); }
 }
 
-/* ---------- Pelinäkymä ---------- */
-/* Koko pelinäkymä mahtuu näytölle ilman vieritystä: pöytä vie jäljelle jäävän tilan */
+/* ---------- Game view ---------- */
+/* The whole game view fits on the screen without scrolling: the table takes the space that is left */
 .room-page.in-game { height: 100dvh; min-height: 0; overflow: hidden; }
 
 .game {
@@ -269,7 +269,7 @@
   align-items: center;
 }
 
-/* Pelipöytä */
+/* Game table */
 .table-field {
   position: relative;
   flex: 1;
@@ -299,11 +299,11 @@
   opacity: 0;
   transition: opacity 0.6s ease;
   will-change: opacity;
-  /* Varjo on aina paikallaan, jotta hehku myös häipyy pehmeästi eikä katkea kerralla */
+  /* The shadow is always in place, so that the glow also fades out softly instead of being cut off */
   box-shadow: inset 0 0 0 2px rgba(255, 90, 90, 0.35), inset 0 0 70px rgba(255, 70, 70, 0.42), 0 0 44px rgba(255, 70, 70, 0.3);
 }
-/* Viimeiset sekunnit: pehmeä punainen hehku pöydän sisäreunalla. Ei vilkkuvaa ohutta viivaa eikä
-   jatkuvaa sykettä; hehku voimistuu tasaisesti sekunti sekunnilta (3 → 2 → 1). */
+/* The last seconds: a soft red glow at the inner edge of the table. No blinking thin line and no constant
+   pulse; the glow gets stronger evenly, second by second (3 → 2 → 1). */
 .table-field[data-urgency="3"] .table-glow { opacity: 0.55; }
 .table-field[data-urgency="2"] .table-glow { opacity: 0.8; }
 .table-field[data-urgency="1"] .table-glow, .table-field[data-urgency="0"] .table-glow { opacity: 1; }
@@ -317,7 +317,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  /* --s: pöydän skaalaus pienillä näytöillä (lasketaan tableLayout.ts:ssä) */
+  /* --s: the scale of the table on small screens (calculated in tableLayout.ts) */
   transform: translate(-50%, -50%) scale(var(--s, 1));
   z-index: 3;
   display: flex;
@@ -327,7 +327,8 @@
 
 .countdown { position: relative; width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; }
 .countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Ajastimen kellotaulu: tumma levy, rata, sileästi tyhjenevä kaari ja pelaajien valmiuslohkot */
+/* The dial of the timer: a dark disc, a track, an arc that empties smoothly, and the readiness segments
+   of the players */
 .cd-face { fill: rgba(0, 0, 0, 0.28); }
 .cd-track { fill: none; stroke: rgba(255, 255, 255, 0.08); }
 .cd-arc { fill: none; stroke-linecap: round; transition: stroke 0.5s ease; filter: drop-shadow(0 0 5px currentColor); }
@@ -336,7 +337,7 @@
 .cd-burst { fill: none; stroke: var(--accent); stroke-width: 3; transform-origin: center; transform-box: fill-box; animation: cd-burst 0.8s ease-out 0.2s both; }
 @keyframes cd-burst { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
 .countdown.all-ready .countdown-num { color: var(--accent-text); }
-/* Neljällä pelaajalla sivujen korteille tarvitaan tilaa pöydän keskeltä */
+/* With four players the side cards need space from the middle of the table */
 .table-field.players-4 .countdown { width: 88px; height: 88px; }
 .table-field.players-4 .table-paused { width: 72px; height: 72px; }
 .table-field.players-4 .countdown-num { font-size: 30px; }
@@ -352,7 +353,7 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-/* Viimeiset sekunnit: numero sykkii kerran sekunnissa kuin sydän */
+/* The last seconds: the number pulses once a second like a heart */
 .countdown-num { color: var(--text); }
 .countdown.urgent .countdown-num { color: var(--danger); animation: urgent-beat 1s ease-in-out infinite; }
 @keyframes urgent-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.14); } 30% { transform: scale(1); } 45% { transform: scale(1.06); } }
@@ -371,7 +372,7 @@
   background: var(--warn-soft);
 }
 
-/* Pelikortit */
+/* Game cards */
 .card-slot {
   position: absolute;
   transform: translate(-50%, -50%) scale(var(--s, 1));
@@ -438,8 +439,9 @@
 .card-mark { font-size: 22px; color: var(--accent-text); font-weight: 700; }
 .card-dnf { font-size: 22px; }
 
-/* Miettiessä kortin selän yli liukuu hidas valojuova. Vain transform animoituu, joten liike pysyy sileänä
-   myös käännetyssä ja skaalatussa kortissa (pienet hyppivät pisteet nykivät pikselirajoilla). */
+/* While a player is thinking, a slow streak of light glides over the back of the card. Only transform is
+   animated, so the motion stays smooth on a turned and scaled card too (small jumping dots jitter at
+   pixel boundaries). */
 .play-card-face.back { overflow: hidden; }
 .card-shimmer { position: absolute; inset: 0; pointer-events: none; }
 .card-shimmer::before {
@@ -459,7 +461,7 @@
 
 
 
-/* Pelaajien paikat pöydän ympärillä (ankkuroitu avatarin keskelle) */
+/* The seats of the players around the table (anchored to the middle of the avatar) */
 .seat {
   position: absolute;
   transform: translate(-50%, -29px) scale(var(--s, 1));
@@ -517,7 +519,8 @@
   pointer-events: none;
 }
 
-/* Nimi ja sydämet omalla taustallaan, jotta pöydän reunaviivat eivät kulje tekstin läpi */
+/* The name and hearts have a background of their own, so that the lines of the table do not run through
+   the text */
 .seat-tag {
   display: flex;
   flex-direction: column;
@@ -557,7 +560,7 @@
 .status-line.warn { color: var(--warn); }
 .status-line.accent { color: var(--accent-text); }
 
-/* Valintanapit */
+/* Pick buttons */
 .pick-dock {
   width: 100%;
   padding: 8px 0 calc(12px + env(safe-area-inset-bottom));
@@ -601,7 +604,7 @@
 .picks-5 .pick-label { font-size: 10px; }
 
 
-/* Matalat näytöt: pienennetään kortteja ja nappeja */
+/* Low screens: the cards and buttons are made smaller */
 @media (max-height: 700px) {
   .pick { min-height: 70px; }
   .picks-5 .pick { min-height: 64px; }
@@ -609,7 +612,7 @@
   .pick-dock { min-height: 92px; }
 }
 
-/* ---------- Ikkunoiden sisältö ---------- */
+/* ---------- Content of the dialogs ---------- */
 .rules { display: flex; flex-direction: column; gap: 12px; }
 .rules-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .rules-list li {
@@ -667,7 +670,7 @@
 .hearts-explainer .lives { padding-top: 6px; }
 
 
-/* Matalat näytöt (esim. iPhone SE): odotushuone mahtuu ilman vieritystä */
+/* Low screens (e.g. iPhone SE): the waiting room fits without scrolling */
 @media (max-height: 720px) {
   .room-topbar { padding: 8px 0 4px; }
   .room-lobby { gap: 8px; padding-bottom: 80px; }
@@ -678,10 +681,10 @@
   .lobby-cta { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
 
-/* ---------- Tunnelma ja efektit ---------- */
+/* ---------- Atmosphere and effects ---------- */
 
-/* Pöytälamppu: pehmeä valokeila ylhäältä kuin biljardipöydän yllä. Valo pysyy paikallaan ja
-   "hengittää" hyvin hitaasti, jotta pöytä tuntuu elävältä mutta rauhalliselta. */
+/* The table lamp: a soft cone of light from above, as over a pool table. The light stays in place and
+   "breathes" very slowly, so that the table feels alive but calm. */
 .table-sweep { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .table-sweep::before {
   content: '';
@@ -697,7 +700,7 @@
 @media (prefers-reduced-motion: reduce) { .table-sweep::before { animation: none; } }
 
 
-/* Hokema viimeisinä sekunteina */
+/* The chant in the last seconds */
 .countdown-num.chant {
   font-size: 17px;
   letter-spacing: 0.02em;
@@ -705,7 +708,7 @@
 }
 .table-field.players-4 .countdown-num.chant { font-size: 14px; }
 
-/* Valinnan lukittuessa kortti laskeutuu pehmeästi pöytään */
+/* When the pick is locked, the card settles softly on the table */
 .play-card.locked .play-card-face.back { animation: card-settle 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes card-settle {
   0% { transform: translateY(-10px) scale(1.08); }
@@ -714,7 +717,7 @@
 
 
 
-/* Voittoputki nimilapussa */
+/* The winning streak on the name tag */
 .streak {
   position: absolute;
   top: -4px;
@@ -731,22 +734,23 @@
   text-shadow: 0 0 10px rgba(255, 140, 40, 0.6);
 }
 
-/* Valintanapit nappirivin paikalla */
+/* The pick buttons in the place of the button row */
 .pick-dock { display: flex; align-items: center; justify-content: center; }
 .pick-dock > .picks { width: 100%; }
 
-/* Mykistysnappi yläpalkissa */
+/* The mute button in the top bar */
 .room-topbar-right .icon-btn { font-size: 16px; }
 
-/* Konfetti pelin voittajalle */
+/* Confetti for the winner of the game */
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 1001; overflow: hidden; }
 .confetti span { position: absolute; top: 0; border-radius: 2px; }
 
-/* Sivupaikat ovat lähellä kentän reunaa: kapeampi nimilappu, ettei se mene reunan yli */
+/* The side seats are close to the edge of the field: a narrower name tag, so that it does not go over the
+   edge */
 .seat.side .seat-name { max-width: 60px; }
 .seat.side .seat-tag { padding: 3px 7px 4px; }
 
-/* ---------- Kierrosvoitot ja kierroksen voittajan korostus ---------- */
+/* ---------- Round wins and highlighting the winner of a round ---------- */
 .seat-meta { gap: 6px; }
 .seat-wins {
   font-family: var(--font-display);
@@ -784,7 +788,7 @@
   to { box-shadow: 0 0 0 3px var(--accent-line), 0 0 40px rgba(212, 255, 58, 0.95); }
 }
 
-/* Voitetut kokonaiset pelit tässä huoneessa */
+/* Full games won in this room */
 .match-wins {
   position: absolute;
   top: -6px;
@@ -816,7 +820,7 @@
 }
 .standing-match { font-size: 13px; color: var(--gold); font-weight: 700; margin-right: 6px; }
 
-/* ---------- Piilotettu yllätys ---------- */
+/* ---------- Hidden surprise ---------- */
 .trophy { cursor: default; user-select: none; -webkit-user-select: none; }
 .trophy.won { cursor: pointer; }
 .trophy.lit { filter: none; animation: flame 0.35s ease-in-out infinite alternate; }
@@ -840,7 +844,7 @@
 }
 .smoke-leaf { position: absolute; top: 0; }
 
-/* ---------- Chat ja emotet ---------- */
+/* ---------- Chat and emotes ---------- */
 .chat-bubble {
   position: absolute;
   z-index: 20;
@@ -867,7 +871,7 @@
   filter: drop-shadow(0 6px 10px var(--shadow-color));
 }
 .chat-bubble-text { position: relative; }
-/* Emoten takaa laajeneva valorengas ja ylös leijuvat pienet kopiot */
+/* A ring of light spreading from behind an emote, and small copies floating up */
 .emote-ring {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -881,7 +885,7 @@
 }
 @keyframes emote-ring { 0% { opacity: 0.9; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.5); } }
 .emote-floater { position: absolute; left: 50%; top: 50%; margin: -0.5em 0 0 -0.5em; font-size: 26px; line-height: 1; }
-/* Kupla avatarin oikealla tai vasemmalla puolella, keskitettynä pystysuunnassa */
+/* The bubble on the right or left side of the avatar, centred vertically */
 .chat-bubble.right { left: calc(100% + 8px); top: 50%; translate: 0 -50%; transform-origin: left center; border-bottom-left-radius: 4px; }
 .chat-bubble.left { right: calc(100% + 8px); top: 50%; translate: 0 -50%; transform-origin: right center; border-bottom-right-radius: 4px; }
 .chat-bubble.up { bottom: calc(100% + 8px); left: 50%; translate: -50% 0; transform-origin: center bottom; border-bottom-left-radius: 4px; max-width: 120px; }
@@ -970,7 +974,7 @@
   cursor: pointer;
 }
 
-/* Kapeilla näytöillä huonekoodi ja kutsunapit mahtuvat samalle riville */
+/* On narrow screens the room code and the invite buttons fit on one row */
 @media (max-width: 400px) {
   .code-big { gap: 5px; }
   .code-big span { width: 40px; height: 50px; font-size: 24px; }
@@ -978,7 +982,7 @@
 }
 .code-block { flex-wrap: wrap; }
 
-/* ---------- Kierroksen julistus pöydän keskellä ---------- */
+/* ---------- The announcement of the round in the middle of the table ---------- */
 .proclamation { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 190px; text-align: center; pointer-events: none; }
 .proclamation-glow {
   position: absolute;
@@ -1011,5 +1015,5 @@
 .proclamation.won .proclamation-line { color: var(--accent); box-shadow: 0 0 10px var(--accent-soft); }
 .proclamation.draw .proclamation-line { color: var(--warn); }
 .proclamation-sub { font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
-/* Neljällä pelaajalla julistus on sivukorttien alapuolella, joten se saa olla leveämpi */
+/* With four players the announcement is below the side cards, so it can be wider */
 .table-field.players-4 .proclamation { width: 210px; }

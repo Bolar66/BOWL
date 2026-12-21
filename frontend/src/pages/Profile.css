@@ -65,7 +65,7 @@
 
 .profile-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
 
-/* Muokkausikkuna */
+/* Edit dialog */
 .editor-preview { display: flex; align-items: center; gap: 16px; justify-content: center; }
 .editor-photo-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
@@ -120,7 +120,7 @@
 .theme-note { margin: 0; font-size: 12px; }
 .card.theme-card > .section-head { margin-bottom: 0; }
 
-/* ---------- Profiilin yläosa ja taustakuva ---------- */
+/* ---------- Top of the profile and cover picture ---------- */
 .profile-header {
   position: relative;
   border-radius: var(--radius-lg);
@@ -163,7 +163,7 @@
 .stats-panel { display: flex; flex-direction: column; gap: 14px; transition: opacity 0.2s ease; }
 .stats-panel.loading { opacity: 0.55; }
 
-/* ---------- Pelivalinta ja lippuvisan tilastot ---------- */
+/* ---------- Game picker and flag quiz statistics ---------- */
 .game-switch button { font-weight: 600; }
 .level-stats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .level-stats li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }

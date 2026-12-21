@@ -9,12 +9,12 @@ import { getRoomJoinError } from '../games/kpsl/rooms';
 
 const router = Router();
 
-// Huoneiden massaluonnin esto
+// Against mass creation of rooms
 const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: 'Liikaa huoneita lyhyessä ajassa — odota hetki' });
-// Huonekoodien arvailun esto (koodeja on vain noin miljoona)
+// Against guessing room codes (there are only about a million)
 const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, message: 'Liikaa liittymisyrityksiä — odota hetki' });
 
-// Luo huone
+// Create a room
 router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const { mode, winsRequired } = req.body;
 
@@ -27,7 +27,7 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 
   try {
     let roomCode = generateRoomCode();
-    // Varmistetaan ettei koodi ole jo käytössä
+    // Makes sure the code is not in use already
     let exists = await pool.query('SELECT id FROM games WHERE room_code = $1 AND status != $2', [roomCode, 'finished']);
     while (exists.rows.length > 0) {
       roomCode = generateRoomCode();
@@ -41,7 +41,7 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
     );
     const game = result.rows[0];
 
-    // Host liittyy automaattisesti pelaajaksi
+    // The host joins as a player automatically
     await pool.query(
       'INSERT INTO game_players (game_id, user_id) VALUES ($1, $2)',
       [game.id, req.userId]
@@ -49,12 +49,12 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 
     res.status(201).json({ game });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Liity huoneeseen
+// Join a room
 router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const roomCode = parseRoomCode(req.params.roomCode);
   if (!roomCode) return res.status(404).json({ error: 'Huonetta ei löytynyt' });
@@ -65,8 +65,8 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
       return res.status(404).json({ error: 'Huonetta ei löytynyt' });
     }
 
-    // Käynnissä olevan huoneen tila on palvelimen muistissa (games/kpsl); se ratkaisee voiko liittyä.
-    // Jos huone ei ole muistissa, päätetään tietokannan tilan perusteella.
+    // The state of a running room is in the server's memory (games/kpsl), and it decides whether joining is
+    // possible. If the room is not in memory, the state in the database decides.
     const joinError = getRoomJoinError(roomCode, req.userId!);
     if (joinError) {
       return res.status(400).json({ error: joinError });
@@ -82,7 +82,7 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
 
     res.json({ gameId: game.id, roomCode });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

@@ -1,7 +1,6 @@
-// Lippuvisan maat ja alueet.
-// code = lippukuvan tunnus (flag-icons, ISO 3166 -koodi pienillä kirjaimilla)
-// tier: 1 = tunnetuimmat, 2 = tunnetut, 3 = vaikeat valtiot, 4 = alueet (Grönlanti, Färsaaret…)
-// alt = muut hyväksyttävät nimet ja lyhenteet (suomeksi ja englanniksi)
+// Countries and territories of the flag quiz. code = id of the flag image (flag-icons, ISO 3166 code in lower
+// case), tier: 1 = best known, 2 = well known, 3 = difficult countries, 4 = territories (Greenland, Faroe
+// Islands…), alt = other accepted names and abbreviations (Finnish and English)
 
 export type Continent = 'Eurooppa' | 'Aasia' | 'Afrikka' | 'Pohjois-Amerikka' | 'Etelä-Amerikka' | 'Oseania';
 
@@ -23,7 +22,7 @@ const SA: Continent = 'Etelä-Amerikka';
 const OC: Continent = 'Oseania';
 
 export const COUNTRIES: Country[] = [
-  // ---------- Taso 1: tunnetuimmat ----------
+  // ---------- Tier 1: best known ----------
   { code: 'fi', fi: 'Suomi', en: 'Finland', alt: ['Finland'], tier: 1, continent: E, fact: 'Suomen lipun sinisen ristin on sanottu kuvaavan järviä ja valkoisen pohjan lunta.' },
   { code: 'se', fi: 'Ruotsi', en: 'Sweden', alt: ['Sverige'], tier: 1, continent: E },
   { code: 'no', fi: 'Norja', en: 'Norway', alt: ['Norge'], tier: 1, continent: E, fact: 'Norjan lippua on kutsuttu kaikkien lippujen äidiksi, koska siinä näkyvät sekä Ranskan, Ison-Britannian että Yhdysvaltain lippujen värit.' },
@@ -85,7 +84,7 @@ export const COUNTRIES: Country[] = [
   { code: 'ae', fi: 'Arabiemiirikunnat', en: 'United Arab Emirates', alt: ['Yhdistyneet arabiemiirikunnat', 'UAE', 'Emiirikunnat'], tier: 1, continent: AS },
   { code: 'lb', fi: 'Libanon', en: 'Lebanon', tier: 1, continent: AS },
 
-  // ---------- Taso 2: tunnetut ----------
+  // ---------- Tier 2: well known ----------
   { code: 'rs', fi: 'Serbia', en: 'Serbia', alt: ['Srbija'], tier: 2, continent: E },
   { code: 'ba', fi: 'Bosnia ja Hertsegovina', en: 'Bosnia and Herzegovina', alt: ['Bosnia', 'Bosnia-Hertsegovina', 'BiH'], tier: 2, continent: E },
   { code: 'si', fi: 'Slovenia', en: 'Slovenia', tier: 2, continent: E },
@@ -154,7 +153,7 @@ export const COUNTRIES: Country[] = [
   { code: 'bs', fi: 'Bahama', en: 'Bahamas', alt: ['Bahamasaaret', 'The Bahamas'], tier: 2, continent: NA },
   { code: 'tt', fi: 'Trinidad ja Tobago', en: 'Trinidad and Tobago', alt: ['Trinidad'], tier: 2, continent: NA },
 
-  // ---------- Taso 3: vaikeat valtiot ----------
+  // ---------- Tier 3: difficult countries ----------
   { code: 'xk', fi: 'Kosovo', en: 'Kosovo', tier: 3, continent: E },
   { code: 'ps', fi: 'Palestiina', en: 'Palestine', tier: 3, continent: AS },
   { code: 'tm', fi: 'Turkmenistan', en: 'Turkmenistan', tier: 3, continent: AS, fact: 'Turkmenistanin lipussa on viisi perinteistä mattokuviota, yksi kullekin suurelle heimolle.' },
@@ -226,7 +225,7 @@ export const COUNTRIES: Country[] = [
   { code: 'na', fi: 'Namibia', en: 'Namibia', tier: 3, continent: AF },
   { code: 'bi', fi: 'Burundi', en: 'Burundi', tier: 3, continent: AF },
 
-  // ---------- Taso 4: alueet ----------
+  // ---------- Tier 4: territories ----------
   { code: 'gl', fi: 'Grönlanti', en: 'Greenland', alt: ['Kalaallit Nunaat'], tier: 4, continent: NA },
   { code: 'fo', fi: 'Färsaaret', en: 'Faroe Islands', alt: ['Faroe', 'Foroyar'], tier: 4, continent: E },
   { code: 'ax', fi: 'Ahvenanmaa', en: 'Åland', alt: ['Aland', 'Aland Islands'], tier: 4, continent: E },
@@ -267,7 +266,7 @@ export const COUNTRIES: Country[] = [
   { code: 'sh', fi: 'Saint Helena', en: 'Saint Helena', alt: ['St Helena'], tier: 4, continent: AF },
 ];
 
-// Samannäköiset liput: käytetään väärinä vaihtoehtoina ja totta vai tarua -kysymyksissä
+// Flags that look alike: used as wrong options and in true-or-false questions
 export const LOOKALIKES: string[][] = [
   ['id', 'mc', 'pl', 'sg'],
   ['td', 'ro', 'ad', 'md'],

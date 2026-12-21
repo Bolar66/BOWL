@@ -1,12 +1,11 @@
 import type { Namespace } from 'socket.io';
 
-// Sovelluksen laajuinen yhteys (/presence-nimiavaruus): kuka on paikalla, ja reaaliaikaiset
-// ilmoitukset (pelikutsut, kaveripyynnöt). Pelihuoneiden yhteys on erillinen, joten tämä ei
-// vaikuta pelin kulkuun.
+// The app-wide connection (the /presence namespace): who is online, and real-time notices (game invites,
+// friend requests). The game rooms have their own connection, so this does not affect a game.
 let presence: Namespace | null = null;
 const socketCounts = new Map<number, number>();
 interface RoomResolvers {
-  // Pelin nimi ja huoneen osoite kutsuja varten
+  // Name of the game and address of the room for invites
   name: string;
   path: (roomCode: string) => string;
   inGame: (userId: number) => boolean;
@@ -28,7 +27,7 @@ export function userDisconnected(userId: number) {
   else socketCounts.set(userId, left);
 }
 
-// Pelihuoneiden tila on kunkin pelin omassa moduulissa; ne kertovat tänne, kuka pelaa ja kuka on missäkin huoneessa
+// Room state is in each game's own module; the games tell this module who is playing and who is in which room
 export function addRoomResolvers(game: RoomResolvers) {
   resolvers.push(game);
 }
@@ -38,7 +37,7 @@ export function getPresence(userId: number): 'offline' | 'online' | 'playing' {
   return socketCounts.has(userId) ? 'online' : 'offline';
 }
 
-// Peli, jonka huoneessa käyttäjä on (kutsu vie kaverin samaan huoneeseen)
+// The game whose room the user is in (an invite takes the friend to the same room)
 export function findRoomGame(userId: number, roomCode: string): { name: string; path: string } | null {
   const game = resolvers.find(r => r.isInRoom(userId, roomCode));
   return game ? { name: game.name, path: game.path(roomCode) } : null;

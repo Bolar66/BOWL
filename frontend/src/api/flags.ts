@@ -22,7 +22,7 @@ export async function getFlagRecords(token: string, level: QuizLevel, count: num
   return data.records;
 }
 
-// Luo lippuvisahuoneen palvelimella ja palauttaa sen koodin. practice = harjoitus annetuista lipuista.
+// Creates a flag quiz room on the server and returns its code. practice = practice on the given flags.
 export function createFlagRoom(token: string, options: { solo: boolean; practice?: string[] }): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket: Socket<UntypedEvents, FlagClientEvents> = io(`${SERVER_URL}/flags`, { auth: { token } });

@@ -6,7 +6,7 @@ import AudioSettingsSheet from './AudioSettings';
 import { useAudioSettings } from '../hooks/useAudioSettings';
 import { usePresence } from '../context/PresenceContext';
 
-// Valikkosivujen yläpalkki: vasemmalla sivukohtainen sisältö, oikealla äänet ja oma profiili
+// The top bar of the menu pages: content of the page on the left, sound and the own profile on the right
 export default function AppHeader({ left }: { left: ReactNode }) {
   const { user } = useAuth();
   const audioSettings = useAudioSettings();

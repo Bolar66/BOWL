@@ -7,7 +7,7 @@ import { countedUsage, generatedQuestions, poolMock } from './mocks';
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
-// Arvonta toimii oikeasti; testi vain näkee, mitkä kysymykset arvottiin
+// The draw is real; the test only sees which questions were drawn
 vi.mock('../../src/games/flags/quiz', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/games/flags/quiz')>();
   const { generatedQuestions } = await import('./mocks');
@@ -57,8 +57,8 @@ async function join(socket: Socket, roomCode: string) {
   return state;
 }
 
-describe('Lippuvisa: huoneet', () => {
-  it('yksinpeliin ei pääse toinen pelaaja', async () => {
+describe('flag quiz: rooms', () => {
+  it('another player cannot enter a solo game', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     const roomCode = await createRoom(host, { solo: true, level: 'tourist' });
     const other = await connectAs(url, 2, 'Matti', NS);
@@ -67,14 +67,14 @@ describe('Lippuvisa: huoneet', () => {
     expect((await rejected).message).toBe('Tämä on toisen pelaajan yksinpeli');
   });
 
-  it('tuntematon huone hylätään', async () => {
+  it('an unknown room is rejected', async () => {
     const s = await connectAs(url, 1, 'Ville', NS);
     const rejected = waitFor(s, 'fq:joinRejected');
     s.emit('fq:join', { roomCode: 'QQQQ' });
     expect((await rejected).message).toMatch(/^Huonetta ei löytynyt/);
   });
 
-  it('vain host voi muuttaa asetuksia, ja kelvottomat arvot hylätään', async () => {
+  it('only the host can change settings, and invalid values are rejected', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     const roomCode = await createRoom(host, { level: 'backpacker' });
     const guest = await connectAs(url, 2, 'Matti', NS);
@@ -92,8 +92,8 @@ describe('Lippuvisa: huoneet', () => {
   });
 });
 
-describe('Lippuvisa: pelin kulku', () => {
-  it('harjoitus: oikeat vastaukset pisteytetään, eikä tulosta tallenneta', async () => {
+describe('flag quiz: course of a game', () => {
+  it('practice: correct answers get points and the result is not saved', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     await createRoom(host, { level: 'tourist', practice: ['fi', 'se', 'xx'] });
     const before = generatedQuestions.length;
@@ -103,13 +103,13 @@ describe('Lippuvisa: pelin kulku', () => {
     host.emit('fq:start', {});
     await starting;
     const questions = generatedQuestions[before]!;
-    expect(questions.map(q => q.code).sort()).toEqual(['fi', 'se']); // tuntematon koodi suodatettiin pois
+    expect(questions.map(q => q.code).sort()).toEqual(['fi', 'se']); // the unknown code was filtered out
 
     let total = 0;
     for (let i = 0; i < questions.length; i++) {
       const q = await waitFor(host, 'fq:question', d => d.index === i);
       expect(q.total).toBe(2);
-      // Kuvan osoite ei paljasta maata
+      // The image address does not reveal the country
       if (q.image) expect(q.image).not.toContain(questions[i]!.code);
       const reveal = waitFor(host, 'fq:reveal', d => d.index === i);
       host.emit('fq:answer', { index: i, value: correctValue(questions[i]!) });
@@ -129,14 +129,14 @@ describe('Lippuvisa: pelin kulku', () => {
     expect(countedUsage()).toEqual(['flags_started_practice', 'flags_finished_practice']);
   });
 
-  it('moninpeli: vastaukset, 50/50-vinkki, tauko ja jatko', async () => {
+  it('multiplayer: answers, the 50/50 hint, pause and resume', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     const roomCode = await createRoom(host, { level: 'tourist' });
     const guest = await connectAs(url, 2, 'Matti', NS);
     await join(guest, roomCode);
     const before = generatedQuestions.length;
 
-    // Ei-host ei voi aloittaa
+    // Someone other than the host cannot start
     guest.emit('fq:start', {});
     await sleep(200);
     expect(generatedQuestions.length).toBe(before);
@@ -146,9 +146,9 @@ describe('Lippuvisa: pelin kulku', () => {
     const questions = generatedQuestions[before]!;
     expect(questions).toHaveLength(10);
     const first = questions[0]!;
-    expect(q0.kind).toBe('choice'); // Turistitasolla pelkkää monivalintaa
+    expect(q0.kind).toBe('choice'); // Tourist level has only multiple choice
 
-    // 50/50 poistaa kaksi väärää vaihtoehtoa vain pyytäjältä
+    // 50/50 removes two wrong options, only for the player who asked
     const hint = waitFor(host, 'fq:hint');
     host.emit('fq:hint', { index: 0, type: 'fifty' });
     const { removed, hintsLeft } = await hint;
@@ -156,7 +156,7 @@ describe('Lippuvisa: pelin kulku', () => {
     expect(removed).toHaveLength(2);
     expect(removed).not.toContain(first.options!.indexOf(first.code));
 
-    // Toisen pelaajan vastauksen hetki näkyy muille, oikeellisuus vasta paljastuksessa
+    // The others see when a player answered, but whether it was correct only at the reveal
     const answered = waitFor(guest, 'fq:answered', d => d.userId === 1);
     host.emit('fq:answer', { index: 0, value: correctValue(first) });
     const mark = await answered;
@@ -171,13 +171,13 @@ describe('Lippuvisa: pelin kulku', () => {
     expect(byUser[2]).toMatchObject({ correctness: 'wrong', points: 0 });
     expect(r.correctOption).toBe(first.options!.indexOf(first.code));
 
-    // Tauko seuraavan kysymyksen aikana; jatkuu kun molemmat ovat valmiita
+    // Pause during the next question; it goes on when both are ready
     await waitFor(host, 'fq:question', d => d.index === 1);
     const paused = waitFor(guest, 'fq:room', d => d.paused !== null);
     guest.emit('fq:pause', {});
     expect((await paused).paused).toMatchObject({ byName: 'Matti', ready: [], total: 2 });
 
-    // Tauolla vastausta ei hyväksytä
+    // No answers are accepted during a pause
     host.emit('fq:answer', { index: 1, value: correctValue(questions[1]!) });
     await sleep(200);
 
@@ -192,7 +192,7 @@ describe('Lippuvisa: pelin kulku', () => {
     expect(state.myAnswered).toBe(false);
   });
 
-  it('lippukuvat haetaan tunnisteella, tuntematon tunniste antaa 404', async () => {
+  it('flag images are fetched with a token, and an unknown token gives 404', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     await createRoom(host, { level: 'tourist', practice: ['fi'] });
     host.emit('fq:start', {});

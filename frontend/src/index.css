@@ -1,4 +1,4 @@
-/* ---------- Teema ---------- */
+/* ---------- Theme ---------- */
 :root {
   --bg: #0B0B0C;
   --surface: #141416;
@@ -9,7 +9,7 @@
 
   --text: #F4F4F5;
   --text-2: #A1A1AA;
-  --text-3: #8A8A93; /* kontrasti tummaa taustaa vasten ≥ 4.5:1 (WCAG AA) */
+  --text-3: #8A8A93; /* contrast against the dark background ≥ 4.5:1 (WCAG AA) */
 
   --accent: #D4FF3A;
   --accent-ink: #0B0B0C;
@@ -19,7 +19,8 @@
   --warn: #FFB547;
   --warn-soft: rgba(255, 181, 71, 0.12);
 
-  /* Korostusväri tekstinä ja viivoina: tummassa sama kuin --accent, vaaleassa tummempi luettavuuden vuoksi */
+  /* The accent colour in text and lines: the same as --accent in the dark theme, darker in the light one
+     so that it is readable */
   --accent-text: var(--accent);
   --accent-line: var(--accent);
   --accent-hover: #E2FF6E;
@@ -29,7 +30,7 @@
   --shadow-color: rgba(0, 0, 0, 0.5);
   --stripe: rgba(255, 255, 255, 0.025);
   --winner-tag: rgba(24, 30, 6, 0.95);
-  /* Pelipöytä ja kortit */
+  /* Game table and cards */
   --felt-1: #18181b;
   --felt-2: #121214;
   --felt-3: #0e0e10;
@@ -51,7 +52,7 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Vaalea teema: sama ilme lämpimän valkoisena. Lime toimii täyttönä, tekstinä käytetään tummempaa oliivia. */
+/* Light theme: the same look in a warm white. Lime works as a fill, and a darker olive is used for text. */
 :root[data-theme="light"] {
   --bg: #F4F4F0;
   --surface: #FFFFFF;
@@ -68,7 +69,7 @@
   --accent-text: #4A6B00;
   --accent-line: #8CB800;
   --accent-hover: #C6F21C;
-  --danger: #C42B2B; /* 5.1:1 taustaa vasten (WCAG AA 4.5:1) */
+  --danger: #C42B2B; /* 5.1:1 against the background (WCAG AA 4.5:1) */
   --danger-soft: rgba(196, 43, 43, 0.1);
   --warn: #A86200;
   --warn-soft: rgba(200, 120, 0, 0.12);
@@ -116,7 +117,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; lett
 p { margin: 0; }
 button { font: inherit; color: inherit; }
 
-/* ---------- Napit ---------- */
+/* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -168,7 +169,7 @@ button { font: inherit; color: inherit; }
 .icon-btn:hover { border-color: var(--border-strong); }
 .icon-btn:active { transform: scale(0.94); }
 
-/* ---------- Lomakkeet ---------- */
+/* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-label { font-size: 13px; color: var(--text-2); font-weight: 500; }
 
@@ -187,7 +188,7 @@ button { font: inherit; color: inherit; }
 .input::placeholder { color: var(--text-3); }
 .input:focus { outline: none; border-color: var(--accent-line); }
 
-/* Segmenttivalitsin (esim. Klassinen | Spock) */
+/* Segmented control (e.g. Klassinen | Spock) */
 .seg {
   display: flex;
   background: var(--surface-2);
@@ -215,7 +216,7 @@ button { font: inherit; color: inherit; }
 .seg button:disabled { cursor: default; }
 .seg.readonly button:not(.active) { opacity: 0.45; }
 
-/* ---------- Yleiset ---------- */
+/* ---------- General ---------- */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -267,7 +268,7 @@ button { font: inherit; color: inherit; }
   overflow: hidden;
 }
 
-/* ---------- Ikkunat (overlay + sheet) ---------- */
+/* ---------- Dialogs (overlay + sheet) ---------- */
 .overlay {
   position: fixed;
   inset: 0;
@@ -305,14 +306,15 @@ button { font: inherit; color: inherit; }
   }
 }
 
-/* Ikkuna saa fokuksen avattaessa (ruudunlukija lukee otsikon), mutta itse paneelia ei korosteta */
+/* The dialog gets the focus when it opens (a screen reader reads the title), but the panel itself is not
+   highlighted */
 .sheet:focus { outline: none; }
 
 .sheet-title { font-size: 22px; text-align: center; }
 .sheet-sub { text-align: center; color: var(--text-2); font-size: 14px; margin-top: -8px; }
 .sheet-actions { display: flex; flex-direction: column; gap: 8px; }
 
-/* Näppäinvihje pelipainikkeen kulmassa (KeyHint): vain hiirellä/kosketuslevyllä käytettäessä */
+/* The key hint in the corner of a game button (KeyHint): only with a mouse or touchpad */
 .key-hint {
   display: none;
   position: absolute;
@@ -336,7 +338,7 @@ button { font: inherit; color: inherit; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* ---------- Äänet ---------- */
+/* ---------- Sound ---------- */
 .sound-toggle {
   display: flex;
   align-items: center;
@@ -388,7 +390,7 @@ button { font: inherit; color: inherit; }
 .volume-slider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--text); border: 3px solid var(--bg); }
 .volume-slider:disabled { opacity: 0.35; cursor: default; }
 
-/* ---------- Palaute ---------- */
+/* ---------- Feedback ---------- */
 .feedback-link {
   align-self: center;
   border: none;
@@ -404,7 +406,7 @@ button { font: inherit; color: inherit; }
 .feedback-text { min-height: 110px; resize: vertical; font: inherit; line-height: 1.4; padding-top: 10px; }
 .feedback-done { font-size: 48px; text-align: center; }
 
-/* ---------- Palvelimen herätys ---------- */
+/* ---------- Server wake-up ---------- */
 .server-wake {
   position: fixed;
   inset: 0;
@@ -422,7 +424,7 @@ button { font: inherit; color: inherit; }
 .server-wake .muted { max-width: 300px; margin: 0; font-size: 14px; line-height: 1.5; }
 .wake-seconds { margin: 0; font-variant-numeric: tabular-nums; font-size: 13px; }
 
-/* Reaktiotesti odottaessa */
+/* The reaction test while waiting */
 .wake-status { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .wake-game { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 18px; }
 .wake-target {
@@ -457,7 +459,7 @@ button { font: inherit; color: inherit; }
 @keyframes wake-snore { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .wake-target.waiting .wake-face { animation: none; } .wake-target { transition: none; } }
 
-/* Lukemattomien merkki napin kulmassa (chat, kaveripyynnöt) */
+/* The unread badge in the corner of a button (chat, friend requests) */
 .unread {
   position: absolute;
   top: -4px;
@@ -475,7 +477,7 @@ button { font: inherit; color: inherit; }
   justify-content: center;
 }
 
-/* ---------- Ilmoitukset (pelikutsut, kaveripyynnöt) ---------- */
+/* ---------- Notices (game invites, friend requests) ---------- */
 .toast-stack {
   position: fixed;
   top: calc(env(safe-area-inset-top) + 10px);
@@ -519,7 +521,7 @@ button { font: inherit; color: inherit; }
 
 .friends-btn { position: relative; text-decoration: none; }
 
-/* Paikallaolo: vihreä piste paikalla olevalle, lime pelaavalle */
+/* Presence: a green dot for someone who is online, lime for someone who is playing */
 .presence { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
 .presence::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
 .presence.online { color: var(--text-2); }
@@ -527,7 +529,7 @@ button { font: inherit; color: inherit; }
 .presence.playing { color: var(--accent-text); font-weight: 600; }
 .presence.playing::before { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
-/* Näkymätön teksti ruudunlukijoille */
+/* Invisible text for screen readers */
 .sr-only {
   position: absolute;
   width: 1px;

@@ -4,41 +4,41 @@ import { clampWinsRequired, determineWinners, sanitizeSettings, symbolsFor } fro
 const play = (mode: 'classic' | 'extended', ...symbols: (string | null)[]) =>
   determineWinners(symbols.map((symbol, i) => ({ userId: i + 1, symbol })), mode);
 
-describe('determineWinners: klassinen', () => {
+describe('determineWinners: classic', () => {
   it.each([
     ['rock', 'scissors'], ['paper', 'rock'], ['scissors', 'paper'],
-  ])('%s voittaa: %s', (winner, loser) => {
+  ])('%s beats: %s', (winner, loser) => {
     expect(play('classic', winner, loser)).toEqual({ winnerUserIds: [1], isDraw: false });
     expect(play('classic', loser, winner)).toEqual({ winnerUserIds: [2], isDraw: false });
   });
 
-  it('sama käsi on tasapeli', () => {
+  it('the same hand is a draw', () => {
     expect(play('classic', 'rock', 'rock').isDraw).toBe(true);
   });
 
-  it('kaikki kolme kättä esillä on tasapeli', () => {
+  it('all three hands on the table is a draw', () => {
     expect(play('classic', 'rock', 'paper', 'scissors').isDraw).toBe(true);
   });
 
-  it('monen pelaajan pelissä kaikki voittavan käden valinneet voittavat', () => {
+  it('with many players, everyone who picked the winning hand wins', () => {
     expect(play('classic', 'rock', 'scissors', 'rock', 'scissors')).toEqual({ winnerUserIds: [1, 3], isDraw: false });
   });
 
-  it('valitsematta jättänyt (null) ei vaikuta tulokseen', () => {
+  it('a player who did not pick (null) does not affect the result', () => {
     expect(play('classic', 'paper', null)).toEqual({ winnerUserIds: [1], isDraw: false });
     expect(play('classic', null, null)).toEqual({ winnerUserIds: [], isDraw: true });
   });
 });
 
-describe('determineWinners: Lisko–Spock', () => {
+describe('determineWinners: Lizard–Spock', () => {
   it.each([
     ['rock', 'lizard'], ['paper', 'spock'], ['scissors', 'lizard'], ['lizard', 'spock'], ['lizard', 'paper'],
     ['spock', 'scissors'], ['spock', 'rock'],
-  ])('%s voittaa: %s', (winner, loser) => {
+  ])('%s beats: %s', (winner, loser) => {
     expect(play('extended', loser, winner)).toEqual({ winnerUserIds: [2], isDraw: false });
   });
 
-  it('jokainen käsi voittaa täsmälleen kaksi muuta', () => {
+  it('every hand beats exactly two others', () => {
     const symbols = symbolsFor('extended');
     for (const a of symbols) {
       const beaten = symbols.filter(b => b !== a && play('extended', a, b).winnerUserIds[0] === 1);
@@ -47,13 +47,13 @@ describe('determineWinners: Lisko–Spock', () => {
   });
 });
 
-describe('asetukset', () => {
-  it('kelvottomat arvot korvataan oletuksilla ja rajataan', () => {
+describe('settings', () => {
+  it('invalid values are replaced with defaults and limited', () => {
     expect(sanitizeSettings({ mode: 'hack', winsRequired: 99, speed: 1, firstRoundSeconds: 1, laterRoundSeconds: 'x', roundGap: 50 }))
       .toEqual({ mode: 'classic', winsRequired: 10, speed: 'fast', firstRoundSeconds: 5, laterRoundSeconds: 8, roundGap: 10 });
     expect(sanitizeSettings(null)).toEqual({ mode: 'classic', winsRequired: 3, speed: 'fast', firstRoundSeconds: 15, laterRoundSeconds: 8, roundGap: 5 });
   });
-  it('voittoraja on 1–10', () => {
+  it('the win target is 1–10', () => {
     expect(clampWinsRequired(0)).toBe(1);
     expect(clampWinsRequired(5)).toBe(5);
   });

@@ -47,7 +47,8 @@ export default function Friends() {
   const [lists, setLists] = useState<FriendLists | null>(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
-  // Hakutulos muistaa koodin, jolla se haettiin, jotta vanha tulos ei näy koodin muututtua
+  // The search result remembers the code it was searched with, so that an old result is not shown after the
+  // code changes
   const [lookup, setLookup] = useState<{ code: string; result?: { user: FriendUser; relation: Relation }; error?: string } | null>(null);
   const found = lookup?.code === code ? lookup.result ?? null : null;
   const lookupError = lookup?.code === code ? lookup.error ?? '' : '';
@@ -70,8 +71,8 @@ export default function Friends() {
     getFriends(token).then(setLists).catch(handleError);
   }, [token, profile, version, handleError]);
 
-  // Haku käynnistyy, kun koodissa on kuusi merkkiä, ja päivittyy kun kaverilista muuttuu
-  // (esim. pyyntö hyväksyttiin), jotta tila ei jää näyttämään "Pyyntö lähetetty"
+  // The search starts when the code has six characters, and updates when the friend list changes (e.g. a
+  // request was accepted), so that the state does not stay at "Pyyntö lähetetty"
   useEffect(() => {
     if (!token || code.length !== 6) return;
     let cancelled = false;
@@ -104,7 +105,7 @@ export default function Friends() {
   async function inviteToNewRoom(friend: FriendUser) {
     await run(`invite-${friend.id}`, async () => {
       const game = await createGame(token!, 'classic', 3);
-      // Kutsu lähetetään, kun olet itse liittynyt huoneeseen (Room hoitaa)
+      // The invite is sent once you have joined the room yourself (Room takes care of it)
       navigate(`/room/${game.room_code}`, { state: { inviteFriendId: friend.id } });
     });
   }

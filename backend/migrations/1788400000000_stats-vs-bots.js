@@ -1,7 +1,7 @@
 exports.shorthands = undefined;
 
-// Tilastot erotellaan sen mukaan, pelattiinko kavereita vai pelkkiä botteja vastaan.
-// Vanhat rivit jäävät kavereita vastaan pelatuiksi (vs_bots = false), koska tietoa ei ole tallessa.
+// Statistics are split by whether the game was against friends or only against bots. Old rows stay as games
+// against friends (vs_bots = false), because the information was not stored.
 exports.up = (pgm) => {
   pgm.addColumns('stats', {
     vs_bots: { type: 'boolean', notNull: true, default: false },

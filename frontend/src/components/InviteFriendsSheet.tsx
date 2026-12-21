@@ -8,7 +8,8 @@ import '../pages/Friends.css';
 
 const PRESENCE_LABEL = { playing: 'Pelaa nyt', online: 'Paikalla', offline: 'Ei paikalla' };
 
-// Pelihuoneen aulasta kutsutaan kavereita: kaveri saa ilmoituksen, josta pääsee suoraan huoneeseen
+// Inviting friends from the lobby of a game room: the friend gets a notification that leads straight to the
+// room
 export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds }: {
   open: boolean; onClose: () => void; roomCode: string; memberIds: number[];
 }) {

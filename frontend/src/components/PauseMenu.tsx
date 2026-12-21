@@ -9,10 +9,10 @@ interface PauseMenuProps {
   readyCount: number;
   readyTotal: number;
   pausedByName: string | null;
-  // Kivi-paperi-saksien säännöt pelimuodon mukaan, tai muun pelin oma sääntöteksti
+  // The rules of rock-paper-scissors for the game mode, or another game's own rules text
   mode?: GameMode;
   rules?: ReactNode;
-  // Chat ja poistumisen kuvaus ovat moninpeliä varten
+  // Chat and the description of leaving are for multiplayer
   showChat?: boolean;
   exitText?: string;
   resumeNote?: string;
@@ -24,13 +24,13 @@ interface PauseMenuProps {
   onExit: () => void;
 }
 
-// Tauko pysäyttää pelin kaikilta; peli jatkuu kun jokainen on kuitannut olevansa valmis
+// A pause stops the game for everyone; it goes on when each player has confirmed being ready
 export default function PauseMenu({
   visible, iAmReady, readyCount, readyTotal, pausedByName, mode = 'classic', rules, showChat = true, exitText, resumeNote = 'Kesken jäänyt kierros aloitetaan alusta.', onToggleReady, onOpenAudio, onOpenChat, unread, lastMessage, onExit,
 }: PauseMenuProps) {
   const [view, setView] = useState<'menu' | 'rules' | 'confirm-exit'>('menu');
 
-  // Valikko avautuu aina päänäkymään
+  // The menu always opens in its main view
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
@@ -67,7 +67,8 @@ export default function PauseMenu({
             {readyTotal > 1 ? `${readyCount}/${readyTotal} valmiina — peli jatkuu kun kaikki ovat valmiita. ` : ''}
             {resumeNote}
           </p>
-          {/* Tauon aikana pöydän puhekuplat jäävät valikon alle, joten uusin viesti näytetään tässä */}
+          {/* During a pause the speech bubbles on the table are under the menu, so the latest message is
+              shown here */}
           {lastMessage && (
             <button className="pause-last-msg" onClick={onOpenChat}>
               <b>{lastMessage.name}:</b> {lastMessage.text}

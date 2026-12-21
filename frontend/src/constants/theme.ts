@@ -1,5 +1,5 @@
-// Teema: 'system' seuraa puhelimen asetusta, 'dark' ja 'light' pakottavat valinnan.
-// index.html asettaa teeman jo ennen Reactin latautumista, ettei sivu välähdä väärän värisenä.
+// Theme: 'system' follows the setting of the phone, 'dark' and 'light' force a choice. index.html sets the
+// theme before React is loaded, so that the page does not flash in the wrong colour.
 import { useSyncExternalStore } from 'react';
 
 export type ThemePreference = 'system' | 'dark' | 'light';

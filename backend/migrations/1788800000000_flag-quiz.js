@@ -1,6 +1,6 @@
 exports.shorthands = undefined;
 
-// Lippuvisa: pelatut pelit ja pelaajien tulokset (tilastot, ennätykset, keskinäiset ottelut)
+// Flag quiz: played games and the players' results (statistics, records, head-to-head games)
 exports.up = (pgm) => {
   pgm.createTable('flag_games', {
     id: 'id',
@@ -21,7 +21,7 @@ exports.up = (pgm) => {
     correct: { type: 'integer', notNull: true, default: 0 },
     half: { type: 'integer', notNull: true, default: 0 },
     answered: { type: 'integer', notNull: true, default: 0 },
-    // Oikeiden vastausten yhteenlaskettu vastausaika (keskimääräistä vastausaikaa varten)
+    // Total answer time of the correct answers (for the average answer time)
     answer_ms: { type: 'bigint', notNull: true, default: 0 },
     placement: { type: 'integer', notNull: true, default: 1 },
   });

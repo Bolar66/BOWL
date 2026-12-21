@@ -60,7 +60,7 @@ export function acceptFriendRequest(token: string, userId: number) {
   return request<{ ok: true }>(token, `/requests/${userId}/accept`, 'POST');
 }
 
-// Hylkää pyynnön, peruu oman pyynnön tai poistaa kaverin
+// Declines a request, cancels an own request or removes a friend
 export function removeFriend(token: string, userId: number) {
   return request<{ ok: true }>(token, `/${userId}`, 'DELETE');
 }
@@ -73,7 +73,7 @@ export function inviteFriend(token: string, userId: number, roomCode: string) {
   return request<{ ok: true; throttled?: boolean }>(token, `/${userId}/invite`, 'POST', { roomCode });
 }
 
-// Kaverikoodi näytetään muodossa K7M-4QX
+// A friend code is shown as K7M-4QX
 export function formatFriendCode(code: string) {
   return `${code.slice(0, 3)}-${code.slice(3)}`;
 }

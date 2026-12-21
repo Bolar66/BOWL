@@ -1,5 +1,5 @@
 node_modules/
 .env
 dist/
-# Oma paikallinen API-testitiedosto: voi sisältää tokeneita ja salasanoja, ei repoon
+# Own local API test file: may contain tokens and passwords, so it stays out of the repo
 requests.http

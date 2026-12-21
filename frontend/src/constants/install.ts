@@ -1,5 +1,5 @@
-// Kotinäytölle asentaminen (PWA). Android/Chrome lähettää beforeinstallprompt-tapahtuman, jonka
-// avulla asennusikkunan voi avata omasta napista. iPhonessa asennus tehdään Safarin Jaa-valikosta.
+// Installing on the home screen (PWA). Android/Chrome sends a beforeinstallprompt event, which lets our own
+// button open the install dialog. On an iPhone the app is installed from Safari's Share menu.
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -25,7 +25,7 @@ export function setupInstall() {
   });
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker epäonnistui', err));
+      navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker failed', err));
     });
   }
 }

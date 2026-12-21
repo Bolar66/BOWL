@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-// Yksikkö- ja komponenttitestit (jsdom). Selaimessa pelin läpi pelaava E2E-testi on tests/e2e (Playwright).
+// Unit and component tests (jsdom). The E2E test that plays through a game in a browser is in tests/e2e
+// (Playwright).
 export default defineConfig({
   plugins: [react()],
   test: {

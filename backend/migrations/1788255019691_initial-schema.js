@@ -1,7 +1,7 @@
 exports.shorthands = undefined;
 
 exports.up = (pgm) => {
-  // Käyttäjät
+  // Users
   pgm.createTable('users', {
     id: 'id',
     username: { type: 'varchar(50)', notNull: true, unique: true },
@@ -9,7 +9,7 @@ exports.up = (pgm) => {
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
 
-  // Pelihuoneet
+  // Game rooms
   pgm.createTable('games', {
     id: 'id',
     room_code: { type: 'varchar(4)', notNull: true, unique: true },
@@ -20,7 +20,7 @@ exports.up = (pgm) => {
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
 
-  // Pelaajat pelissä
+  // Players in a game
   pgm.createTable('game_players', {
     id: 'id',
     game_id: { type: 'integer', notNull: true, references: 'games', onDelete: 'cascade' },
@@ -33,7 +33,7 @@ exports.up = (pgm) => {
     unique: ['game_id', 'user_id'],
   });
 
-  // Kierrokset
+  // Rounds
   pgm.createTable('rounds', {
     id: 'id',
     game_id: { type: 'integer', notNull: true, references: 'games', onDelete: 'cascade' },
@@ -41,7 +41,7 @@ exports.up = (pgm) => {
     resolved_at: { type: 'timestamptz' },
   });
 
-  // Kierroksen valinnat
+  // Picks in a round
   pgm.createTable('round_picks', {
     id: 'id',
     round_id: { type: 'integer', notNull: true, references: 'rounds', onDelete: 'cascade' },
@@ -51,7 +51,7 @@ exports.up = (pgm) => {
     submitted_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
 
-  // Tilastot per käyttäjä ja per merkki
+  // Statistics per user and hand
   pgm.createTable('stats', {
     id: 'id',
     user_id: { type: 'integer', notNull: true, references: 'users', onDelete: 'cascade' },

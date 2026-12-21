@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startServer } from './helpers';
 
-// Julkaisun asetelma: frontend omassa osoitteessaan, tämä palvelin on API ja vanha osoite
+// The production setup: the frontend has its own address, this server is the API and the old address
 const FRONTEND = 'https://bowl.example';
 process.env.FRONTEND_URL = FRONTEND;
 
@@ -24,27 +24,28 @@ function preflight(path: string, origin: string) {
 }
 
 describe('CORS', () => {
-  it('oma frontend saa kutsua rajapintaa', async () => {
+  it('the own frontend may call the API', async () => {
     const res = await preflight('/api/games', FRONTEND);
     expect(res.headers.get('access-control-allow-origin')).toBe(FRONTEND);
   });
 
-  it('vieras sivusto ei saa', async () => {
+  it('another site may not', async () => {
     const res = await preflight('/api/games', 'https://evil.example');
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  it('sama rajaus koskee Socket.IO:ta', async () => {
+  it('the same limit applies to Socket.IO', async () => {
     const handshake = (origin: string) => fetch(`${url}/socket.io/?EIO=4&transport=polling`, { headers: { Origin: origin } });
     expect((await handshake(FRONTEND)).headers.get('access-control-allow-origin')).toBe(FRONTEND);
     expect((await handshake('https://evil.example')).headers.get('access-control-allow-origin')).toBeNull();
   });
 });
 
-describe('vanha osoite', () => {
+describe('the old address', () => {
   async function runHandoffPage(path: string, storage: Record<string, string>) {
     const html = await (await fetch(`${url}${path}`)).text();
-    // Sivu on oman palvelimen tuottama: skripti on ensimmäisen <script>-tagin ja viimeisen </script>-tagin välissä
+    // The page is produced by our own server: the script is between the first <script> tag and the last
+    // </script> tag
     const start = html.indexOf('>', html.indexOf('<script')) + 1;
     const script = html.slice(start, html.lastIndexOf('</script>'));
     const store = { getItem: (k: string) => storage[k] ?? null };
@@ -54,13 +55,13 @@ describe('vanha osoite', () => {
     return { html, target };
   }
 
-  // Sama purku kuin frontendissä (src/constants/handoff.ts)
+  // The same decoding as in the frontend (src/constants/handoff.ts)
   function decode(fragment: string) {
     const b64 = fragment.replace(/-/g, '+').replace(/_/g, '/');
     return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))));
   }
 
-  it('sivu ohjaa frontendiin samalle polulle ja vie kirjautumisen mukana', async () => {
+  it('the page redirects to the same path in the frontend and carries the login along', async () => {
     const user = { id: 7, username: 'Äijä_ö', avatarEmoji: '😎' };
     const { html, target } = await runHandoffPage('/room/ABCD?x=1', {
       token: 'jwt.token.here',
@@ -72,22 +73,23 @@ describe('vanha osoite', () => {
     expect(html).toContain('BOWL on muuttanut');
     const [address, fragment] = target.split('#handoff=');
     expect(address).toBe(`${FRONTEND}/room/ABCD?x=1`);
-    // Profiilikuva jää pois (ei mahdu osoitteeseen), ilmoitus- ja asennusasetukset eivät siirry
+    // The profile picture is left out (it does not fit in the address), and notification and install settings
+    // do not move
     expect(decode(fragment!)).toEqual({ token: 'jwt.token.here', user, prefs: { 'bowl-theme': 'light' } });
   });
 
-  it('ilman kirjautumista ohjaus menee ilman siirtoa', async () => {
+  it('without a login it redirects without a handoff', async () => {
     const { target } = await runHandoffPage('/lippu', {});
     expect(target).toBe(`${FRONTEND}/lippu`);
   });
 
-  it('vanha service worker korvataan itsensä poistavalla', async () => {
+  it('the old service worker is replaced with one that removes itself', async () => {
     const res = await fetch(`${url}/sw.js`);
     expect(res.headers.get('content-type')).toContain('javascript');
     expect(await res.text()).toContain('registration.unregister()');
   });
 
-  it('rajapinta toimii edelleen samassa osoitteessa', async () => {
+  it('the API still works at the same address', async () => {
     const res = await fetch(`${url}/api/flags/img/olematon`);
     expect(res.status).toBe(404);
   });

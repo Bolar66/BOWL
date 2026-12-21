@@ -20,7 +20,7 @@ function SettingSeg<T extends number>({ label, options, value, editable, onChang
   );
 }
 
-// Pelin asetukset aulassa: vain host voi muuttaa, muut näkevät valinnat
+// The game settings in the lobby: only the host can change them, the others see the choices
 export default function FlagSettingsPanel({ settings, editable, practice, onChange }: {
   settings: QuizSettings; editable: boolean; practice?: boolean; onChange: (s: Partial<QuizSettings>) => void;
 }) {

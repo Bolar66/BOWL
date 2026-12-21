@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 
-// Piilotetun yllätyksen efekti: savukiehkurat nousevat ja leijuvat ruudun yli, ruutu sumenee
-// vihertäväksi ja lehtiä leijailee alas. Arvot arvotaan kerran, jotta uudelleenpiirto ei muuta niitä.
+// The effect of the hidden surprise: wisps of smoke rise and drift over the screen, the screen blurs to green
+// and leaves float down. The values are drawn once, so that a re-render does not change them.
 const PUFFS = Array.from({ length: 16 }, (_, i) => ({
   startX: 42 + (Math.random() - 0.5) * 16,
   driftX: (Math.random() - 0.5) * 70,

@@ -32,7 +32,7 @@ import './Lobby.css';
 import './Room.css';
 import './Flags.css';
 
-// Lähtevät viestit tyypitetty jaetuilla tyypeillä (shared/socketEvents.ts)
+// Outgoing messages are typed with the shared types (shared/socketEvents.ts)
 type FlagSocket = Socket<UntypedEvents, FlagClientEvents>;
 
 type Phase = 'lobby' | 'starting' | 'question' | 'reveal' | 'over';
@@ -48,7 +48,7 @@ interface RoomInfo {
   practice: number | null;
 }
 
-// Yksinpelin asetukset muistetaan seuraavaan kertaan
+// The settings of a solo game are remembered for the next time
 const SOLO_SETTINGS_KEY = 'bowl-flag-solo-settings';
 
 function loadSoloSettings(): Partial<QuizSettings> | null {
@@ -59,7 +59,8 @@ function saveSoloSettings(settings: QuizSettings) {
   try { localStorage.setItem(SOLO_SETTINGS_KEY, JSON.stringify(settings)); } catch { /* yksityinen selaus */ }
 }
 
-// Lippuvisan huone: aula ja asetukset, kysymykset ja paljastukset, tauko ja lopputulos (yksin- ja moninpeli)
+// The room of the flag quiz: lobby and settings, questions and reveals, pause and final result (solo and
+// multiplayer)
 export default function FlagRoom() {
   const { roomCode } = useParams();
   const { token, user, logout } = useAuth();
@@ -74,7 +75,7 @@ export default function FlagRoom() {
   const [reveal, setReveal] = useState<FlagReveal | null>(null);
   const [over, setOver] = useState<FlagOver | null>(null);
   const [streak, setStreak] = useState(0);
-  // Vastausajat ajastimen merkkejä varten (nykyinen kysymys) ja omat tulokset edistymispalloihin
+  // Answer times for the marks on the timer (current question) and own results for the progress dots
   const [answerTimes, setAnswerTimes] = useState<{ index: number; times: Record<number, number> }>({ index: -1, times: {} });
   const [myResults, setMyResults] = useState<Correctness[]>([]);
   const [startingAt, setStartingAt] = useState<number | null>(null);
@@ -86,7 +87,7 @@ export default function FlagRoom() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const myIdRef = useRef<number | undefined>(user?.id);
-  // Huonekohtaiset kertatoimet: sama sivu voi vaihtaa huonetta (esim. harjoitukseen), joten muistetaan koodi
+  // One-time flags per room: the same page can change rooms (e.g. to practice), so the code is remembered
   const soloSettingsApplied = useRef<string | null>(null);
   const practiceStarted = useRef<string | null>(null);
 
@@ -94,7 +95,7 @@ export default function FlagRoom() {
 
   useEffect(() => {
     if (!signedIn || !roomCode) return;
-    // Tunniste luetaan yhdistettäessä: taustalla tehty uusinta ei katkaise peliä
+    // The token is read when connecting: a renewal in the background does not interrupt the game
     const s: FlagSocket = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
     s.on('connect', () => s.emit('fq:join', { roomCode }));
     s.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') logout(); });
@@ -106,7 +107,7 @@ export default function FlagRoom() {
       setReveal(state.reveal);
       setOver(state.over);
       setChatHistory(state.chat ?? []);
-      // Sivun päivitys kesken kysymyksen: aiempaa vastausta ei näy, mutta lisävastaus ohitetaan
+      // A page reload during a question: the earlier answer is not shown, but another answer is ignored
       setMyAnswer(state.myAnswered && state.question ? { index: state.question.index, value: '' } : null);
     });
     s.on('fq:room', (info: RoomInfo) => setRoom(info));
@@ -129,7 +130,7 @@ export default function FlagRoom() {
       setAnswerTimes({ index: q.index, times: {} });
       flagFx.whoosh();
     });
-    // Tauon jälkeen kysymyksen aika jatkuu siitä, mihin se jäi
+    // After a pause the time of the question goes on from where it stopped
     s.on('fq:resumed', ({ question: q }: { question: Omit<FlagQuestion, 'receivedAt'> | null }) => {
       if (q) setQuestion({ ...q, receivedAt: Date.now() });
     });
@@ -162,7 +163,8 @@ export default function FlagRoom() {
       if (o.newRecord || (o.standings.length > 1 && mine?.placement === 1)) crowdFx.gameWin();
       else sfx.gameWin();
     });
-    // Socketin luonti on ulkoisen järjestelmän tila; tallennetaan, jotta käsittelijät voivat lähettää viestejä
+    // Creating the socket is the state of an external system; it is stored so that the handlers can send
+    // messages
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(s);
     return () => {
@@ -176,7 +178,7 @@ export default function FlagRoom() {
   const isHost = !!room && room.hostId === user?.id;
   const solo = !!room?.solo;
 
-  // Pelimusiikki kysymysten ajan, rauhallisempi aulassa ja lopussa; tauolla vaimennettuna
+  // Game music during the questions, calmer in the lobby and at the end; turned down during a pause
   useEffect(() => {
     setMusic(phase === 'question' || phase === 'reveal' || phase === 'starting' ? 'game' : 'menu');
   }, [phase]);
@@ -185,7 +187,7 @@ export default function FlagRoom() {
     return () => setMusicMuffled(false);
   }, [paused]);
 
-  // Yksinpeli: edellisen kerran asetukset käyttöön; harjoitus alkaa heti
+  // Solo game: the settings from the last time are used; practice starts at once
   useEffect(() => {
     if (!room || !socket || !isHost || !solo || room.phase !== 'lobby') return;
     if (room.practice) {
@@ -201,7 +203,7 @@ export default function FlagRoom() {
     if (saved) socket.emit('fq:settings', { settings: saved });
   }, [room, socket, isHost, solo]);
 
-  // Valmistautumisen lähtölaskenta
+  // The countdown for getting ready
   useEffect(() => {
     if (!startingAt) return;
     const t = setInterval(() => setNow(Date.now()), 200);
@@ -219,7 +221,7 @@ export default function FlagRoom() {
   const answeredCount = room?.players.filter(p => p.answered).length ?? 0;
   const connectedCount = room?.players.filter(p => p.connected).length ?? 0;
   const memberIds = useMemo(() => room?.players.map(p => p.userId) ?? [], [room?.players]);
-  // Ajastimeen merkittävät vastaukset: kuka vastasi ja milloin (vain nykyinen kysymys)
+  // The answers to mark on the timer: who answered and when (current question only)
   const marks: AnswerMark[] = useMemo(() => {
     if (!room || !question || answerTimes.index !== question.index) return [];
     return Object.entries(answerTimes.times).flatMap(([id, elapsedMs]) => {
@@ -230,7 +232,7 @@ export default function FlagRoom() {
   const iAmReady = !!room?.paused && !!user && room.paused.ready.includes(user.id);
 
   function changeSettings(partial: Partial<QuizSettings>) {
-    // Tason vaihto palauttaa palvelimella tason oletusvinkit ja -lisätavat
+    // On the server, changing the level restores that level's default hints and extras
     socket?.emit('fq:settings', { settings: partial.level ? { level: partial.level } : partial });
   }
 
@@ -255,7 +257,7 @@ export default function FlagRoom() {
     try {
       const code = await createFlagRoom(token, { solo: true, practice: codes });
       navigate(`/lippu/${code}`);
-    } catch { /* yhteysvirhe: pysytään tulossivulla */ }
+    } catch { /* connection error: stay on the results page */ }
   }
 
   async function shareLink() {

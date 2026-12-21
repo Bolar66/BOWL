@@ -8,8 +8,8 @@ import { FRONTEND_DIR } from '../web/paths';
 
 const router = Router();
 
-// Lippukuvat haetaan satunnaisella tunnisteella, jottei kuvan osoite paljasta oikeaa vastausta.
-// Tuotannossa kuvat ovat frontendin buildissa, kehityksessä public-kansiossa.
+// Flag images are fetched with a random token, so the image address does not reveal the correct answer. In
+// production the images are in the frontend build, in development in the public folder.
 const FLAG_DIRS = [
   path.join(FRONTEND_DIR, 'dist/flags'),
   path.join(FRONTEND_DIR, 'public/flags'),
@@ -17,9 +17,9 @@ const FLAG_DIRS = [
 
 router.get('/img/:token', (req, res) => {
   const code = resolveImageToken(req.params.token);
-  // eslint-disable-next-line security/detect-unsafe-regex -- kiinteän pituinen lauseke, ei sisäkkäisiä toistoja
+  // eslint-disable-next-line security/detect-unsafe-regex -- a fixed-length expression without nested repeats
   if (!code || !/^[a-z]{2}(-[a-z]{3})?$/.test(code)) return res.status(404).end();
-  // Koodi on tarkistettu yllä (2 kirjainta + valinnainen alue), joten polku pysyy lippukansiossa
+  // The code was checked above (2 letters + optional region), so the path stays inside the flag folder
   // eslint-disable-next-line security/detect-non-literal-fs-filename
   const file = FLAG_DIRS.map(dir => path.join(dir, `${code}.svg`)).find(f => fs.existsSync(f));
   if (!file) return res.status(404).end();
@@ -27,7 +27,7 @@ router.get('/img/:token', (req, res) => {
   res.type('image/svg+xml').sendFile(file);
 });
 
-// Yksinpelin ennätykset: oma ja kavereiden paras tulos tasolle ja pituudelle
+// Solo records: the best result of the user and their friends for a level and length
 router.get('/records', authenticateToken, async (req: AuthRequest, res: Response) => {
   const level = parseLevel(req.query.level);
   const count = Number(req.query.count);
@@ -35,7 +35,7 @@ router.get('/records', authenticateToken, async (req: AuthRequest, res: Response
   try {
     res.json({ records: await getRecords(req.userId!, level, count) });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

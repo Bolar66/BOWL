@@ -1,4 +1,4 @@
-/* ---------- Lippuvisan valikko ---------- */
+/* ---------- Flag quiz menu ---------- */
 .flag-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .card.flag-mode {
   display: flex;
@@ -21,17 +21,19 @@
 .records-card { display: flex; flex-direction: column; gap: 10px; }
 .records-card .section-head { margin-bottom: 0; }
 .level-seg button { padding-inline: 4px; }
-/* Tasojen nimet mahtuvat vain leveään palkkiin. Raja mitataan palkin omasta leveydestä (container query),
-   ei ikkunasta: sisältösarake on kapea myös tietokoneella, jolloin nimet valuivat kortin yli. */
+/* The names of the levels fit only in a wide bar. The limit is measured from the bar's own width
+   (container query) and not from the window: the content column is narrow on a computer too, and the
+   names used to spill over the card. */
 .level-seg { container-type: inline-size; }
 @container (max-width: 520px) {
-  /* Kapeassa palkissa vain valittu taso näyttää nimensä, muut pelkän emojin */
+  /* In a narrow bar only the chosen level shows its name, the others just the emoji */
   .seg.level-seg button { font-size: 18px; }
   .seg.level-seg button:not(.active) .level-seg-label { display: none; }
   .seg.level-seg button.active { flex: 2.2; font-size: 13px; }
   .seg.level-seg button.active > span[aria-hidden] { font-size: 16px; }
 }
-/* Hyvin kapea näyttö (esim. 320 px leveä puhelin): ei nimiä lainkaan, nimi näkyy vihjeenä (title) */
+/* A very narrow screen (e.g. a phone 320 px wide): no names at all, the name is shown as a tooltip
+   (title) */
 @container (max-width: 280px) {
   .seg.level-seg button.active { flex: 1; font-size: 18px; }
   .seg.level-seg button.active .level-seg-label { display: none; }
@@ -43,7 +45,7 @@
 .record-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-score { font-family: var(--font-display); font-size: 17px; }
 
-/* ---------- Lippuvisan huone ---------- */
+/* ---------- Flag quiz room ---------- */
 .flag-main { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
 .flag-lobby { display: flex; flex-direction: column; gap: 14px; }
 .center-text { text-align: center; margin-top: 40px; }
@@ -97,7 +99,7 @@
 .extra-toggle:disabled { cursor: default; opacity: 0.45; }
 .extra-toggle.on:disabled { opacity: 1; }
 
-/* Pelaajat */
+/* Players */
 .flag-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; }
 .flag-players li { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
 .flag-players li.away { opacity: 0.4; }
@@ -123,7 +125,7 @@
 .flag-status { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .flag-status p { margin: 0; font-size: 12px; }
 
-/* Lähtölaskenta */
+/* Countdown */
 .flag-countdown { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 50dvh; }
 .countdown-dial { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
 .countdown-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -133,7 +135,7 @@
 .flag-countdown-num > span { grid-area: 1 / 1; text-align: center; font-family: var(--font-display); font-size: 88px; font-weight: 700; line-height: 1; color: var(--text); }
 .flag-countdown-num > span.go { font-size: 48px; color: var(--accent-text); }
 
-/* Kysymys */
+/* Question */
 .flag-question { display: flex; flex-direction: column; gap: 14px; }
 
 .flag-frame {
@@ -191,7 +193,7 @@
 .flag-letters { width: 100%; margin: 0; white-space: pre-wrap; text-align: center; font-family: var(--font-display); font-size: 20px; letter-spacing: 0.08em; color: var(--accent-text); }
 .flag-hint-row { min-height: 36px; display: flex; justify-content: center; align-items: center; font-size: 13px; }
 
-/* Paljastus */
+/* Reveal */
 .flag-reveal { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .flag-answer-name { margin: 4px 0 0; font-size: 26px; text-align: center; }
 .flag-verdict { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 22px; font-weight: 700; padding: 8px 22px; border-radius: 999px; }
@@ -206,7 +208,7 @@
 .flag-others li.wrong .flag-result-icon, .flag-others li.none .flag-result-icon { color: var(--danger); }
 .flag-result-icon { font-weight: 800; }
 
-/* Pelin loppu */
+/* End of the game */
 .flag-over { display: flex; flex-direction: column; gap: 14px; }
 .flag-over-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding-top: 8px; }
 .flag-over-head h1 { margin: 0; font-size: 30px; }
@@ -234,7 +236,7 @@
 .setting-row .seg button { flex: 1; }
 .flag-settings .section-head { text-align: left; }
 
-/* ---------- Paljastus kysymyksessä ---------- */
+/* ---------- Reveal in the question ---------- */
 .flag-option.correct, .flag-option-img.correct { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); opacity: 1 !important; box-shadow: 0 0 0 2px var(--accent-line); }
 .flag-option.wrong, .flag-option-img.wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--text); opacity: 1 !important; box-shadow: 0 0 0 2px var(--danger); }
 .flag-option.faded, .flag-option-img.faded { opacity: 0.35; }
@@ -255,23 +257,23 @@
 .burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
 .burst span { position: absolute; width: 7px; height: 7px; margin: -3px; border-radius: 50%; background: var(--accent); }
 
-/* Väärä vastaus: lyhyt ravistus */
+/* Wrong answer: a short shake */
 .flag-question.shake .flag-frame, .flag-question.shake .flag-option-grid { animation: flag-shake 0.4s ease; }
 @keyframes flag-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
-/* Viimeiset sekunnit: palkki sykkii */
+/* The last seconds: the bar pulses */
 
-/* Kosketusnäytöllä kirjoitustehtävän lippu on pienempi koko kysymyksen ajan, jotta kenttä ja nappi
-   mahtuvat näppäimistön yläpuolelle. Koko ei muutu kesken kysymyksen eikä paljastuksessa. */
+/* On a touch screen the flag of a typed question is smaller for the whole question, so that the field and
+   the button fit above the keyboard. The size does not change during the question or at the reveal. */
 @media (pointer: coarse) {
   .flag-question.kind-write .flag-frame { max-height: 22dvh; width: auto; aspect-ratio: 4 / 3; }
   .flag-question.kind-write { gap: 8px; }
 }
 
-/* Tauolla kysymys piilotetaan, ettei taukoa voi käyttää miettimiseen */
+/* During a pause the question is hidden, so that the pause cannot be used for thinking */
 .flag-question.paused { visibility: hidden; }
 
-/* ---------- Asetukset ---------- */
+/* ---------- Settings ---------- */
 .more-settings {
   display: flex;
   justify-content: space-between;
@@ -289,13 +291,13 @@
 }
 .more-settings .faint { font-weight: 400; font-size: 12px; }
 
-/* ---------- Pelin loppu ---------- */
+/* ---------- End of the game ---------- */
 .over-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .over-tools .btn { flex: 1 1 140px; min-height: 44px; font-size: 14px; }
 .flag-rules { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--text-2); text-align: left; }
 .flag-rules b { color: var(--text); }
 
-/* ---------- GeoGuessr-tyylinen ajastin ---------- */
+/* ---------- GeoGuessr-style timer ---------- */
 .flag-timer-wrap { display: flex; align-items: center; gap: 10px; padding-top: 12px; }
 .flag-timer {
   position: relative;
@@ -327,11 +329,11 @@
   line-height: 1;
 }
 .flag-room.urgent .flag-timer-seconds { color: var(--danger); }
-/* Paljastus: palkki täyttyy kohti seuraavaa lippua neutraalilla värillä */
+/* Reveal: the bar fills towards the next flag in a neutral colour */
 .flag-timer-fill[data-level="next"] { background: var(--text-3); box-shadow: none; transition: none; }
 .flag-timer-wrap.is-next .flag-timer-seconds { display: none; }
 .flag-next-label { font-size: 12px; font-weight: 600; color: var(--text-3); min-width: 28px; text-align: right; }
-/* Vastanneiden profiilikuvat palkissa vastaushetken kohdalla */
+/* The profile pictures of those who have answered, on the bar where they answered */
 .timer-mark {
   position: absolute;
   top: 50%;
@@ -342,7 +344,7 @@
 }
 .timer-mark.me { box-shadow: 0 0 0 2px var(--accent-line), 0 3px 8px var(--shadow-color); z-index: 3; }
 
-/* Kiire: punainen hehku näytön reunoilla */
+/* Hurry: a red glow at the edges of the screen */
 .flag-room::after {
   content: '';
   position: fixed;
@@ -355,7 +357,7 @@
 .flag-room.urgent::after { box-shadow: inset 0 0 70px 6px rgba(255, 60, 60, 0.35); animation: vignette 0.5s ease-in-out infinite alternate; }
 @keyframes vignette { to { box-shadow: inset 0 0 90px 12px rgba(255, 60, 60, 0.5); } }
 
-/* ---------- Yläpalkki: pisteet ja edistyminen ---------- */
+/* ---------- Top bar: points and progress ---------- */
 .topbar-score { display: inline-flex; align-items: baseline; gap: 4px; font-family: var(--font-display); }
 .topbar-score b { font-size: 24px; font-weight: 700; line-height: 1; display: inline-block; }
 .topbar-score small { font-size: 12px; color: var(--text-3); }
@@ -370,7 +372,7 @@
 .progress-dots i.half { background: var(--warn); }
 .progress-dots i.wrong, .progress-dots i.none { background: var(--danger); }
 
-/* ---------- Lippu: kiilto ja paljastuksen hehku ---------- */
+/* ---------- Flag: shine and the glow at the reveal ---------- */
 .flag-frame { perspective: 600px; transition: box-shadow 0.3s ease; }
 .flag-shine {
   position: absolute;
@@ -387,7 +389,7 @@
 
 
 
-/* ---------- Lipun vaikeutukset ---------- */
+/* ---------- Flag difficulties ---------- */
 .flag-effect-badge {
   position: absolute;
   top: 8px;
@@ -403,14 +405,14 @@
   transition: opacity 0.4s ease;
 }
 .flag-frame.effect-off .flag-effect-badge { opacity: 0; }
-/* Peilikuva: kääntyy oikein päin, kun kysymys päättyy */
+/* Mirror image: turns the right way round when the question ends */
 .flag-frame.effect-mirror img { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
-/* Pikselöinti: pieni kangas venytetään terävin pikselein lipun päälle */
+/* Pixels: a small canvas is stretched over the flag with sharp pixels */
 .flag-pixels { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity 0.5s ease; }
 .flag-frame.effect-reveal.effect-on img { visibility: hidden; }
 .flag-frame.effect-reveal.effect-off .flag-pixels { opacity: 0; }
-/* Laatat: ruudukko peittää lipun, laattoja aukeaa satunnaisista kohdista */
-/* Ei rakoja laattojen välissä, ettei lippu näy niiden läpi; saumat piirretään varjolla */
+/* Tiles: a grid covers the flag, and tiles open up at random places */
+/* No gaps between the tiles, so that the flag does not show through; the seams are drawn with a shadow */
 .flag-tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 1fr); }
 .flag-tiles span { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); transition: opacity 0.35s ease, transform 0.35s ease; }
 .flag-tiles span.open { opacity: 0; transform: scale(0.85); }

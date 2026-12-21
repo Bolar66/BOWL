@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Reaktiotesti palvelimen herätessä: nukkuva palvelin avaa silmänsä satunnaisella hetkellä, ja se
-// pitää napauttaa mahdollisimman nopeasti. Toimii kokonaan selaimessa, koska palvelin vielä nukkuu.
-// Paras aika tallentuu vain tälle laitteelle.
+// A reaction test while the server wakes up: a sleeping server opens its eyes at a random moment and has to
+// be tapped as fast as possible. Runs entirely in the browser, because the server is still asleep. The best
+// time is stored on this device only.
 
 const BEST_KEY = 'bowl-wake-best';
 const MIN_WAIT_MS = 1200;
@@ -29,7 +29,7 @@ function writeBest(ms: number) {
 }
 
 interface WakeReactionProps {
-  // Kerrotaan näkymälle, että käyttäjä pelaa: silloin näkymä ei sulkeudu kesken
+  // Tells the view that the user is playing: then the view does not close in the middle of it
   onPlay: () => void;
 }
 
@@ -53,7 +53,7 @@ export default function WakeReaction({ onPlay }: WakeReactionProps) {
 
   function tap() {
     if (phase.name === 'waiting') {
-      // Liian aikaisin: kierros päättyy ilman tulosta
+      // Too early: the round ends without a result
       clearTimeout(timer.current);
       setPhase({ name: 'early' });
       return;
@@ -81,7 +81,7 @@ export default function WakeReaction({ onPlay }: WakeReactionProps) {
       <button
         type="button"
         className={`wake-target ${phase.name}`}
-        // Kosketus rekisteröidään heti painalluksesta, ei vasta sormen nostosta (reilumpi ajanotto)
+        // A touch is registered as soon as the finger goes down, not when it lifts (fairer timing)
         onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); tap(); } }}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); tap(); } }}
         aria-label={label}
@@ -95,7 +95,7 @@ export default function WakeReaction({ onPlay }: WakeReactionProps) {
         {phase.name === 'idle' && 'Napauta, kun palvelin avaa silmänsä.'}
         {(phase.name === 'waiting' || phase.name === 'go') && '\u00a0'}
       </p>
-      {/* Rivi on aina paikallaan, ettei nappi siirry pelin aikana */}
+      {/* The row is always there, so that the button does not move during the game */}
       <p className="faint wake-best">{best !== null ? `Ennätyksesi: ${best} ms` : '\u00a0'}</p>
     </div>
   );

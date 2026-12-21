@@ -43,8 +43,8 @@ export type ReadyReason = 'game-start' | 'round-gap' | 'manual-pause';
 
 export type GameOverReason = 'forfeit' | 'inactive';
 
-// Kivi-paperi-sakset-huoneen tila: palvelimen viestit, pelaajan toiminnot sekä pelin äänet.
-// Ei sisällä käyttöliittymää, joten pelin kulkua voi testata pelkällä valesocketilla.
+// The state of a rock-paper-scissors room: messages from the server, the player's actions and the sounds of
+// the game. Contains no user interface, so the course of a game can be tested with just a fake socket.
 export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   socket: KpslSocket | null;
   roomCode: string;
@@ -59,7 +59,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [mode, setMode] = useState<GameMode>('classic');
   const [winsRequired, setWinsRequired] = useState(3);
   const [roundNumber, setRoundNumber] = useState<number | null>(null);
-  // Ajastin: kierroksen loppuhetki ja alkuperäinen pituus; sekuntilukema lasketaan näistä
+  // Timer: the end of the round and its original length; the number of seconds is calculated from these
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [totalMs, setTotalMs] = useState(10000);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -73,7 +73,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [hearts, setHearts] = useState<HeartsEntry[]>([]);
   const [dnfPlayers, setDnfPlayers] = useState<string[]>([]);
   const [gameOverWinner, setGameOverWinner] = useState<string | null>(null);
-  // Peli voi päättyä myös ilman voittajaa (kukaan ei valinnut), joten loppu on oma tilansa
+  // A game can also end without a winner (nobody picked), so the end is a state of its own
   const [gameOver, setGameOver] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<GameOverReason | null>(null);
   const [finalWins, setFinalWins] = useState<WinsEntry[] | null>(null);
@@ -84,8 +84,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [retryMessage, setRetryMessage] = useState('');
 
   const [readyCheckActive, setReadyCheckActive] = useState(false);
-  // Peli on käynnissä pelin aloituksesta sen loppuun asti — myös valmiustarkistuksen ja
-  // ensimmäisen kierroksen välisen hetken, jottei odotushuone ja valikkomusiikki välähdä välissä
+  // The game is running from its start to its end, including the moment between the ready check and the first
+  // round, so that the waiting room and the menu music do not flash in between
   const [gameActive, setGameActive] = useState(false);
   const [readyReason, setReadyReason] = useState<ReadyReason | null>(null);
   const [pausedByName, setPausedByName] = useState<string | null>(null);
@@ -93,13 +93,13 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [readyTotal, setReadyTotal] = useState(0);
 
   const [showWinnerBanner, setShowWinnerBanner] = useState(false);
-  // Voittoputket: montako kierrosta peräkkäin kukin on voittanut
+  // Winning streaks: how many rounds in a row each player has won
   const [streaks, setStreaks] = useState<Record<string, number>>({});
-  // Oma voittoputki katsomon reaktioita varten (ref, koska sitä luetaan tapahtumankäsittelijässä)
+  // The own winning streak for the crowd's reactions (a ref, because it is read in an event handler)
   const myStreak = useRef(0);
-  // Kokonaisten pelien voitot tässä huoneessa (uusinnat yhteen laskettuna), avaimena pelaajan id
+  // Full games won in this room (rematches added up), keyed by player id
   const [matchWins, setMatchWins] = useState<Record<number, number>>({});
-  // Piilotettu yllätys: onko efekti käynnissä ja ketkä ovat sen laukaisseet tässä huoneessa (🍃)
+  // Hidden surprise: whether the effect is running, and who has set it off in this room (🍃)
   const [smokeActive, setSmokeActive] = useState(false);
   const [leafWinners, setLeafWinners] = useState<Set<number>>(new Set());
 
@@ -112,7 +112,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   useEffect(() => {
     if (!socket || !roomCode) return;
 
-    // Liitytään huoneeseen aina kun yhteys muodostuu — myös katkenneen yhteyden palatessa
+    // The room is joined whenever a connection is made, also when a lost connection comes back
     function joinRoom() {
       socket!.emit('room:join', { roomCode });
     }
@@ -215,7 +215,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setRetryMessage('');
     });
 
-    // Kaikki valitsivat: aika lyhenee, mutta renkaan mittakaava pysyy samana (rengas liukuu uuteen kohtaan)
+    // Everyone has picked: the time gets shorter, but the scale of the ring stays the same (the ring glides
+    // to its new position)
     socket.on('round:speedup', ({ remainingSeconds, newDuration }: { remainingSeconds: number; newDuration: number }) => {
       setEndsAt(Date.now() + newDuration * 1000);
       setCountdown(remainingSeconds);
@@ -236,9 +237,9 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       const iWon = data.winners.includes(myName) && !data.isDraw;
       haptic(iWon ? [20, 40, 70] : 35);
       sfx.flip();
-      // Musiikki väistää paljastuksen ja katsomon ajaksi
+      // The music ducks for the reveal and the crowd
       duckMusic(0.4, 2.4);
-      // Tulosääni kun kortit ovat kääntyneet
+      // The result sound when the cards have turned
       if (!data.isDraw) myStreak.current = iWon ? myStreak.current + 1 : 0;
       const streakNow = myStreak.current;
       setTimeout(() => {
@@ -276,7 +277,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     socket.on('room:joinRejected', ({ message }: { message: string }) => setJoinRejected(message));
 
     socket.on('connect_error', (err: Error) => {
-      // Vanhentunut tai virheellinen kirjautuminen: kirjaudutaan ulos, jolloin päädytään kirjautumissivulle
+      // An expired or invalid login: the user is logged out, which leads to the login page
       if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') onAuthRejected();
     });
 
@@ -374,27 +375,27 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     };
   }, [socket, roomCode, onAuthRejected, myName, setChatHistory]);
 
-  // Sekuntilukema lasketaan loppuhetkestä, joten se ei ajelehdi palvelimen ajastimesta
+  // The number of seconds is calculated from the end time, so it does not drift from the server's timer
   useEffect(() => {
     if (paused || endsAt === null) return;
     const id = setInterval(() => setCountdown(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))), 100);
     return () => clearInterval(id);
   }, [endsAt, paused]);
 
-  // Pelin aikana soi intensiivisempi kappale, odotushuoneessa ja pelin lopussa valikkomusiikki
+  // The more intense track plays during a game, and the menu music in the waiting room and at the end
   const musicInGame = gameActive && !gameOver;
   useEffect(() => {
     setMusic(musicInGame ? 'game' : 'menu');
   }, [musicInGame]);
 
-  // Tauolla musiikki vaimenee
+  // The music fades during a pause
   const musicMuffled = paused || (readyCheckActive && readyReason === 'manual-pause');
   useEffect(() => {
     setMusicMuffled(musicMuffled);
     return () => setMusicMuffled(false);
   }, [musicMuffled]);
 
-  // Tikitys viimeisillä sekunneilla
+  // Ticking in the last seconds
   useEffect(() => {
     if (paused || revealResults || countdown === null || countdown < 1 || countdown > 3) return;
     sfx.tick(countdown === 1);
@@ -417,7 +418,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     sfx.pick();
     socket?.emit('pick:submit', { roomCode, symbol });
   }
-  // Pelin lopussa: uusi peli samoilla asetuksilla tai paluu odotushuoneeseen
+  // At the end of a game: a new game with the same settings, or back to the waiting room
   function replay() {
     socket?.emit('game:replay', { roomCode, autoStart: true, mode, winsRequired });
   }
@@ -450,16 +451,16 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   }
 
   return {
-    // Huone ja pelaajat
+    // Room and players
     players, settings, mode, winsRequired, matchWins, leafWinners, joinRejected, error,
     myName, isHost, amInRoom: me !== undefined, hostName: players.find(p => p.isHost)?.username ?? null,
     inGame: gameActive || roundNumber !== null || gameOver || readyCheckActive,
-    // Kierros
+    // Round
     roundNumber, endsAt, totalMs, countdown, hasPicked, pickedSymbol, pickCount, retryMessage,
     revealResults, winners, isDraw, showWinnerBanner, wins, hearts, streaks, dnfPlayers, iAmDnf,
-    // Tauko ja valmiustarkistus
+    // Pause and ready check
     paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, pausedByName,
-    // Pelin loppu
+    // End of the game
     gameOver, gameOverWinner, gameOverReason, standings: finalWins ?? wins,
     smokeActive,
     chat,

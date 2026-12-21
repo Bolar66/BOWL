@@ -9,14 +9,14 @@ describe('WakeReaction', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
-    vi.spyOn(Math, 'random').mockReturnValue(0); // palvelin herää lyhimmän odotuksen jälkeen
+    vi.spyOn(Math, 'random').mockReturnValue(0); // the server wakes up after the shortest wait
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  it('liian aikainen napautus ei anna tulosta', () => {
+  it('tapping too early gives no result', () => {
     const onPlay = vi.fn();
     render(<WakeReaction onPlay={onPlay} />);
     const target = screen.getByRole('button');
@@ -27,7 +27,7 @@ describe('WakeReaction', () => {
     expect(localStorage.getItem('bowl-wake-best')).toBeNull();
   });
 
-  it('mittaa reaktioajan ja tallentaa ennätyksen laitteelle', () => {
+  it('measures the reaction time and stores the record on the device', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(1234);
     render(<WakeReaction onPlay={() => {}} />);
     const target = screen.getByRole('button');
@@ -41,7 +41,7 @@ describe('WakeReaction', () => {
     expect(localStorage.getItem('bowl-wake-best')).toBe('234');
   });
 
-  it('hitaampi aika ei korvaa ennätystä', () => {
+  it('a slower time does not replace the record', () => {
     localStorage.setItem('bowl-wake-best', '200');
     vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(350);
     render(<WakeReaction onPlay={() => {}} />);
@@ -60,7 +60,7 @@ describe('ServerWake', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    // Palvelin vastaa vasta, kun testi kutsuu wakeUp()
+    // The server answers only when the test calls wakeUp()
     vi.stubGlobal('fetch', vi.fn(() => new Promise(resolve => { wakeUp = () => resolve({ ok: true }); })));
   });
   afterEach(() => {
@@ -72,7 +72,7 @@ describe('ServerWake', () => {
     await act(async () => { wakeUp(); await Promise.resolve(); });
   }
 
-  it('sulkeutuu itsestään, jos käyttäjä ei pelannut', async () => {
+  it('closes by itself if the user did not play', async () => {
     render(<ServerWake />);
     act(() => { vi.advanceTimersByTime(1600); });
     expect(screen.getByText('Herätetään palvelinta…')).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('ServerWake', () => {
     expect(screen.queryByText('Palvelin on hereillä!')).not.toBeInTheDocument();
   });
 
-  it('ei keskeytä peliä: kertoo palvelimen heränneen ja odottaa Jatka-painallusta', async () => {
+  it('does not interrupt a game: tells that the server is awake and waits for the Jatka button', async () => {
     render(<ServerWake />);
     act(() => { vi.advanceTimersByTime(1600); });
     press(screen.getByRole('button', { name: /Herätä palvelin/ }));
@@ -89,7 +89,7 @@ describe('ServerWake', () => {
     expect(screen.getByText('Palvelin on hereillä!')).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Jatka' }));
-      vi.advanceTimersByTime(100); // poistumisanimaatio
+      vi.advanceTimersByTime(100); // exit animation
     });
     expect(screen.queryByText('Palvelin on hereillä!')).not.toBeInTheDocument();
   });

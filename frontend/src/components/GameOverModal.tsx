@@ -11,7 +11,7 @@ interface Standing {
 
 interface GameOverModalProps {
   open: boolean;
-  // null = peli päättyi ilman voittajaa
+  // null = the game ended without a winner
   winner: string | null;
   subtitle?: string | null;
   modeLabel: string;
@@ -24,12 +24,12 @@ interface GameOverModalProps {
   onReplay: () => void;
   onBackToLobby: () => void;
   onExit: () => void;
-  // Piilotettu yllätys: voittaja napauttaa pokaalia kolme kertaa
+  // Hidden surprise: the winner taps the trophy three times
   onSecret: () => void;
   secretActive: boolean;
 }
 
-// Konfetti arvotaan kerran, jotta uudelleenpiirto ei muuta animaatiota
+// The confetti is drawn once, so that a re-render does not change the animation
 const CONFETTI_COLORS = ['#D4FF3A', '#7DD3FC', '#F9A8D4', '#FDBA74', '#C4B5FD'];
 const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
   left: Math.random() * 100,
@@ -77,7 +77,7 @@ export default function GameOverModal({
 
   return (
     <>
-    {/* Konfetti ikkunan ulkopuolella, jotta se sataa koko näytölle */}
+    {/* The confetti is outside the dialog, so that it falls over the whole screen */}
     {iWon && !secretActive && <Confetti />}
     <Modal open={open} label="Peli päättyi">
       <motion.div

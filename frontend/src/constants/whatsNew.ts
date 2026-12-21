@@ -1,5 +1,5 @@
-// Uudistusten esittely näytetään kerran per versio.
-// Kasvata versiota, kun esittelyyn lisätään uusia asioita: jokainen näkee sen silloin kerran uudelleen.
+// What's new is shown once per version. Raise the version when something is added: everyone then sees it once
+// more.
 const WHATS_NEW_VERSION = '2026-11-lippuvisa';
 const STORAGE_KEY = 'bowl-whats-new';
 

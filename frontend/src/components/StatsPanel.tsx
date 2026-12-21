@@ -12,7 +12,7 @@ type OpponentView = 'all' | 'players' | 'bots';
 
 const RANGES: [StatsRange, string][] = [['all', 'Kaikki'], ['last5', '5 peliä'], ['last20', '20 peliä'], ['30d', '30 pv']];
 
-// Suodattaa tilastot valitun pelimuodon ja vastustajatyypin mukaan ja laskee ne yhteen
+// Filters the statistics by the chosen game mode and type of opponent, and adds them up
 function summarize(stats: ProfileStats, view: ModeView, opponents: OpponentView) {
   const matches = (row: { mode: string; vsBots: boolean }) =>
     (view === 'all' || row.mode === view) &&
@@ -47,7 +47,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: {
   );
 }
 
-// Tilastonäkymä omaan ja kaverin profiiliin: aikaväli, pelimuoto, vastustajat, valinnat ja viimeisimmät pelit
+// Statistics for the own profile and a friend's: time range, game mode, opponents, picks and latest games
 export default function StatsPanel({ stats, range, onRangeChange, own, loading }: {
   stats: ProfileStats;
   range: StatsRange;
@@ -59,13 +59,13 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
   const [opponentView, setOpponentView] = useState<OpponentView>('all');
 
   const shown = summarize(stats, view, opponentView);
-  // Lisko ja Spock näytetään kun katsotaan Lisko–Spock-pelejä, tai kun niitä on pelattu
+  // Lizard and Spock are shown when looking at Lizard–Spock games, or when such games have been played
   const playedExtended = stats.games.some(g => g.mode === 'extended');
   const symbolOrder = view === 'classic' || (view === 'all' && !playedExtended) ? SYMBOLS_BY_MODE.classic : SYMBOLS_BY_MODE.extended;
   const symbolRows = symbolOrder.map(symbol => ({
     symbol, count: shown.symbols.get(symbol)?.count ?? 0, wins: shown.symbols.get(symbol)?.wins ?? 0, decided: shown.symbols.get(symbol)?.decided ?? 0,
   }));
-  // Kolme vastustajaa, joita vastaan on eniten pelivoittoja (vain oikeat pelaajat)
+  // The three opponents with the most games won against them (real players only)
   const topOpponents = [...stats.opponents
     .filter(o => view === 'all' || o.mode === view)
     .reduce((map, o) => {

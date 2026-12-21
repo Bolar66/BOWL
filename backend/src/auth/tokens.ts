@@ -1,18 +1,18 @@
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool';
 
-// Kirjautumistunnisteet (JWT). Tunniste kelpaa 7 päivää, ja frontend vaihtaa sen uuteen
-// (POST /api/auth/refresh), kun se on yli vuorokauden vanha: aktiivinen käyttäjä pysyy kirjautuneena,
-// mutta viikon käyttämättä ollut tai vuotanut tunniste vanhenee. Tunnisteen voi myös mitätöidä:
-// tunnisteessa on versionumero (tv), jonka pitää vastata käyttäjän token_version-saraketta.
-// Salasanan vaihto tai palautus kasvattaa versiota, jolloin kaikki vanhat tunnisteet lakkaavat
-// toimimasta heti. Poistetun käyttäjän tunniste ei kelpaa, koska käyttäjää ei enää löydy.
+// Login tokens (JWT). A token is valid for 7 days, and the frontend exchanges it for a new one (POST
+// /api/auth/refresh) when it is over a day old: an active user stays logged in, but a token that has been
+// unused for a week, or has leaked, expires. A token can also be revoked: it carries a version number (tv)
+// that must match the user's token_version column. Changing or resetting the password raises the version, and
+// all older tokens stop working at once. A deleted user's token is not valid, because the user is no longer
+// found.
 
-// Algoritmi lukitaan: muuten väärennetty tunniste voisi yrittää vaihtaa algoritmin (esim. "none")
+// The algorithm is fixed: otherwise a forged token could try to change it (e.g. to "none")
 const ALGORITHM = 'HS256';
 const TOKEN_TTL = '7d';
-// Versio pidetään hetken muistissa, ettei jokainen pyyntö kysy tietokannalta. Mitätöinti päivittää
-// välimuistin heti, joten viive koskee vain tilannetta, jossa tietokantaa muutetaan suoraan.
+// The version is kept in memory for a moment, so that not every request queries the database. Revoking
+// updates the cache at once, so the delay only matters if the database is edited by hand.
 const CACHE_MS = 60 * 1000;
 
 export interface TokenUser {
@@ -47,8 +47,8 @@ async function currentVersion(userId: number): Promise<number | null> {
   return version;
 }
 
-// Palauttaa tunnisteen tiedot, tai null jos tunniste on väärennetty, vanhentunut tai mitätöity.
-// Tietokantavirhe heitetään eteenpäin (vastaus 500, ei uloskirjautumista).
+// Returns the token's data, or null if the token is forged, expired or revoked. A database error is thrown
+// onwards (a 500 response, not a logout).
 export async function verifyToken(token: unknown): Promise<TokenClaims | null> {
   if (typeof token !== 'string' || token.length > 2000) return null;
   let payload: unknown;
@@ -59,15 +59,15 @@ export async function verifyToken(token: unknown): Promise<TokenClaims | null> {
   }
   const claims = payload as { userId?: unknown; username?: unknown; tv?: unknown };
   if (!Number.isInteger(claims.userId) || typeof claims.username !== 'string') return null;
-  // Ennen versiointia annetuissa tunnisteissa ei ole versiota: ne vastaavat versiota 0
+  // Tokens issued before versioning have no version: they count as version 0
   const tokenVersion = Number.isInteger(claims.tv) ? claims.tv as number : 0;
   const version = await currentVersion(claims.userId as number);
   if (version === null || version !== tokenVersion) return null;
   return { userId: claims.userId as number, username: claims.username };
 }
 
-// Mitätöi käyttäjän kaikki tunnisteet ja katkaisee hänen reaaliaikayhteytensä.
-// Palauttaa uuden version, jolla voi allekirjoittaa tunnisteen nykyiselle laitteelle.
+// Revokes all of the user's tokens and closes their real-time connections. Returns the new version, which can
+// be used to sign a token for the current device.
 export async function revokeTokens(userId: number): Promise<number> {
   const result = await pool.query(
     'UPDATE users SET token_version = token_version + 1 WHERE id = $1 RETURNING token_version',
@@ -79,18 +79,19 @@ export async function revokeTokens(userId: number): Promise<number> {
   return version ?? 0;
 }
 
-// Poistettu käyttäjä: tunnisteet hylätään heti ja yhteydet katkaistaan
+// Deleted user: tokens are rejected and connections closed at once
 export function forgetUser(userId: number) {
   versionCache.set(userId, { version: null, until: Date.now() + CACHE_MS });
   for (const listener of revokeListeners) listener(userId);
 }
 
-// Reaaliaikapalvelin rekisteröi tänne yhteyksien katkaisun (ei kehäriippuvuutta reitteihin)
+// The real-time server registers the function that closes connections here (no circular dependency with the
+// routes)
 export function onTokensRevoked(listener: (userId: number) => void) {
   revokeListeners.push(listener);
 }
 
-// Testit vaihtavat "tietokannan" sisältöä testien välillä
+// Tests change the contents of the "database" between test cases
 export function clearTokenVersionCache() {
   versionCache.clear();
 }

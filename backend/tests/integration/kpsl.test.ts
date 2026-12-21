@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, waitFor } from './helpers';
 import { countedUsage, gameQueriesMock, lobbyGames, poolMock } from './mocks';
 
-// Tietokanta korvataan: pelilogiikka ajetaan oikeasti socket-yhteyksien yli
+// The database is replaced: the game logic really runs over socket connections
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
 
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 afterAll(async () => close());
 
-// Uusi huone "tietokantaan" ja pelaajat sisään; ensimmäinen pelaaja on huoneen luoja (host)
+// A new room "in the database" and the players in it; the first player is the creator of the room (host)
 async function setupRoom(players: { id: number; name: string }[]) {
   const roomCode = `K${String(nextCode++).padStart(3, '0')}`;
   lobbyGames.set(roomCode, { id: nextGameId++, status: 'lobby', hostUserId: players[0]!.id });
@@ -38,7 +38,7 @@ async function setupRoom(players: { id: number; name: string }[]) {
 
 const FAST = { mode: 'classic', winsRequired: 1, speed: 'fast', roundGap: 2, firstRoundSeconds: 5, laterRoundSeconds: 3 };
 
-// Host aloittaa, kaikki kuittaavat valmiiksi, ja odotetaan ensimmäisen kierroksen alkua
+// The host starts, everyone confirms being ready, and the start of the first round is awaited
 async function startGame(roomCode: string, sockets: Socket[], settings: Record<string, unknown> = FAST) {
   const ready = waitFor(sockets[0]!, 'ready:check');
   sockets[0]!.emit('game:start', { roomCode, ...settings });
@@ -48,22 +48,22 @@ async function startGame(roomCode: string, sockets: Socket[], settings: Record<s
   return round;
 }
 
-describe('KPSL: huoneeseen liittyminen', () => {
-  it('tuntematon huone hylätään', async () => {
+describe('KPSL: joining a room', () => {
+  it('an unknown room is rejected', async () => {
     const s = await connectAs(url, 1, 'Ville');
     const rejected = waitFor(s, 'room:joinRejected');
     s.emit('room:join', { roomCode: 'ZZZZ' });
     expect((await rejected).message).toBe('Huonetta ei löytynyt');
   });
 
-  it('kelvoton huonekoodi ohitetaan hiljaa', async () => {
+  it('an invalid room code is ignored silently', async () => {
     const s = await connectAs(url, 1, 'Ville');
     const silent = expectNoEvent(s, 'room:joinRejected', 400);
     s.emit('room:join', { roomCode: '<script>' });
     await silent;
   });
 
-  it('pelaajalista päivittyy ja luoja on host', async () => {
+  it('the player list updates and the creator is the host', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     const s2 = await connectAs(url, 2, 'Matti');
     const players = waitFor(sockets[0]!, 'room:players', d => d.players.length === 2);
@@ -72,7 +72,7 @@ describe('KPSL: huoneeseen liittyminen', () => {
     expect(list.map((p: any) => [p.username, p.isHost])).toEqual([['Ville', true], ['Matti', false]]);
   });
 
-  it('täyteen huoneeseen (4) ei pääse', async () => {
+  it('a full room (4) cannot be joined', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     for (let i = 0; i < 3; i++) {
       const added = waitFor(sockets[0]!, 'room:players', d => d.players.length === i + 2);
@@ -85,7 +85,7 @@ describe('KPSL: huoneeseen liittyminen', () => {
     expect((await rejected).message).toBe('Huone on täynnä');
   });
 
-  it('vain host voi aloittaa, ja pelaajia tarvitaan vähintään kaksi', async () => {
+  it('only the host can start, and at least two players are needed', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const notHost = waitFor(sockets[1]!, 'error:message');
     sockets[1]!.emit('game:start', { roomCode, ...FAST });
@@ -97,7 +97,7 @@ describe('KPSL: huoneeseen liittyminen', () => {
     expect((await tooFew).message).toBe('Tarvitaan vähintään 2 pelaajaa');
   });
 
-  it('käynnissä olevaan peliin ei pääse uutena pelaajana', async () => {
+  it('a new player cannot join a game in progress', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     await startGame(roomCode, sockets);
     const late = await connectAs(url, 3, 'Myöhäinen');
@@ -142,8 +142,8 @@ describe('KPSL: anonymous usage totals', () => {
   });
 });
 
-describe('KPSL: kierrokset ja voittaja', () => {
-  it('kivi voittaa sakset, peli päättyy ja tulos tallennetaan', async () => {
+describe('KPSL: rounds and the winner', () => {
+  it('rock beats scissors, the game ends and the result is saved', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a, b] = sockets as [Socket, Socket];
     const round = await startGame(roomCode, sockets);
@@ -156,7 +156,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     a.emit('pick:submit', { roomCode, symbol: 'rock' });
     b.emit('pick:submit', { roomCode, symbol: 'scissors' });
 
-    // Kun kaikki ovat valinneet, ajastin lyhenee kolmeen sekuntiin
+    // When everyone has picked, the timer drops to three seconds
     expect((await speedup).remainingSeconds).toBeLessThanOrEqual(3);
     const result = await reveal;
     expect(result.winners).toEqual(['Ville']);
@@ -174,7 +174,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     expect(gameQueriesMock.finalizeGame).toHaveBeenCalled();
   });
 
-  it('Lisko–Spock: lisko voittaa Spockin', async () => {
+  it('Lizard–Spock: lizard beats Spock', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a, b] = sockets as [Socket, Socket];
     const round = await startGame(roomCode, sockets, { ...FAST, mode: 'extended' });
@@ -185,7 +185,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     expect((await reveal).winners).toEqual(['Matti']);
   });
 
-  it('klassisessa pelissä Spock ei kelpaa valinnaksi', async () => {
+  it('Spock is not a valid pick in a classic game', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     await startGame(roomCode, sockets);
     const ignored = expectNoEvent(sockets[1]!, 'pick:count', 500);
@@ -193,7 +193,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     await ignored;
   });
 
-  it('tasapeli uusii kierroksen', async () => {
+  it('a draw replays the round', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a, b] = sockets as [Socket, Socket];
     await startGame(roomCode, sockets);
@@ -205,7 +205,7 @@ describe('KPSL: kierrokset ja voittaja', () => {
     await restart;
   });
 
-  it('valitsematta jättänyt menettää sydämen ja kahden pelaajan kierros uusitaan', async () => {
+  it('a player who does not pick loses a heart, and a two-player round is replayed', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket, Socket];
     await startGame(roomCode, sockets);
@@ -219,23 +219,23 @@ describe('KPSL: kierrokset ja voittaja', () => {
     expect(hearts).toEqual([{ username: 'Ville', hearts: 3 }, { username: 'Matti', hearts: 2 }]);
   });
 
-  it('jos kumpikaan ei valitse ja sydämet loppuvat, peli päättyy ilman voittajaa', async () => {
+  it('if neither player picks and the hearts run out, the game ends without a winner', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket, Socket];
     await startGame(roomCode, sockets);
-    // 3 sydäntä kummallakin: kolme uusittua kierrosta, neljännen jälkeen peli päättyy (4 × 5 s)
+    // 3 hearts each: three replayed rounds, and the game ends after the fourth (4 × 5 s)
     const over = await waitFor(a, 'game:over', () => true, 35_000);
     expect(over).toMatchObject({ winner: null, reason: 'inactive' });
     expect(gameQueriesMock.finalizeGame).toHaveBeenCalledWith(expect.any(Number), 'classic', expect.any(Array), expect.any(Object), null);
 
-    // Sivun päivitys loppuikkunassa: tila kertoo pelin päättyneen ilman voittajaa
+    // A page reload in the end dialog: the state tells that the game ended without a winner
     const state = waitFor(a, 'room:state');
     a.emit('room:join', { roomCode });
     expect(await state).toMatchObject({ gameOver: true, gameOverWinner: null, gameOverReason: 'inactive' });
   }, 45_000);
 
-  it('botti pelaa itsestään', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0); // botti valitsee nopeasti kiven
+  it('a bot plays by itself', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0); // the bot quickly picks rock
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     const [a] = sockets as [Socket];
     const added = waitFor(a, 'room:players', d => d.players.length === 2);
@@ -251,8 +251,8 @@ describe('KPSL: kierrokset ja voittaja', () => {
   });
 });
 
-describe('KPSL: tauko, paluu ja chat', () => {
-  it('tauko pysäyttää kierroksen ja se alkaa alusta, kun kaikki ovat valmiita', async () => {
+describe('KPSL: pause, coming back and chat', () => {
+  it('a pause stops the round, and it starts over when everyone is ready', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a, b] = sockets as [Socket, Socket];
     await startGame(roomCode, sockets);
@@ -263,7 +263,7 @@ describe('KPSL: tauko, paluu ja chat', () => {
     expect((await pausedBy).username).toBe('Ville');
     expect((await check).reason).toBe('manual-pause');
 
-    // Tauolla valintoja ei oteta vastaan, eikä kierros pääty
+    // During a pause no picks are accepted and the round does not end
     await expectNoEvent(a, 'round:reveal', 300);
 
     const allReady = waitFor(a, 'ready:allReady');
@@ -274,7 +274,7 @@ describe('KPSL: tauko, paluu ja chat', () => {
     expect((await resumed).roundNumber).toBe(1);
   });
 
-  it('sivun päivitys kesken kierroksen palauttaa tilan ja oman valinnan', async () => {
+  it('a page reload during a round restores the state and the own pick', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket, Socket];
     await startGame(roomCode, sockets, { ...FAST, firstRoundSeconds: 10 });
@@ -289,14 +289,14 @@ describe('KPSL: tauko, paluu ja chat', () => {
     expect(await state).toMatchObject({ roundActive: true, roundNumber: 1, myPick: 'scissors', mode: 'classic' });
   });
 
-  it('chat-viesti näkyy kaikille, ohjausmerkit siivotaan', async () => {
+  it('a chat message reaches everyone, with control characters removed', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const msg = waitFor(sockets[1]!, 'chat:message');
     sockets[0]!.emit('chat:send', { roomCode, text: '  moi\u202E   kaikki ' });
     expect(await msg).toMatchObject({ userId: 1, username: 'Ville', text: 'moi kaikki', emote: false });
   });
 
-  it('huoneen ulkopuolinen ei voi lähettää chattiin', async () => {
+  it('someone outside the room cannot send to the chat', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     const outsider = await connectAs(url, 9, 'Ulkopuolinen');
     const silent = expectNoEvent(sockets[0]!, 'chat:message', 400);

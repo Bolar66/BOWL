@@ -3,7 +3,7 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import { io as connect, type Socket } from 'socket.io-client';
 
-// Testipalvelin käynnistyy, kun src/index.ts tuodaan (PORT=0 → vapaa portti)
+// The test server starts when src/index.ts is imported (PORT=0 → a free port)
 export async function startServer(): Promise<{ url: string; close: () => Promise<void> }> {
   const mod = await import('../../src/index');
   const server: Server = mod.httpServer;
@@ -40,7 +40,7 @@ export function closeAllSockets() {
   while (openSockets.length) openSockets.pop()!.disconnect();
 }
 
-// Odottaa seuraavaa tapahtumaa (valinnaisesti ehdon täyttävää) tai epäonnistuu aikarajan jälkeen
+// Waits for the next event (optionally one that matches a condition), or fails after the time limit
 export function waitFor<T = any>(socket: Socket, event: string, predicate: (data: T) => boolean = () => true, timeoutMs = 15_000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -57,7 +57,7 @@ export function waitFor<T = any>(socket: Socket, event: string, predicate: (data
   });
 }
 
-// Varmistaa, ettei tapahtumaa tule annetun ajan kuluessa
+// Makes sure that no event arrives within the given time
 export function expectNoEvent(socket: Socket, event: string, ms: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const handler = (data: unknown) => {

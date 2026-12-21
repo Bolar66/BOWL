@@ -16,7 +16,7 @@ const INVITE_COOLDOWN_MS = 15 * 1000;
 const lastInviteAt = new Map<string, number>();
 
 router.use(authenticateToken);
-// Koodien arvailun esto: haku ja pyynnöt rajoitetaan
+// Against guessing codes: searches and requests are limited
 const lookupLimit = rateLimit({ name: 'friend-lookup', windowMs: 60 * 1000, max: 20, message: 'Liikaa hakuja — odota hetki' });
 
 interface UserRow {
@@ -46,7 +46,7 @@ async function loadUser(userId: number): Promise<UserRow | null> {
   return result.rows[0] ?? null;
 }
 
-// Kaverit ovat vain tunnuksellisille: vierastili katoaa selaimen tietojen mukana
+// Friends are only for registered accounts: a guest account disappears with the browser data
 async function requireAccount(req: AuthRequest, res: Response): Promise<UserRow | null> {
   const me = await loadUser(req.userId!);
   if (!me) { res.status(404).json({ error: 'Käyttäjää ei löytynyt' }); return null; }
@@ -80,7 +80,7 @@ function relationFor(meId: number, friendship: FriendshipRow | null): 'none' | '
   return friendship.requester_id === meId ? 'outgoing' : 'incoming';
 }
 
-// Kaverilista, saapuneet ja lähetetyt pyynnöt sekä kavereiden paikallaolo
+// The friend list, received and sent requests, and which friends are online
 router.get('/', async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
@@ -101,17 +101,17 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       else if (row.requester_id === req.userId) outgoing.push(entry);
       else incoming.push(entry);
     }
-    // Paikalla olevat ensin
+    // Friends who are online come first
     const order = { playing: 0, online: 1, offline: 2 };
     friends.sort((a, b) => order[a.presence] - order[b.presence]);
     res.json({ friends, incoming, outgoing });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Haku kaverikoodilla: näyttää vain nimimerkin ja profiilikuvan
+// Search by friend code: shows only the username and profile picture
 router.get('/lookup/:code', lookupLimit, async (req: AuthRequest, res: Response) => {
   const code = normalizeFriendCode(req.params.code);
   if (!code) return res.status(400).json({ error: 'Kaverikoodissa on 6 merkkiä, esim. K7M-4QX' });
@@ -126,12 +126,12 @@ router.get('/lookup/:code', lookupLimit, async (req: AuthRequest, res: Response)
     const friendship = await getFriendship(req.userId!, row.id);
     res.json({ user: publicUser(row), relation: relationFor(req.userId!, friendship) });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Kaveripyyntö koodilla. Jos toinen on jo pyytänyt sinua, pyyntö hyväksytään suoraan.
+// A friend request by code. If the other person has already asked you, the request is accepted directly.
 router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) => {
   const code = normalizeFriendCode(req.body?.code);
   if (!code) return res.status(400).json({ error: 'Virheellinen kaverikoodi' });
@@ -159,11 +159,11 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
       body: `${me.username} haluaa kaveriksesi`,
       url: '/kaverit',
       tag: `friend-request-${me.id}`,
-    }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
+    }).catch(err => logger.error({ err }, 'sending the notification failed'));
     res.json({ relation: 'outgoing' });
   } catch (err) {
-    if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // samanaikainen tuplapyyntö
-    req.log.error({ err }, 'Palvelinvirhe');
+    if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // a duplicate request at the same time
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -175,10 +175,10 @@ function notifyAccepted(me: UserRow, requesterId: number) {
     body: `${me.username} hyväksyi kaveripyyntösi`,
     url: '/kaverit',
     tag: `friend-accepted-${me.id}`,
-  }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
+  }).catch(err => logger.error({ err }, 'sending the notification failed'));
 }
 
-// Saapuneen pyynnön hyväksyntä
+// Accepting a received request
 router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
@@ -194,12 +194,12 @@ router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) 
     notifyAccepted(me, otherId);
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Pyynnön hylkäys, oman pyynnön peruminen tai kaverin poisto
+// Declining a request, cancelling your own request or removing a friend
 router.delete('/:userId', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
@@ -213,12 +213,12 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
     emitToUser(otherId, 'friends:changed', {});
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Kaverin julkinen profiili ja tilastot (?range=all|last5|last20|30d) — näkyy vain kavereille
+// A friend's public profile and statistics (?range=all|last5|last20|30d), visible to friends only
 router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
@@ -248,12 +248,12 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
       flagHeadToHead,
     });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
-// Pelikutsu kaverille: kutsujan pitää olla itse huoneessa
+// A game invite to a friend: the sender must be in the room
 router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   const roomCode = parseRoomCode(req.body?.roomCode);
@@ -277,10 +277,10 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
       body: `${me.username} kutsuu sinut peliin: ${game.name}`,
       url: game.path,
       tag: `invite-${me.id}`,
-    }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
+    }).catch(err => logger.error({ err }, 'sending the notification failed'));
     res.json({ ok: true });
   } catch (err) {
-    req.log.error({ err }, 'Palvelinvirhe');
+    req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

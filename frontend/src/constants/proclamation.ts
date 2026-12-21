@@ -1,8 +1,8 @@
-// Kierroksen julistuksen teksti: kuka voitti ja millä säännöllä
+// The text announcing a round: who won and with which rule
 export interface Proclamation {
-  // Pieni yläotsikko, esim. "Kierroksen voittaja" tai "Jaettu voitto"
+  // A small heading above, e.g. "Kierroksen voittaja" or "Jaettu voitto"
   eyebrow: string | null;
-  // Otsikon osat: yksittäiset nimet pidetään kokonaisina (ei rivinvaihtoa nimen keskelle)
+  // The parts of the title: single names are kept whole (no line break in the middle of a name)
   names: string[];
   sub: string | null;
   tone: 'won' | 'lost' | 'draw';
@@ -16,7 +16,7 @@ export function roundProclamation(winners: string[], isDraw: boolean, myUsername
       ? { eyebrow: null, names: ['Voitit!'], sub: explanation, tone: 'won' }
       : { eyebrow: 'Kierroksen voittaja', names: [winners[0]!], sub: explanation, tone: 'lost' };
   }
-  // Jaettu voitto: oma nimi ensin "Sinä"-muodossa
+  // A shared win: the own name comes first as "Sinä"
   const names = iWon ? ['Sinä', ...winners.filter(w => w !== myUsername)] : winners;
   return { eyebrow: 'Jaettu voitto', names, sub: explanation, tone: iWon ? 'won' : 'lost' };
 }

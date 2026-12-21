@@ -1,7 +1,8 @@
 import { test as base, expect, type Page } from '@playwright/test';
 
-// Jokainen testi pelaa omalla vierastunnuksellaan ja poistaa sen lopuksi käyttöliittymän kautta.
-// Samalla seurataan, ettei sivu kaadu eikä selain estä mitään sisältöturvakäytännön (CSP) takia.
+// Each test plays with its own guest account and deletes it at the end through the user interface. It also
+// checks that the page does not crash and that the browser does not block anything because of the Content
+// Security Policy (CSP).
 export const test = base.extend<{ guest: string }>({
   guest: async ({ page }, provide) => {
     const problems: string[] = [];

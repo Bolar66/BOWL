@@ -1,4 +1,4 @@
-// Pöydän ja valintanappien välissä näkyvä tilarivi: mitä pelissä tapahtuu juuri nyt
+// The status line between the table and the pick buttons: what is happening in the game right now
 export interface RoundStatus {
   text: string | null;
   kind: 'info' | 'warn' | 'accent';
@@ -16,7 +16,8 @@ export interface RoundStatusInput {
   roundRunning: boolean;
 }
 
-// Tärkein ensin: tauko, uusinta, paljastus (ei tekstiä, tulos näkyy pöydällä), oma tilanne ja lopuksi ohje
+// The most important first: a pause, a replay, the reveal (no text, the result is on the table), the player's
+// own situation, and last the instruction
 export function roundStatus(s: RoundStatusInput): RoundStatus {
   if (s.paused) return { text: `Odotetaan, että ${s.waitingFor.join(', ')} palaa…`, kind: 'warn' };
   if (s.retryMessage) return { text: s.retryMessage, kind: 'warn' };
