@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { pool } from '../db/pool';
 import { isAllowedPushEndpoint } from './pushEndpoint';
 
