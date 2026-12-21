@@ -4,13 +4,30 @@ import { rateLimit } from '../middleware/rateLimit';
 import crypto from 'crypto';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { sendMail } from '../utils/mailer';
-import { frontendOrigins } from '../web/frontendOrigin';
+import { appLinkOrigin } from '../web/frontendOrigin';
+import { confirmEmail, hashToken, requestEmailVerification } from '../auth/emailVerification';
 import { revokeTokens, signToken } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
 import { isUniqueViolation } from '../utils/errors';
+import { authenticateToken, AuthRequest } from '../middleware/auth';
 
 const router = Router();
+
+// Tunnisteen uusinta. Vaatii voimassa olevan (ei mitätöidyn) tunnisteen, joten vanhentunutta tai
+// salasanan vaihdon jälkeen mitätöityä tunnistetta ei voi uusia. Ennen yleistä pyyntörajaa, koska
+// frontend kutsuu tätä itsestään eikä se ole arvailun kohde.
+router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
+  try {
+    const result = await pool.query('SELECT id, username, token_version FROM users WHERE id = $1', [req.userId]);
+    const user = result.rows[0];
+    if (!user) return res.status(401).json({ error: 'Kirjautuminen on vanhentunut, kirjaudu uudelleen' });
+    res.json({ token: signToken(user) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Palvelinvirhe' });
+  }
+});
 
 // Estää salasanojen arvailun ja tunnusten massaluonnin
 router.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen' }));
@@ -21,7 +38,7 @@ router.post('/register', async (req, res) => {
   if (!checked.ok) return res.status(400).json({ error: checked.error });
   const { username } = checked;
   const password = req.body?.password;
-  const passwordError = validatePassword(password);
+  const passwordError = validatePassword(password, username);
   if (passwordError) return res.status(400).json({ error: passwordError });
   const emailCheck = validateEmail(req.body?.email);
   if (!emailCheck.ok) return res.status(400).json({ error: emailCheck.error });
@@ -33,24 +50,22 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'Käyttäjätunnus on jo käytössä' });
     }
 
-    if (email) {
-      const emailTaken = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1', [email]);
-      if (emailTaken.rows.length > 0) return res.status(409).json({ error: 'Sähköposti on jo käytössä toisella tunnuksella' });
-    }
-
     const passwordHash = await hashPassword(password);
+    // Sähköposti ei tallennu suoraan: se odottaa vahvistusta (ks. auth/emailVerification.ts).
+    // Vastaus on sama, oli osoite jo toisen käytössä tai ei.
     const result = await pool.query(
-      'INSERT INTO users (username, password_hash, email) VALUES ($1, $2, $3) RETURNING id, username, token_version',
-      [username, passwordHash, email]
+      'INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id, username, token_version',
+      [username, passwordHash]
     );
 
     const user = result.rows[0];
     const token = signToken(user);
 
-    res.status(201).json({ token, user: { id: user.id, username: user.username } });
+    if (email) await requestEmailVerification(user.id, user.username, email);
+    res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
-    // Samanaikainen pyyntö ehti varata saman nimen tai sähköpostin (tietokannan yksikäsitteisyysehto)
-    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    // Samanaikainen pyyntö ehti varata saman nimen (tietokannan yksikäsitteisyysehto)
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
@@ -135,16 +150,6 @@ router.post('/login', async (req, res) => {
 
 // ---------- Salasanan palautus ----------
 const RESET_TTL_MS = 60 * 60 * 1000;
-const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
-
-// Palautuslinkin osoite tulee aina palvelimen asetuksista. Pyynnön Origin- tai Host-otsakkeeseen ei
-// luoteta: muuten hyökkääjä voisi pyytää palautuksen toisen tunnukselle omalla otsakkeellaan, jolloin
-// uhrin sähköpostiin tulisi linkki hyökkääjän sivulle ja palautustunniste päätyisi hänelle.
-function resetLinkOrigin(): string | null {
-  const configured = process.env.APP_URL || frontendOrigins()[0];
-  if (configured) return configured.replace(/\/+$/, '');
-  return process.env.NODE_ENV === 'production' ? null : 'http://localhost:5173';
-}
 
 async function sendResetLink(identifier: string) {
   const result = await pool.query(
@@ -153,7 +158,7 @@ async function sendResetLink(identifier: string) {
   );
   const user = result.rows[0];
   if (!user) return;
-  const origin = resetLinkOrigin();
+  const origin = appLinkOrigin();
   if (!origin) {
     console.error('Palautuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
     return;
@@ -206,6 +211,20 @@ router.post('/reset', async (req, res) => {
     // Palautus tarkoittaa usein, että joku muu on päässyt tiliin: kaikki laitteet kirjataan ulos
     await revokeTokens(reset.user_id);
     res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Palvelinvirhe' });
+  }
+});
+
+// Sähköpostin vahvistuslinkki. Ei vaadi kirjautumista, koska linkki voidaan avata eri laitteella.
+router.post('/verify-email', async (req, res) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  try {
+    const result = await confirmEmail(token);
+    if (result.ok) return res.json({ ok: true, email: result.email });
+    if (result.reason === 'taken') return res.status(409).json({ error: 'Osoite on jo vahvistettu toiselle tunnukselle' });
+    res.status(400).json({ error: 'Vahvistuslinkki on vanhentunut tai jo käytetty. Lisää osoite uudelleen profiilissa.' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });

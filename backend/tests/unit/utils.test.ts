@@ -1,3 +1,4 @@
+import { isWeakPassword } from '../../src/auth/commonPasswords';
 import { describe, expect, it } from 'vitest';
 import { clampNumber, parseRoomCode, validateEmail, validatePassword, validateUsername } from '../../src/utils/validation';
 import { cleanChatText, CHAT_MAX_LENGTH } from '../../src/utils/chat';
@@ -47,10 +48,32 @@ describe('validateUsername', () => {
 });
 
 describe('validatePassword', () => {
-  it('vaatii 6–72 tavua', () => {
-    expect(validatePassword('12345')).not.toBeNull();
-    expect(validatePassword('123456')).toBeNull();
+  it('vaatii 8–72 tavua', () => {
+    expect(validatePassword('kuusi7m')).not.toBeNull();
+    expect(validatePassword('kuusi7mr')).toBeNull();
     expect(validatePassword('ä'.repeat(37))).not.toBeNull(); // 74 tavua
+  });
+
+  it('hylkää yleiset vuotaneet ja triviaalit salasanat', () => {
+    for (const weak of ['12345678', 'Salasana123', 'QWERTY2026!', 'password1', 'aaaaaaaaa', '98765432', 'iloveyou']) {
+      expect(validatePassword(weak), weak).not.toBeNull();
+    }
+  });
+
+  it('hylkää oman nimimerkin, myös numeroilla jatkettuna', () => {
+    expect(validatePassword('VilleKoo', 'villekoo')).not.toBeNull();
+    expect(validatePassword('villekoo2026', 'VilleKoo')).not.toBeNull();
+    expect(validatePassword('villekoo2026', 'Matti')).toBeNull();
+  });
+
+  it('heikkouden tarkistus pysyy nopeana pitkälläkin syötteellä (ei ReDoS)', () => {
+    const started = performance.now();
+    expect(isWeakPassword(`a${'0'.repeat(100_000)}x`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it('ei vaadi koostumussääntöjä: pitkä tavallinen lause kelpaa', () => {
+    expect(validatePassword('punainen polkupyörä')).toBeNull();
   });
 });
 

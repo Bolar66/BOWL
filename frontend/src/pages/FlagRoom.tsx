@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 import { motion } from 'framer-motion';
 import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
+import { currentToken } from '../context/authStorage';
 import { createFlagRoom } from '../api/flags';
 import ChatSheet from '../components/ChatSheet';
 import PauseMenu from '../components/PauseMenu';
@@ -52,6 +53,7 @@ function saveSoloSettings(settings: QuizSettings) {
 export default function FlagRoom() {
   const { roomCode } = useParams();
   const { token, user, logout } = useAuth();
+  const signedIn = !!token;
   const navigate = useNavigate();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [room, setRoom] = useState<RoomInfo | null>(null);
@@ -85,8 +87,9 @@ export default function FlagRoom() {
   useEffect(() => { myIdRef.current = user?.id; }, [user?.id]);
 
   useEffect(() => {
-    if (!token || !roomCode) return;
-    const s = io(`${SERVER_URL}/flags`, { auth: { token } });
+    if (!signedIn || !roomCode) return;
+    // Tunniste luetaan yhdistettäessä: taustalla tehty uusinta ei katkaise peliä
+    const s = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
     s.on('connect', () => s.emit('fq:join', { roomCode }));
     s.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') logout(); });
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));
@@ -175,7 +178,7 @@ export default function FlagRoom() {
       s.emit('fq:leave');
       s.disconnect();
     };
-  }, [token, roomCode, logout]);
+  }, [signedIn, roomCode, logout]);
 
   const phase = room?.phase;
   const paused = !!room?.paused;

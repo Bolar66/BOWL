@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SERVER_URL } from '../config';
 import { useAuth } from './AuthContext';
+import { currentToken } from './authStorage';
 import { getFriends, type FriendUser } from '../api/friends';
 import Avatar from '../components/Avatar';
 import { sfx } from '../constants/sound';
@@ -30,6 +31,7 @@ let nextToastId = 1;
 // kaveripyynnöt näkyviin missä näkymässä tahansa
 export function PresenceProvider({ children }: { children: ReactNode }) {
   const { token, logout } = useAuth();
+  const signedIn = !!token;
   const [incomingCount, setIncomingCount] = useState(0);
   const [version, setVersion] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -61,15 +63,15 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   useEffect(() => {
-    if (!token) return;
-    const socket = io(`${SERVER_URL}/presence`, { auth: { token } });
+    if (!signedIn) return;
+    const socket = io(`${SERVER_URL}/presence`, { auth: (cb) => cb({ token: currentToken() }) });
     socket.on('friends:request', ({ from }: { from: FriendUser }) => { refresh(); pushToast({ kind: 'request', from }); });
     socket.on('friends:accepted', ({ by }: { by: FriendUser }) => { refresh(); pushToast({ kind: 'accepted', from: by }); });
     socket.on('friends:changed', refresh);
     socket.on('invite', (data: { from: FriendUser; roomCode: string; game: string; path: string }) => pushToast({ kind: 'invite', ...data }));
     socket.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token') logout(); });
     return () => { socket.disconnect(); };
-  }, [token, refresh, pushToast, logout]);
+  }, [signedIn, refresh, pushToast, logout]);
 
   function dismiss(id: number) {
     setToasts(prev => prev.filter(t => t.id !== id));

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { io } from 'socket.io-client';
 import { SERVER_URL } from '../config';
+import { currentToken } from '../context/authStorage';
 
 export function useSocket(token: string | null) {
-  // Socket luodaan ilman yhteyttä; yhdistäminen ja katkaisu tehdään efektissä
+  // Socket luodaan ilman yhteyttä; yhdistäminen ja katkaisu tehdään efektissä. Tunniste luetaan
+  // jokaisella yhdistyskerralla, joten sen uusiminen ei luo uutta socketia kesken pelin.
+  const signedIn = !!token;
   const socket = useMemo(
-    () => (token ? io(SERVER_URL || undefined, { auth: { token }, autoConnect: false }) : null),
-    [token]
+    () => (signedIn ? io(SERVER_URL || undefined, { auth: (cb) => cb({ token: currentToken() }), autoConnect: false }) : null),
+    [signedIn]
   );
 
   // Yhteyden tila luetaan suoraan socketista. Sama palvelinyhteys on usein jo auki sovelluksen

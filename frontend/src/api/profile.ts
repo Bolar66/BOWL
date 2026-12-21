@@ -9,6 +9,8 @@ export interface Profile {
   avatarColor: string | null;
   avatarImage: string | null;
   email: string | null;
+  // Uusi osoite, joka odottaa vahvistuslinkin avaamista (vanha pysyy käytössä siihen asti)
+  pendingEmail: string | null;
   friendCode: string | null;
   bio: string | null;
   bannerImage: string | null;

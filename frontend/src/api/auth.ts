@@ -1,5 +1,6 @@
 import { API_URL } from '../config';
 import type { User } from '../context/AuthContext';
+import { AuthError } from './games';
 
 export interface AuthResponse {
   token: string;
@@ -58,9 +59,23 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
+// Vaihtaa voimassa olevan tunnisteen uuteen (7 päivää eteenpäin). 401 = tunniste ei enää kelpaa.
+export async function refreshToken(token: string): Promise<string> {
+  const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
+  if (!res.ok) throw new Error('Tunnisteen uusinta epäonnistui');
+  const data: { token: string } = await res.json();
+  return data.token;
+}
+
 // Palautuslinkin pyyntö nimimerkillä tai sähköpostilla
 export function requestPasswordReset(identifier: string) {
   return postJson<{ ok: true; message: string }>('/auth/forgot', { identifier });
+}
+
+// Sähköpostin vahvistus linkin tunnisteella (ei vaadi kirjautumista: linkki voi aueta eri laitteella)
+export function verifyEmail(token: string) {
+  return postJson<{ ok: true; email: string }>('/auth/verify-email', { token });
 }
 
 // Uuden salasanan asetus palautuslinkin tunnisteella

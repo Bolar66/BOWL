@@ -17,6 +17,7 @@ const Profile = lazy(() => import('./pages/Profile'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const About = lazy(() => import('./pages/About'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const Friends = lazy(() => import('./pages/Friends'));
 const PlayerProfile = lazy(() => import('./pages/PlayerProfile'));
 const FlagMenu = lazy(() => import('./pages/FlagMenu'));
@@ -113,6 +114,7 @@ function AppRoutes() {
         <Route path="/tietosuoja" element={<Privacy />} />
         <Route path="/tietoa" element={<About />} />
         <Route path="/palauta" element={<ResetPassword />} />
+        <Route path="/vahvista" element={<VerifyEmail />} />
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
     </Suspense>

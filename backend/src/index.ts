@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import { pool } from './db/pool';
 import { app } from './app';
 import { createSocketServer } from './realtime/socketServer';
+import { purgeExpiredVerifications } from './auth/emailVerification';
 
 // Käynnistys: ympäristön tarkistus, HTTP- ja Socket.IO-palvelin samaan porttiin, hallittu sammutus.
 // Sovelluksen osat: app.ts (REST ja frontend), realtime/ (yhteydet), games/ (pelit).
@@ -18,6 +19,11 @@ const io = createSocketServer(httpServer);
 // Odottamaton virhe kirjataan lokiin sen sijaan että koko palvelin kaatuisi
 process.on('unhandledRejection', err => console.error('Käsittelemätön virhe:', err));
 process.on('uncaughtException', err => console.error('Odottamaton virhe:', err));
+
+// Vahvistamatta jääneet sähköpostiosoitteet poistetaan tunnin välein (voimassa vuorokauden)
+setInterval(() => {
+  purgeExpiredVerifications().catch(err => console.error('Vahvistusten siivous epäonnistui', err));
+}, 60 * 60 * 1000).unref();
 
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => console.log(`Server running on port ${PORT}`));

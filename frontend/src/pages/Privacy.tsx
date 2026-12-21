@@ -24,6 +24,7 @@ export default function Privacy() {
           <h2>Mitä tietoja tallennetaan</h2>
           <ul>
             <li><b>Nimimerkki</b> ja, jos olet luonut tunnuksen, <b>salasana</b> salattuna (bcrypt). Salasanaa ei voi lukea selväkielisenä.</li>
+            <li><b>Sähköposti</b>, jos lisäät sen: käytetään vain salasanan palautukseen, eikä se näy muille. Uusi osoite otetaan käyttöön vasta, kun avaat siihen lähetetyn vahvistuslinkin; vahvistamaton osoite poistetaan vuorokauden kuluttua.</li>
             <li><b>Profiilikuva</b>, jos lisäät sellaisen (emoji, väri tai oma kuva).</li>
             <li><b>Pelitiedot:</b> pelatut pelit, kierrosten valinnat ja niistä lasketut tilastot.</li>
             <li><b>Kaverit:</b> kaverikoodisi, kaverisuhteet ja -pyynnöt. Kaverisi näkevät julkisen profiilisi (bio, taustakuva, tilastot) ja sen, oletko paikalla tai pelissä.</li>

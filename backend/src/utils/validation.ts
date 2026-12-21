@@ -1,3 +1,5 @@
+import { isWeakPassword } from '../auth/commonPasswords';
+
 // Asiakkaalta tulevaan dataan ei voi luottaa: apufunktiot syötteiden tarkistamiseen.
 
 // Numero sallitulle välille; kaikki muu (teksti, NaN, objektit) korvataan oletusarvolla
@@ -66,10 +68,16 @@ export function validateUsername(value: unknown, min = 2): { ok: true; username:
   return { ok: true, username };
 }
 
-// bcrypt käyttää vain 72 ensimmäistä tavua, ja hyvin pitkät salasanat hidastavat palvelinta
-export function validatePassword(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length < 6) return 'Salasanan pituus vähintään 6 merkkiä';
+export const MIN_PASSWORD_LENGTH = 8;
+
+// Uuden salasanan sääntö (NIST SP 800-63B): vähintään 8 merkkiä, ei tunnettu vuotanut tai triviaali
+// salasana eikä oma nimimerkki. Muita koostumussääntöjä (iso kirjain, erikoismerkki) ei vaadita.
+// Yläraja: bcrypt käyttää vain 72 ensimmäistä tavua, ja hyvin pitkät salasanat hidastavat palvelinta.
+// Vanhat, lyhyemmät salasanat toimivat kirjautumisessa edelleen; sääntö koskee vain uusia.
+export function validatePassword(value: unknown, username?: string): string | null {
+  if (typeof value !== 'string' || value.length < MIN_PASSWORD_LENGTH) return `Salasanan pituus vähintään ${MIN_PASSWORD_LENGTH} merkkiä`;
   if (Buffer.byteLength(value) > 72) return 'Salasana on liian pitkä (enintään 72 merkkiä)';
+  if (isWeakPassword(value, username)) return 'Salasana on liian helppo arvata — valitse jokin harvinaisempi';
   return null;
 }
 
