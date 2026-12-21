@@ -144,7 +144,7 @@
   .code-big span { height: 54px; font-size: 30px; }
 }
 /* A small phone: the code is easy to recognise without its heading */
-@media (max-width: 959px) and (max-height: 620px) {
+@media (max-width: 959px) and (max-height: 650px) {
   .room-topbar { padding: 8px 0 4px; }
   .room-lobby { gap: 12px; }
   .lobby-people { gap: 12px; }
@@ -432,7 +432,7 @@
   .status-line { font-size: 16px; }
 }
 /* A phone on its side: the table on the left, the hands on the right */
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
   .room-topbar { max-width: 760px; }
   .room-lobby { max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 28px; padding-bottom: 24px; }
   .lobby-cta { position: static; margin: 0; padding: 0; background: none; }
@@ -489,7 +489,7 @@
   .sheet-title.big { font-size: 28px; }
   .result-list li { min-height: 44px; padding: 3px 2px; }
 }
-@media (max-width: 959px) and (max-height: 620px) {
+@media (max-width: 959px) and (max-height: 650px) {
   .trophy .bowl-art { width: 92px; }
   .trophy ~ .sheet-actions { flex-direction: row; flex-wrap: wrap; }
   .trophy ~ .sheet-actions .btn:not(.btn-lg) { flex: 1; padding: 0 8px; font-size: 15px; }

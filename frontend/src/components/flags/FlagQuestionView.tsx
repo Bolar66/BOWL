@@ -86,7 +86,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
       {question.kind === 'flagChoice' ? (
         <>
           <p className="flag-prompt">Valitse lippu: <b>{question.name}</b></p>
-          <div className="flag-option-grid">
+          <div className="flag-stage"><div className="flag-option-grid">
             {question.options!.map((o, i) => (
               <button
                 key={i}
@@ -101,11 +101,11 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
                 <KeyHint k={i + 1} />
               </button>
             ))}
-          </div>
+          </div></div>
         </>
       ) : (
         <>
-          <FlagImage src={apiAsset(question.image!)} question={question} done={locked} />
+          <div className="flag-stage"><FlagImage src={apiAsset(question.image!)} question={question} done={locked} /></div>
           {/* The same place shows the question and, at the reveal, the correct answer, so nothing jumps */}
           <div className="flag-prompt-slot" aria-live="polite">
             {shown ? (

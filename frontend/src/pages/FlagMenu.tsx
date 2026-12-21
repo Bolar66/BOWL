@@ -11,7 +11,7 @@ import Icon from '../components/Icon';
 import JoinRoomForm from '../components/JoinRoomForm';
 import Modal from '../components/Modal';
 import { COUNT_OPTIONS, LEVELS, type QuizLevel } from '../constants/flags';
-import { COMPACT, useMedia } from '../hooks/useMedia';
+import { COMPACT_OR_LOW, useMedia } from '../hooks/useMedia';
 import './Lobby.css';
 import './Flags.css';
 
@@ -25,7 +25,7 @@ export default function FlagMenu() {
   const [busy, setBusy] = useState<'solo' | 'room' | null>(null);
   const [error, setError] = useState('');
   const [recordsOpen, setRecordsOpen] = useState(false);
-  const compact = useMedia(COMPACT);
+  const compact = useMedia(COMPACT_OR_LOW);
   const [level, setLevel] = useState<QuizLevel>('tourist');
   const [count, setCount] = useState(10);
   const [records, setRecords] = useState<{ key: string; list: FlagRecord[] | null } | null>(null);
