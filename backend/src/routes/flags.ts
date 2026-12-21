@@ -4,14 +4,15 @@ import fs from 'fs';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { resolveImageToken } from '../games/flags/rooms';
 import { getRecords, parseLevel } from '../games/flags/records';
+import { FRONTEND_DIR } from '../web/paths';
 
 const router = Router();
 
 // Lippukuvat haetaan satunnaisella tunnisteella, jottei kuvan osoite paljasta oikeaa vastausta.
 // Tuotannossa kuvat ovat frontendin buildissa, kehityksessä public-kansiossa.
 const FLAG_DIRS = [
-  path.join(__dirname, '../../../frontend/dist/flags'),
-  path.join(__dirname, '../../../frontend/public/flags'),
+  path.join(FRONTEND_DIR, 'dist/flags'),
+  path.join(FRONTEND_DIR, 'public/flags'),
 ];
 
 router.get('/img/:token', (req, res) => {

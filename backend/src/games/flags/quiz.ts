@@ -1,13 +1,14 @@
 import { randomInt } from 'crypto';
 import { COUNTRIES, LOOKALIKES, type Country } from './countries';
+import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../../shared/flags';
+
+export type { Extra, QuizLevel };
 
 // ---------- Tasot ----------
-export type QuizLevel = 'tourist' | 'backpacker' | 'globetrotter' | 'lottery';
 export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse';
 // Vaikeutukset: reveal = pikselöity lippu tarkentuu, piece = laatat aukeavat, mirror = peilikuva.
 // Tunnisteet reveal ja piece säilytetään, jotta tallennetut asetukset toimivat edelleen.
 export type DisplayKind = 'normal' | 'reveal' | 'piece' | 'mirror';
-export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'mirror' | 'trueFalse';
 
 export const LEVEL_LABEL: Record<QuizLevel, string> = {
   tourist: 'Turisti',
@@ -24,17 +25,16 @@ interface LevelConfig {
   // Monivalinnan osuus perusvastaustavoista (loput kirjoitetaan)
   choiceShare: number;
   // Lisätavat, jotka tasolla voi olla päällä (Maailmanmatkaajassa vastaus kirjoitetaan aina)
-  allowedExtras: Extra[];
   // Väärät vaihtoehdot: far = eri maanosista, mixed = mistä tahansa mutta ei samannäköisiä,
   // similar = ensisijaisesti samannäköiset liput (vain vaikeimmilla tasoilla)
   options: OptionStyle;
 }
 
 const LEVELS: Record<QuizLevel, LevelConfig> = {
-  tourist: { tierWeights: { 1: 1, 2: 0, 3: 0, 4: 0 }, choiceShare: 1, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'far' },
-  backpacker: { tierWeights: { 1: 0.45, 2: 0.55, 3: 0, 4: 0 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'mixed' },
-  globetrotter: { tierWeights: { 1: 0, 2: 0.4, 3: 0.4, 4: 0.2 }, choiceShare: 0, allowedExtras: ['reveal', 'piece', 'mirror'], options: 'similar' },
-  lottery: { tierWeights: { 1: 0.25, 2: 0.3, 3: 0.3, 4: 0.15 }, choiceShare: 0.5, allowedExtras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'], options: 'similar' },
+  tourist: { tierWeights: { 1: 1, 2: 0, 3: 0, 4: 0 }, choiceShare: 1, options: 'far' },
+  backpacker: { tierWeights: { 1: 0.45, 2: 0.55, 3: 0, 4: 0 }, choiceShare: 0.5, options: 'mixed' },
+  globetrotter: { tierWeights: { 1: 0, 2: 0.4, 3: 0.4, 4: 0.2 }, choiceShare: 0, options: 'similar' },
+  lottery: { tierWeights: { 1: 0.25, 2: 0.3, 3: 0.3, 4: 0.15 }, choiceShare: 0.5, options: 'similar' },
 };
 
 export const DEFAULT_EXTRAS: Record<QuizLevel, Extra[]> = {
@@ -222,7 +222,7 @@ function tierSequence(level: QuizLevel, count: number): (1 | 2 | 3 | 4)[] {
 // Kysymykset arvotaan tason mukaan, tai harjoituksessa annetuista lipuista (practiceCodes)
 export function generateQuestions(level: QuizLevel, count: number, extras: Extra[], times: AnswerTimes, practiceCodes?: string[]): Question[] {
   const config = LEVELS[level];
-  const enabled = extras.filter(e => config.allowedExtras.includes(e));
+  const enabled = extras.filter(e => LEVEL_EXTRAS[level].includes(e));
   const answerExtras = enabled.filter((e): e is 'flagChoice' | 'trueFalse' => e === 'flagChoice' || e === 'trueFalse');
   const displayExtras = enabled.filter((e): e is 'reveal' | 'piece' | 'mirror' => e === 'reveal' || e === 'piece' || e === 'mirror');
   const levelPool = COUNTRIES.filter(c => config.tierWeights[c.tier] > 0);

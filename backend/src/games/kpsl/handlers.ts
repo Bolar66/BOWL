@@ -7,6 +7,8 @@ import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
 import { logger } from '../../utils/logger';
+import { kpslSchemas, parsePayload } from '../../realtime/schemas';
+import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
   addBot, allRooms, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
 } from './rooms';
@@ -24,17 +26,22 @@ const EVENT_BURST = 40;
 // Huonekoodien arvailun esto: liian monta hylättyä liittymistä katkaisee yhteyden
 const MAX_REJECTED_JOINS = 15;
 
-// Jokainen asiakkaan tapahtuma ajetaan tämän kautta: huonekoodi tarkistetaan ja normalisoidaan,
-// liian tiheät viestit hylätään, eikä yksittäisen käsittelijän virhe voi kaataa koko palvelinta.
-function onEvent(
+// Jokainen asiakkaan tapahtuma ajetaan tämän kautta: liian tiheät viestit hylätään, sisältö
+// tarkistetaan skeemalla (realtime/schemas.ts), huonekoodi normalisoidaan, eikä yksittäisen
+// käsittelijän virhe voi kaataa koko palvelinta.
+function onEvent<E extends keyof KpslClientPayloads>(
   socket: AuthedSocket,
-  event: string,
-  handler: (payload: Record<string, unknown> & { roomCode: string }) => unknown,
+  event: E,
+  handler: (payload: KpslClientPayloads[E]) => unknown,
 ) {
   const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
-  socket.on(event, (payload: unknown) => {
+  socket.on(event as string, (payload: unknown) => {
     if (!bucket.take()) return;
-    const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
+    const data = parsePayload(kpslSchemas[event], payload) as KpslClientPayloads[E] | null;
+    if (!data) {
+      logger.debug({ event, userId: socket.userId }, 'virheellinen socket-viesti hylätty');
+      return;
+    }
     const roomCode = parseRoomCode(data.roomCode);
     if (!roomCode) return;
     try {

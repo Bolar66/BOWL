@@ -1,23 +1,17 @@
-// Lippuvisan tasot ja lisätavat käyttöliittymää varten (säännöt ovat palvelimella: backend/src/flags/quiz.ts)
+import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../shared/flags';
 
-export type QuizLevel = 'tourist' | 'backpacker' | 'globetrotter' | 'lottery';
-export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'mirror' | 'trueFalse';
+// Lippuvisan tasojen ja lisätapojen tekstit käyttöliittymää varten. Tasot, sallitut lisätavat ja
+// asetusten vaihtoehdot ovat jaetussa kansiossa (shared/flags.ts); kysymysten arvonta on palvelimella.
+export { CHOICE_SECONDS, COUNT_OPTIONS, HINT_OPTIONS, WRITE_SECONDS, type Extra, type QuizLevel, type QuizSettings } from '../../../shared/flags';
 
-export interface QuizSettings {
-  level: QuizLevel;
-  count: number;
-  hints: number;
-  extras: Extra[];
-  choiceSeconds: number;
-  writeSeconds: number;
-}
-
-export const LEVELS: { value: QuizLevel; emoji: string; label: string; text: string; extras: Extra[] }[] = [
-  { value: 'tourist', emoji: '🧳', label: 'Turisti', text: 'Tunnetuimmat liput, neljä vaihtoehtoa', extras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'] },
-  { value: 'backpacker', emoji: '🎒', label: 'Reppureissaaja', text: 'Tunnetut ja vähän vaikeammat, valitse tai kirjoita', extras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'] },
-  { value: 'globetrotter', emoji: '🌍', label: 'Maailmanmatkaaja', text: 'Vaikeat liput ja alueet, kirjoita nimi', extras: ['reveal', 'piece', 'mirror'] },
-  { value: 'lottery', emoji: '🎲', label: 'Arpajaiset', text: 'Kaikki liput ja kaikki tavat sekaisin', extras: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'] },
+const LEVEL_TEXTS: { value: QuizLevel; emoji: string; label: string; text: string }[] = [
+  { value: 'tourist', emoji: '🧳', label: 'Turisti', text: 'Tunnetuimmat liput, neljä vaihtoehtoa' },
+  { value: 'backpacker', emoji: '🎒', label: 'Reppureissaaja', text: 'Tunnetut ja vähän vaikeammat, valitse tai kirjoita' },
+  { value: 'globetrotter', emoji: '🌍', label: 'Maailmanmatkaaja', text: 'Vaikeat liput ja alueet, kirjoita nimi' },
+  { value: 'lottery', emoji: '🎲', label: 'Arpajaiset', text: 'Kaikki liput ja kaikki tavat sekaisin' },
 ];
+
+export const LEVELS = LEVEL_TEXTS.map(l => ({ ...l, extras: LEVEL_EXTRAS[l.value] }));
 
 export const LEVEL_BY_VALUE = Object.fromEntries(LEVELS.map(l => [l.value, l])) as Record<QuizLevel, (typeof LEVELS)[number]>;
 
@@ -28,8 +22,3 @@ export const EXTRAS: { value: Extra; label: string; text: string }[] = [
   { value: 'mirror', label: 'Peilikuva', text: 'Lippu on peilattu tai ylösalaisin' },
   { value: 'trueFalse', label: 'Totta vai tarua', text: 'Onko tämä oikea lippu?' },
 ];
-
-export const COUNT_OPTIONS = [10, 15, 20];
-export const HINT_OPTIONS = [0, 1, 3, 5];
-export const CHOICE_SECONDS = [5, 10, 15];
-export const WRITE_SECONDS = [10, 20, 30];

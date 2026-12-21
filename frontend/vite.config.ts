@@ -56,6 +56,9 @@ export default defineConfig(({ mode }) => ({
   server: {
     // Kuuntele myös lähiverkossa, jotta kaverit pääsevät samasta verkosta osoitteella http://<oma-ip>:5173
     host: true,
+    // Jaettu koodi (../shared) on frontend-kansion ulkopuolella. Sallitaan vain se, ei koko repoa:
+    // palvelin näkyy lähiverkossa, eikä esim. backend/.env saa olla luettavissa sen kautta.
+    fs: { allow: ['.', '../shared'] },
     proxy: {
       '/api': BACKEND_URL,
       '/socket.io': { target: BACKEND_URL, ws: true },

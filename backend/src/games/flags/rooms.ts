@@ -3,20 +3,19 @@ import type { Namespace } from 'socket.io';
 import { pool } from '../../db/pool';
 import { generateRoomCode } from '../../utils/roomCode';
 import type { ChatMessage } from '../../utils/chat';
-import { DEFAULT_EXTRAS, DEFAULT_HINTS, countryByCode, type Correctness, type Extra, type Question, type QuizLevel } from './quiz';
+import { DEFAULT_EXTRAS, DEFAULT_HINTS, countryByCode, type Correctness, type Question, type QuizLevel } from './quiz';
 import { COUNTRIES } from './countries';
+import {
+  CHOICE_SECONDS, COUNT_OPTIONS, EXTRAS, HINT_OPTIONS, MAX_PLAYERS, QUIZ_LEVELS, WRITE_SECONDS, isQuizLevel, type QuizSettings,
+} from '../../../../shared/flags';
+
+export { MAX_PLAYERS, isQuizLevel };
 
 // Lippuvisa: huoneiden tila muistissa, asetukset, lippukuvien tunnisteet ja pelaajille
 // lähtevät näkymät (huoneen tiedot ja kysymys ilman oikeaa vastausta).
 
-export interface Settings {
-  level: QuizLevel;
-  count: number;
-  hints: number;
-  extras: Extra[];
-  choiceSeconds: number;
-  writeSeconds: number;
-}
+// Asetusten muoto on jaettu käyttöliittymän kanssa (shared/flags.ts)
+export type Settings = QuizSettings;
 
 export interface Answer {
   correctness: Correctness;
@@ -74,17 +73,9 @@ export interface Room {
   practice: string[] | null;
 }
 
-export const LEVELS: QuizLevel[] = ['tourist', 'backpacker', 'globetrotter', 'lottery'];
-export const isQuizLevel = (value: unknown): value is QuizLevel => LEVELS.includes(value as QuizLevel);
-export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'];
-const COUNTS = [10, 15, 20];
-const HINT_COUNTS = [0, 1, 3, 5];
-const CHOICE_SECONDS = [5, 10, 15];
-const WRITE_SECONDS = [10, 20, 30];
 export const MAX_PRACTICE = 20;
 export const STREAK_STEP = 10;
 export const MAX_STREAK_BONUS = 50;
-export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 3500;
 export const SOLO_REVEAL_MS = 2200;
 export const FIRST_QUESTION_DELAY_MS = 2500;
@@ -136,14 +127,14 @@ const pick = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
 
 export function sanitizeSettings(input: unknown, current: Settings): Settings {
   const s = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const level = pick(LEVELS, s.level, current.level);
+  const level = pick(QUIZ_LEVELS, s.level, current.level);
   const levelChanged = level !== current.level;
   const extras = s.extras;
   return {
     level,
-    count: pick(COUNTS, s.count, current.count),
+    count: pick(COUNT_OPTIONS, s.count, current.count),
     // Tason vaihto palauttaa tason oletusvinkit ja -lisätavat, ellei niitä annettu samalla
-    hints: pick(HINT_COUNTS, s.hints, levelChanged ? DEFAULT_HINTS[level] : current.hints),
+    hints: pick(HINT_OPTIONS, s.hints, levelChanged ? DEFAULT_HINTS[level] : current.hints),
     extras: Array.isArray(extras)
       ? EXTRAS.filter(e => extras.includes(e))
       : levelChanged ? [...DEFAULT_EXTRAS[level]] : current.extras,

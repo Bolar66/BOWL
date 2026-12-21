@@ -1,6 +1,6 @@
 import { pool } from '../../db/pool';
 import type { QuizLevel } from './quiz';
-import { LEVELS } from './rooms';
+import { isQuizLevel } from '../../../../shared/flags';
 
 // ---------- Ennätykset ja tilastot ----------
 export async function getRecords(userId: number, level: QuizLevel, count: number) {
@@ -28,5 +28,5 @@ export async function getRecords(userId: number, level: QuizLevel, count: number
 }
 
 export function parseLevel(value: unknown): QuizLevel | null {
-  return LEVELS.includes(value as QuizLevel) ? value as QuizLevel : null;
+  return isQuizLevel(value) ? value : null;
 }

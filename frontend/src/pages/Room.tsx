@@ -12,6 +12,7 @@ import PauseMenu from '../components/PauseMenu';
 import { roundProclamation } from '../constants/proclamation';
 import RoomLobby, { type LobbySettings } from '../components/RoomLobby';
 import { explainWin, MODE_LABEL, type GameMode } from '../constants/symbols';
+import { DEFAULT_LOBBY_SETTINGS } from '../../../shared/kpsl';
 import { haptic } from '../constants/players';
 import { crowdFx, sfx } from '../constants/sound';
 import { setMusic, setMusicHazy } from '../constants/music';
@@ -54,15 +55,6 @@ interface HeartsEntry {
 
 type ReadyReason = 'game-start' | 'round-gap' | 'manual-pause';
 
-const DEFAULT_SETTINGS: LobbySettings = {
-  mode: 'classic',
-  winsRequired: 3,
-  speed: 'fast',
-  firstRoundSeconds: 15,
-  laterRoundSeconds: 8,
-  roundGap: 5,
-};
-
 type GameOverReason = 'forfeit' | 'inactive';
 const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
   forfeit: 'Muut pelaajat poistuivat pelistä',
@@ -70,7 +62,8 @@ const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
 };
 
 export default function Room() {
-  const { roomCode } = useParams();
+  // Reitti /room/:roomCode takaa koodin; tyhjä merkkijono vain tyyppien vuoksi
+  const { roomCode = '' } = useParams();
   const { token, user, logout } = useAuth();
   const { socket, connected } = useSocket(token);
   const navigate = useNavigate();
@@ -79,7 +72,7 @@ export default function Room() {
   const inviteFriendId = (location.state as { inviteFriendId?: number } | null)?.inviteFriendId;
 
   const [players, setPlayers] = useState<Player[]>([]);
-  const [settings, setSettings] = useState<LobbySettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<LobbySettings>(DEFAULT_LOBBY_SETTINGS);
   const [mode, setMode] = useState<GameMode>('classic');
   const [winsRequired, setWinsRequired] = useState(3);
   const [roundNumber, setRoundNumber] = useState<number | null>(null);

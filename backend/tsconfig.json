@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     // File Layout
-    "rootDir": "./src",
+    // Juuri on repon taso, jotta jaettu kansio (../shared) käännetään mukaan: dist/backend/src ja dist/shared
+    "rootDir": "..",
     "outDir": "./dist",
 
     // Environment Settings
@@ -20,5 +21,5 @@
     "resolveJsonModule": true,
     "moduleDetection": "force"
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "../shared/**/*"]
 }

@@ -11,6 +11,8 @@ import {
 } from './rooms';
 import { backToLobby, checkAllReady, pauseGame, revealQuestion, schedule, startGame, submitAnswer } from './game';
 import { logger } from '../../utils/logger';
+import { flagSchemas } from '../../realtime/schemas';
+import type { FlagClientPayloads } from '../../../../shared/socketEvents';
 
 // Lippuvisa (/flags-nimiavaruus): asiakkaan socket-tapahtumat. Sama moottori hoitaa yksinpelin
 // (huone yhdelle) ja moninpelin. Käsittelijät tarkistavat oikeudet ja kutsuvat game.ts:n funktioita.
@@ -36,12 +38,19 @@ export function attachFlagQuiz(namespace: Namespace) {
     const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
     const composeChat = createChatComposer(socket);
 
-    // Pyyntörajoitus ja virheiden eristys kuten pelihuoneissa
-    // Asiakkaan viesti on aina tuntematonta dataa: käsittelijä saa vain olion kentät tyyppiä unknown
-    const on = (event: string, handler: (data: Record<string, unknown>, ack?: (res: unknown) => void) => unknown) => {
-      socket.on(event, async (data: unknown, ack?: (res: unknown) => void) => {
+    // Pyyntörajoitus, skeematarkistus (realtime/schemas.ts) ja virheiden eristys kuten pelihuoneissa
+    const on = <E extends keyof FlagClientPayloads>(
+      event: E,
+      handler: (data: FlagClientPayloads[E], ack?: (res: unknown) => void) => unknown,
+    ) => {
+      socket.on(event as string, async (data: unknown, ack?: (res: unknown) => void) => {
         if (!bucket.take()) return;
-        const payload = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : {};
+        const result = flagSchemas[event].safeParse(data);
+        if (!result.success) {
+          logger.debug({ event, userId }, 'virheellinen socket-viesti hylätty');
+          return;
+        }
+        const payload = result.data as FlagClientPayloads[E];
         try {
           await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
