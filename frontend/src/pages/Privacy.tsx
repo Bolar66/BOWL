@@ -30,6 +30,7 @@ export default function Privacy() {
             <li><b>Kaverit:</b> kaverikoodisi, kaverisuhteet ja -pyynnöt. Kaverisi näkevät julkisen profiilisi (bio, taustakuva, tilastot) ja sen, oletko paikalla tai pelissä.</li>
             <li><b>Ilmoitukset</b>, jos otat ne käyttöön: selaimen ilmoitustilaus, jolla pelikutsut ja kaveripyynnöt toimitetaan puhelimeesi. Voit poistaa ne käytöstä milloin tahansa.</li>
             <li><b>Palaute</b>, jos lähetät sellaisen: viesti, nimimerkkisi sekä selaimen ja laitteen tyyppi vikojen selvittämistä varten.</li>
+            <li><b>Tietoturvaloki:</b> epäonnistuneet kirjautumiset sekä salasanan, sähköpostin ja tilin muutokset tilin suojaamiseksi väärinkäytöltä. IP-osoitteesta tallennetaan vain salattu tiiviste, josta osoitetta ei voi lukea. Merkinnät poistetaan 90 päivän kuluttua.</li>
           </ul>
           <p className="muted">Nimimerkkisi ja profiilikuvasi näkyvät muille pelaajille samassa huoneessa.</p>
         </section>

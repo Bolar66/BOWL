@@ -36,7 +36,7 @@ router.post('/subscribe', authenticateToken, async (req: AuthRequest, res: Respo
     );
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -48,7 +48,7 @@ router.delete('/subscribe', authenticateToken, async (req: AuthRequest, res: Res
     await pool.query('DELETE FROM push_subscriptions WHERE endpoint = $1 AND user_id = $2', [endpoint, req.userId]);
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

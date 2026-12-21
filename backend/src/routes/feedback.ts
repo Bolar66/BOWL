@@ -3,13 +3,14 @@ import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 import { sendMail } from '../utils/mailer';
+import { logger } from '../utils/logger';
 
 const router = Router();
 const CATEGORIES = new Set(['bug', 'idea', 'other']);
 const CATEGORY_LABEL: Record<string, string> = { bug: 'Bugi', idea: 'Idea', other: 'Muu' };
 const MAX_MESSAGE = 1000;
 
-router.use(rateLimit({ windowMs: 10 * 60 * 1000, max: 8, message: 'Kiitos palautteista! Odota hetki ennen seuraavaa.' }));
+router.use(rateLimit({ name: 'feedback', windowMs: 10 * 60 * 1000, max: 8, message: 'Kiitos palautteista! Odota hetki ennen seuraavaa.' }));
 
 // Palaute tallennetaan tietokantaan ja lähetetään ylläpitäjälle sähköpostina, jos FEEDBACK_EMAIL on asetettu
 router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -27,7 +28,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     );
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     return res.status(500).json({ error: 'Palautteen tallennus epäonnistui' });
   }
 
@@ -37,7 +38,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
       to,
       `BOWL-palaute: ${CATEGORY_LABEL[category]} (${req.username})`,
       `${text}\n\n— ${req.username}\nSivu: ${pagePath ?? '-'}\nLaite: ${userAgent}`
-    ).catch(err => console.error('Palautesähköposti epäonnistui', err));
+    ).catch(err => logger.error({ err }, 'Palautesähköposti epäonnistui'));
   }
 });
 

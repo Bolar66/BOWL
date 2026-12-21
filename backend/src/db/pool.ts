@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import dotenv from 'dotenv';
+import { logger } from '../utils/logger';
 
 dotenv.config();
 
@@ -10,4 +11,4 @@ export const pool = new Pool({
 });
 
 // Tietokannan katkeava yhteys ei saa kaataa koko palvelinta (pg heittää virheen joutilaasta yhteydestä)
-pool.on('error', err => console.error('Tietokantayhteyden virhe:', err));
+pool.on('error', err => logger.error({ err }, 'Tietokantayhteyden virhe'));

@@ -9,6 +9,7 @@ import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
 import { sendPush } from '../utils/push';
 import { getFlagHeadToHead, getFlagStats, getHeadToHead, getUserStats, parseRange } from '../db/statsQueries';
 import { isUniqueViolation } from '../utils/errors';
+import { logger } from '../utils/logger';
 
 const router = Router();
 const INVITE_COOLDOWN_MS = 15 * 1000;
@@ -16,7 +17,7 @@ const lastInviteAt = new Map<string, number>();
 
 router.use(authenticateToken);
 // Koodien arvailun esto: haku ja pyynnöt rajoitetaan
-const lookupLimit = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'Liikaa hakuja — odota hetki' });
+const lookupLimit = rateLimit({ name: 'friend-lookup', windowMs: 60 * 1000, max: 20, message: 'Liikaa hakuja — odota hetki' });
 
 interface UserRow {
   id: number;
@@ -105,7 +106,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     friends.sort((a, b) => order[a.presence] - order[b.presence]);
     res.json({ friends, incoming, outgoing });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -125,7 +126,7 @@ router.get('/lookup/:code', lookupLimit, async (req: AuthRequest, res: Response)
     const friendship = await getFriendship(req.userId!, row.id);
     res.json({ user: publicUser(row), relation: relationFor(req.userId!, friendship) });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -158,11 +159,11 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
       body: `${me.username} haluaa kaveriksesi`,
       url: '/kaverit',
       tag: `friend-request-${me.id}`,
-    }).catch(err => console.error(err));
+    }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
     res.json({ relation: 'outgoing' });
   } catch (err) {
     if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // samanaikainen tuplapyyntö
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -174,7 +175,7 @@ function notifyAccepted(me: UserRow, requesterId: number) {
     body: `${me.username} hyväksyi kaveripyyntösi`,
     url: '/kaverit',
     tag: `friend-accepted-${me.id}`,
-  }).catch(err => console.error(err));
+  }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
 }
 
 // Saapuneen pyynnön hyväksyntä
@@ -193,7 +194,7 @@ router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) 
     notifyAccepted(me, otherId);
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -212,7 +213,7 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
     emitToUser(otherId, 'friends:changed', {});
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -247,7 +248,7 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
       flagHeadToHead,
     });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -276,10 +277,10 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
       body: `${me.username} kutsuu sinut peliin: ${game.name}`,
       url: game.path,
       tag: `invite-${me.id}`,
-    }).catch(err => console.error(err));
+    }).catch(err => logger.error({ err }, 'Ilmoituksen lähetys epäonnistui'));
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

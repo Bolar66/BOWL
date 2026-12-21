@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool';
+import { logger } from '../../utils/logger';
 import {
   LEVEL_LABEL, checkAnswer, countryByCode, generateQuestions, scoreAnswer,
   type Correctness, type Question,
@@ -215,7 +216,7 @@ async function finishGame(room: Room) {
         [top.userId, room.settings.level, room.settings.count]
       );
       previousBest = best.rows[0]?.best ?? null;
-    } catch (err) { console.error('Ennätyksen haku epäonnistui:', err); }
+    } catch (err) { logger.error({ err }, 'Ennätyksen haku epäonnistui'); }
   }
 
   room.lastOver = {
@@ -232,7 +233,7 @@ async function finishGame(room: Room) {
   broadcastRoom(room);
   roomEmit(room, 'fq:over', room.lastOver);
   // Harjoituksia ei tallenneta tilastoihin eikä ennätyksiin
-  if (!room.practice) saveGame(room, standings).catch(err => console.error('Lippuvisan tallennus epäonnistui:', err));
+  if (!room.practice) saveGame(room, standings).catch(err => logger.error({ err }, 'Lippuvisan tallennus epäonnistui'));
 }
 
 async function saveGame(room: Room, standings: { userId: number; placement: number }[]) {

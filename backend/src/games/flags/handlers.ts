@@ -10,6 +10,7 @@ import {
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
 } from './rooms';
 import { backToLobby, checkAllReady, pauseGame, revealQuestion, schedule, startGame, submitAnswer } from './game';
+import { logger } from '../../utils/logger';
 
 // Lippuvisa (/flags-nimiavaruus): asiakkaan socket-tapahtumat. Sama moottori hoitaa yksinpelin
 // (huone yhdelle) ja moninpelin. Käsittelijät tarkistavat oikeudet ja kutsuvat game.ts:n funktioita.
@@ -44,7 +45,7 @@ export function attachFlagQuiz(namespace: Namespace) {
         try {
           await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
-          console.error(`Lippuvisa ${event}:`, err);
+          logger.error({ err }, `Lippuvisa ${event}`);
           socket.emit('fq:error', { message: 'Palvelinvirhe' });
         }
       });

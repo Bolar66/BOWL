@@ -18,7 +18,8 @@ export function loginLockedFor(username: string): number | null {
   return Math.ceil((entry.resetAt - Date.now()) / 1000);
 }
 
-export function recordLoginFailure(username: string) {
+// Palauttaa true, kun tämä yritys lukitsi tunnuksen (tietoturvalokia varten)
+export function recordLoginFailure(username: string): boolean {
   const key = keyFor(username);
   const now = Date.now();
   let entry = failures.get(key);
@@ -30,6 +31,7 @@ export function recordLoginFailure(username: string) {
   if (failures.size > 10_000) {
     for (const [k, v] of failures) if (v.resetAt <= now) failures.delete(k);
   }
+  return entry.count === MAX_FAILURES;
 }
 
 export function clearLoginFailures(username: string) {

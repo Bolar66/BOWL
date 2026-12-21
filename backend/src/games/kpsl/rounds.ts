@@ -1,5 +1,6 @@
 import { finalizeGame, saveRound } from '../../db/gameQueries';
 import { STARTING_HEARTS, determineWinners, getRandomSymbol, symbolsFor, type LobbySettings } from './rules';
+import { logger } from '../../utils/logger';
 import {
   addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, emitToRoom, getRoundDuration, hasConnectedPlayers,
   heartsSnapshot, isLive, matchWinsSnapshot, readyNames, winsSnapshot,
@@ -156,7 +157,7 @@ function startRound(room: KpslRoom, roundNumber: number, isRetry = false) {
 
   const dnfNames = room.players.filter(p => room.dnf.has(p.userId)).map(p => p.username);
   emitToRoom(room, 'round:start', { roundNumber, duration, mode: room.mode, dnf: dnfNames, hearts: heartsSnapshot(room) });
-  console.log(`Huone ${room.code}: kierros ${roundNumber} alkoi, ${duration}s`);
+  logger.info({ room: room.code, round: roundNumber, seconds: duration }, 'kierros alkoi');
 
   scheduleBotPicks(room, roundNumber, duration * 1000);
   room.timers.round = setTimeout(() => handleTimeout(room, roundNumber), duration * 1000);
@@ -294,7 +295,7 @@ async function finalizeRound(
 
   emitToRoom(room, 'round:reveal', { roundNumber, results: resultsOut, winners: winnerNames, isDraw, wins, hearts: heartsSnapshot(room) });
   room.lastReveal = { results: resultsOut, winners: winnerNames, isDraw };
-  console.log(`Huone ${room.code}: kierros ${roundNumber} paljastettu, voittajat: ${winnerNames.join(', ') || 'ei ketään'}`);
+  logger.info({ room: room.code, round: roundNumber, winners: winnerNames }, 'kierros paljastettu');
 
   room.currentRound = -1;
   room.lastCompletedRound = roundNumber;
@@ -308,7 +309,7 @@ async function finalizeRound(
         isBot: p.isBot,
         outcome: isDraw ? 'draw' : winnerUserIds.includes(p.userId) ? 'win' : 'loss',
       })));
-    } catch (err) { console.error('Kierroksen tallennus epäonnistui:', err); }
+    } catch (err) { logger.error({ err }, 'Kierroksen tallennus epäonnistui'); }
   }
 
   if (!hasConnectedPlayers(room)) return;
@@ -335,7 +336,7 @@ async function finalizeRound(
       try {
         const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
         await finalizeGame(gameId, mode, playerWins, room.symbolStats, winnerId);
-      } catch (err) { console.error('Statsien tallennus epäonnistui:', err); }
+      } catch (err) { logger.error({ err }, 'Statsien tallennus epäonnistui'); }
     }
     return;
   }
@@ -387,13 +388,13 @@ async function endGameEarly(room: KpslRoom, winnerUserId: number | null, reason:
   room.easterEggUsed = false;
   if (winnerUserId !== null) addMatchWin(room, winnerUserId);
   emitToRoom(room, 'game:over', { winner, finalWins: winsSnapshot(room), reason, matchWins: matchWinsSnapshot(room) });
-  console.log(`Huone ${room.code}: peli päättyi (${reason === 'forfeit' ? 'muut pelaajat poistuivat' : 'kukaan ei valinnut'})`);
+  logger.info({ room: room.code, reason }, 'peli päättyi');
 
   if (room.gameId) {
     try {
       const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
       await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winnerUserId);
-    } catch (err) { console.error('Statsien tallennus epäonnistui:', err); }
+    } catch (err) { logger.error({ err }, 'Statsien tallennus epäonnistui'); }
   }
 }
 

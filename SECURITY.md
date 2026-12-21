@@ -71,6 +71,19 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes.
 - Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
 
+### Logging and security events
+- Logs are **structured JSON** (pino): one line per event with time, level, message and fields, so Render's log view can be filtered by level or event ([`utils/logger.ts`](backend/src/utils/logger.ts)).
+- Every HTTP request is logged with method, path, status and duration. Query strings, headers and bodies are never logged, because they can contain tokens and passwords. Fields named `password`, `currentPassword`, `token` or `authorization` are redacted even if they end up in a log object.
+- **Security events** are written both to the log (`"security": true`) and to the `security_events` table, because Render's free log history is short ([`security/events.ts`](backend/src/security/events.ts)):
+  - failed logins and account lockouts
+  - a wrong current password when changing the password or e-mail, or deleting the account (a sign of a stolen token)
+  - account creation, password changes, sets and resets, e-mail changes and verifications, account deletion
+  - rate limit hits, with the name of the limit
+- The client IP is stored only as an **HMAC-SHA-256 hash** with a key derived from the server secret (HKDF). Attempts from one address can be linked, but the address cannot be read or brute-forced from the table.
+- A failed login for a username that does not exist is stored without the typed name, because users sometimes type their password into the username field.
+- Events are kept for **90 days** and then deleted by an hourly job. They have no foreign key to the user, so the trail survives account deletion for that time.
+- Writes to the table are capped (token bucket, burst of 120 and 2 per second), so an attack cannot fill the database. Events over the cap still go to the log, marked `notStored`.
+
 ### Supply chain and CI
 - CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
 - **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; one false positive (the password check itself) was dismissed with a justification.
@@ -89,4 +102,5 @@ These were considered and accepted for a hobby project of this size:
 - **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. Here the frontend and the API are different `onrender.com` subdomains, which is on the Public Suffix List, so browsers treat them as separate sites and Safari would block the cookie. CSP, a 7-day lifetime and revocation were chosen instead.
 - **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
 - **No multi-factor authentication.**
+- **No alerting.** Security events are recorded but nothing notifies the maintainer automatically; they are reviewed from the `security_events` table or Render's log view.
 - **Quiz randomness** uses `Math.random()`. In theory, observing many questions could let someone predict later ones. Security-relevant codes use `crypto`.

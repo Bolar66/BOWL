@@ -1,6 +1,7 @@
 import type { Namespace } from 'socket.io';
 import type { ChatMessage } from '../../utils/chat';
 import { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed } from './rules';
+import { logger } from '../../utils/logger';
 
 // Kivi-paperi-sakset: huoneiden tila muistissa. Jokainen huone on yksi olio; huoneen
 // siivous on yksi poisto kartasta (ajastimet pysäytetään ensin).
@@ -128,7 +129,7 @@ export function cleanupRoom(room: KpslRoom) {
   Object.values(room.timers.pauseGrace).forEach(t => clearTimeout(t));
   clearBotPicks(room);
   if (isLive(room)) rooms.delete(room.code);
-  console.log(`Huone ${room.code}: siivottu kokonaan`);
+  logger.info({ room: room.code }, 'huone siivottu');
 }
 
 // Palauttaa syyn miksi käyttäjä ei voi liittyä huoneeseen, null jos voi,

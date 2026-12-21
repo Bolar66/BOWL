@@ -283,6 +283,72 @@ describe('kirjautumisen arvailu', () => {
   });
 });
 
+// Tallennetut tietoturvatapahtumat (INSERT INTO security_events) kyselykorvikkeen kutsuista
+type StoredEvent = { event: string; userId: number | null; username: string | null; ipHash: string | null; details: Record<string, unknown> | null };
+function storedEvents(): StoredEvent[] {
+  return poolMock.query.mock.calls
+    .filter(([sql]) => /INSERT INTO security_events/i.test(sql as string))
+    .map(([, params]) => {
+      const [event, userId, username, ipHash, details] = params as [string, number | null, string | null, string | null, string | null];
+      return { event, userId, username, ipHash, details: details ? JSON.parse(details) : null };
+    });
+}
+
+describe('tietoturvatapahtumien loki', () => {
+  beforeEach(() => { poolMock.query.mockClear(); });
+
+  it('väärä salasana ja lukitus kirjataan; IP vain tiivisteenä, salasanaa ei koskaan', async () => {
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      /FROM users WHERE username = \$1/i.test(sql) ? { rows: [{ ...user7(), id: 27, username: 'Lokitettava' }], rowCount: 1 } : defaultQuery(sql, params));
+    // Oma testiosoite (dokumentaatiokäyttöön varattu), ettei IP-kohtainen raja jaa kiintiötä muiden testien kanssa
+    const headers = { 'X-Forwarded-For': '203.0.113.7' };
+    const login = (password: string) => api('/api/auth/login', { method: 'POST', headers, json: { username: 'Lokitettava', password } });
+    for (let i = 0; i < 10; i++) await login(`salainen-arvaus-${i}`);
+    await new Promise(r => setTimeout(r, 20));
+
+    const events = storedEvents();
+    const failed = events.filter(e => e.event === 'login_failed');
+    expect(failed).toHaveLength(10);
+    expect(failed[0]).toMatchObject({ userId: 27, username: 'Lokitettava', details: { reason: 'wrong_password' } });
+    expect(events.filter(e => e.event === 'login_locked')).toHaveLength(1);
+    // IP-tiiviste: 64 heksamerkkiä, sama joka kerta, ei itse osoitetta
+    expect(failed[0]!.ipHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(new Set(failed.map(e => e.ipHash)).size).toBe(1);
+    const allParams = JSON.stringify(poolMock.query.mock.calls.filter(([sql]) => /security_events/i.test(sql as string)));
+    expect(allParams).not.toContain('salainen-arvaus');
+    expect(allParams).not.toContain('203.0.113.7');
+  });
+
+  it('tuntematon tunnus kirjataan ilman syötettyä nimeä (se voi olla vahingossa kirjoitettu salasana)', async () => {
+    await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.8' }, json: { username: 'Salasana123vahingossa', password: 'x' } });
+    await new Promise(r => setTimeout(r, 20));
+    const [event] = storedEvents();
+    expect(event).toMatchObject({ event: 'login_failed', userId: null, username: null, details: { reason: 'unknown_user' } });
+  });
+
+  it('väärä nykyinen salasana arkaluonteisessa toiminnossa kirjataan', async () => {
+    const res = await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville'), json: { currentPassword: 'väärä' } });
+    expect(res.status).toBe(403);
+    await new Promise(r => setTimeout(r, 20));
+    expect(storedEvents()).toEqual([expect.objectContaining({ event: 'password_check_failed', userId: 7, details: { action: 'account_delete' } })]);
+  });
+
+  it('salasanan vaihto ja tilin poisto kirjataan', async () => {
+    const token = tokenFor(7, 'Ville');
+    expect((await api('/api/profile/password', { method: 'POST', token, json: { currentPassword: PASSWORD, password: 'Uusi-Pitkä-Lause-42' } })).status).toBe(200);
+    expect((await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville', 1), json: { currentPassword: PASSWORD } })).status).toBe(200);
+    await new Promise(r => setTimeout(r, 20));
+    expect(storedEvents().map(e => e.event)).toEqual(['password_changed', 'account_deleted']);
+  });
+
+  it('vanhat tapahtumat poistetaan 90 päivän jälkeen', async () => {
+    const { purgeOldSecurityEvents } = await import('../../src/security/events');
+    await purgeOldSecurityEvents();
+    const call = poolMock.query.mock.calls.find(([sql]) => /DELETE FROM security_events/i.test(sql as string));
+    expect(call?.[1]).toEqual([90]);
+  });
+});
+
 describe('salasanan arvailu varastetulla tunnisteella', () => {
   it('salasanaa vahvistavia yrityksiä rajoitetaan käyttäjää kohden', async () => {
     // Oma käyttäjä (17), ettei muiden testien yritykset kuluta samaa kiintiötä
@@ -296,6 +362,8 @@ describe('salasanan arvailu varastetulla tunnisteella', () => {
     for (let i = 0; i < 21; i++) statuses.push((await attempt(i)).status);
     expect(statuses.slice(0, 20).every(s => s === 403)).toBe(true);
     expect(statuses[20]).toBe(429);
+    // Rajan ylitys näkyy tietoturvalokissa
+    expect(storedEvents().some(e => e.event === 'rate_limited' && e.userId === 17 && e.details?.limit === 'sensitive')).toBe(true);
   });
 });
 
