@@ -7,7 +7,7 @@ test('plays a round of rock-paper-scissors against a bot', async ({ page, guest 
   await expect(page).toHaveURL(/\/room\/[A-Z0-9]{4}$/);
   await expect(page.getByRole('listitem').filter({ hasText: 'Sinä' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Lisää botti' }).click();
+  await page.getByRole('button', { name: 'Lisää botti', exact: true }).click();
   await page.getByRole('button', { name: /^Aloita/ }).click();
   await page.getByRole('button', { name: 'Olen valmis' }).click();
 
