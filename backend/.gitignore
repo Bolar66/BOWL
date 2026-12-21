@@ -1,3 +1,5 @@
 node_modules/
 .env
 dist/
+# Oma paikallinen API-testitiedosto: voi sisältää tokeneita ja salasanoja, ei repoon
+requests.http
