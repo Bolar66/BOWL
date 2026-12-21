@@ -9,6 +9,12 @@ export function readStored(key: string): string | null {
   }
 }
 
+// Socket-yhteydet lukevat tunnisteen tästä aina yhdistäessään, joten taustalla uusittu tunniste
+// otetaan käyttöön ilman, että avoin peliyhteys katkaistaan
+export function currentToken(): string | null {
+  return readStored('token');
+}
+
 export function writeStored(key: string, value: string | null) {
   try {
     for (const storage of [sessionStorage, localStorage]) {

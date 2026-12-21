@@ -24,9 +24,17 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Passwords are hashed with **bcrypt, cost 12** ([`auth/passwords.ts`](backend/src/auth/passwords.ts)). Hashes made with the older cost 10 are upgraded at the next login.
 - Login does the same amount of work whether the user exists or not (dummy hash), so response time does not reveal which usernames exist.
 - Logins are **JWTs signed with HS256**, and the algorithm is pinned on verification (no `alg: none` or algorithm confusion) ([`auth/tokens.ts`](backend/src/auth/tokens.ts)).
+- Tokens are valid for **7 days**. The app exchanges a token that is more than a day old for a fresh one (`POST /api/auth/refresh`), so an active user stays signed in while a leaked or forgotten token stops working after a week. Only a valid, unrevoked token can be refreshed. Sockets read the current token on each (re)connect, so a refresh does not interrupt a running game.
 - Every token carries a **version number**. Changing or resetting the password increments the user's `token_version`, which invalidates all existing tokens immediately and disconnects the user's open sockets. Tokens of deleted users are rejected.
 - Tokens are sent in the `Authorization` header, never in cookies, so the API is not exposed to CSRF, and the WebSocket server is not exposed to cross-site WebSocket hijacking.
+- New passwords follow **NIST SP 800-63B**: at least 8 characters, not one of the common leaked passwords bundled with the app (also with digits or symbols appended, e.g. `salasana2026!`), not trivial (`aaaaaaaa`, `12345678`) and not the username ([`auth/commonPasswords.ts`](backend/src/auth/commonPasswords.ts)). There are no composition rules, and the list is checked locally, so passwords are never sent to an outside service. Existing shorter passwords still work for login.
 - Changing the e-mail address and deleting the account require the **current password**. Without this, a stolen token could set the attacker's e-mail address and take the account over through password reset.
+
+### E-mail verification
+- A new e-mail address is not attached to the account until the owner opens a **verification link** ([`auth/emailVerification.ts`](backend/src/auth/emailVerification.ts)). Until then the old address stays in use, and password reset only ever goes to a verified address.
+- Registration and the profile never reveal whether an address already belongs to another account: the response and the "waiting for verification" state look the same. If the address is taken, its owner gets a notice instead, and no link is sent to anyone.
+- Verification tokens work like reset tokens: 256-bit random, stored as a SHA-256 hash, valid for 24 hours, consumed by a single atomic `DELETE … RETURNING`. Unverified addresses are purged hourly after they expire.
+- One user can trigger at most one e-mail per minute, so the feature cannot be used to flood someone else's inbox.
 
 ### Password reset
 - Reset tokens are 256-bit random values. Only their SHA-256 hash is stored, they expire in one hour, and they are single-use.
@@ -67,6 +75,8 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every push.
 - **CodeQL** (security-extended queries) scans the code on every push and weekly. Its findings were fixed; one false positive (the password check itself) was dismissed with a justification.
 - **Dependabot** proposes dependency and GitHub Actions updates weekly.
+- GitHub Actions are **pinned to commit SHAs** with the version in a comment, because a tag can be moved to point at different code. Dependabot updates the SHA and the comment together.
+- The backend is linted with ESLint, typescript-eslint and `eslint-plugin-security`, and `any` is not allowed in production code.
 - Workflows run with read-only permissions, and checkout does not persist credentials.
 - Secrets live only in Render's environment and the local `backend/.env`, which is git-ignored. Tests never read it.
 
@@ -76,8 +86,7 @@ These were considered and accepted for a hobby project of this size:
 
 - **Flag image size side channel.** The image URL hides the country, but the file size can still identify the flag: only 18 of 235 sizes repeat. A determined cheater could map sizes to countries from browser network tools. Hiding this completely would mean padding every image to the largest flag (~180 KB), which costs far more bandwidth than the threat justifies.
 - **Whole-script look-alikes.** Mixed-script names are blocked, but a name written entirely in Cyrillic can still resemble a Latin one (e.g. `Васе`).
-- **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. CSP plus revocation was chosen instead.
+- **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. Here the frontend and the API are different `onrender.com` subdomains, which is on the Public Suffix List, so browsers treat them as separate sites and Safari would block the cookie. CSP, a 7-day lifetime and revocation were chosen instead.
 - **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
-- **No multi-factor authentication** and no e-mail verification at registration.
+- **No multi-factor authentication.**
 - **Quiz randomness** uses `Math.random()`. In theory, observing many questions could let someone predict later ones. Security-relevant codes use `crypto`.
-- **Actions pinned to major versions**, not commit SHAs. All actions used are GitHub's own, and Dependabot keeps them up to date.

@@ -1,14 +1,16 @@
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool';
 
-// Kirjautumistunnisteet (JWT). Tunniste kelpaa 30 päivää, mutta sen voi mitätöidä:
+// Kirjautumistunnisteet (JWT). Tunniste kelpaa 7 päivää, ja frontend vaihtaa sen uuteen
+// (POST /api/auth/refresh), kun se on yli vuorokauden vanha: aktiivinen käyttäjä pysyy kirjautuneena,
+// mutta viikon käyttämättä ollut tai vuotanut tunniste vanhenee. Tunnisteen voi myös mitätöidä:
 // tunnisteessa on versionumero (tv), jonka pitää vastata käyttäjän token_version-saraketta.
 // Salasanan vaihto tai palautus kasvattaa versiota, jolloin kaikki vanhat tunnisteet lakkaavat
 // toimimasta heti. Poistetun käyttäjän tunniste ei kelpaa, koska käyttäjää ei enää löydy.
 
 // Algoritmi lukitaan: muuten väärennetty tunniste voisi yrittää vaihtaa algoritmin (esim. "none")
 const ALGORITHM = 'HS256';
-const TOKEN_TTL = '30d';
+const TOKEN_TTL = '7d';
 // Versio pidetään hetken muistissa, ettei jokainen pyyntö kysy tietokannalta. Mitätöinti päivittää
 // välimuistin heti, joten viive koskee vain tilannetta, jossa tietokantaa muutetaan suoraan.
 const CACHE_MS = 60 * 1000;

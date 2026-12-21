@@ -83,11 +83,14 @@ The app treats the browser as untrusted. Highlights:
 
 - JWT pinned to HS256 with a server-side token version, so changing or resetting a password logs out every other device and closes their sockets
 - bcrypt (cost 12) with constant-time login, per-account lockout and rate limits per IP and per user
+- 7-day tokens that the app refreshes while in use, so a leaked token stops working after a week
+- New passwords: at least 8 characters, checked against a bundled list of common leaked passwords (NIST SP 800-63B)
+- Email addresses are attached only after a verification link is opened, and registration never reveals whether an address is already in use
 - Re-entering the password is required to change the email address or delete the account
 - Single-use password reset tokens stored as hashes; reset links are built from configuration, never from request headers
 - Strict Content Security Policy on both services, request size limits, push endpoint allowlist against SSRF
 - Username normalization against look-alike names (NFKC, no mixed scripts)
-- CodeQL (security-extended), Dependabot alerts and security updates, and `npm audit` in CI
+- CodeQL (security-extended), Dependabot alerts and security updates, `npm audit` and `eslint-plugin-security` in CI, GitHub Actions pinned to commit SHAs
 - `main` is protected: changes land only through pull requests whose CI checks pass
 
 The threat model, all protections and the known limitations are in [SECURITY.md](SECURITY.md).
@@ -164,12 +167,12 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 123 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 134 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
 - **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits and security headers
 
-**Frontend:** 34 Vitest and Testing Library tests in jsdom
+**Frontend:** 36 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return

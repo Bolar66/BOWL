@@ -109,6 +109,11 @@ export default function Profile() {
         transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
       >
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
+        {profile?.pendingEmail && (
+          <p className="alert alert-success" role="status">
+            Vahvistuslinkki lähetettiin osoitteeseen <b>{profile.pendingEmail}</b>. Osoite otetaan käyttöön, kun avaat linkin.
+          </p>
+        )}
 
         {displayed && (
           <ProfileHeader user={profile ?? displayed} badge={profile?.isGuest ? <span className="badge">Vieras</span> : undefined}>
@@ -263,7 +268,7 @@ function PasswordSheet({ open, isGuest, onClose, onSubmit }: {
           )}
           <label className="field">
             <span className="field-label">{isGuest ? 'Salasana' : 'Uusi salasana'}</span>
-            <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 6 merkkiä" value={password} onChange={(e) => setPasswordValue(e.target.value)} required minLength={6} />
+            <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 8 merkkiä" value={password} onChange={(e) => setPasswordValue(e.target.value)} required minLength={8} />
           </label>
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
           <div className="sheet-actions">

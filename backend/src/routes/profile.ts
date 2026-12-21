@@ -8,6 +8,7 @@ import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, revokeTokens, signToken } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 import { isUniqueViolation } from '../utils/errors';
+import { cancelEmailVerification, requestEmailVerification } from '../auth/emailVerification';
 
 const router = Router();
 const MAX_IMAGE_LENGTH = 200_000;
@@ -28,6 +29,7 @@ interface ProfileRow {
   bio: string | null;
   banner_image: string | null;
   created_at: Date;
+  pending_email: string | null;
 }
 
 function toProfile(row: ProfileRow) {
@@ -39,6 +41,7 @@ function toProfile(row: ProfileRow) {
     avatarColor: row.avatar_color,
     avatarImage: row.avatar_image,
     email: row.email,
+    pendingEmail: row.pending_email,
     friendCode: row.password_hash === GUEST_PASSWORD_MARKER ? null : row.friend_code,
     bio: row.bio,
     bannerImage: row.banner_image,
@@ -48,7 +51,10 @@ function toProfile(row: ProfileRow) {
 
 async function loadUser(userId: number): Promise<ProfileRow | null> {
   const result = await pool.query(
-    'SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at FROM users WHERE id = $1',
+    // pending_email: vahvistusta odottava uusi osoite (näytetään vain omistajalle)
+    `SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at,
+            (SELECT v.email FROM email_verifications v WHERE v.user_id = users.id AND v.expires_at > now() ORDER BY v.created_at DESC LIMIT 1) AS pending_email
+       FROM users WHERE id = $1`,
     [userId]
   );
   return result.rows[0] ?? null;
@@ -106,6 +112,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
   const updates: string[] = [];
   const values: unknown[] = [];
   const set = (column: string, value: unknown) => { values.push(value); updates.push(`${column} = $${values.length}`); };
+  let newEmail: string | null = null;
 
   try {
     if (username !== undefined) {
@@ -123,12 +130,15 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       if (current && (current.email ?? null) !== checked.email) {
         const confirmed = await confirmPassword(req.userId!, currentPassword);
         if (confirmed === 'wrong') return res.status(403).json({ error: 'Sähköpostin vaihto vaatii nykyisen salasanan', field: 'currentPassword' });
+        // Osoitteen poisto tapahtuu heti. Uusi osoite odottaa vahvistusta, ja vanha pysyy käytössä
+        // siihen asti. Vastaus ei kerro, onko uusi osoite jo toisen käytössä.
+        if (checked.email === null) {
+          set('email', null);
+          await cancelEmailVerification(req.userId!);
+        } else {
+          newEmail = checked.email;
+        }
       }
-      if (checked.email) {
-        const taken = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [checked.email, req.userId]);
-        if (taken.rows.length > 0) return res.status(409).json({ error: 'Sähköposti on jo käytössä toisella tunnuksella' });
-      }
-      set('email', checked.email);
     }
     if (avatarEmoji !== undefined) {
       if (avatarEmoji !== null && (typeof avatarEmoji !== 'string' || avatarEmoji.length > 16)) {
@@ -174,14 +184,16 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = $${values.length}`, values);
     }
 
+    if (newEmail) await requestEmailVerification(req.userId!, req.username!, newEmail);
+
     const user = await loadUser(req.userId!);
     // Tili poistettiin samaan aikaan toisella laitteella
     if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
     // Nimimerkki on mukana tunnisteessa, joten annetaan aina tuore tunniste
     res.json({ profile: toProfile(user), token: signToken(user) });
   } catch (err) {
-    // Samanaikainen muutos ehti varata saman nimen tai sähköpostin
-    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    // Samanaikainen muutos ehti varata saman nimen
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
@@ -190,7 +202,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
 // Salasanan asetus: vieras tallentaa profiilinsa, tai tavallinen käyttäjä vaihtaa salasanan
 router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   const { password, currentPassword } = req.body ?? {};
-  const passwordError = validatePassword(password);
+  const passwordError = validatePassword(password, req.username);
   if (passwordError) return res.status(400).json({ error: passwordError });
 
   try {

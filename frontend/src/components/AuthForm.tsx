@@ -138,7 +138,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           </label>
           {mode === 'register' && (
             <label className="field">
-              <span className="field-label">Sähköposti <span className="faint">(valinnainen, salasanan palautukseen)</span></span>
+              <span className="field-label">Sähköposti <span className="faint">(valinnainen, salasanan palautukseen — vahvistetaan linkillä)</span></span>
               <input
                 className="input"
                 type="email"
@@ -156,7 +156,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
                 className="input"
                 type="password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'login' ? '••••••' : 'vähintään 6 merkkiä'}
+                placeholder={mode === 'login' ? '••••••' : 'vähintään 8 merkkiä'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

@@ -167,6 +167,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       <label className="field">
         <span className="field-label">Sähköposti <span className="faint">— salasanan palautukseen, ei näy muille</span></span>
         <input className="input" type="email" autoComplete="email" placeholder="nimi@esimerkki.fi" value={email} onChange={(e) => setEmail(e.target.value)} />
+        {profile.pendingEmail && <span className="faint">Odottaa vahvistusta: {profile.pendingEmail}</span>}
+        {emailChanged && email.trim() && <span className="faint">Uusi osoite otetaan käyttöön, kun avaat siihen lähetettävän vahvistuslinkin.</span>}
       </label>
 
       {needsPassword && (

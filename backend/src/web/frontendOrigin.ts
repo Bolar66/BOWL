@@ -12,6 +12,15 @@ export function frontendOrigins(): string[] {
     .map(url => new URL(url).origin);
 }
 
+// Sähköpostilinkkien (palautus, vahvistus) osoite tulee aina palvelimen asetuksista. Pyynnön Origin- tai
+// Host-otsakkeeseen ei luoteta: muuten hyökkääjä voisi pyytää linkin toisen tunnukselle omalla
+// otsakkeellaan, jolloin uhrin sähköpostiin tulisi linkki hyökkääjän sivulle ja tunniste päätyisi hänelle.
+export function appLinkOrigin(): string | null {
+  const configured = process.env.APP_URL || frontendOrigins()[0];
+  if (configured) return configured.replace(/\/+$/, '');
+  return process.env.NODE_ENV === 'production' ? null : 'http://localhost:5173';
+}
+
 // Vanha osoite (ennen frontendin siirtoa peli oli tässä osoitteessa).
 // Sivupyyntö saa pienen siirtosivun, joka ohjaa uuteen osoitteeseen samalle polulle ja vie
 // kirjautumisen mukanaan osoitteen #-osassa (ei lähde palvelimille). Ohjaus menee aina

@@ -51,8 +51,8 @@ export default function ResetPassword() {
             <h1 className="auth-title">Uusi salasana</h1>
             <label className="field">
               <span className="field-label">Uusi salasana</span>
-              <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 6 merkkiä"
-                value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6}
+              <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 8 merkkiä"
+                value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
                 // Sivulla on vain uuden salasanan kenttä, joten kursori valmiina auttaa näppäimistön käyttäjää
                 // eslint-disable-next-line jsx-a11y-x/no-autofocus
                 autoFocus />
@@ -60,7 +60,7 @@ export default function ResetPassword() {
             <label className="field">
               <span className="field-label">Toista salasana</span>
               <input className="input" type="password" autoComplete="new-password"
-                value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} />
+                value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} />
             </label>
             {error && <p className="alert alert-danger" role="alert">{error}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
