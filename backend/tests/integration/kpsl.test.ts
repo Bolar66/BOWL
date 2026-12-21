@@ -257,7 +257,7 @@ describe('KPSL: tauko, paluu ja chat', () => {
   it('chat-viesti näkyy kaikille, ohjausmerkit siivotaan', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const msg = waitFor(sockets[1]!, 'chat:message');
-    sockets[0]!.emit('chat:send', { roomCode, text: '  moi‮   kaikki ' });
+    sockets[0]!.emit('chat:send', { roomCode, text: '  moi\u202E   kaikki ' });
     expect(await msg).toMatchObject({ userId: 1, username: 'Ville', text: 'moi kaikki', emote: false });
   });
 

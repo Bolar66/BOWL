@@ -16,7 +16,10 @@ const FLAG_DIRS = [
 
 router.get('/img/:token', (req, res) => {
   const code = resolveImageToken(req.params.token);
+  // eslint-disable-next-line security/detect-unsafe-regex -- kiinteän pituinen lauseke, ei sisäkkäisiä toistoja
   if (!code || !/^[a-z]{2}(-[a-z]{3})?$/.test(code)) return res.status(404).end();
+  // Koodi on tarkistettu yllä (2 kirjainta + valinnainen alue), joten polku pysyy lippukansiossa
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const file = FLAG_DIRS.map(dir => path.join(dir, `${code}.svg`)).find(f => fs.existsSync(f));
   if (!file) return res.status(404).end();
   res.setHeader('Cache-Control', 'private, max-age=3600');

@@ -7,6 +7,7 @@ import { getFlagStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, revokeTokens, signToken } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
+import { isUniqueViolation } from '../utils/errors';
 
 const router = Router();
 const MAX_IMAGE_LENGTH = 200_000;
@@ -14,7 +15,22 @@ const MAX_BANNER_LENGTH = 400_000;
 const MAX_BIO_LENGTH = 80;
 const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
-function toProfile(row: any) {
+interface ProfileRow {
+  id: number;
+  username: string;
+  password_hash: string;
+  token_version: number;
+  email: string | null;
+  avatar_emoji: string | null;
+  avatar_color: string | null;
+  avatar_image: string | null;
+  friend_code: string | null;
+  bio: string | null;
+  banner_image: string | null;
+  created_at: Date;
+}
+
+function toProfile(row: ProfileRow) {
   return {
     id: row.id,
     username: row.username,
@@ -30,7 +46,7 @@ function toProfile(row: any) {
   };
 }
 
-async function loadUser(userId: number) {
+async function loadUser(userId: number): Promise<ProfileRow | null> {
   const result = await pool.query(
     'SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at FROM users WHERE id = $1',
     [userId]
@@ -140,6 +156,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       if (bio !== null && typeof bio !== 'string') return res.status(400).json({ error: 'Virheellinen bio' });
       // Ohjausmerkit ja näkymättömät merkit pois, rivinvaihdot välilyönneiksi
       const clean = typeof bio === 'string'
+        // eslint-disable-next-line no-control-regex -- ohjausmerkkien poisto on tämän säännöllisen lausekkeen tarkoitus
         ? bio.replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()
         : '';
       if (clean.length > MAX_BIO_LENGTH) return res.status(400).json({ error: `Bio voi olla enintään ${MAX_BIO_LENGTH} merkkiä` });
@@ -158,11 +175,13 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     }
 
     const user = await loadUser(req.userId!);
+    // Tili poistettiin samaan aikaan toisella laitteella
+    if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
     // Nimimerkki on mukana tunnisteessa, joten annetaan aina tuore tunniste
     res.json({ profile: toProfile(user), token: signToken(user) });
-  } catch (err: any) {
+  } catch (err) {
     // Samanaikainen muutos ehti varata saman nimen tai sähköpostin
-    if (err?.code === '23505') return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
@@ -191,6 +210,7 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
     // Salasanan vaihto kirjaa muut laitteet ulos; tämä laite saa uuden tunnisteen
     await revokeTokens(req.userId!);
     const updated = await loadUser(req.userId!);
+    if (!updated) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
     res.json({ profile: toProfile(updated), token: signToken(updated) });
   } catch (err) {
     console.error(err);

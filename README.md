@@ -164,7 +164,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 120 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 123 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
 - **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits and security headers
@@ -185,7 +185,7 @@ cd frontend && npx playwright test   # E2E: needs the backend and `vite preview`
 
 On every push and pull request, GitHub Actions runs:
 
-- backend: type check, tests, build and `npm audit`
+- backend: lint (ESLint with `eslint-plugin-security`, no `any` in production code), type check, tests, build and `npm audit`
 - frontend: lint, tests, type check, build and `npm audit`
 - E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and runs Playwright
 

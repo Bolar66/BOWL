@@ -40,7 +40,7 @@ describe('validateUsername', () => {
   it('hylkää liian lyhyen, liian pitkän ja näkymättömät merkit', () => {
     expect(validateUsername('a').ok).toBe(false);
     expect(validateUsername('x'.repeat(21)).ok).toBe(false);
-    expect(validateUsername('Ville‮').ok).toBe(false);
+    expect(validateUsername('Ville\u202E').ok).toBe(false);
     expect(validateUsername('<script>').ok).toBe(false);
     expect(validateUsername(42).ok).toBe(false);
   });
@@ -64,7 +64,7 @@ describe('validateEmail', () => {
 
 describe('cleanChatText', () => {
   it('poistaa ohjaus- ja suunnanvaihtomerkit ja tiivistää välit', () => {
-    expect(cleanChatText('moi‮  kaikki\n')).toBe('moi kaikki');
+    expect(cleanChatText('moi\u202E  kaikki\n')).toBe('moi kaikki');
   });
   it('tyhjä tai muu kuin teksti hylätään', () => {
     expect(cleanChatText('   ')).toBeNull();
