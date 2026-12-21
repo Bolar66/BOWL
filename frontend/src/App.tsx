@@ -1,23 +1,26 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { setMusic } from './constants/music';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import Register from './pages/Register';
-import Login from './pages/Login';
-import Lobby from './pages/Lobby';
-import GameHub from './pages/GameHub';
-import Room from './pages/Room';
-import Profile from './pages/Profile';
-import Privacy from './pages/Privacy';
-import About from './pages/About';
-import ResetPassword from './pages/ResetPassword';
 import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
-import Friends from './pages/Friends';
-import PlayerProfile from './pages/PlayerProfile';
-import FlagMenu from './pages/FlagMenu';
-import FlagRoom from './pages/FlagRoom';
+
+// Sivut ladataan vasta, kun niille mennään: ensimmäinen lataus sisältää vain sovelluksen rungon
+// ja avattavan sivun, ja esim. pelihuoneet animaatioineen haetaan vasta peliin tultaessa.
+const Register = lazy(() => import('./pages/Register'));
+const Login = lazy(() => import('./pages/Login'));
+const Lobby = lazy(() => import('./pages/Lobby'));
+const GameHub = lazy(() => import('./pages/GameHub'));
+const Room = lazy(() => import('./pages/Room'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const About = lazy(() => import('./pages/About'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Friends = lazy(() => import('./pages/Friends'));
+const PlayerProfile = lazy(() => import('./pages/PlayerProfile'));
+const FlagMenu = lazy(() => import('./pages/FlagMenu'));
+const FlagRoom = lazy(() => import('./pages/FlagRoom'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -36,80 +39,83 @@ function AppRoutes() {
   }, [location.pathname]);
 
   return (
-    <Routes>
-      <Route path="/register" element={<Register />} />
-      <Route path="/login" element={<Login />} />
-      <Route
-        path="/pelit"
-        element={
-          <ProtectedRoute>
-            <GameHub />
-          </ProtectedRoute>
-        }
-      />
-      {/* Vanhat linkit (/lobby) ohjataan KPSL:n aulaan */}
-      <Route path="/lobby" element={<Navigate to="/kpsl" replace />} />
-      <Route
-        path="/kpsl"
-        element={
-          <ProtectedRoute>
-            <Lobby />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/room/:roomCode"
-        element={
-          <ProtectedRoute>
-            <Room />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <Profile />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/lippu"
-        element={
-          <ProtectedRoute>
-            <FlagMenu />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/lippu/:roomCode"
-        element={
-          <ProtectedRoute>
-            <FlagRoom />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/kaverit"
-        element={
-          <ProtectedRoute>
-            <Friends />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/pelaaja/:userId"
-        element={
-          <ProtectedRoute>
-            <PlayerProfile />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/tietosuoja" element={<Privacy />} />
-      <Route path="/tietoa" element={<About />} />
-      <Route path="/palauta" element={<ResetPassword />} />
-      <Route path="*" element={<Navigate to="/login" />} />
-    </Routes>
+    // Taustaväri pysyy paikallaan sillä välin, kun sivun koodi latautuu (yleensä alle sekunti)
+    <Suspense fallback={<div className="lobby-page" aria-busy="true" />}>
+      <Routes>
+        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/pelit"
+          element={
+            <ProtectedRoute>
+              <GameHub />
+            </ProtectedRoute>
+          }
+        />
+        {/* Vanhat linkit (/lobby) ohjataan KPSL:n aulaan */}
+        <Route path="/lobby" element={<Navigate to="/kpsl" replace />} />
+        <Route
+          path="/kpsl"
+          element={
+            <ProtectedRoute>
+              <Lobby />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/room/:roomCode"
+          element={
+            <ProtectedRoute>
+              <Room />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lippu"
+          element={
+            <ProtectedRoute>
+              <FlagMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lippu/:roomCode"
+          element={
+            <ProtectedRoute>
+              <FlagRoom />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/kaverit"
+          element={
+            <ProtectedRoute>
+              <Friends />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pelaaja/:userId"
+          element={
+            <ProtectedRoute>
+              <PlayerProfile />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/tietosuoja" element={<Privacy />} />
+        <Route path="/tietoa" element={<About />} />
+        <Route path="/palauta" element={<ResetPassword />} />
+        <Route path="*" element={<Navigate to="/login" />} />
+      </Routes>
+    </Suspense>
   );
 }
 

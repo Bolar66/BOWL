@@ -18,6 +18,17 @@ import './index.css';
 
 setupInstall();
 
+// Uuden julkaisun jälkeen auki jääneen välilehden vanhat sivutiedostot on poistettu palvelimelta.
+// Jos sivun lataus siksi epäonnistuu, ladataan sovellus kerran uudelleen uusimpaan versioon.
+window.addEventListener('vite:preloadError', (event) => {
+  // Korkeintaan kerran puolessa minuutissa, ettei rikkinäinen yhteys jää lataamaan sivua silmukassa
+  const last = Number(sessionStorage.getItem('reloadedForUpdateAt') ?? 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem('reloadedForUpdateAt', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* Laitteen "vähennä liikettä" -asetus koskee myös framer-motionin animaatioita
