@@ -7,7 +7,7 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 
 **Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Pelaa heti* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
 
-![Game menu, a rock-paper-scissors round with the ring timer, the round winner announced at the table, and a flag quiz question with the tiles effect](docs/screenshots.png)
+![Game menu, a rock-paper-scissors round with the ring timer, the winning hands on top of the pile in the middle of the bowl, and a flag quiz question with the tiles effect](docs/screenshots.png)
 
 ![The same table on a wide screen, seen from above as a bowl with the players around its rim](docs/wide-screen.png)
 
@@ -20,7 +20,8 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 - Classic rules or the five-hand Lizard–Spock variant, adjustable win target and turn timers
 - Everyone picks secretly and the hands are revealed at the same time; missing the timer costs a heart
 - Ready check before the game, pause menu, and reconnecting to a game in progress
-- A ring timer that shows who has already picked, and the round winner announced in the middle of the table
+- A ring timer that shows who has already picked; the hands meet in the middle of the bowl, where the winning one lands on top
+- A deciding round when several players reach the win target in the same round
 
 **Flag quiz (Lippuvisa)**
 - Solo or with friends, four difficulty levels from well-known flags to typing the country name
@@ -181,14 +182,14 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 164 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 169 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
 - **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 115 Vitest and Testing Library tests in jsdom
+**Frontend:** 133 Vitest and Testing Library tests in jsdom
 
-- Logic: round announcements, the seats around the table for 2 to 4 players, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
+- Logic: round announcements, the seats around the table for 2 to 4 players, the pile of hands after a round, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
 - Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over) and the chat shared by both games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
