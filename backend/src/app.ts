@@ -43,8 +43,6 @@ app.disable('x-powered-by');
 // Pieni raja estää muistin tulvittamisen isoilla pyynnöillä.
 app.use('/api/profile', express.json({ limit: '700kb' }));
 app.use(express.json({ limit: '16kb' }));
-// Kehityksen testisivu (public/test.html) vain paikallisesti, ei julkisessa versiossa
-if (!isProduction) app.use(express.static('public'));
 
 app.use('/api', apiLimit);
 app.use('/api/games', gameRoutes);

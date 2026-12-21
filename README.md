@@ -1,60 +1,137 @@
-# KPSL-peli
+# BOWL
 
 [![CI](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml/badge.svg)](https://github.com/Bolar66/kpsl-peli/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Bolar66/kpsl-peli/actions/workflows/codeql.yml/badge.svg)](https://github.com/Bolar66/kpsl-peli/actions/workflows/codeql.yml)
 
-A mobile-first web app for playing small games with friends in real time. Work in progress; the UI is in Finnish.
+A mobile-first web app for playing quick real-time games with friends. The UI is in Finnish.
+
+**Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Pelaa heti* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
+
+![Game menu, room lobby, a rock-paper-scissors round and the flag quiz](docs/screenshots.png)
+
+<img src="docs/gameplay.gif" alt="One round of rock-paper-scissors against three bots" width="280">
 
 ## Features
 
-- Games: quiz (Tietovisa), dice games (Noppapelit), rock-paper-scissors and a flag quiz (Lippuvisa)
-- Game rooms with real-time play over Socket.IO
-- Accounts with login, friend list and chat
-- Push notifications (Web Push)
-- Password reset by email
+**Rock-paper-scissors (Kivi, paperi, sakset)**
+- 2–4 players in a room joined with a 4-character code or an invite link; empty seats can be filled with bots
+- Classic rules or the five-hand Lizard–Spock variant, adjustable win target and turn timers
+- Everyone picks secretly and the hands are revealed at the same time; missing the timer costs a heart
+- Ready check before the game, pause menu, and reconnecting to a game in progress
 
-## Tech
+**Flag quiz (Lippuvisa)**
+- Solo or with friends, four difficulty levels from well-known flags to typing the country name
+- Optional hints, personal records per level and length, and a practice round for missed flags
 
-- **Frontend:** React, TypeScript, Vite
-- **Backend:** Node.js, Express 5, Socket.IO, PostgreSQL (`pg`, `node-pg-migrate`), JWT and bcrypt, Nodemailer, web-push
-- **Deployment:** Render (`render.yaml`), where the backend also serves the frontend build
+**Social**
+- Accounts or instant guest play (a guest can later add a password and keep their stats)
+- Friends via friend codes, online status, game invites, public profiles with statistics
+- Room chat with emotes
+- Web Push notifications for invites and friend requests
+- Installable as a PWA, light and dark theme, sound effects and music
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (PWA)"]
+        UI["React app<br/>service worker"]
+    end
+
+    subgraph Render
+        Static["Static site<br/>bowl-weur.onrender.com<br/>CDN, CSP headers"]
+        subgraph API["Node.js server · kpsl-peli.onrender.com"]
+            REST["Express REST API<br/>/api/auth, /profile, /friends,<br/>/games, /flags, /push, /feedback"]
+            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/flags · /presence"]
+            Games["Game modules<br/>games/kpsl · games/flags<br/>rooms in memory"]
+        end
+    end
+
+    DB[("Neon PostgreSQL<br/>users, friends, stats,<br/>records, push subscriptions")]
+    Push["Browser push services<br/>(FCM, Mozilla, Apple, Microsoft)"]
+    Mail["SMTP<br/>password reset email"]
+
+    UI -- "HTML, JS, CSS" --> Static
+    UI -- "HTTPS + JWT" --> REST
+    UI -- "WebSocket + JWT" --> WS
+    WS --> Games
+    REST --> DB
+    Games -- "results and stats" --> DB
+    REST --> Push
+    REST --> Mail
+```
+
+Key decisions:
+
+- **The server is the referee.** Game state, timers, picks and quiz answers live on the server. A client only sends its own choice; other players' hands and the correct flag are sent only at the reveal, so they can't be read from the browser.
+- **One module per game.** `backend/src/games/<game>/` holds the rules (pure functions, unit-tested), room state and Socket.IO handlers. Each game has its own namespace, so adding a game doesn't touch the others.
+- **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
+- **Rooms live in memory, results in the database.** Rooms are short-lived and need fast updates; finished games, statistics and records are written to PostgreSQL. Migrations run automatically on every deploy.
+
+## Security
+
+The app treats the browser as untrusted. Highlights:
+
+- JWT pinned to HS256 with a server-side token version, so changing or resetting a password logs out every other device and closes their sockets
+- bcrypt (cost 12) with constant-time login, per-account lockout and rate limits per IP and per user
+- Re-entering the password is required to change the email address or delete the account
+- Single-use password reset tokens stored as hashes; reset links are built from configuration, never from request headers
+- Strict Content Security Policy on both services, request size limits, push endpoint allowlist against SSRF
+- Username normalization against look-alike names (NFKC, no mixed scripts)
+- CodeQL (security-extended), Dependabot and `npm audit` in CI
+
+The threat model, all protections and the known limitations are in [SECURITY.md](SECURITY.md).
+
+## Tech stack
+
+| Part | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, React Router, Framer Motion, Socket.IO client, service worker |
+| Backend | Node.js, TypeScript, Express 5, Socket.IO, `pg`, `node-pg-migrate`, `jsonwebtoken`, bcrypt, `express-rate-limit`, web-push, Nodemailer |
+| Database | PostgreSQL on Neon (separate branches for production and development) |
+| Testing and CI | Vitest, GitHub Actions, CodeQL, Dependabot |
+| Hosting | Render Blueprint (`render.yaml`): a static site and a web service |
 
 ## Project structure
 
 ```
-backend/   Express + Socket.IO server, database migrations
-frontend/  React app
-render.yaml
+backend/
+  migrations/      database migrations (node-pg-migrate)
+  src/
+    auth/          token signing, versioning and password hashing
+    db/            connection pool and queries
+    games/kpsl/    rock-paper-scissors: rules, rounds, rooms, socket handlers
+    games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
+    middleware/    authentication, rate limiting, login lockout
+    realtime/      Socket.IO server, presence, room chat
+    routes/        REST endpoints
+    utils/         validation, email, push, room codes
+    web/           handoff page on the API's old address
+  tests/           unit and integration tests
+frontend/
+  public/          service worker, manifest, flag images
+  src/             pages, components, hooks, contexts
+docs/              screenshots for this README
+render.yaml        both Render services
+SECURITY.md
 ```
 
 ## Running locally
 
-Requires Node.js 22 and a PostgreSQL database.
+Requires Node.js 22 or newer and a PostgreSQL database (for example a Neon development branch).
 
 ```bash
-# backend
+# backend: create backend/.env with at least DATABASE_URL and JWT_SECRET
 cd backend
 npm install
-# set DATABASE_URL and JWT_SECRET (see below)
 npm run migrate:up
-npm run dev
+npm run dev          # http://localhost:3001
 
 # frontend (in another terminal)
 cd frontend
 npm install
-npm run dev
+npm run dev          # http://localhost:5173
 ```
-
-## Tests
-
-Backend tests use Vitest and need no database or secrets: database calls are mocked.
-
-```bash
-cd backend
-npm test            # unit tests (flag quiz rules, validation) + Socket.IO integration tests
-npm run typecheck   # TypeScript check including tests
-```
-
-GitHub Actions (`.github/workflows/ci.yml`) runs the backend type check, tests and build, and the frontend lint and build, on every push and pull request.
 
 ### Environment variables (backend)
 
@@ -62,9 +139,41 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the backend type check, tests a
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string (required) |
 | `JWT_SECRET` | Secret for signing login tokens (required) |
-| `PORT`, `NODE_ENV`, `APP_URL` | Server settings and the public URL used in reset links |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email for password reset |
+| `FRONTEND_URL` | Frontend origin(s), comma-separated; only these are allowed by CORS. Leave unset in development, where the Vite dev server proxies `/api` and `/socket.io` to the backend |
+| `APP_URL` | Origin used in password reset links (defaults to `FRONTEND_URL`) |
+| `PORT`, `NODE_ENV` | Server settings |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email for password reset; without SMTP, emails are printed to the console in development |
 | `FEEDBACK_EMAIL` | Where player feedback is sent |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys (`npx web-push generate-vapid-keys`) |
+
+The frontend reads `VITE_SERVER_URL` (the API origin) at build time. Leave it unset in development to use the same origin through the Vite proxy.
 
 No secrets are stored in the repository; on Render they are set in the service settings.
+
+## Tests
+
+The backend has 119 Vitest tests that need no database or secrets: database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+
+- **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
+- **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits and security headers
+
+```bash
+cd backend
+npm test             # all tests
+npm run typecheck    # TypeScript check including tests
+```
+
+On every push and pull request, GitHub Actions runs the backend type check, tests and build, the frontend lint and build, and `npm audit` for both. CodeQL scans the code on every push and weekly.
+
+## Deployment
+
+`render.yaml` is a Render Blueprint with two services built from `main`:
+
+- **bowl** — the frontend as a static site with security headers (CSP, HSTS, `X-Frame-Options`)
+- **kpsl-peli** — the API and Socket.IO server; database migrations run before each start
+
+Pushing to `main` deploys both.
+
+## How this was built
+
+I developed BOWL with Claude Code as a coding assistant. I made the design decisions (game rules, architecture, what to protect against and how), reviewed every change and tested the app in the browser and with friends who play it.

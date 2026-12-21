@@ -387,11 +387,15 @@ export default function FlagRoom() {
 
           {phase === 'starting' && (
             <div className="flag-countdown">
-              <AnimatePresence mode="popLayout">
-                <motion.span key={countdown} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.6, opacity: 0 }}>
-                  {countdown}
-                </motion.span>
-              </AnimatePresence>
+              {/* Poistuva ja tuleva numero päällekkäin CSS-gridillä. popLayout-tila tekisi saman lisäämällä
+                  sivulle <style>-elementin, jonka sisältöturvakäytäntö (CSP) estää. */}
+              <div className="flag-countdown-num">
+                <AnimatePresence>
+                  <motion.span key={countdown} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.6, opacity: 0 }}>
+                    {countdown}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
               <p className="muted">
                 {room.practice ? `📚 Harjoitus · ${room.practice} lippua` : `${LEVEL_BY_VALUE[room.settings.level].emoji} ${LEVEL_BY_VALUE[room.settings.level].label} · ${room.settings.count} lippua`}
               </p>
