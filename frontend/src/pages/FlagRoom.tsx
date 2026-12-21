@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
+import type { FlagClientEvents, UntypedEvents } from '../../../shared/socketEvents';
 import { motion } from 'framer-motion';
 import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +25,9 @@ import { haptic } from '../constants/players';
 import './Lobby.css';
 import './Room.css';
 import './Flags.css';
+
+// Lähtevät viestit tyypitetty jaetuilla tyypeillä (shared/socketEvents.ts)
+type FlagSocket = Socket<UntypedEvents, FlagClientEvents>;
 
 type Phase = 'lobby' | 'starting' | 'question' | 'reveal' | 'over';
 
@@ -55,7 +59,7 @@ export default function FlagRoom() {
   const { token, user, logout } = useAuth();
   const signedIn = !!token;
   const navigate = useNavigate();
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [socket, setSocket] = useState<FlagSocket | null>(null);
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [question, setQuestion] = useState<FlagQuestion | null>(null);
   const [myAnswer, setMyAnswer] = useState<{ index: number; value: string | number | boolean } | null>(null);
@@ -89,7 +93,7 @@ export default function FlagRoom() {
   useEffect(() => {
     if (!signedIn || !roomCode) return;
     // Tunniste luetaan yhdistettäessä: taustalla tehty uusinta ei katkaise peliä
-    const s = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
+    const s: FlagSocket = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
     s.on('connect', () => s.emit('fq:join', { roomCode }));
     s.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') logout(); });
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));

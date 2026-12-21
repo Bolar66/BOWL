@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MODE_LABEL, type GameMode } from '../constants/symbols';
+import { MODE_LABEL } from '../constants/symbols';
+import { MAX_PLAYERS, SETTING_LIMITS, type LobbySettings } from '../../../shared/kpsl';
 import Avatar, { type AvatarData } from './Avatar';
 import Modal from './Modal';
 import ChatBubble, { type BubbleData } from './ChatBubble';
 import InviteFriendsSheet from './InviteFriendsSheet';
 
-export interface LobbySettings {
-  mode: GameMode;
-  winsRequired: number;
-  speed: 'fast' | 'relaxed';
-  firstRoundSeconds: number;
-  laterRoundSeconds: number;
-  roundGap: number;
-}
+export type { LobbySettings };
 
 interface LobbyPlayer extends AvatarData {
   isHost: boolean;
@@ -35,7 +29,6 @@ interface RoomLobbyProps {
   onRemoveBot: (userId: number) => void;
 }
 
-const MAX_PLAYERS = 4;
 
 function Stepper({ value, min, max, suffix, disabled, onChange, label }: {
   value: number; min: number; max: number; suffix?: string; disabled: boolean; onChange: (v: number) => void; label: string;
@@ -190,7 +183,7 @@ export default function RoomLobby({
         <div className="setting-grid">
           <div className="setting">
             <span className="setting-label">Voittoon</span>
-            <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={1} max={10} disabled={readOnly} onChange={v => set('winsRequired', v)} />
+            <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={SETTING_LIMITS.winsRequired.min} max={SETTING_LIMITS.winsRequired.max} disabled={readOnly} onChange={v => set('winsRequired', v)} />
           </div>
           <div className="setting">
             <span className="setting-label">Tahti</span>
@@ -221,16 +214,16 @@ export default function RoomLobby({
         </p>
         <div className="setting setting-row">
           <span className="setting-label">Ensimmäinen kierros</span>
-          <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={5} max={20} suffix="s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
+          <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={SETTING_LIMITS.firstRoundSeconds.min} max={SETTING_LIMITS.firstRoundSeconds.max} suffix="s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
         </div>
         <div className="setting setting-row">
           <span className="setting-label">Muut kierrokset</span>
-          <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={3} max={15} suffix="s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
+          <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={SETTING_LIMITS.laterRoundSeconds.min} max={SETTING_LIMITS.laterRoundSeconds.max} suffix="s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
         </div>
         {settings.speed === 'fast' && (
           <div className="setting setting-row">
             <span className="setting-label">Tauko kierrosten välissä</span>
-            <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={2} max={10} suffix="s" disabled={readOnly} onChange={v => set('roundGap', v)} />
+            <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={SETTING_LIMITS.roundGap.min} max={SETTING_LIMITS.roundGap.max} suffix="s" disabled={readOnly} onChange={v => set('roundGap', v)} />
           </div>
         )}
         <button className="btn btn-primary btn-block" onClick={() => setShowTimes(false)}>Valmis</button>

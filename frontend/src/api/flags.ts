@@ -1,4 +1,5 @@
-import { io } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
+import type { FlagClientEvents, UntypedEvents } from '../../../shared/socketEvents';
 import { API_URL, SERVER_URL } from '../config';
 import { AuthError } from './games';
 import type { QuizLevel } from '../constants/flags';
@@ -24,7 +25,7 @@ export async function getFlagRecords(token: string, level: QuizLevel, count: num
 // Luo lippuvisahuoneen palvelimella ja palauttaa sen koodin. practice = harjoitus annetuista lipuista.
 export function createFlagRoom(token: string, options: { solo: boolean; practice?: string[] }): Promise<string> {
   return new Promise((resolve, reject) => {
-    const socket = io(`${SERVER_URL}/flags`, { auth: { token } });
+    const socket: Socket<UntypedEvents, FlagClientEvents> = io(`${SERVER_URL}/flags`, { auth: { token } });
     const fail = (err: Error) => { socket.disconnect(); reject(err); };
     socket.on('connect_error', fail);
     socket.on('connect', () => {

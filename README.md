@@ -73,6 +73,7 @@ Key decisions:
 
 - **The server is the referee.** Game state, timers, picks and quiz answers live on the server. A client only sends its own choice; other players' hands and the correct flag are sent only at the reveal, so they can't be read from the browser.
 - **One module per game.** `backend/src/games/<game>/` holds the rules (pure functions, unit-tested), room state and Socket.IO handlers. Each game has its own namespace, so adding a game doesn't touch the others.
+- **Rules and message types live in one place.** `shared/` holds the rule table, setting limits, quiz levels and the types of every socket message. The server decides rounds and the UI explains them from the same table, and the compiler checks both the frontend's messages and the server's zod schemas against the same types. `shared/` has no dependencies and is compiled into both apps.
 - **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
 - **Pages load on demand.** Every page is a lazy route and libraries are in their own chunk. The first load dropped from 207 kB to 156 kB (gzip), game rooms load only when entered, and after a release browsers re-download only the ~22 kB app entry.
 - **Rooms live in memory, results in the database.** Rooms are short-lived and need fast updates; finished games, statistics and records are written to PostgreSQL. Migrations run automatically on every deploy.
@@ -101,7 +102,7 @@ The threat model, all protections and the known limitations are in [SECURITY.md]
 | Part | Technologies |
 |---|---|
 | Frontend | React 19, TypeScript, Vite, React Router, Framer Motion, Socket.IO client, service worker |
-| Backend | Node.js, TypeScript, Express 5, Socket.IO, `pg`, `node-pg-migrate`, `jsonwebtoken`, bcrypt, `express-rate-limit`, web-push, Nodemailer |
+| Backend | Node.js, TypeScript, Express 5, Socket.IO, zod, `pg`, `node-pg-migrate`, `jsonwebtoken`, bcrypt, `express-rate-limit`, pino, web-push, Nodemailer |
 | Database | PostgreSQL on Neon (separate branches for production and development) |
 | Testing and CI | Vitest, Testing Library, Playwright, GitHub Actions, CodeQL, Dependabot |
 | Hosting | Render Blueprint (`render.yaml`): a static site and a web service |
@@ -118,16 +119,17 @@ backend/
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
     security/      security event log
-    realtime/      Socket.IO server, presence, room chat
+    realtime/      Socket.IO server, message schemas, presence, room chat
     routes/        REST endpoints
     utils/         validation, email, push, room codes
-    web/           handoff page on the API's old address
+    web/           handoff page on the API's old address, paths
   tests/           unit and integration tests
 frontend/
   public/          service worker, manifest, flag images
   src/             pages, components, hooks, contexts
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
+shared/            game rules, setting limits and socket message types used by both
 docs/              screenshots for this README
 render.yaml        both Render services
 SECURITY.md
@@ -170,9 +172,9 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 140 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 150 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
-- **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
+- **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
 - **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** 41 Vitest and Testing Library tests in jsdom

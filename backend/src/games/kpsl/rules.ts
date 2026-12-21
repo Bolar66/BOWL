@@ -1,24 +1,13 @@
 import { clampNumber } from '../../utils/validation';
+import { MAX_PLAYERS, SETTING_LIMITS, STARTING_HEARTS, SYMBOLS_BY_MODE, beats, type LobbySettings, type Mode, type Speed } from '../../../../shared/kpsl';
 
-// Kivi-paperi-sakset (ja Lisko–Spock): pelin säännöt puhtaina funktioina, ilman huoneen tilaa.
+// Kivi-paperi-sakset: pelin säännöt puhtaina funktioina, ilman huoneen tilaa. Sääntötaulukko ja
+// asetusten rajat ovat jaetussa kansiossa (shared/kpsl.ts), josta myös käyttöliittymä ne lukee.
 
-export type Mode = 'classic' | 'extended';
-export type Speed = 'fast' | 'relaxed';
-
-export const SYMBOLS_CLASSIC = ['rock', 'paper', 'scissors'];
-export const SYMBOLS_EXTENDED = ['rock', 'paper', 'scissors', 'lizard', 'spock'];
-
-const BEATS_CLASSIC: Record<string, string[]> = { rock: ['scissors'], paper: ['rock'], scissors: ['paper'] };
-const BEATS_EXTENDED: Record<string, string[]> = {
-  rock: ['scissors', 'lizard'], paper: ['rock', 'spock'], scissors: ['paper', 'lizard'],
-  lizard: ['spock', 'paper'], spock: ['scissors', 'rock'],
-};
-
-export const MAX_PLAYERS = 4;
-export const STARTING_HEARTS = 3;
+export { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed };
 
 export function symbolsFor(mode: Mode): string[] {
-  return mode === 'extended' ? SYMBOLS_EXTENDED : SYMBOLS_CLASSIC;
+  return SYMBOLS_BY_MODE[mode];
 }
 
 export function getRandomSymbol(mode: Mode): string {
@@ -32,7 +21,6 @@ export function determineWinners(
   results: { userId: number; symbol: string | null }[],
   mode: Mode
 ): { winnerUserIds: number[]; isDraw: boolean } {
-  const beats = mode === 'extended' ? BEATS_EXTENDED : BEATS_CLASSIC;
   const validResults = results.filter(r => r.symbol !== null);
   if (validResults.length === 0) return { winnerUserIds: [], isDraw: true };
 
@@ -41,7 +29,7 @@ export function determineWinners(
     return { winnerUserIds: validResults.map(r => r.userId), isDraw: validResults.length > 1 };
   }
 
-  const survivors = symbolsPresent.filter(s => !symbolsPresent.some(t => t !== s && beats[t]?.includes(s)));
+  const survivors = symbolsPresent.filter(s => !symbolsPresent.some(t => t !== s && beats(mode, t, s)));
   if (survivors.length === 1) {
     const winningSymbol = survivors[0];
     return { winnerUserIds: validResults.filter(r => r.symbol === winningSymbol).map(r => r.userId), isDraw: false };
@@ -49,18 +37,11 @@ export function determineWinners(
   return { winnerUserIds: validResults.map(r => r.userId), isDraw: true };
 }
 
-// Hostin valitsemat asetukset ennen pelin alkua — näytetään myös muille pelaajille
-export interface LobbySettings {
-  mode: Mode;
-  winsRequired: number;
-  speed: Speed;
-  firstRoundSeconds: number;
-  laterRoundSeconds: number;
-  roundGap: number;
-}
+const clampSetting = (value: unknown, { min, max, default: fallback }: { min: number; max: number; default: number }) =>
+  clampNumber(value, min, max, fallback);
 
 export function clampWinsRequired(value: unknown): number {
-  return clampNumber(value, 1, 10, 3);
+  return clampSetting(value, SETTING_LIMITS.winsRequired);
 }
 
 export function sanitizeSettings(input: unknown): LobbySettings {
@@ -69,8 +50,8 @@ export function sanitizeSettings(input: unknown): LobbySettings {
     mode: s.mode === 'extended' ? 'extended' : 'classic',
     winsRequired: clampWinsRequired(s.winsRequired),
     speed: s.speed === 'relaxed' ? 'relaxed' : 'fast',
-    firstRoundSeconds: clampNumber(s.firstRoundSeconds, 5, 20, 15),
-    laterRoundSeconds: clampNumber(s.laterRoundSeconds, 3, 15, 8),
-    roundGap: clampNumber(s.roundGap, 2, 10, 5),
+    firstRoundSeconds: clampSetting(s.firstRoundSeconds, SETTING_LIMITS.firstRoundSeconds),
+    laterRoundSeconds: clampSetting(s.laterRoundSeconds, SETTING_LIMITS.laterRoundSeconds),
+    roundGap: clampSetting(s.roundGap, SETTING_LIMITS.roundGap),
   };
 }

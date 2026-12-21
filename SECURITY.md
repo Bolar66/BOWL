@@ -52,6 +52,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 ### Input validation and output encoding
 - All SQL uses parameterized queries. The only dynamic SQL (profile update) builds column names from a fixed list in code.
 - Every REST and socket input is type- and range-checked on the server ([`utils/validation.ts`](backend/src/utils/validation.ts)). The client is never trusted.
+- Every socket message is parsed with a **zod schema** before its handler runs ([`realtime/schemas.ts`](backend/src/realtime/schemas.ts)). Malformed messages are dropped, and unknown fields never reach the handler. The schemas are bound to the message types the frontend sends ([`shared/socketEvents.ts`](shared/socketEvents.ts)), so they cannot silently drift apart.
 - Usernames are NFKC-normalized, limited to letters, digits and `_ - .`, and **may not mix writing systems**. This stops look-alike names such as `Vіlle` (Cyrillic `і`) impersonating `Ville`. Usernames with invisible or bidirectional control characters are rejected, and these characters are stripped from bios and chat.
 - Profile images must be base64 `data:image/(jpeg|png|webp)` URLs, so no markup or `url()` injection is possible.
 - React escapes all rendered text. The frontend uses no `dangerouslySetInnerHTML`, `innerHTML` or `eval`.

@@ -11,6 +11,7 @@ import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
+import { FRONTEND_DIR } from './web/paths';
 import { apiLimit } from './middleware/rateLimit';
 import { requestLogger } from './utils/logger';
 
@@ -77,9 +78,10 @@ app.get('/api/health', async (req, res) => {
 
 // Frontend omassa osoitteessaan: tämän osoitteen sivut ohjaavat sinne (vanhat linkit ja asennukset).
 // Muuten backend tarjoilee frontendin buildin, jolloin koko peli toimii yhdestä osoitteesta.
-const frontendDist = path.join(__dirname, '../../frontend/dist');
+const frontendDist = path.join(FRONTEND_DIR, 'dist');
 if (allowedOrigins[0]) {
   serveLegacyOrigin(app, allowedOrigins[0]);
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- kiinteä polku palvelimen omaan buildiin, ei käyttäjän syötettä
 } else if (fs.existsSync(frontendDist)) {
   // Hashatut tiedostot (assets/) voi välimuistittaa pitkään; index.html haetaan aina tuoreena
   app.use(express.static(frontendDist, {
@@ -88,6 +90,7 @@ if (allowedOrigins[0]) {
       if (filePath.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     },
   }));
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- kiinteä polku, ei käyttäjän syötettä
   const indexHtml = fs.readFileSync(path.join(frontendDist, 'index.html'), 'utf8');
   app.get(/^\/(?!api\/|socket\.io\/).*/, (req, res) => {
     // Linkin esikatselukuva tarvitsee täydellisen osoitteen
