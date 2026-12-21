@@ -1,3 +1,4 @@
+import { isWeakPassword } from '../../src/auth/commonPasswords';
 import { describe, expect, it } from 'vitest';
 import { clampNumber, parseRoomCode, validateEmail, validatePassword, validateUsername } from '../../src/utils/validation';
 import { cleanChatText, CHAT_MAX_LENGTH } from '../../src/utils/chat';
@@ -63,6 +64,12 @@ describe('validatePassword', () => {
     expect(validatePassword('VilleKoo', 'villekoo')).not.toBeNull();
     expect(validatePassword('villekoo2026', 'VilleKoo')).not.toBeNull();
     expect(validatePassword('villekoo2026', 'Matti')).toBeNull();
+  });
+
+  it('heikkouden tarkistus pysyy nopeana pitkälläkin syötteellä (ei ReDoS)', () => {
+    const started = performance.now();
+    expect(isWeakPassword(`a${'0'.repeat(100_000)}x`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('ei vaadi koostumussääntöjä: pitkä tavallinen lause kelpaa', () => {

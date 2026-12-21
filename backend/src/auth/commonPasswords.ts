@@ -39,11 +39,20 @@ function isTrivial(password: string): boolean {
   return (step === 1 || step === -1) && digits.every((d, i) => i === 0 || d - (digits[i - 1] ?? 0) === step);
 }
 
+// Poistaa lopusta numerot ja merkit ("salasana2026!" → "salasana"). Silmukka käy merkkijonon läpi
+// kerran; vastaava säännöllinen lauseke ([\d\W_]+$) voisi olla hidas pitkillä numerosarjoilla (ReDoS).
+function stripSuffix(text: string): string {
+  const chars = [...text];
+  let end = chars.length;
+  while (end > 0 && !/^[\p{L}]$/u.test(chars[end - 1]!)) end--;
+  return chars.slice(0, end).join('');
+}
+
 /** Onko salasana tunnettu, triviaali tai sama kuin nimimerkki (pienillä ja isoilla kirjaimilla ei väliä) */
 export function isWeakPassword(password: string, username?: string): boolean {
   const lower = password.toLowerCase();
   if (COMMON.has(lower) || isTrivial(lower)) return true;
-  const base = lower.replace(/[\d\W_]+$/u, '');
+  const base = stripSuffix(lower);
   if (base !== lower && BASE_WORDS.has(base)) return true;
   if (username) {
     const name = username.toLowerCase().replace(/\s+/g, '');
