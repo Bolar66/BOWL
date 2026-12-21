@@ -28,12 +28,12 @@ const MAX_REJECTED_JOINS = 15;
 function onEvent(
   socket: AuthedSocket,
   event: string,
-  handler: (payload: Record<string, any> & { roomCode: string }) => unknown,
+  handler: (payload: Record<string, unknown> & { roomCode: string }) => unknown,
 ) {
   const bucket = new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND);
   socket.on(event, (payload: unknown) => {
     if (!bucket.take()) return;
-    const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, any> : {};
+    const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
     const roomCode = parseRoomCode(data.roomCode);
     if (!roomCode) return;
     try {
@@ -166,7 +166,7 @@ export function attachKpsl(namespace: Namespace) {
 
     onEvent(socket, 'room:removeBot', ({ roomCode, userId: botId }) => {
       const { room, player } = me(roomCode);
-      if (!room || !player?.isHost || room.started || botId >= 0) return;
+      if (!room || !player?.isHost || room.started || typeof botId !== 'number' || botId >= 0) return;
       room.players = room.players.filter(p => p.userId !== botId);
       emitToRoom(room, 'room:players', { players: room.players });
     });

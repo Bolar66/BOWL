@@ -8,6 +8,7 @@ import { frontendOrigins } from '../web/frontendOrigin';
 import { revokeTokens, signToken } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
+import { isUniqueViolation } from '../utils/errors';
 
 const router = Router();
 
@@ -25,16 +26,6 @@ router.post('/register', async (req, res) => {
   const emailCheck = validateEmail(req.body?.email);
   if (!emailCheck.ok) return res.status(400).json({ error: emailCheck.error });
   const { email } = emailCheck;
-
-  if (!username || !password) {
-    return res.status(400).json({ error: 'Käyttäjätunnus ja salasana vaaditaan' });
-  }
-  if (username.length < 3 || username.length > 20) {
-    return res.status(400).json({ error: 'Käyttäjätunnuksen pituus 3-20 merkkiä' });
-  }
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Salasanan pituus vähintään 6 merkkiä' });
-  }
 
   try {
     const existing = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
@@ -57,9 +48,9 @@ router.post('/register', async (req, res) => {
     const token = signToken(user);
 
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
-  } catch (err: any) {
+  } catch (err) {
     // Samanaikainen pyyntö ehti varata saman nimen tai sähköpostin (tietokannan yksikäsitteisyysehto)
-    if (err?.code === '23505') return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
@@ -72,10 +63,6 @@ router.post('/guest', async (req, res) => {
   const checked = validateUsername(req.body?.username);
   if (!checked.ok) return res.status(400).json({ error: checked.error });
   const { username } = checked;
-
-  if (username.length < 2 || username.length > 20) {
-    return res.status(400).json({ error: 'Nimimerkin pituus 2–20 merkkiä' });
-  }
 
   try {
     const existing = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
@@ -91,9 +78,9 @@ router.post('/guest', async (req, res) => {
     const token = signToken(user);
 
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
-  } catch (err: any) {
+  } catch (err) {
     // Samanaikainen pyyntö ehti varata saman nimen tai sähköpostin (tietokannan yksikäsitteisyysehto)
-    if (err?.code === '23505') return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }

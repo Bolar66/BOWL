@@ -26,12 +26,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       # Tuotantoriippuvuuksissa ei saa olla vakavia tunnettuja haavoittuvuuksia
       - run: npm audit --omit=dev --audit-level=high
+      # ESLint + tietoturvasäännöt (eslint-plugin-security); any-tyyppi kielletty tuotantokoodissa
+      - run: npm run lint
       - run: npm run typecheck
       # Testit eivät tarvitse tietokantaa eivätkä salaisuuksia (tietokanta on mockattu)
       - run: npm test
@@ -50,7 +52,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -88,7 +90,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json

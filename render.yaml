@@ -18,8 +18,8 @@ services:
     startCommand: npm run migrate:up --prefix backend && npm start --prefix backend
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_VERSION
-        value: "22"
+      - key: NODE_VERSION # sama kuin .nvmrc ja CI
+        value: "24"
       - key: NODE_ENV
         value: production
       # Frontendin osoite: CORS sallii vain sen, ja vanhan osoitteen sivut ohjaavat sinne
@@ -60,8 +60,8 @@ services:
     staticPublishPath: frontend/dist
     pullRequestPreviewsEnabled: false
     envVars:
-      - key: NODE_VERSION
-        value: "22"
+      - key: NODE_VERSION # sama kuin .nvmrc ja CI
+        value: "24"
       # Rajapinnan osoite (backend) ja sivuston oma osoite linkin esikatselukuvaa varten
       - key: VITE_SERVER_URL
         value: https://kpsl-peli.onrender.com

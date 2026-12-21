@@ -75,6 +75,7 @@ export interface Room {
 }
 
 export const LEVELS: QuizLevel[] = ['tourist', 'backpacker', 'globetrotter', 'lottery'];
+export const isQuizLevel = (value: unknown): value is QuizLevel => LEVELS.includes(value as QuizLevel);
 export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'];
 const COUNTS = [10, 15, 20];
 const HINT_COUNTS = [0, 1, 3, 5];
@@ -129,19 +130,25 @@ export function defaultSettings(level: QuizLevel = 'tourist'): Settings {
   return { level, count: 10, hints: DEFAULT_HINTS[level], extras: [...DEFAULT_EXTRAS[level]], choiceSeconds: 10, writeSeconds: 20 };
 }
 
-export function sanitizeSettings(input: any, current: Settings): Settings {
-  const level: QuizLevel = LEVELS.includes(input?.level) ? input.level : current.level;
+// Hyväksytään vain sallittujen listojen arvot; kaikki muu (väärä tyyppi, tuntematon arvo) jätetään huomiotta
+const pick = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
+  allowed.includes(value as T) ? value as T : fallback;
+
+export function sanitizeSettings(input: unknown, current: Settings): Settings {
+  const s = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const level = pick(LEVELS, s.level, current.level);
   const levelChanged = level !== current.level;
+  const extras = s.extras;
   return {
     level,
-    count: COUNTS.includes(input?.count) ? input.count : current.count,
+    count: pick(COUNTS, s.count, current.count),
     // Tason vaihto palauttaa tason oletusvinkit ja -lisätavat, ellei niitä annettu samalla
-    hints: HINT_COUNTS.includes(input?.hints) ? input.hints : levelChanged ? DEFAULT_HINTS[level] : current.hints,
-    extras: Array.isArray(input?.extras)
-      ? EXTRAS.filter(e => input.extras.includes(e))
+    hints: pick(HINT_COUNTS, s.hints, levelChanged ? DEFAULT_HINTS[level] : current.hints),
+    extras: Array.isArray(extras)
+      ? EXTRAS.filter(e => extras.includes(e))
       : levelChanged ? [...DEFAULT_EXTRAS[level]] : current.extras,
-    choiceSeconds: CHOICE_SECONDS.includes(input?.choiceSeconds) ? input.choiceSeconds : current.choiceSeconds,
-    writeSeconds: WRITE_SECONDS.includes(input?.writeSeconds) ? input.writeSeconds : current.writeSeconds,
+    choiceSeconds: pick(CHOICE_SECONDS, s.choiceSeconds, current.choiceSeconds),
+    writeSeconds: pick(WRITE_SECONDS, s.writeSeconds, current.writeSeconds),
   };
 }
 

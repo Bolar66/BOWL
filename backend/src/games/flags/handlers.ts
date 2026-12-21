@@ -6,7 +6,7 @@ import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
 import {
-  LEVELS, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, connectedPlayers, createRoom, ensureHost, getAvatar,
+  isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, connectedPlayers, createRoom, ensureHost, getAvatar,
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
 } from './rooms';
 import { backToLobby, checkAllReady, pauseGame, revealQuestion, schedule, startGame, submitAnswer } from './game';
@@ -36,11 +36,13 @@ export function attachFlagQuiz(namespace: Namespace) {
     const composeChat = createChatComposer(socket);
 
     // Pyyntörajoitus ja virheiden eristys kuten pelihuoneissa
-    const on = (event: string, handler: (data: any, ack?: (res: unknown) => void) => unknown) => {
-      socket.on(event, async (data: any, ack?: (res: unknown) => void) => {
+    // Asiakkaan viesti on aina tuntematonta dataa: käsittelijä saa vain olion kentät tyyppiä unknown
+    const on = (event: string, handler: (data: Record<string, unknown>, ack?: (res: unknown) => void) => unknown) => {
+      socket.on(event, async (data: unknown, ack?: (res: unknown) => void) => {
         if (!bucket.take()) return;
+        const payload = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : {};
         try {
-          await handler(data ?? {}, typeof ack === 'function' ? ack : undefined);
+          await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
           console.error(`Lippuvisa ${event}:`, err);
           socket.emit('fq:error', { message: 'Palvelinvirhe' });
@@ -75,7 +77,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       const codes = Array.isArray(practice)
         ? [...new Set(practice.filter((c: unknown) => typeof c === 'string' && VALID_CODES.has(c)))].slice(0, MAX_PRACTICE) as string[]
         : null;
-      const room = await createRoom(userId, !!solo || !!codes?.length, LEVELS.includes(level) ? level : 'tourist', codes?.length ? codes : null);
+      const room = await createRoom(userId, !!solo || !!codes?.length, isQuizLevel(level) ? level : 'tourist', codes?.length ? codes : null);
       ack?.({ roomCode: room.code });
     });
 
@@ -157,7 +159,7 @@ export function attachFlagQuiz(namespace: Namespace) {
     });
 
     on('fq:answer', ({ index, value }) => {
-      if (currentRoom) submitAnswer(currentRoom, userId, index, value);
+      if (currentRoom && typeof index === 'number') submitAnswer(currentRoom, userId, index, value);
     });
 
     // Vinkit näkyvät vain pyytäjälle (kaikille hänen yhteyksilleen)
@@ -165,7 +167,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       const room = currentRoom;
       const player = room?.players.get(userId);
       const q = room?.questions[room.index];
-      if (!room || !player || !q || room.phase !== 'question' || room.paused || index !== room.index || room.answers.has(userId)) return;
+      if (typeof type !== 'string' || !room || !player || !q || room.phase !== 'question' || room.paused || index !== room.index || room.answers.has(userId)) return;
       if (player.hintsLeft <= 0 || player.usedHints.has(type)) return;
       let payload: Record<string, unknown> | null = null;
       if (type === 'letters' && q.kind === 'write') payload = { letters: letterHint(q.code) };

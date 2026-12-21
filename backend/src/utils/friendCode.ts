@@ -1,5 +1,6 @@
 import { randomInt } from 'crypto';
 import { pool } from '../db/pool';
+import { isUniqueViolation } from './errors';
 
 // Kaverikoodi: 6 merkkiä ilman helposti sekoittuvia merkkejä (0/O, 1/I/L). Näytetään muodossa K7M-4QX.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -26,8 +27,8 @@ export async function assignFriendCode(userId: number): Promise<string> {
     try {
       await pool.query('UPDATE users SET friend_code = $1 WHERE id = $2', [code, userId]);
       return code;
-    } catch (err: any) {
-      if (err?.code !== '23505') throw err; // muu kuin uniikkiusvirhe
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err; // muu kuin uniikkiusvirhe
     }
   }
   throw new Error('Kaverikoodin luonti epäonnistui');

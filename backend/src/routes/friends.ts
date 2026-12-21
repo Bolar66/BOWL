@@ -8,6 +8,7 @@ import { parseRoomCode, parseUserId } from '../utils/validation';
 import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
 import { sendPush } from '../utils/push';
 import { getFlagHeadToHead, getFlagStats, getHeadToHead, getUserStats, parseRange } from '../db/statsQueries';
+import { isUniqueViolation } from '../utils/errors';
 
 const router = Router();
 const INVITE_COOLDOWN_MS = 15 * 1000;
@@ -55,7 +56,14 @@ async function requireAccount(req: AuthRequest, res: Response): Promise<UserRow 
   return me;
 }
 
-async function getFriendship(a: number, b: number) {
+interface FriendshipRow {
+  id: number;
+  requester_id: number;
+  addressee_id: number;
+  status: 'pending' | 'accepted';
+}
+
+async function getFriendship(a: number, b: number): Promise<FriendshipRow | null> {
   const result = await pool.query(
     `SELECT id, requester_id, addressee_id, status FROM friendships
       WHERE LEAST(requester_id, addressee_id) = LEAST($1::int, $2::int)
@@ -65,7 +73,7 @@ async function getFriendship(a: number, b: number) {
   return result.rows[0] ?? null;
 }
 
-function relationFor(meId: number, friendship: any): 'none' | 'friends' | 'outgoing' | 'incoming' {
+function relationFor(meId: number, friendship: FriendshipRow | null): 'none' | 'friends' | 'outgoing' | 'incoming' {
   if (!friendship) return 'none';
   if (friendship.status === 'accepted') return 'friends';
   return friendship.requester_id === meId ? 'outgoing' : 'incoming';
@@ -137,7 +145,7 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
     const relation = relationFor(me.id, existing);
     if (relation === 'friends') return res.json({ relation });
     if (relation === 'outgoing') return res.json({ relation });
-    if (relation === 'incoming') {
+    if (relation === 'incoming' && existing) {
       await pool.query("UPDATE friendships SET status = 'accepted', accepted_at = now() WHERE id = $1", [existing.id]);
       notifyAccepted(me, target.id);
       return res.json({ relation: 'friends' });
@@ -152,8 +160,8 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
       tag: `friend-request-${me.id}`,
     }).catch(err => console.error(err));
     res.json({ relation: 'outgoing' });
-  } catch (err: any) {
-    if (err?.code === '23505') return res.json({ relation: 'outgoing' }); // samanaikainen tuplapyyntö
+  } catch (err) {
+    if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // samanaikainen tuplapyyntö
     console.error(err);
     res.status(500).json({ error: 'Palvelinvirhe' });
   }

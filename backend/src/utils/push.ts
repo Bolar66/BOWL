@@ -1,6 +1,7 @@
 import * as webpush from 'web-push';
 import { pool } from '../db/pool';
 import { isAllowedPushEndpoint } from './pushEndpoint';
+import { errorStatusCode } from './errors';
 
 // Push-ilmoitukset (Web Push). Avaimet ympäristömuuttujista:
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (esim. mailto:osoite@esimerkki.fi)
@@ -39,12 +40,13 @@ export async function sendPush(userId: number, payload: PushPayload): Promise<vo
         JSON.stringify(payload),
         { TTL: 60 * 60 }
       );
-    } catch (err: any) {
+    } catch (err) {
       // Vanhentunut tai peruttu tilaus poistetaan
-      if (err?.statusCode === 404 || err?.statusCode === 410) {
+      const status = errorStatusCode(err);
+      if (status === 404 || status === 410) {
         await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [s.id]);
       } else {
-        console.error('Push-ilmoitus epäonnistui:', err?.statusCode ?? err);
+        console.error('Push-ilmoitus epäonnistui:', status ?? err);
       }
     }
   }));

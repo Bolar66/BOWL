@@ -82,6 +82,7 @@ self.addEventListener('activate', (event) => {
 
 // Sivun omat inline-skripti ja -tyyli sallitaan tiivisteellä; mitään muuta ei saa ladata tai ajaa
 function inlineHash(html: string, tag: 'script' | 'style'): string {
+  // eslint-disable-next-line security/detect-non-literal-regexp -- tag on vakio 'script' tai 'style'
   const content = html.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1] ?? '';
   return `'sha256-${createHash('sha256').update(content).digest('base64')}'`;
 }

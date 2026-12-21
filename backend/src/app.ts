@@ -54,9 +54,11 @@ app.use('/api/push', pushRoutes);
 app.use('/api/flags', flagRoutes);
 
 // Virheellinen JSON tai liian suuri pyyntö: selkeä vastaus ilman palvelimen sisäisiä tietoja
-app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Pyyntö on liian suuri' });
-  if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Virheellinen pyyntö' });
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  // body-parser merkitsee omat virheensä type-kentällä
+  const type = err && typeof err === 'object' && 'type' in err ? err.type : undefined;
+  if (type === 'entity.too.large') return res.status(413).json({ error: 'Pyyntö on liian suuri' });
+  if (type === 'entity.parse.failed') return res.status(400).json({ error: 'Virheellinen pyyntö' });
   next(err);
 });
 
