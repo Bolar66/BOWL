@@ -14,13 +14,15 @@ interface ReadyCheckModalProps {
   myUsername: string;
   mode: GameMode;
   winsRequired: number;
+  // The players of a deciding round, when that is what comes next
+  decider: string[];
   onReady: () => void;
   onExit: () => void;
 }
 
 // Everyone confirms being ready before the game (and before every round in the relaxed speed)
 export default function ReadyCheckModal({
-  visible, reason, readyNames, players, myUsername, mode, winsRequired, onReady, onExit,
+  visible, reason, readyNames, players, myUsername, mode, winsRequired, decider, onReady, onExit,
 }: ReadyCheckModalProps) {
   const [view, setView] = useState<'ready' | 'rules'>('ready');
   const [wasVisible, setWasVisible] = useState(visible);
@@ -30,7 +32,9 @@ export default function ReadyCheckModal({
   }
   const iAmReady = readyNames.includes(myUsername);
   const isStart = reason === 'game-start';
-  const title = isStart ? 'Peli alkaa' : 'Seuraava kierros';
+  const deciding = !isStart && decider.length > 0;
+  const title = isStart ? 'Peli alkaa' : deciding ? 'Ratkaisukierros' : 'Seuraava kierros';
+  const tied = [...decider.filter(n => n === myUsername).map(() => 'sinä'), ...decider.filter(n => n !== myUsername)];
   const waiting = players.filter(p => !readyNames.includes(p.username)).map(p => p.username);
 
   return (
@@ -44,7 +48,11 @@ export default function ReadyCheckModal({
       ) : (
         <>
           <h2 className="sheet-title">{title}</h2>
-          <p className="sheet-sub">{MODE_LABEL[mode]}: {winsRequired} {winsRequired === 1 ? 'kierrosvoitto' : 'kierrosvoittoa'} ratkaisee pelin.</p>
+          <p className="sheet-sub">
+            {deciding
+              ? `Tavoitteessa yhtä aikaa: ${tied.slice(0, -1).join(', ')} ja ${tied.at(-1)}. Voittaja ratkeaa nyt.`
+              : `${MODE_LABEL[mode]}: ${winsRequired} ${winsRequired === 1 ? 'kierrosvoitto' : 'kierrosvoittoa'} ratkaisee pelin.`}
+          </p>
 
           <ul className="ready-list">
             {players.map(p => {

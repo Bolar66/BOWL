@@ -9,6 +9,7 @@ export default function KpslTopbar({ room, onExit, onOpenAudio }: {
 }) {
   const { roundNumber, chat } = room;
   const playing = room.inGame && !room.gameOver;
+  const deciding = room.decider.length > 0;
   const leftLabel = playing ? 'Tauko kaikille' : 'Poistu huoneesta';
   return (
     <header className="room-topbar">
@@ -18,8 +19,8 @@ export default function KpslTopbar({ room, onExit, onOpenAudio }: {
       <div className="room-topbar-center">
         {roundNumber !== null ? (
           <>
-            <span className="topbar-round">Kierros {roundNumber}</span>
-            <span className="topbar-sub">{MODE_LABEL[room.mode]}, {room.winsRequired} voittoon</span>
+            <span className="topbar-round">{deciding ? 'Ratkaisukierros' : `Kierros ${roundNumber}`}</span>
+            <span className="topbar-sub">{deciding ? 'Voittaja vie pelin' : `${MODE_LABEL[room.mode]}, ${room.winsRequired} voittoon`}</span>
           </>
         ) : (
           <span className="topbar-round">Kivi, paperi, sakset</span>

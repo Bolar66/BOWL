@@ -211,6 +211,58 @@ describe('KPSL: rounds and the winner', () => {
     await restart;
   });
 
+  // Aino (3) and Ville (1) reach the target of one win in the same round, and Matti (2) loses it
+  async function sharedWin() {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }, { id: 3, name: 'Aino' }]);
+    const [ville, matti, aino] = sockets as [Socket, Socket, Socket];
+    await startGame(roomCode, sockets);
+    const reveal = waitFor(ville, 'round:reveal');
+    const noEnd = expectNoEvent(ville, 'game:over', 3500);
+    const decider = waitFor(ville, 'round:start');
+    ville.emit('pick:submit', { roomCode, symbol: 'rock' });
+    matti.emit('pick:submit', { roomCode, symbol: 'scissors' });
+    aino.emit('pick:submit', { roomCode, symbol: 'rock' });
+    expect(await reveal).toMatchObject({ winners: ['Ville', 'Aino'], decider: ['Ville', 'Aino'] });
+    await noEnd;
+    expect(await decider).toMatchObject({ roundNumber: 2, decider: ['Ville', 'Aino'], dnf: ['Matti'] });
+    return { roomCode, ville, matti, aino };
+  }
+
+  it('players who reach the target together play a deciding round for the win', async () => {
+    const { roomCode, ville, matti, aino } = await sharedWin();
+    // A draw is replayed by the same two players
+    const retry = waitFor(ville, 'round:retry');
+    const again = waitFor(ville, 'round:start');
+    ville.emit('pick:submit', { roomCode, symbol: 'rock' });
+    aino.emit('pick:submit', { roomCode, symbol: 'rock' });
+    expect(await retry).toMatchObject({ reason: 'draw' });
+    expect(await again).toMatchObject({ roundNumber: 2, decider: ['Ville', 'Aino'], dnf: ['Matti'] });
+
+    const count = waitFor(ville, 'pick:count');
+    const over = waitFor(ville, 'game:over');
+    // Matti only watches: the hand is not accepted
+    matti.emit('pick:submit', { roomCode, symbol: 'paper' });
+    ville.emit('pick:submit', { roomCode, symbol: 'rock' });
+    expect(await count).toMatchObject({ picked: 1, total: 2, pickedNames: ['Ville'] });
+    aino.emit('pick:submit', { roomCode, symbol: 'paper' });
+    expect(await over).toMatchObject({
+      winner: 'Aino',
+      finalWins: [{ username: 'Ville', wins: 1 }, { username: 'Matti', wins: 0 }, { username: 'Aino', wins: 2 }],
+      matchWins: [{ userId: 3, wins: 1 }],
+    });
+    await sleep(50);
+    expect(gameQueriesMock.finalizeGame).toHaveBeenLastCalledWith(expect.any(Number), 'classic', expect.any(Array), expect.any(Object), 3);
+  });
+
+  it('a player who leaves a deciding round gives the win to the other', async () => {
+    const { roomCode, ville, matti } = await sharedWin();
+    const over = waitFor(matti, 'game:over');
+    ville.emit('room:leave', { roomCode });
+    expect(await over).toMatchObject({ winner: 'Aino' });
+    // The game ends only once
+    await expectNoEvent(matti, 'game:over', 300);
+  });
+
   it('a player who does not pick loses a heart, and a two-player round is replayed', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket, Socket];

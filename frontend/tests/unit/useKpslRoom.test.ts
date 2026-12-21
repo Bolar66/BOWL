@@ -116,6 +116,17 @@ describe('useKpslRoom', () => {
     expect(result.current).toMatchObject({ drawNotice: false, drawHands: null });
   });
 
+  it('knows who plays the coming deciding round and the current one', () => {
+    const { socket, result } = setup();
+    const both = ['Ville', 'Aino'];
+    socket.receive('round:reveal', { ...reveal(both), decider: both });
+    expect(result.current).toMatchObject({ decider: [], nextDecider: both });
+    socket.receive('round:start', { ...start, roundNumber: 2, decider: both });
+    expect(result.current).toMatchObject({ decider: both, nextDecider: [] });
+    socket.receive('round:start', { ...start, roundNumber: 1, decider: [] });
+    expect(result.current.decider).toEqual([]);
+  });
+
   it('tells who did not pick in time', () => {
     const { socket, result } = setup();
     socket.receive('round:missed', { names: ['Ville'], retry: true });

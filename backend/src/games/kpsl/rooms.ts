@@ -1,6 +1,6 @@
 import type { Namespace } from 'socket.io';
 import type { ChatMessage } from '../../utils/chat';
-import { MAX_PLAYERS, STARTING_HEARTS, type LobbySettings, type Mode, type Speed } from './rules';
+import { MAX_PLAYERS, STARTING_HEARTS, leadersAtTarget, type LobbySettings, type Mode, type Speed } from './rules';
 import type { KpslPlayKind } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 
@@ -49,7 +49,7 @@ export interface KpslRoom {
   picks: Record<number, string>;
   wins: Record<number, number>;
   hearts: Record<number, number>;
-  // Players who ran out of hearts sit out the round (did not finish)
+  // Players who sit out the round: they ran out of hearts, or it is a deciding round between others
   dnf: Set<number>;
   symbolStats: Record<number, Record<string, SymbolStat>>;
   roundPaused: boolean;
@@ -178,6 +178,17 @@ export function winsSnapshot(room: KpslRoom) {
   return room.players.map(p => ({ username: p.username, wins: room.wins[p.userId] || 0 }));
 }
 
+// The players of a deciding round: they reached the win target together. Empty when the game is not in one.
+export function deciderIds(room: KpslRoom): number[] {
+  const leaders = leadersAtTarget(room.players, room.wins, room.winsRequired || 3);
+  return leaders.length > 1 ? leaders : [];
+}
+
+export function deciderNames(room: KpslRoom): string[] {
+  const ids = deciderIds(room);
+  return room.players.filter(p => ids.includes(p.userId)).map(p => p.username);
+}
+
 export function addMatchWin(room: KpslRoom, userId: number | undefined) {
   if (userId === undefined) return;
   room.matchWins[userId] = (room.matchWins[userId] || 0) + 1;
@@ -226,6 +237,7 @@ export function roomStateFor(room: KpslRoom, userId: number) {
     wins: winsSnapshot(room),
     hearts: heartsSnapshot(room),
     dnf: players.filter(p => room.dnf.has(p.userId)).map(p => p.username),
+    decider: inProgress ? deciderNames(room) : [],
     ready: room.awaitingReady ? {
       reason: room.readyReason,
       readyNames: readyNames(room),

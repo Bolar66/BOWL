@@ -81,6 +81,10 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [wins, setWins] = useState<WinsEntry[]>([]);
   const [hearts, setHearts] = useState<HeartsEntry[]>([]);
   const [dnfPlayers, setDnfPlayers] = useState<string[]>([]);
+  // A deciding round between the players who reached the win target together: who plays in the current round,
+  // and who will play in the next one (known from the reveal). Empty in every other round.
+  const [decider, setDecider] = useState<string[]>([]);
+  const [nextDecider, setNextDecider] = useState<string[]>([]);
   const [gameOverWinner, setGameOverWinner] = useState<string | null>(null);
   // A game can also end without a winner (nobody picked), so the end is a state of its own
   const [gameOver, setGameOver] = useState(false);
@@ -154,6 +158,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       wins: WinsEntry[];
       hearts: HeartsEntry[];
       dnf: string[];
+      decider: string[];
       ready: { reason: ReadyReason; readyNames: string[]; total: number; pausedByName: string | null } | null;
       gameOverWinner: string | null;
       gameOver: boolean;
@@ -181,6 +186,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setWins(state.roundNumber !== null || state.gameOver ? state.wins : []);
       setHearts(state.hearts);
       setDnfPlayers(state.dnf);
+      setDecider(state.roundActive ? state.decider ?? [] : []);
+      setNextDecider(state.roundActive ? [] : state.decider ?? []);
       setReadyCheckActive(state.ready !== null);
       setReadyReason(state.ready?.reason ?? null);
       setReadyNames(state.ready?.readyNames ?? []);
@@ -199,8 +206,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('settings:update', (s: LobbySettings) => setSettings(s));
 
-    socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts }: {
-      roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[];
+    socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts, decider }: {
+      roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[]; decider: string[];
     }) => {
       setGameActive(true);
       setRoundNumber(roundNumber);
@@ -216,6 +223,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setCountdown(roundDuration);
       setDnfPlayers(dnf || []);
       setHearts(hearts || []);
+      setDecider(decider || []);
+      setNextDecider([]);
       setReadyCheckActive(false);
       setShowWinnerBanner(false);
       sfx.roundStart();
@@ -257,6 +266,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('round:reveal', (data: {
       roundNumber: number; results: RevealResult[]; winners: string[]; isDraw: boolean; wins: WinsEntry[]; hearts: HeartsEntry[];
+      decider: string[];
     }) => {
       revealedAt = Date.now();
       setCountdown(null);
@@ -268,6 +278,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setIsDraw(data.isDraw);
       setWins(data.wins);
       setHearts(data.hearts || []);
+      setNextDecider(data.decider || []);
       setRetryMessage('');
       setShowWinnerBanner(true);
       const iWon = data.winners.includes(myName) && !data.isDraw;
@@ -351,6 +362,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setWins([]);
       setHearts([]);
       setDnfPlayers([]);
+      setDecider([]);
+      setNextDecider([]);
       setPickCount(null);
       setCountdown(null);
     });
@@ -501,6 +514,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     // Round
     roundNumber, endsAt, totalMs, countdown, hasPicked, pickedSymbol, pickCount, retryMessage, drawNotice, drawHands,
     revealResults, winners, isDraw, showWinnerBanner, wins, hearts, streaks, dnfPlayers, iAmDnf,
+    decider, nextDecider,
     // Pause and ready check
     paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, pausedByName,
     // End of the game

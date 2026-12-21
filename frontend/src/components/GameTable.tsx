@@ -19,6 +19,8 @@ export interface TablePlayer extends AvatarData {
   isConnected: boolean;
   hasPicked: boolean;
   isDnf: boolean;
+  // Sits out because the round decides the game between others, not because the hearts ran out
+  outOfDecider: boolean;
   isWinner: boolean;
   revealedSymbol: string | null;
   streak: number;
@@ -133,7 +135,7 @@ function PlayCard({ player, isRevealPhase, landed, isDraw, drawNotice, way, spot
         transition={{ duration: REVEAL.turn, ease: [0.3, 0.7, 0.2, 1] }}
       >
         <div className="play-card-face back">
-          {player.isDnf
+          {player.isDnf && !player.outOfDecider
             ? <Icon name="sleep" size={30} />
             : <svg className="card-bowl" viewBox="0 0 40 40"><path d="M4 17h32a16 15 0 0 1-32 0Z" /><path d="M14.5 34.5h11" /></svg>}
           {state === 'locked' && <span className="card-check"><Icon name="check" size={16} /></span>}
@@ -273,7 +275,8 @@ export default function GameTable({
                     <>
                       <Hearts left={player.hearts} />
                       <span className="seat-wins" role="img" aria-label={`${player.wins}/${winsRequired} kierrosvoittoa`} title="Kierrosvoitot">
-                        {player.wins}<small>/{winsRequired}</small>
+                        {/* The win of a deciding round goes past the target */}
+                        {player.wins}{player.wins <= winsRequired && <small>/{winsRequired}</small>}
                       </span>
                     </>
                   )}

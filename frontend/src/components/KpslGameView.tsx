@@ -29,6 +29,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     isConnected: p.isConnected,
     hasPicked: !isReveal && (pickCount?.pickedNames.includes(p.username) ?? false),
     isDnf: room.dnfPlayers.includes(p.username),
+    outOfDecider: room.decider.length > 0 && !room.decider.includes(p.username),
     isWinner: winnerSet.has(p.username),
     streak: room.streaks[p.username] ?? 0,
     matchWins: room.matchWins[p.userId] ?? 0,
@@ -51,6 +52,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     retryMessage: room.retryMessage,
     isReveal,
     iAmDnf: room.iAmDnf,
+    outOfDecider: room.decider.length > 0 && !room.decider.includes(room.myName),
     hasPicked,
     pickCount,
     playerCount: room.players.length,
@@ -58,7 +60,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
   });
 
   // The next round starts by itself in the fast speed, unless this round decided the game
-  const decided = room.wins.some(w => w.wins >= room.winsRequired);
+  const decided = room.nextDecider.length === 0 && room.wins.some(w => w.wins >= room.winsRequired);
   const nextRoundSoon = isReveal && !decided && !room.gameOver && !room.readyCheckActive && room.settings.speed === 'fast';
 
   return (
@@ -77,7 +79,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
       />
 
       <div className={`status-line ${status.kind}`} aria-live="polite">
-        {status.text ?? (nextRoundSoon ? <NextRound seconds={room.settings.roundGap} /> : '\u00a0')}
+        {status.text ?? (nextRoundSoon ? <NextRound seconds={room.settings.roundGap} deciding={landed && room.nextDecider.length > 0} /> : '\u00a0')}
       </div>
 
       <div className={`pick-dock ${room.mode}`}>

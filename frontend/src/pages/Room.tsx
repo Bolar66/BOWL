@@ -112,6 +112,7 @@ export default function Room() {
         myUsername={room.myName}
         mode={mode}
         winsRequired={winsRequired}
+        decider={room.nextDecider}
         onReady={room.submitReady}
         onExit={exit}
       />
