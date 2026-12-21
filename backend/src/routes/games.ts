@@ -10,9 +10,9 @@ import { getRoomJoinError } from '../games/kpsl/rooms';
 const router = Router();
 
 // Huoneiden massaluonnin esto
-const createLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'Liikaa huoneita lyhyessä ajassa — odota hetki' });
+const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: 'Liikaa huoneita lyhyessä ajassa — odota hetki' });
 // Huonekoodien arvailun esto (koodeja on vain noin miljoona)
-const joinLimit = rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Liikaa liittymisyrityksiä — odota hetki' });
+const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, message: 'Liikaa liittymisyrityksiä — odota hetki' });
 
 // Luo huone
 router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
@@ -49,7 +49,7 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 
     res.status(201).json({ game });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -82,7 +82,7 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
 
     res.json({ gameId: game.id, roomCode });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

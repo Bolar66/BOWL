@@ -90,6 +90,7 @@ The app treats the browser as untrusted. Highlights:
 - Single-use password reset tokens stored as hashes; reset links are built from configuration, never from request headers
 - Strict Content Security Policy on both services, request size limits, push endpoint allowlist against SSRF
 - Username normalization against look-alike names (NFKC, no mixed scripts)
+- Structured JSON logs (pino) and a security event log: failed logins, lockouts, password and e-mail changes and rate limit hits are stored for 90 days with the IP only as an HMAC hash
 - CodeQL (security-extended), Dependabot alerts and security updates, `npm audit` and `eslint-plugin-security` in CI, GitHub Actions pinned to commit SHAs
 - `main` is protected: changes land only through pull requests whose CI checks pass
 
@@ -116,6 +117,7 @@ backend/
     games/kpsl/    rock-paper-scissors: rules, rounds, rooms, socket handlers
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
+    security/      security event log
     realtime/      Socket.IO server, presence, room chat
     routes/        REST endpoints
     utils/         validation, email, push, room codes
@@ -157,6 +159,7 @@ npm run dev          # http://localhost:5173
 | `FRONTEND_URL` | Frontend origin(s), comma-separated; only these are allowed by CORS. Leave unset in development, where the Vite dev server proxies `/api` and `/socket.io` to the backend |
 | `APP_URL` | Origin used in password reset links (defaults to `FRONTEND_URL`) |
 | `PORT`, `NODE_ENV` | Server settings |
+| `LOG_LEVEL` | Log level (`info` by default; `debug`, `warn`, `error`, `silent`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email for password reset; without SMTP, emails are printed to the console in development |
 | `FEEDBACK_EMAIL` | Where player feedback is sent |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys (`npx web-push generate-vapid-keys`) |
@@ -167,15 +170,15 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 134 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 140 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
 - **Unit:** game rules for both games, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout
-- **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits and security headers
+- **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 36 Vitest and Testing Library tests in jsdom
+**Frontend:** 41 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
-- Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return
+- Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
 **End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot and answers a solo flag quiz question, then deletes the account through the UI. A test also fails on any page error or CSP violation.

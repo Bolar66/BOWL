@@ -19,7 +19,7 @@ export function authenticateToken(req: AuthRequest, res: Response, next: NextFun
     req.username = claims.username;
     next();
   }).catch(err => {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   });
 }

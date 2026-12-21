@@ -6,6 +6,7 @@ import { createChatComposer } from '../../realtime/roomChat';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
+import { logger } from '../../utils/logger';
 import {
   addBot, allRooms, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
 } from './rooms';
@@ -38,9 +39,9 @@ function onEvent(
     if (!roomCode) return;
     try {
       const result = handler({ ...data, roomCode });
-      if (result instanceof Promise) result.catch(err => console.error(`Virhe tapahtumassa ${event}:`, err));
+      if (result instanceof Promise) result.catch(err => logger.error({ err }, `Virhe tapahtumassa ${event}`));
     } catch (err) {
-      console.error(`Virhe tapahtumassa ${event}:`, err);
+      logger.error({ err }, `Virhe tapahtumassa ${event}`);
     }
   });
 }
@@ -81,7 +82,7 @@ export function attachKpsl(namespace: Namespace) {
         try {
           game = await getLatestGameByRoomCode(roomCode);
         } catch (err) {
-          console.error(err);
+          logger.error({ err, room: roomCode }, 'Huoneen haku tietokannasta epäonnistui');
           reject('Palvelinvirhe');
           return;
         }
@@ -99,7 +100,7 @@ export function attachKpsl(namespace: Namespace) {
       try {
         avatar = await getUserAvatar(userId);
       } catch (err) {
-        console.error('Profiilikuvan haku epäonnistui:', err);
+        logger.error({ err }, 'Profiilikuvan haku epäonnistui');
       }
 
       // Huone on voinut ehtiä poistua odotuksen aikana
@@ -199,7 +200,7 @@ export function attachKpsl(namespace: Namespace) {
         room.gameId = gameId;
         await markGameStarted(gameId, room.players.map(p => p.userId), settings.mode, settings.winsRequired);
       } catch (err) {
-        console.error(err);
+        logger.error({ err, room: roomCode }, 'Pelin aloitus epäonnistui');
         socket.emit('error:message', { message: 'Palvelinvirhe' });
         return;
       }
@@ -245,7 +246,7 @@ export function attachKpsl(namespace: Namespace) {
         room.gameId = gameId;
         if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
       } catch (err) {
-        console.error('Uuden pelin luonti epäonnistui:', err);
+        logger.error({ err }, 'Uuden pelin luonti epäonnistui');
         socket.emit('error:message', { message: 'Palvelinvirhe' });
         return;
       }

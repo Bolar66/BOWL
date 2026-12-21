@@ -3,6 +3,7 @@ import { pool } from '../db/pool';
 import { sendMail } from '../utils/mailer';
 import { isUniqueViolation } from '../utils/errors';
 import { appLinkOrigin } from '../web/frontendOrigin';
+import { logger } from '../utils/logger';
 
 // Sähköpostin vahvistus. Osoite otetaan käyttöön (users.email) vasta, kun käyttäjä avaa linkin.
 //
@@ -19,7 +20,7 @@ const lastMailAt = new Map<number, number>();
 export const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
 const send = (to: string, subject: string, text: string) => {
-  sendMail(to, subject, text).catch(err => console.error('Vahvistusviestin lähetys epäonnistui', err));
+  sendMail(to, subject, text).catch(err => logger.error({ err }, 'Vahvistusviestin lähetys epäonnistui'));
 };
 
 // Luo odottavan vahvistuksen ja lähettää viestin taustalla. Kun funktio palaa, profiili näyttää jo
@@ -32,7 +33,7 @@ export async function requestEmailVerification(userId: number, username: string,
 
   const origin = appLinkOrigin();
   if (!origin) {
-    console.error('Vahvistuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
+    logger.error('Vahvistuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
     return;
   }
   const taken = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2', [email, userId]);
@@ -65,7 +66,7 @@ export async function cancelEmailVerification(userId: number): Promise<void> {
   await pool.query('DELETE FROM email_verifications WHERE user_id = $1', [userId]);
 }
 
-export type VerifyResult = { ok: true; email: string } | { ok: false; reason: 'invalid' | 'taken' };
+export type VerifyResult = { ok: true; email: string; userId: number } | { ok: false; reason: 'invalid' | 'taken' };
 
 // Tunniste poistetaan samalla kyselyllä, jolla se tarkistetaan: linkki toimii vain kerran
 export async function confirmEmail(token: string): Promise<VerifyResult> {
@@ -84,7 +85,7 @@ export async function confirmEmail(token: string): Promise<VerifyResult> {
     throw err;
   }
   await cancelEmailVerification(row.user_id);
-  return { ok: true, email: row.email };
+  return { ok: true, email: row.email, userId: row.user_id };
 }
 
 // Vanhentuneet, vahvistamatta jääneet osoitteet poistetaan (tietosuoja: ei säilytetä turhaan)

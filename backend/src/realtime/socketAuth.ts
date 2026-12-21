@@ -1,5 +1,6 @@
 import type { Socket } from 'socket.io';
 import { verifyToken } from '../auth/tokens';
+import { logger } from '../utils/logger';
 
 // Socket-yhteys tunnistetaan samalla JWT:llä kuin REST-pyynnöt. Kaikki nimiavaruudet käyttävät tätä.
 export interface AuthedSocket extends Socket {
@@ -15,7 +16,7 @@ export function authenticateSocket(socket: AuthedSocket, next: (err?: Error) => 
     socket.username = claims.username;
     next();
   }).catch(err => {
-    console.error(err);
+    logger.error({ err }, 'Socket-yhteyden tunnistus epäonnistui');
     next(new Error('Palvelinvirhe'));
   });
 }

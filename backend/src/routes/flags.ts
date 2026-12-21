@@ -34,7 +34,7 @@ router.get('/records', authenticateToken, async (req: AuthRequest, res: Response
   try {
     res.json({ records: await getRecords(req.userId!, level, count) });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

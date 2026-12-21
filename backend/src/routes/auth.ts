@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { pool } from '../db/pool';
 import { rateLimit } from '../middleware/rateLimit';
 import crypto from 'crypto';
@@ -11,6 +11,8 @@ import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
 import { isUniqueViolation } from '../utils/errors';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
+import { logger } from '../utils/logger';
+import { securityEvent } from '../security/events';
 
 const router = Router();
 
@@ -24,13 +26,13 @@ router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
     if (!user) return res.status(401).json({ error: 'Kirjautuminen on vanhentunut, kirjaudu uudelleen' });
     res.json({ token: signToken(user) });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
 
 // Estää salasanojen arvailun ja tunnusten massaluonnin
-router.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen' }));
+router.use(rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 30, message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen' }));
 
 // Rekisteröinti
 router.post('/register', async (req, res) => {
@@ -61,12 +63,13 @@ router.post('/register', async (req, res) => {
     const user = result.rows[0];
     const token = signToken(user);
 
+    securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: false } });
     if (email) await requestEmailVerification(user.id, user.username, email);
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
     // Samanaikainen pyyntö ehti varata saman nimen (tietokannan yksikäsitteisyysehto)
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -91,12 +94,13 @@ router.post('/guest', async (req, res) => {
     );
     const user = result.rows[0];
     const token = signToken(user);
+    securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: true } });
 
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
   } catch (err) {
     // Samanaikainen pyyntö ehti varata saman nimen tai sähköpostin (tietokannan yksikäsitteisyysehto)
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -111,6 +115,7 @@ router.post('/login', async (req, res) => {
 
   const lockedFor = loginLockedFor(username);
   if (lockedFor) {
+    securityEvent('login_failed', { req, username, details: { reason: 'locked' } });
     res.setHeader('Retry-After', lockedFor);
     return res.status(429).json({ error: 'Liian monta väärää salasanaa tälle tunnukselle — odota hetki ja yritä uudelleen' });
   }
@@ -122,7 +127,12 @@ router.post('/login', async (req, res) => {
     // Vierastunnuksella ei ole salasanaa, joten se ei koskaan täsmää.
     const validPassword = await verifyPassword(password, user?.password_hash);
     if (!user || !validPassword) {
-      recordLoginFailure(username);
+      const justLocked = recordLoginFailure(username);
+      // Nimimerkki kirjataan sellaisenaan vain, jos tunnus on olemassa: väärin kirjoitettu nimi voi
+      // olla vahingossa syötetty salasana, eikä sitä haluta lokiin
+      const known = user ? { userId: user.id as number, username: user.username as string } : {};
+      securityEvent('login_failed', { req, ...known, details: { reason: user ? 'wrong_password' : 'unknown_user' } });
+      if (justLocked) securityEvent('login_locked', { req, ...known });
       return res.status(401).json({ error: 'Väärä käyttäjätunnus tai salasana' });
     }
     clearLoginFailures(username);
@@ -130,7 +140,7 @@ router.post('/login', async (req, res) => {
     if (needsRehash(user.password_hash)) {
       hashPassword(password)
         .then(hash => pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, user.id]))
-        .catch(err => console.error('Salasanatiivisteen päivitys epäonnistui', err));
+        .catch(err => logger.error({ err }, 'Salasanatiivisteen päivitys epäonnistui'));
     }
 
     const token = signToken(user);
@@ -143,7 +153,7 @@ router.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -151,16 +161,17 @@ router.post('/login', async (req, res) => {
 // ---------- Salasanan palautus ----------
 const RESET_TTL_MS = 60 * 60 * 1000;
 
-async function sendResetLink(identifier: string) {
+async function sendResetLink(identifier: string, req: Request) {
   const result = await pool.query(
     'SELECT id, username, email FROM users WHERE email IS NOT NULL AND (LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1))',
     [identifier]
   );
   const user = result.rows[0];
   if (!user) return;
+  securityEvent('password_reset_requested', { req, userId: user.id, username: user.username });
   const origin = appLinkOrigin();
   if (!origin) {
-    console.error('Palautuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
+    logger.error('Palautuslinkkiä ei lähetetty: APP_URL tai FRONTEND_URL puuttuu');
     return;
   }
   const token = crypto.randomBytes(32).toString('hex');
@@ -183,7 +194,7 @@ router.post('/forgot', (req, res) => {
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   res.json({ ok: true, message: 'Jos tunnukseen on liitetty sähköposti, lähetimme sinne palautuslinkin.' });
   if (!identifier || identifier.length > 254) return;
-  sendResetLink(identifier).catch(err => console.error('Palautuslinkin lähetys epäonnistui', err));
+  sendResetLink(identifier, req).catch(err => logger.error({ err }, 'Palautuslinkin lähetys epäonnistui'));
 });
 
 // Uuden salasanan asetus palautuslinkin tunnisteella
@@ -210,9 +221,10 @@ router.post('/reset', async (req, res) => {
     await pool.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [reset.user_id]);
     // Palautus tarkoittaa usein, että joku muu on päässyt tiliin: kaikki laitteet kirjataan ulos
     await revokeTokens(reset.user_id);
+    securityEvent('password_reset_completed', { req, userId: reset.user_id });
     res.json({ ok: true });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });
@@ -222,11 +234,14 @@ router.post('/verify-email', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   try {
     const result = await confirmEmail(token);
-    if (result.ok) return res.json({ ok: true, email: result.email });
+    if (result.ok) {
+      securityEvent('email_verified', { req, userId: result.userId });
+      return res.json({ ok: true, email: result.email });
+    }
     if (result.reason === 'taken') return res.status(409).json({ error: 'Osoite on jo vahvistettu toiselle tunnukselle' });
     res.status(400).json({ error: 'Vahvistuslinkki on vanhentunut tai jo käytetty. Lisää osoite uudelleen profiilissa.' });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ error: 'Palvelinvirhe' });
   }
 });

@@ -12,6 +12,7 @@ import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
 import { apiLimit } from './middleware/rateLimit';
+import { requestLogger } from './utils/logger';
 
 // HTTP-puoli: tietoturvaotsakkeet, REST-rajapinta ja tuotannossa myös frontendin build.
 const isProduction = process.env.NODE_ENV === 'production';
@@ -19,6 +20,8 @@ const isProduction = process.env.NODE_ENV === 'production';
 export const app = express();
 // Render (ja muut palvelut) välittävät pyynnöt proxyn kautta — oikea IP pyyntörajoitusta varten
 app.set('trust proxy', 1);
+// Jokaisesta pyynnöstä yksi JSON-lokirivi (metodi, polku, tila, kesto); virheet kirjataan req.log-loggerilla
+app.use(requestLogger);
 // CORS: vain oma frontend saa kutsua rajapintaa selaimesta toisesta osoitteesta.
 // Ilman FRONTEND_URL:ia sallitaan vain sama osoite (kehityksessä Viten proxy).
 const allowedOrigins = frontendOrigins();
@@ -67,7 +70,7 @@ app.get('/api/health', async (req, res) => {
     const result = await pool.query('SELECT NOW()');
     res.json({ status: 'ok', dbTime: result.rows[0].now });
   } catch (err) {
-    console.error(err);
+    req.log.error({ err }, 'Palvelinvirhe');
     res.status(500).json({ status: 'error', message: 'Database connection failed' });
   }
 });

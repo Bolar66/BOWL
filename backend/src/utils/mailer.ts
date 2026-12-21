@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { logger } from '../utils/logger';
 
 // Sähköpostin lähetys SMTP:llä (esim. Gmail sovellussalasanalla). Asetukset ympäristömuuttujista:
 //   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM
@@ -19,11 +20,11 @@ export async function sendMail(to: string, subject: string, text: string): Promi
     // Kehityksessä viesti (esim. palautuslinkki) näkyy lokissa. Julkaistussa versiossa sisältöä ei
     // koskaan kirjoiteta lokiin, koska palautuslinkillä pääsee tiliin käsiksi.
     if (process.env.NODE_ENV === 'production') {
-      console.error('Sähköpostia ei voitu lähettää: SMTP-asetukset puuttuvat');
+      logger.error('Sähköpostia ei voitu lähettää: SMTP-asetukset puuttuvat');
       return;
     }
     // JSON-muotoilu: käyttäjän syöte ei voi lisätä lokiin omia rivejään (lokin väärentäminen)
-    console.log('[sähköposti ei käytössä]', JSON.stringify({ to, subject, text }, null, 2));
+    logger.info({ mail: { to, subject, text } }, 'sähköposti ei käytössä');
     return;
   }
   await transporter.sendMail({
