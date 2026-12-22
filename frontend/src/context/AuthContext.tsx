@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { readStored, writeStored } from './authStorage';
 import { getMyProfile } from '../api/profile';
-import { refreshToken } from '../api/auth';
+import { endLogin, refreshToken } from '../api/auth';
 import { AuthError } from '../api/games';
-import { tokenIssuedAt } from './tokenAge';
+import { shouldRenew } from './tokenAge';
 import { HANDOFF_SYNC_KEY } from '../constants/handoff';
 
 export interface User {
@@ -18,14 +18,15 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   setAuth: (token: string, user: User) => void;
+  // Forgets the login on this device, when the server has already ended it
   logout: () => void;
+  // The player logs out: the login ends on the server too
+  signOut: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// The server accepts a token for 7 days. A token older than a day is exchanged for a new one while the app is
-// open, so an active user is not logged out, but a break of a week needs a new login.
-const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
+// While the app is open, an old token is exchanged for a new one (tokenAge.ts)
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -71,14 +72,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeStored('user', null);
   }, []);
 
+  function signOut() {
+    // Without a connection the login still ends on this device
+    if (token) endLogin(token).catch(() => {});
+    logout();
+  }
+
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
     let inFlight = false;
     const check = () => {
       if (inFlight || document.visibilityState !== 'visible') return;
-      const issuedAt = tokenIssuedAt(token);
-      if (issuedAt === null || Date.now() - issuedAt < REFRESH_AFTER_MS) return;
+      if (!shouldRenew(token)) return;
       inFlight = true;
       refreshToken(token)
         .then(next => {
@@ -101,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token, logout]);
 
   return (
-    <AuthContext.Provider value={{ user, token, setAuth, logout }}>
+    <AuthContext.Provider value={{ user, token, setAuth, logout, signOut }}>
       {children}
     </AuthContext.Provider>
   );

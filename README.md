@@ -101,7 +101,7 @@ The app treats the browser as untrusted. Highlights:
 
 - JWT pinned to HS256 with a server-side token version, so changing or resetting a password logs out every other device and closes their sockets
 - bcrypt (cost 12) with constant-time login, per-account lockout and rate limits per IP and per user
-- 7-day tokens that the app refreshes while in use, so a leaked token stops working after a week
+- Every login is a row on the server: logging out ends it at once, also for a copy of the token, and a login with a password can be renewed for 30 days at most. An unused token expires in a week
 - New passwords: at least 8 characters, checked against a bundled list of common leaked passwords (NIST SP 800-63B)
 - Email addresses are attached only after a verification link is opened, and registration never reveals whether an address is already in use
 - Re-entering the password is required to change the email address or delete the account

@@ -6,6 +6,7 @@ import { logger } from '../utils/logger';
 export interface AuthedSocket extends Socket {
   userId?: number;
   username?: string;
+  sessionId?: number | null;
 }
 
 export function authenticateSocket(socket: AuthedSocket, next: (err?: Error) => void) {
@@ -14,6 +15,7 @@ export function authenticateSocket(socket: AuthedSocket, next: (err?: Error) => 
     if (!claims) return next(new Error('Invalid token'));
     socket.userId = claims.userId;
     socket.username = claims.username;
+    socket.sessionId = claims.sessionId;
     next();
   }).catch(err => {
     logger.error({ err }, 'authenticating the socket connection failed');

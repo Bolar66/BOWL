@@ -12,3 +12,4 @@ Records 1–5 were written on 2026-12-21, after the decisions had been made. The
 | [4](0004-token-in-local-storage.md) | Login token in `localStorage`, revocable on the server | Accepted |
 | [5](0005-shared-types-and-schemas.md) | Shared message types, checked with zod on the server | Accepted |
 | [6](0006-anonymous-usage-totals.md) | Anonymous daily totals instead of analytics | Accepted |
+| [7](0007-logins-are-rows-on-the-server.md) | A login is a row on the server | Accepted |

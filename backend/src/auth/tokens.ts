@@ -1,40 +1,82 @@
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool';
 
-// Login tokens (JWT). A token is valid for 7 days, and the frontend exchanges it for a new one (POST
-// /api/auth/refresh) when it is over a day old: an active user stays logged in, but a token that has been
-// unused for a week, or has leaked, expires. A token can also be revoked: it carries a version number (tv)
-// that must match the user's token_version column. Changing or resetting the password raises the version, and
-// all older tokens stop working at once. A deleted user's token is not valid, because the user is no longer
-// found.
+// Login tokens (JWT). Every login is a row in the sessions table, and its token carries the number of the row (sid): when
+// the player logs out, the row is deleted and all tokens of that login stop working. The frontend exchanges a token that
+// is over a day old for a new one (POST /api/auth/refresh), so an active player stays logged in.
+//
+// All logins of a user end together when the password is changed or reset: the token also carries a version number (tv)
+// that must match the user's token_version column. A deleted user's token is not valid, because the user is not found.
 
 // The algorithm is fixed: otherwise a forged token could try to change it (e.g. to "none")
 const ALGORITHM = 'HS256';
-const TOKEN_TTL = '7d';
-// The version is kept in memory for a moment, so that not every request queries the database. Revoking
-// updates the cache at once, so the delay only matters if the database is edited by hand.
+const DAY = 24 * 60 * 60;
+// A login with a password: a token that has been unused for a week expires, and the login can be renewed for 30 days at
+// most. A stolen token therefore does not work for ever, even if the thief keeps renewing it.
+export const TOKEN_TTL_S = 7 * DAY;
+export const MAX_LOGIN_S = 30 * DAY;
+// A guest has no password to log in with again, so an expired token would mean a lost account. The login lasts as long
+// as an unused guest account is kept.
+export const GUEST_TTL_S = 90 * DAY;
+// What was read from the database is kept in memory for a moment, so that not every request queries it. Revoking updates
+// the memory at once, so the delay only matters if the database is edited by hand.
 const CACHE_MS = 60 * 1000;
 
 export interface TokenUser {
   id: number;
   username: string;
   token_version: number;
+  isGuest: boolean;
 }
 
 export interface TokenClaims {
   userId: number;
   username: string;
+  // null = a token from the time before the sessions table
+  sessionId: number | null;
 }
 
 const versionCache = new Map<number, { version: number | null; until: number }>();
-const revokeListeners: ((userId: number) => void)[] = [];
+const sessionCache = new Map<number, { userId: number | null; until: number }>();
+// sessionId = only this login has ended; without it all logins of the user
+type RevokeListener = (userId: number, sessionId?: number) => void;
+const revokeListeners: RevokeListener[] = [];
 
-export function signToken(user: TokenUser): string {
+const nowS = () => Math.floor(Date.now() / 1000);
+
+// When a token that is made now expires, in seconds
+function expiry(user: TokenUser, startedAtS: number): number {
+  if (user.isGuest) return nowS() + GUEST_TTL_S;
+  return Math.min(nowS() + TOKEN_TTL_S, startedAtS + MAX_LOGIN_S);
+}
+
+function signToken(user: TokenUser, sessionId: number, expiresAtS: number): string {
   return jwt.sign(
-    { userId: user.id, username: user.username, tv: user.token_version },
+    { userId: user.id, username: user.username, tv: user.token_version, sid: sessionId, exp: expiresAtS },
     process.env.JWT_SECRET!,
-    { algorithm: ALGORITHM, expiresIn: TOKEN_TTL }
+    { algorithm: ALGORITHM }
   );
+}
+
+// A new login. Returns its first token.
+export async function startSession(user: TokenUser): Promise<string> {
+  const expiresAtS = expiry(user, nowS());
+  const result = await pool.query(
+    'INSERT INTO sessions (user_id, expires_at) VALUES ($1, $2) RETURNING id',
+    [user.id, new Date(expiresAtS * 1000)]
+  );
+  return signToken(user, result.rows[0].id, expiresAtS);
+}
+
+// A fresh token for a login that goes on (renewal, or a changed username). null = the login has ended.
+export async function renewSession(user: TokenUser, sessionId: number | null): Promise<string | null> {
+  if (sessionId === null) return startSession(user);
+  const found = await pool.query('SELECT started_at FROM sessions WHERE id = $1 AND user_id = $2', [sessionId, user.id]);
+  if (!found.rows[0]) return null;
+  const expiresAtS = expiry(user, Math.floor(new Date(found.rows[0].started_at).getTime() / 1000));
+  if (expiresAtS <= nowS()) return null;
+  await pool.query('UPDATE sessions SET expires_at = $1 WHERE id = $2', [new Date(expiresAtS * 1000), sessionId]);
+  return signToken(user, sessionId, expiresAtS);
 }
 
 async function currentVersion(userId: number): Promise<number | null> {
@@ -47,6 +89,16 @@ async function currentVersion(userId: number): Promise<number | null> {
   return version;
 }
 
+async function isLoggedIn(sessionId: number, userId: number): Promise<boolean> {
+  const cached = sessionCache.get(sessionId);
+  if (cached && cached.until > Date.now()) return cached.userId === userId;
+  const result = await pool.query('SELECT user_id FROM sessions WHERE id = $1', [sessionId]);
+  const owner = result.rows[0] ? Number(result.rows[0].user_id) : null;
+  sessionCache.set(sessionId, { userId: owner, until: Date.now() + CACHE_MS });
+  if (sessionCache.size > 10_000) sessionCache.clear();
+  return owner === userId;
+}
+
 // Returns the token's data, or null if the token is forged, expired or revoked. A database error is thrown
 // onwards (a 500 response, not a logout).
 export async function verifyToken(token: unknown): Promise<TokenClaims | null> {
@@ -57,17 +109,29 @@ export async function verifyToken(token: unknown): Promise<TokenClaims | null> {
   } catch {
     return null;
   }
-  const claims = payload as { userId?: unknown; username?: unknown; tv?: unknown };
+  const claims = payload as { userId?: unknown; username?: unknown; tv?: unknown; sid?: unknown };
   if (!Number.isInteger(claims.userId) || typeof claims.username !== 'string') return null;
+  const userId = claims.userId as number;
   // Tokens issued before versioning have no version: they count as version 0
   const tokenVersion = Number.isInteger(claims.tv) ? claims.tv as number : 0;
-  const version = await currentVersion(claims.userId as number);
-  if (version === null || version !== tokenVersion) return null;
-  return { userId: claims.userId as number, username: claims.username };
+  const sessionId = Number.isInteger(claims.sid) ? claims.sid as number : null;
+  const [version, loggedIn] = await Promise.all([
+    currentVersion(userId),
+    sessionId === null || isLoggedIn(sessionId, userId),
+  ]);
+  if (version === null || version !== tokenVersion || !loggedIn) return null;
+  return { userId, username: claims.username, sessionId };
 }
 
-// Revokes all of the user's tokens and closes their real-time connections. Returns the new version, which can
-// be used to sign a token for the current device.
+// Logging out: this login ends, and its real-time connections are closed. The user's other devices stay logged in.
+export async function endSession(userId: number, sessionId: number): Promise<void> {
+  await pool.query('DELETE FROM sessions WHERE id = $1 AND user_id = $2', [sessionId, userId]);
+  sessionCache.set(sessionId, { userId: null, until: Date.now() + CACHE_MS });
+  for (const listener of revokeListeners) listener(userId, sessionId);
+}
+
+// Ends all logins of the user and closes their real-time connections. Returns the new version, which is needed to start
+// a new login on the current device.
 export async function revokeTokens(userId: number): Promise<number> {
   const result = await pool.query(
     'UPDATE users SET token_version = token_version + 1 WHERE id = $1 RETURNING token_version',
@@ -76,6 +140,8 @@ export async function revokeTokens(userId: number): Promise<number> {
   const version = result.rows[0] ? Number(result.rows[0].token_version) : null;
   versionCache.set(userId, { version, until: Date.now() + CACHE_MS });
   for (const listener of revokeListeners) listener(userId);
+  // The version number already stopped the tokens; the rows are only cleaned up
+  await pool.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
   return version ?? 0;
 }
 
@@ -87,11 +153,17 @@ export function forgetUser(userId: number) {
 
 // The real-time server registers the function that closes connections here (no circular dependency with the
 // routes)
-export function onTokensRevoked(listener: (userId: number) => void) {
+export function onTokensRevoked(listener: RevokeListener) {
   revokeListeners.push(listener);
 }
 
+// Logins whose newest token has expired
+export async function purgeExpiredSessions(): Promise<void> {
+  await pool.query('DELETE FROM sessions WHERE expires_at < now()');
+}
+
 // Tests change the contents of the "database" between test cases
-export function clearTokenVersionCache() {
+export function clearTokenCache() {
   versionCache.clear();
+  sessionCache.clear();
 }

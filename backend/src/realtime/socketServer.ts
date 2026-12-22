@@ -20,11 +20,11 @@ export function createSocketServer(httpServer: HttpServer): Server {
   const io = new Server(httpServer, { cors: { origin: frontendOrigins() }, maxHttpBufferSize: 16 * 1024 });
   io.use(authenticateSocket);
 
-  // Connections of a revoked login (password change or reset, account deletion) are closed at once
-  onTokensRevoked(userId => {
+  // Connections of a login that has ended (logging out, password change or reset, account deletion) are closed at once
+  onTokensRevoked((userId, sessionId) => {
     for (const ns of io._nsps.values()) {
       for (const socket of ns.sockets.values() as Iterable<AuthedSocket>) {
-        if (socket.userId === userId) socket.disconnect(true);
+        if (socket.userId === userId && (sessionId === undefined || socket.sessionId === sessionId)) socket.disconnect(true);
       }
     }
   });

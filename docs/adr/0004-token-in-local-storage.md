@@ -1,6 +1,6 @@
 # 4. Login token in `localStorage`, revocable on the server
 
-Date: 2026-12-18, lifetime shortened 2026-12-21 · Status: accepted
+Date: 2026-12-18, lifetime shortened 2026-12-21 · Status: accepted, lifetime and logging out changed by [record 7](0007-logins-are-rows-on-the-server.md)
 
 ## Context
 

@@ -5,7 +5,7 @@ import { sensitiveLimit } from '../middleware/rateLimit';
 import { hasVisibleText, validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { getFlagStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
-import { forgetUser, revokeTokens, signToken } from '../auth/tokens';
+import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 import { isUniqueViolation } from '../utils/errors';
 import { cancelEmailVerification, requestEmailVerification } from '../auth/emailVerification';
@@ -32,6 +32,10 @@ interface ProfileRow {
   created_at: Date;
   pending_email: string | null;
 }
+
+const tokenUser = (row: ProfileRow): TokenUser => ({
+  id: row.id, username: row.username, token_version: row.token_version, isGuest: row.password_hash === GUEST_PASSWORD_MARKER,
+});
 
 function toProfile(row: ProfileRow) {
   return {
@@ -199,7 +203,9 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     // The account was deleted on another device at the same time
     if (!user) return res.status(404).json({ error: 'User not found' });
     // The username is part of the token, so a fresh token is always issued
-    res.json({ profile: toProfile(user), token: signToken(user) });
+    const token = await renewSession(tokenUser(user), req.sessionId ?? null);
+    if (!token) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
+    res.json({ profile: toProfile(user), token });
   } catch (err) {
     // A change at the same time took the same name
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'That name is already taken' });
@@ -236,7 +242,7 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
     securityEvent(isGuest ? 'password_set' : 'password_changed', { req, userId: req.userId, username: req.username });
     const updated = await loadUser(req.userId!);
     if (!updated) return res.status(404).json({ error: 'User not found' });
-    res.json({ profile: toProfile(updated), token: signToken(updated) });
+    res.json({ profile: toProfile(updated), token: await startSession(tokenUser(updated)) });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });
