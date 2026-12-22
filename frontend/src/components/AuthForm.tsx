@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BowlMark } from './BowlLogo';
+import BowlArt from './BowlArt';
+import Icon from './Icon';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { login, playAsGuest, register, requestPasswordReset } from '../api/auth';
+import { markWhatsNewSeen } from '../constants/whatsNew';
 import { useAuth } from '../context/AuthContext';
 import '../pages/Auth.css';
 
@@ -32,7 +33,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
   const location = useLocation();
   // If the user opened a room link without being logged in, go back to it after the login
   const from = (location.state as { from?: string } | null)?.from || '/pelit';
-  const comingToRoom = from.startsWith('/room/');
+  const comingToRoom = /^\/(room|lippu)\/./.test(from);
 
   useEffect(() => {
     if (token) navigate(from, { replace: true });
@@ -59,6 +60,8 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
       const data = mode === 'guest'
         ? await playAsGuest(name)
         : mode === 'login' ? await login(name, password) : await register(name, password, email.trim());
+      // Someone who has just joined has no use for a list of what is new
+      if (mode === 'guest' || mode === 'register') markWhatsNewSeen();
       setAuth(data.token, data.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Tuntematon virhe');
@@ -73,26 +76,17 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
     : 'Luo tunnus';
 
   return (
-    <div className="auth-page">
-      <motion.div
-        className="auth-hero"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-      >
-        <BowlMark size={88} className="auth-mark" />
+    <div className={`auth-page login mode-${mode}`}>
+      <div className="auth-hero">
+        <BowlArt pieces="all" drop />
         <div className="wordmark">BOWL</div>
         <p className="auth-tagline">
           {comingToRoom ? 'Sinut on kutsuttu peliin! Valitse nimimerkki niin pääset mukaan.' : 'Pelejä kavereiden kanssa, reaaliajassa.'}
         </p>
-      </motion.div>
+      </div>
 
-      <motion.div
-        className="card auth-card"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.08, ease: [0.2, 0.8, 0.2, 1] }}
-      >
+      <div className="auth-panel">
+      <div className="card auth-card">
         {mode === 'forgot' ? (
           <div>
             <h1 className="auth-title">Unohtuiko salasana?</h1>
@@ -127,7 +121,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
               autoComplete={mode === 'guest' ? 'nickname' : 'username'}
               autoCapitalize="off"
               maxLength={mode === 'forgot' ? 254 : 20}
-              placeholder={mode === 'guest' ? 'Miten muut näkevät sinut?' : mode === 'register' ? '3–20 merkkiä' : 'nimimerkki'}
+              placeholder={mode === 'guest' ? 'Nimi, jonka muut näkevät' : mode === 'register' ? '3–20 merkkiä' : 'nimimerkki'}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -138,12 +132,12 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           </label>
           {mode === 'register' && (
             <label className="field">
-              <span className="field-label">Sähköposti <span className="faint">(valinnainen, salasanan palautukseen — vahvistetaan linkillä)</span></span>
+              <span className="field-label">Sähköposti <span className="faint">(valinnainen)</span></span>
               <input
                 className="input"
                 type="email"
                 autoComplete="email"
-                placeholder="nimi@esimerkki.fi"
+                placeholder="jos unohdat salasanan"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -173,7 +167,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           </button>
         </form>
         {mode === 'forgot' ? (
-          <button type="button" className="text-link center" onClick={() => switchMode('login')}>← Takaisin kirjautumiseen</button>
+          <button type="button" className="text-link center" onClick={() => switchMode('login')}><Icon name="back" size={16} /> Takaisin kirjautumiseen</button>
         ) : (
           <p className="auth-switch">
             {mode === 'guest'
@@ -181,11 +175,12 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
               : 'Tunnuksella voit kirjautua millä tahansa laitteella.'}
           </p>
         )}
-      </motion.div>
+      </div>
       <p className="legal-note">
         Jatkamalla hyväksyt, että nimimerkkisi ja pelitietosi tallennetaan pelin toimintaa varten.{' '}
-        <Link to="/tietosuoja">Tietosuojaseloste</Link> · <Link to="/tietoa">Käyttöehdot</Link>
+        <Link to="/tietosuoja">Tietosuojaseloste</Link> <Link to="/tietoa">Käyttöehdot</Link>
       </p>
+      </div>
     </div>
   );
 }

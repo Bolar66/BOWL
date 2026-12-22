@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import Icon from './Icon';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
 import { enablePush, markPushPrompted } from '../constants/push';
 
-// Asked once in the game menu. The phone shows its own permission dialog only after a tap, so notifications
+// Asked once on the friends page, when there is a friend who could send an invite. The phone shows its own permission dialog only after a tap, so notifications
 // cannot be turned on without asking.
 export default function PushPrompt({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { token } = useAuth();
@@ -33,7 +34,7 @@ export default function PushPrompt({ open, onClose }: { open: boolean; onClose: 
   return (
     <Modal open={open} label="Ilmoitukset" onBackdrop={close}>
       <div className="push-prompt">
-        <div className="whats-new-emoji" aria-hidden="true">🔔</div>
+        <span className="token-art"><Icon name="bell" size={42} /></span>
         <h2 className="sheet-title">Salli ilmoitukset</h2>
         <p className="sheet-sub">Saat ilmoituksen, kun kaveri kutsuu sinut peliin tai lähettää kaveripyynnön, vaikka BOWL olisi kiinni.</p>
         <p className="faint push-prompt-note">Voit ottaa ilmoitukset pois milloin tahansa Kaverit-sivulta.</p>

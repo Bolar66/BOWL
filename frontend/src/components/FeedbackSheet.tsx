@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import Icon from './Icon';
 import Modal from './Modal';
 import { useAuth } from '../context/AuthContext';
 import { sendFeedback, type FeedbackCategory } from '../api/feedback';
 
 const MAX_LENGTH = 1000;
 const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
-  { value: 'bug', label: '🐞 Bugi' },
-  { value: 'idea', label: '💡 Idea' },
-  { value: 'other', label: '💬 Muu' },
+  { value: 'bug', label: 'Bugi' },
+  { value: 'idea', label: 'Idea' },
+  { value: 'other', label: 'Muu' },
 ];
 
 // Feedback from testers: a type and free text. The server adds the device details automatically.
@@ -45,7 +46,7 @@ export default function FeedbackSheet({ open, onClose }: { open: boolean; onClos
     <Modal open={open} label="Anna palautetta" onBackdrop={close}>
       {status === 'sent' ? (
         <>
-          <div className="feedback-done" aria-hidden="true">🙌</div>
+          <div className="feedback-done" aria-hidden="true"><Icon name="check" size={36} /></div>
           <h2 className="sheet-title">Kiitos palautteesta!</h2>
           <p className="sheet-sub">Jokainen bugi ja idea auttaa tekemään pelistä paremman.</p>
           <button className="btn btn-primary btn-block" onClick={close}>Sulje</button>

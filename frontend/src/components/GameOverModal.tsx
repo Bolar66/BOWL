@@ -1,30 +1,26 @@
-import { motion } from 'framer-motion';
 import { useRef } from 'react';
+import { motion } from 'framer-motion';
+import type { AvatarData } from './Avatar';
+import BowlArt from './BowlArt';
+import Icon from './Icon';
 import Modal from './Modal';
-import { playerColor } from '../constants/players';
-
-interface Standing {
-  userId: number;
-  username: string;
-  wins: number;
-}
+import ResultList from './ResultList';
 
 interface GameOverModalProps {
   open: boolean;
-  // null = the game ended without a winner
   winner: string | null;
-  subtitle?: string | null;
-  modeLabel: string;
-  winsRequired: number;
-  standings: Standing[];
+  subtitle: string | null;
+  standings: { player: AvatarData; wins: number }[];
+  myUserId: number | undefined;
   myUsername: string;
+  // Full games won in this room, keyed by player id
   matchWins: Record<number, number>;
   hostName: string | null;
   isHost: boolean;
   onReplay: () => void;
   onBackToLobby: () => void;
   onExit: () => void;
-  // Hidden surprise: the winner taps the trophy three times
+  // Hidden surprise: the winner taps the bowl three times
   onSecret: () => void;
   secretActive: boolean;
 }
@@ -57,8 +53,9 @@ function Confetti() {
   );
 }
 
+// The result of the game: the bowl is the trophy, and the winner rises from it
 export default function GameOverModal({
-  open, winner, subtitle, modeLabel, winsRequired, standings, myUsername, matchWins, hostName, isHost, onReplay, onBackToLobby, onExit,
+  open, winner, subtitle, standings, myUserId, myUsername, matchWins, hostName, isHost, onReplay, onBackToLobby, onExit,
   onSecret, secretActive,
 }: GameOverModalProps) {
   const iWon = open && winner !== null && winner === myUsername;
@@ -74,49 +71,46 @@ export default function GameOverModal({
     }
   }
   const sorted = [...standings].sort((a, b) => b.wins - a.wins);
+  const champion = standings.find(s => s.player.username === winner)?.player;
 
   return (
     <>
     {/* The confetti is outside the dialog, so that it falls over the whole screen */}
     {iWon && !secretActive && <Confetti />}
     <Modal open={open} label="Peli päättyi">
-      <motion.div
+      <div
         className={`trophy ${iWon ? 'won' : ''} ${secretActive ? 'lit' : ''}`}
         onClick={handleTrophyTap}
-        initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.1 }}
         aria-hidden="true"
         key={secretActive ? 'lit' : 'trophy'}
       >
-        {secretActive ? '🔥' : winner ? '🏆' : '🤝'}
-      </motion.div>
-      <h2 className="sheet-title">{iWon ? 'Voitit pelin!' : winner ? `${winner} voitti pelin` : 'Peli päättyi ilman voittajaa'}</h2>
-      <p className="sheet-sub">{subtitle ?? `${modeLabel} · ${winsRequired} ${winsRequired === 1 ? 'voitto' : 'voittoa'} voittaa`}</p>
+        {secretActive ? '🔥' : <BowlArt pieces="kpsl" drop heroes={champion ? [champion] : []} />}
+      </div>
+      <h2 className="sheet-title big">{iWon ? 'Voitit pelin!' : winner ? `${winner} voitti pelin` : 'Peli päättyi ilman voittajaa'}</h2>
+      {subtitle && <p className="sheet-sub">{subtitle}</p>}
 
-      <ol className="standings">
-        {sorted.map((s, i) => (
-          <li key={s.userId} className={s.username === winner ? 'first' : ''}>
-            <span className="standing-pos">{i + 1}</span>
-            <span className="score-dot" style={{ background: playerColor(s.userId) }} />
-            <span className="standing-name">{s.username === myUsername ? `${s.username} (sinä)` : s.username}</span>
-            {(matchWins[s.userId] ?? 0) > 0 && (
-              <span className="standing-match" title="Voitetut pelit tässä huoneessa">👑 {matchWins[s.userId]}</span>
-            )}
-            <span className="standing-wins">{s.wins}</span>
-          </li>
-        ))}
-      </ol>
+      <ResultList
+        myUserId={myUserId}
+        rows={sorted.map(({ player, wins }) => ({
+          player,
+          // Equal wins share the same place
+          place: sorted.findIndex(s => s.wins === wins) + 1,
+          score: wins,
+          detail: (matchWins[player.userId] ?? 0) > 0 && (
+            <span className="result-match" title="Voitetut pelit tässä huoneessa"><Icon name="trophy" size={16} />{matchWins[player.userId]}</span>
+          ),
+        }))}
+      />
 
       {isHost ? (
         <div className="sheet-actions">
-          <button className="btn btn-primary btn-block" onClick={onReplay}>Pelaa uudestaan</button>
+          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Pelaa uudestaan</button>
           <button className="btn btn-secondary btn-block" onClick={onBackToLobby}>Muuta asetuksia</button>
           <button className="btn btn-ghost btn-block" onClick={onExit}>Poistu huoneesta</button>
         </div>
       ) : (
         <div className="sheet-actions">
-          <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName ?? 'host'} aloittaa uuden pelin</p>
+          <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName ?? 'pelinjohtaja'} aloittaa uuden pelin</p>
           <button className="btn btn-ghost btn-block" onClick={onExit}>Poistu huoneesta</button>
         </div>
       )}

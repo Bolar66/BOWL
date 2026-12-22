@@ -6,5 +6,5 @@
   try { pref = localStorage.getItem('bowl-theme') || 'system'; } catch (e) {}
   var theme = pref === 'light' || pref === 'dark' ? pref : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   document.documentElement.dataset.theme = theme;
-  if (theme === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#F4F4F0');
+  if (theme === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ECEEE3');
 })();

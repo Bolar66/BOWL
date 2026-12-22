@@ -1,8 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { clampWinsRequired, determineWinners, sanitizeSettings, symbolsFor } from '../../src/games/kpsl/rules';
+import { clampWinsRequired, determineWinners, leadersAtTarget, sanitizeSettings, symbolsFor } from '../../src/games/kpsl/rules';
 
 const play = (mode: 'classic' | 'extended', ...symbols: (string | null)[]) =>
   determineWinners(symbols.map((symbol, i) => ({ userId: i + 1, symbol })), mode);
+
+describe('leadersAtTarget', () => {
+  const players = [{ userId: 1 }, { userId: 2 }, { userId: 3 }];
+
+  it('is empty until someone reaches the target', () => {
+    expect(leadersAtTarget(players, {}, 3)).toEqual([]);
+    expect(leadersAtTarget(players, { 1: 2, 2: 2 }, 3)).toEqual([]);
+  });
+
+  it('gives everyone who reached it together, and the winner of a deciding round alone', () => {
+    expect(leadersAtTarget(players, { 1: 3, 2: 1, 3: 3 }, 3)).toEqual([1, 3]);
+    expect(leadersAtTarget(players, { 1: 3, 2: 1, 3: 4 }, 3)).toEqual([3]);
+  });
+
+  it('does not count a player who has left', () => {
+    expect(leadersAtTarget([{ userId: 2 }, { userId: 3 }], { 1: 3, 3: 3 }, 3)).toEqual([3]);
+  });
+});
 
 describe('determineWinners: classic', () => {
   it.each([

@@ -1,4 +1,5 @@
 import type { FlagStatRow, StatsRange } from '../api/profile';
+import Icon from './Icon';
 import { LEVELS } from '../constants/flags';
 
 const RANGES: [StatsRange, string][] = [['all', 'Kaikki'], ['last5', '5 peliä'], ['last20', '20 peliä'], ['30d', '30 pv']];
@@ -26,21 +27,24 @@ export default function FlagStatsPanel({ stats, range, onRangeChange, own, loadi
 
   return (
     <div className={`stats-panel ${loading ? 'loading' : ''}`}>
-      <div className="seg" role="tablist" aria-label="Aikaväli">
-        {RANGES.map(([v, text]) => (
-          <button key={v} role="tab" aria-selected={range === v} className={range === v ? 'active' : ''} onClick={() => onRangeChange(v)}>{text}</button>
-        ))}
-      </div>
-
       <section className="stat-grid">
-        <div className="stat"><span className="stat-num">{total.games}</span><span className="stat-label">Pelejä</span></div>
-        <div className="stat"><span className="stat-num accent">{total.wins}</span><span className="stat-label">Moninpelivoittoja</span></div>
-        <div className="stat"><span className="stat-num">{percent(total.correct, total.questions)}%</span><span className="stat-label">Oikein</span></div>
+        <div className="stat"><span className="stat-num">{total.games}</span><span className="stat-label">Pelit</span></div>
+        <div className="stat"><span className="stat-num">{total.wins}</span><span className="stat-label">Voitot</span></div>
+        <div className="stat"><span className="stat-num">{percent(total.correct, total.questions)}<small> %</small></span><span className="stat-label">Oikein</span></div>
         <div className="stat"><span className="stat-num">{avgSeconds}{avgSeconds !== '–' && <small> s</small>}</span><span className="stat-label">Vastausaika</span></div>
       </section>
 
+      <div className="setting">
+        <span className="setting-label">Aikaväli</span>
+        <div className="seg" role="radiogroup" aria-label="Aikaväli">
+          {RANGES.map(([v, text]) => (
+            <button key={v} type="button" role="radio" aria-checked={range === v} className={range === v ? 'active' : ''} onClick={() => onRangeChange(v)}>{text}</button>
+          ))}
+        </div>
+      </div>
+
       <section className="card">
-        <div className="section-head"><h2>Tasot</h2><span className="faint">ennätys yksinpelissä</span></div>
+        <div className="section-head"><h2>Tasot</h2><span className="faint">ennätys yksin</span></div>
         {total.games === 0 ? (
           <p className="muted empty-stats">
             {range !== 'all' ? 'Tällä aikavälillä ei ole lippuvisapelejä.' : own ? 'Pelaa ensimmäinen lippuvisa, niin näet tilastosi täällä.' : 'Ei vielä lippuvisapelejä.'}
@@ -51,10 +55,10 @@ export default function FlagStatsPanel({ stats, range, onRangeChange, own, loadi
               const row = stats.find(r => r.level === l.value);
               return (
                 <li key={l.value} className={row ? '' : 'empty'}>
-                  <span className="level-stats-emoji" aria-hidden="true">{l.emoji}</span>
+                  <Icon name={l.icon} size={26} />
                   <span className="level-stats-main">
                     <b>{l.label}</b>
-                    <span className="faint">{row ? `${row.games} ${row.games === 1 ? 'peli' : 'peliä'} · ${percent(row.correct, row.questions)}% oikein` : 'Ei pelattu'}</span>
+                    <span className="faint">{row ? `${row.games} ${row.games === 1 ? 'peli' : 'peliä'}, ${percent(row.correct, row.questions)} % oikein` : 'Ei pelattu'}</span>
                   </span>
                   <b className="level-stats-best">{row?.bestSolo != null ? row.bestSolo.toLocaleString('fi-FI') : '–'}</b>
                 </li>

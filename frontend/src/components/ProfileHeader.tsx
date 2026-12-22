@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Avatar from './Avatar';
+import { colorOf } from '../constants/players';
 
 interface ProfileHeaderProps {
   user: {
@@ -15,19 +16,19 @@ interface ProfileHeaderProps {
   children?: ReactNode;
 }
 
-// The top of a profile: cover picture (or a default background in the accent colour), profile picture, name
-// and bio
+// The top of a profile: cover picture (or a band in the player's own colour), profile picture, name and bio
 export default function ProfileHeader({ user, badge, children }: ProfileHeaderProps) {
+  const player = { userId: user.id, username: user.username, avatarEmoji: user.avatarEmoji, avatarColor: user.avatarColor, avatarImage: user.avatarImage };
   return (
     <section className="profile-header">
       <div
-        className={`profile-banner ${user.bannerImage ? '' : 'empty'}`}
-        style={user.bannerImage ? { backgroundImage: `url(${user.bannerImage})` } : undefined}
+        className="profile-banner"
+        style={user.bannerImage ? { backgroundImage: `url(${user.bannerImage})` } : { backgroundColor: colorOf(player) }}
         aria-hidden="true"
       />
       <div className="profile-header-body">
         <div className="profile-header-avatar">
-          <Avatar player={{ userId: user.id, username: user.username, avatarEmoji: user.avatarEmoji, avatarColor: user.avatarColor, avatarImage: user.avatarImage }} size={88} />
+          <Avatar player={player} size={96} />
         </div>
         <h1>{user.username}</h1>
         {badge}

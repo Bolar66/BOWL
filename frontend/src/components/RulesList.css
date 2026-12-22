@@ -1,0 +1,20 @@
+/* The rules of rock-paper-scissors: what beats what */
+.rules { display: flex; flex-direction: column; gap: 12px; }
+.rules-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rules-list li { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; gap: 10px; padding: 9px 0; font-size: 16px; }
+.rules-list li + li { border-top: 1px solid var(--border); }
+.rules.extended .rules-list li { grid-template-columns: 34px 1fr; padding: 6px 0; font-size: 15px; line-height: 1.3; }
+/* The picture gives way to the sentences: it takes the height that is left, and is not shown in a low window */
+.rules-diagram { display: block; width: 100%; height: min(230px, 100dvh - 486px); }
+@media (max-height: 620px) { .rules-diagram { display: none; } }
+.rules-list b { font-weight: 600; }
+.rule-emoji { font-size: 26px; line-height: 1.2; text-align: center; }
+.rule-emoji.faded { opacity: 0.55; }
+.rules-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+/* A phone on its side */
+@media (max-height: 500px) {
+  .rules { gap: 8px; }
+  .rules.extended .rules-list li { padding: 1px 0; font-size: 14px; }
+  .rules.extended .rule-emoji { font-size: 19px; }
+  .rules-note { font-size: 13px; line-height: 1.3; }
+}

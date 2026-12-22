@@ -6,6 +6,11 @@ export function playerColor(userId: number): string {
   return PLAYER_COLORS[index]!;
 }
 
+// The colour of a player everywhere in the app: the one they chose, or the one given by their id
+export function colorOf(player: { userId: number; avatarColor?: string | null }): string {
+  return player.avatarColor || playerColor(player.userId);
+}
+
 export function initial(username: string): string {
   return username.charAt(0).toUpperCase();
 }

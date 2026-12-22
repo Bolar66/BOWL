@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
 import Modal from './Modal';
 import { CHAT_MAX_LENGTH, EMOTES, QUICK_PHRASES, isBigEmoji, type ChatMessage } from '../constants/chat';
 import { playerColor } from '../constants/players';
@@ -39,7 +40,7 @@ export default function ChatSheet({ open, messages, myUserId, onSend, onClose }:
     <Modal open={open} label="Chat" onBackdrop={onClose}>
       <div className="chat-head">
         <h2 className="sheet-title">Chat</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Sulje chat">✕</button>
+        <button className="icon-btn" onClick={onClose} aria-label="Sulje chat"><Icon name="cross" size={20} /></button>
       </div>
 
       <div className="chat-log" ref={logRef} aria-live="polite">

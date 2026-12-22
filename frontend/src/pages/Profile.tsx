@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AuthError } from '../api/games';
 import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FlagStatRow, type Profile as ProfileData, type ProfileStats, type StatsRange } from '../api/profile';
+import AppHeader from '../components/AppHeader';
+import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
 import Modal from '../components/Modal';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { setThemePreference, useThemePreference, type ThemePreference } from '../constants/theme';
 import './Lobby.css';
 import './Profile.css';
@@ -23,7 +25,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 export default function Profile() {
   const { token, user, setAuth, logout } = useAuth();
   const theme = useThemePreference();
-  const navigate = useNavigate();
+  usePageTitle('Profiili');
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [flagStats, setFlagStats] = useState<FlagStatRow[] | null>(null);
@@ -96,18 +98,10 @@ export default function Profile() {
 
   return (
     <div className="lobby-page">
-      <header className="topbar">
-        <button className="icon-btn" onClick={() => navigate('/pelit')} aria-label="Takaisin">←</button>
-        <span className="eyebrow">Profiili</span>
-        <span style={{ width: 40 }} />
-      </header>
+      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
 
-      <motion.main
-        className="lobby-main"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-      >
+      <main className="lobby-main split">
+        <div className="split-head">
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
         {profile?.pendingEmail && (
           <p className="alert alert-success" role="status">
@@ -115,6 +109,9 @@ export default function Profile() {
           </p>
         )}
 
+        </div>
+
+        <div className="split-top">
         {displayed && (
           <ProfileHeader user={profile ?? displayed} badge={profile?.isGuest ? <span className="badge">Vieras</span> : undefined}>
             <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={!profile}>Muokkaa profiilia</button>
@@ -123,20 +120,25 @@ export default function Profile() {
 
         {profile?.isGuest && (
           <section className="card guest-card">
-            <p className="eyebrow">Tallenna profiilisi</p>
+            <h2>Tallenna profiilisi</h2>
             <p className="muted">
-              Pelaat vieraana. Lisää salasana, niin voit kirjautua myöhemmin millä tahansa laitteella ja tilastosi säilyvät.
+              Pelaat vieraana. Salasanalla tilastosi säilyvät, ja voit kirjautua millä tahansa laitteella.
             </p>
             <button className="btn btn-primary btn-block" onClick={() => setPasswordOpen(true)}>Lisää salasana</button>
           </section>
         )}
 
+        </div>
+
+        <div className="split-main">
         {stats && <GameSwitch value={game} onChange={setGame} />}
         {stats && game === 'kpsl' && <StatsPanel stats={stats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
         {flagStats && game === 'flags' && <FlagStatsPanel stats={flagStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
 
         {!stats && !error && <p className="muted">Ladataan…</p>}
+        </div>
 
+        <div className="split-bottom">
         <section className="card theme-card">
           <div className="section-head"><h2>Ulkoasu</h2></div>
           <div className="seg" role="radiogroup" aria-label="Teema">
@@ -171,7 +173,8 @@ export default function Profile() {
             <button className="link-danger" onClick={() => setConfirmDelete(true)}>Poista tili</button>
           </div>
         </section>
-      </motion.main>
+        </div>
+      </main>
 
       {profile && <ProfileEditor open={editing} profile={profile} onClose={() => setEditing(false)} onSave={handleSave} />}
 

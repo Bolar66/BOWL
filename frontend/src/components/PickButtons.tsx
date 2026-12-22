@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { SYMBOL_INFO, SYMBOLS_BY_MODE, type GameMode } from '../constants/symbols';
 import { useNumberKeys } from '../hooks/useNumberKeys';
 import KeyHint from './KeyHint';
@@ -10,6 +9,8 @@ interface PickButtonsProps {
   pickedSymbol: string | null;
 }
 
+// The hands of the player as cards. A closed button is marked with aria-disabled and not disabled, so that a
+// keyboard user does not lose the focus after every pick.
 export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: PickButtonsProps) {
   const symbols = SYMBOLS_BY_MODE[mode];
   // Keys 1–5 in the order of the buttons (rock, paper, scissors, lizard, Spock)
@@ -22,22 +23,18 @@ export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: Pi
         const isPicked = pickedSymbol === symbol;
         const state = isPicked ? 'picked' : pickedSymbol ? 'dimmed' : disabled ? 'inactive' : '';
         return (
-          <motion.button
+          <button
             key={symbol}
             className={`pick ${state}`}
-            onClick={() => onPick(symbol)}
-            disabled={disabled}
+            onClick={() => { if (!disabled) onPick(symbol); }}
+            aria-disabled={disabled}
             aria-pressed={isPicked}
             aria-keyshortcuts={String(i + 1)}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.04, duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-            whileTap={disabled ? undefined : { scale: 0.92 }}
           >
             <span className="pick-emoji">{info.emoji}</span>
             <span className="pick-label">{info.label}</span>
             <KeyHint k={i + 1} />
-          </motion.button>
+          </button>
         );
       })}
     </div>

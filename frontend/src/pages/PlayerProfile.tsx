@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
 import { AuthError, createGame } from '../api/games';
@@ -10,9 +9,11 @@ import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
+import BackLink from '../components/BackLink';
 import Modal from '../components/Modal';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
+import { usePageTitle } from '../hooks/usePageTitle';
 import './Lobby.css';
 import './Profile.css';
 import './Friends.css';
@@ -37,6 +38,7 @@ export default function PlayerProfile() {
   const [error, setError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
+  usePageTitle(profile?.username ?? 'Pelaaja');
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
@@ -80,23 +82,23 @@ export default function PlayerProfile() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<Link to="/kaverit" className="back-link"><span aria-hidden="true">←</span> Kaverit</Link>} />
+      <AppHeader left={<BackLink to="/kaverit">Kaverit</BackLink>} />
 
-      <motion.main
-        className="lobby-main"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-      >
-        {error && <p className="alert alert-danger" role="alert">{error}</p>}
-        {!profile && !error && <p className="muted">Ladataan…</p>}
+      <main className="lobby-main split">
+        <div className="split-head">
+          {error && <p className="alert alert-danger" role="alert">{error}</p>}
+          {!profile && !error && <p className="muted">Ladataan…</p>}
+        </div>
 
         {profile && (
           <>
+            <div className="split-top">
             <ProfileHeader user={profile} badge={<span className={`presence ${profile.presence}`}>{PRESENCE_LABEL[profile.presence]}</span>}>
               <button className="btn btn-primary btn-sm" onClick={invite} disabled={busy}>Kutsu peliin</button>
             </ProfileHeader>
+            </div>
 
+            <div className="split-main">
             <GameSwitch value={game} onChange={setGame} />
 
             {h2h && user && (
@@ -142,10 +144,12 @@ export default function PlayerProfile() {
               />
             )}
 
-            <button className="btn btn-ghost btn-block remove-friend" onClick={() => setConfirmRemove(true)}>Poista kavereista</button>
+            </div>
+
+            <button className="btn btn-ghost btn-block split-bottom" onClick={() => setConfirmRemove(true)}>Poista kavereista</button>
           </>
         )}
-      </motion.main>
+      </main>
 
       <Modal open={confirmRemove} label="Poista kaveri" onBackdrop={() => setConfirmRemove(false)}>
         <h2 className="sheet-title">Poistetaanko {profile?.username} kavereista?</h2>

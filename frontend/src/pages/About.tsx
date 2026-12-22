@@ -1,4 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon';
+import { usePageTitle } from '../hooks/usePageTitle';
 import './Lobby.css';
 import './Profile.css';
 
@@ -7,13 +9,12 @@ const TERMS_UPDATED = '21.12.2026';
 
 export default function About() {
   const navigate = useNavigate();
+  usePageTitle('Tietoa ja käyttöehdot');
 
   return (
     <div className="lobby-page">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Takaisin">←</button>
-        <span className="eyebrow">Tietoa</span>
-        <span style={{ width: 40 }} />
+        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Takaisin"><Icon name="back" size={22} /></button>
       </header>
 
       <main className="lobby-main privacy">

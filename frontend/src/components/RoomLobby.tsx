@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { MODE_LABEL } from '../constants/symbols';
 import { MAX_PLAYERS, SETTING_LIMITS, type LobbySettings } from '../../../shared/kpsl';
-import Avatar, { type AvatarData } from './Avatar';
+import type { AvatarData } from './Avatar';
+import type { BubbleData } from './ChatBubble';
+import Icon from './Icon';
 import Modal from './Modal';
-import ChatBubble, { type BubbleData } from './ChatBubble';
-import InviteFriendsSheet from './InviteFriendsSheet';
+import PlayerBowl from './PlayerBowl';
+import RoomInvite from './RoomInvite';
+import RulesList from './RulesList';
+import SetupRow from './SetupRow';
+import { COMPACT, useMedia } from '../hooks/useMedia';
 
 export type { LobbySettings };
 
@@ -29,24 +33,23 @@ interface RoomLobbyProps {
   onRemoveBot: (userId: number) => void;
 }
 
-
 function Stepper({ value, min, max, suffix, disabled, onChange, label }: {
   value: number; min: number; max: number; suffix?: string; disabled: boolean; onChange: (v: number) => void; label: string;
 }) {
   return (
-    <div className="stepper" aria-label={label}>
-      <button type="button" disabled={disabled || value <= min} onClick={() => onChange(value - 1)} aria-label={`Vähennä: ${label}`}>−</button>
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" disabled={disabled || value <= min} onClick={() => onChange(value - 1)} aria-label={`Vähennä: ${label}`}><Icon name="minus" size={18} /></button>
       <span>{value}{suffix}</span>
-      <button type="button" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} aria-label={`Lisää: ${label}`}>+</button>
+      <button type="button" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} aria-label={`Lisää: ${label}`}><Icon name="plus" size={18} /></button>
     </div>
   );
 }
 
-function Segmented<T extends string>({ options, value, disabled, onChange }: {
-  options: { value: T; label: string }[]; value: T; disabled: boolean; onChange: (v: T) => void;
+function Segmented<T extends string>({ label, options, value, disabled, onChange }: {
+  label: string; options: { value: T; label: string }[]; value: T; disabled: boolean; onChange: (v: T) => void;
 }) {
   return (
-    <div className={`seg ${disabled ? 'readonly' : ''}`} role="radiogroup">
+    <div className={`seg ${disabled ? 'readonly' : ''}`} role="radiogroup" aria-label={label}>
       {options.map(o => (
         <button
           key={o.value}
@@ -67,180 +70,158 @@ function Segmented<T extends string>({ options, value, disabled, onChange }: {
 export default function RoomLobby({
   roomCode, players, matchWins, bubbles, myUserId, isHost, settings, onChange, onStart, onAddBot, onRemoveBot,
 }: RoomLobbyProps) {
-  const [copied, setCopied] = useState(false);
-  const [showTimes, setShowTimes] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [sheet, setSheet] = useState<'settings' | 'times' | 'rules' | null>(null);
+  const compact = useMedia(COMPACT);
   const host = players.find(p => p.isHost);
   const enoughPlayers = players.length >= 2;
   const readOnly = !isHost;
 
   const set = <K extends keyof LobbySettings>(key: K, value: LobbySettings[K]) => onChange({ ...settings, [key]: value });
 
-  async function handleShare() {
-    const url = `${window.location.origin}/room/${roomCode}`;
-    const text = `Tule pelaamaan ${settings.mode === 'extended' ? 'kivi-paperi-sakset-lisko-Spockia' : 'kivi-paperi-saksia'}! Huonekoodi ${roomCode}`;
-    try {
-      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: 'BOWL', text, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // The user cancelled sharing, or there is no clipboard: nothing to do
-    }
-  }
+  const mode = (
+    <Segmented
+      label="Kädet"
+      options={[{ value: 'classic', label: MODE_LABEL.classic }, { value: 'extended', label: MODE_LABEL.extended }]}
+      value={settings.mode}
+      disabled={readOnly}
+      onChange={v => set('mode', v)}
+    />
+  );
+  const winsAndSpeed = (
+    <div className="setting-grid">
+      <div className="setting setting-wins">
+        <span className="setting-label">Voittoon</span>
+        <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={SETTING_LIMITS.winsRequired.min} max={SETTING_LIMITS.winsRequired.max} disabled={readOnly} onChange={v => set('winsRequired', v)} />
+      </div>
+      <div className="setting">
+        <span className="setting-label">Tahti</span>
+        <Segmented
+          label="Tahti"
+          options={[{ value: 'fast', label: 'Nopea' }, { value: 'relaxed', label: 'Rauhallinen' }]}
+          value={settings.speed}
+          disabled={readOnly}
+          onChange={v => set('speed', v)}
+        />
+      </div>
+    </div>
+  );
+  const times = (
+    <>
+      <div className="setting setting-row">
+        <span className="setting-label">Ensimmäinen kierros</span>
+        <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={SETTING_LIMITS.firstRoundSeconds.min} max={SETTING_LIMITS.firstRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
+      </div>
+      <div className="setting setting-row">
+        <span className="setting-label">Muut kierrokset</span>
+        <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={SETTING_LIMITS.laterRoundSeconds.min} max={SETTING_LIMITS.laterRoundSeconds.max} suffix=" s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
+      </div>
+      {settings.speed === 'fast' && (
+        <div className="setting setting-row">
+          <span className="setting-label">Tauko kierrosten välissä</span>
+          <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={SETTING_LIMITS.roundGap.min} max={SETTING_LIMITS.roundGap.max} suffix=" s" disabled={readOnly} onChange={v => set('roundGap', v)} />
+        </div>
+      )}
+    </>
+  );
 
   return (
-    <motion.div
-      className="room-lobby"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-    >
-      <section className="code-block">
-        <div>
-          <p className="eyebrow">Huonekoodi</p>
-          <div className="code-big" aria-label={`Huonekoodi ${roomCode.split('').join(' ')}`}>
-            {roomCode.split('').map((c, i) => <span key={i}>{c}</span>)}
-          </div>
-        </div>
-        <div className="invite-buttons">
-          <button className="btn btn-primary btn-sm share-btn" onClick={() => setInviteOpen(true)}>👥 Kutsu kavereita</button>
-          <button className="btn btn-secondary btn-sm share-btn" onClick={handleShare}>
-            {copied ? '✓ Kopioitu' : 'Jaa linkki'}
-          </button>
-        </div>
-      </section>
-      <InviteFriendsSheet
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        roomCode={roomCode}
-        memberIds={players.map(p => p.userId)}
-      />
-
-      <section className="card lobby-section">
-        <div className="section-head">
-          <h2>Pelaajat</h2>
-          <span className="faint">{players.length}/{MAX_PLAYERS}</span>
-        </div>
-        <ul className="player-slots">
-          <AnimatePresence initial={false}>
-            {players.map((p, index) => (
-              <motion.li
-                key={p.userId}
-                layout
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.6 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 24 }}
-              >
-                <span className="slot-avatar">
-                  <Avatar player={p} size={46} />
-                  {/* The bubble of the outermost emotes is anchored to the edge, so that it does not go
-                      past the screen */}
-                  <ChatBubble bubble={bubbles[p.userId] ?? null} side={index === 0 ? 'up-start' : index === 3 ? 'up-end' : 'up'} />
-                  {p.isHost && <span className="slot-host">Host</span>}
-                  {(matchWins[p.userId] ?? 0) > 0 && (
-                    <span className="match-wins" title="Voitetut pelit tässä huoneessa">👑{matchWins[p.userId]}</span>
-                  )}
-                  {p.isBot && isHost && (
-                    <button className="remove-bot" onClick={() => onRemoveBot(p.userId)} aria-label={`Poista ${p.username}`}>×</button>
-                  )}
-                </span>
-                <span className={`slot-name ${p.userId === myUserId ? 'me' : ''}`}>
-                  {p.userId === myUserId ? 'Sinä' : p.username}
-                </span>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-          {Array.from({ length: MAX_PLAYERS - players.length }).map((_, i) => (
-            <li key={`empty-${i}`}>
-              {isHost && i === 0 ? (
-                <button className="slot-avatar slot-add" onClick={onAddBot} aria-label="Lisää botti">+</button>
-              ) : (
-                <span className="slot-avatar slot-empty" />
-              )}
-              <span className="slot-name faint">{isHost && i === 0 ? 'Lisää botti' : 'Vapaa'}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="card lobby-section">
-        <div className="section-head">
-          <h2>Asetukset</h2>
-          {readOnly && <span className="faint">Host valitsee</span>}
-        </div>
-
-        <Segmented
-          options={[{ value: 'classic', label: MODE_LABEL.classic }, { value: 'extended', label: MODE_LABEL.extended }]}
-          value={settings.mode}
-          disabled={readOnly}
-          onChange={v => set('mode', v)}
+    <main className="room-lobby">
+      <div className="lobby-people">
+        <RoomInvite
+          roomCode={roomCode}
+          path={`/room/${roomCode}`}
+          message={`Tule pelaamaan ${settings.mode === 'extended' ? 'kivi-paperi-sakset-lisko-Spockia' : 'kivi-paperi-saksia'}!`}
+          memberIds={players.map(p => p.userId)}
         />
+        <PlayerBowl
+          players={players}
+          capacity={MAX_PLAYERS}
+          hostId={host?.userId}
+          myUserId={myUserId}
+          bubbles={bubbles}
+          matchWins={matchWins}
+          showFree
+          onAddBot={isHost ? onAddBot : undefined}
+          onRemoveBot={isHost ? onRemoveBot : undefined}
+        />
+      </div>
 
-        <div className="setting-grid">
-          <div className="setting">
-            <span className="setting-label">Voittoon</span>
-            <Stepper label="Voittoon tarvitaan" value={settings.winsRequired} min={SETTING_LIMITS.winsRequired.min} max={SETTING_LIMITS.winsRequired.max} disabled={readOnly} onChange={v => set('winsRequired', v)} />
-          </div>
-          <div className="setting">
-            <span className="setting-label">Tahti</span>
-            <Segmented
-              options={[{ value: 'fast', label: 'Nopea' }, { value: 'relaxed', label: 'Rauhallinen' }]}
-              value={settings.speed}
-              disabled={readOnly}
-              onChange={v => set('speed', v)}
+      <div className="lobby-setup">
+        {compact ? (
+          <>
+            {mode}
+            <SetupRow
+              summary={`${settings.winsRequired} voittoon, ${settings.speed === 'fast' ? 'nopea' : 'rauhallinen'} tahti`}
+              rulesLabel="Säännöt"
+              onOpen={() => setSheet('settings')}
+              onRules={() => setSheet('rules')}
             />
-          </div>
+          </>
+        ) : (
+          <section className="card lobby-section">
+            <div className="section-head">
+              <h2>Asetukset</h2>
+              {readOnly
+                ? <span className="faint">{host?.username ?? 'Pelinjohtaja'} valitsee</span>
+                : <button className="text-btn" onClick={() => setSheet('rules')}>Säännöt</button>}
+            </div>
+
+            <div className="setting">
+              <span className="setting-label">Kädet</span>
+              {mode}
+            </div>
+
+            {winsAndSpeed}
+
+            <button className="disclosure" onClick={() => setSheet('times')}>
+              <span className="disclosure-text">
+                <b>Ajat</b>
+                <span>
+                  1. kierros {settings.firstRoundSeconds} s, muut {settings.laterRoundSeconds} s{settings.speed === 'fast' ? `, tauko ${settings.roundGap} s` : ''}
+                </span>
+              </span>
+              <Icon name="next" />
+            </button>
+          </section>
+        )}
+
+        <div className="lobby-cta">
+          {isHost ? (
+            <button className="btn btn-primary btn-block btn-lg" onClick={onStart} disabled={!enoughPlayers}>
+              {enoughPlayers ? 'Aloita peli' : 'Kutsu kaveri tai lisää botti'}
+            </button>
+          ) : (
+            <p className="waiting-host">
+              <span className="dot-pulse" /> Odotetaan, että {host?.username ?? 'pelinjohtaja'} aloittaa pelin
+            </p>
+          )}
         </div>
+      </div>
 
-        <button className="disclosure" onClick={() => setShowTimes(true)}>
-          <span>Ajat</span>
-          <span className="faint">
-            {settings.firstRoundSeconds}s · {settings.laterRoundSeconds}s{settings.speed === 'fast' ? ` · tauko ${settings.roundGap}s` : ''}
-          </span>
-          <span className="chev">›</span>
-        </button>
-      </section>
+      <Modal open={sheet === 'rules'} label="Säännöt" onBackdrop={() => setSheet(null)}>
+        <h2 className="sheet-title">Säännöt</h2>
+        <RulesList mode={settings.mode} />
+        <button className="btn btn-secondary btn-block" onClick={() => setSheet(null)}>Sulje</button>
+      </Modal>
 
-      <Modal open={showTimes} label="Ajat" onBackdrop={() => setShowTimes(false)}>
+      <Modal open={sheet === 'settings'} label="Asetukset" onBackdrop={() => setSheet(null)}>
+        <h2 className="sheet-title">Asetukset</h2>
+        {readOnly && <p className="sheet-sub">{host?.username ?? 'Pelinjohtaja'} valitsee asetukset.</p>}
+        {winsAndSpeed}
+        {times}
+        <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Valmis</button>
+      </Modal>
+
+      <Modal open={sheet === 'times'} label="Ajat" onBackdrop={() => setSheet(null)}>
         <h2 className="sheet-title">Ajat</h2>
         <p className="sheet-sub">
           {settings.speed === 'fast'
-            ? 'Nopeassa tahdissa seuraava kierros alkaa automaattisesti tauon jälkeen.'
+            ? 'Nopeassa tahdissa seuraava kierros alkaa itsestään tauon jälkeen.'
             : 'Rauhallisessa tahdissa jokainen kuittaa olevansa valmis ennen seuraavaa kierrosta.'}
         </p>
-        <div className="setting setting-row">
-          <span className="setting-label">Ensimmäinen kierros</span>
-          <Stepper label="Ensimmäinen kierros" value={settings.firstRoundSeconds} min={SETTING_LIMITS.firstRoundSeconds.min} max={SETTING_LIMITS.firstRoundSeconds.max} suffix="s" disabled={readOnly} onChange={v => set('firstRoundSeconds', v)} />
-        </div>
-        <div className="setting setting-row">
-          <span className="setting-label">Muut kierrokset</span>
-          <Stepper label="Muut kierrokset" value={settings.laterRoundSeconds} min={SETTING_LIMITS.laterRoundSeconds.min} max={SETTING_LIMITS.laterRoundSeconds.max} suffix="s" disabled={readOnly} onChange={v => set('laterRoundSeconds', v)} />
-        </div>
-        {settings.speed === 'fast' && (
-          <div className="setting setting-row">
-            <span className="setting-label">Tauko kierrosten välissä</span>
-            <Stepper label="Tauko kierrosten välissä" value={settings.roundGap} min={SETTING_LIMITS.roundGap.min} max={SETTING_LIMITS.roundGap.max} suffix="s" disabled={readOnly} onChange={v => set('roundGap', v)} />
-          </div>
-        )}
-        <button className="btn btn-primary btn-block" onClick={() => setShowTimes(false)}>Valmis</button>
+        {times}
+        <button className="btn btn-primary btn-block" onClick={() => setSheet(null)}>Valmis</button>
       </Modal>
-
-      <div className="lobby-cta">
-        {isHost ? (
-          <button className="btn btn-primary btn-block" onClick={onStart} disabled={!enoughPlayers}>
-            {enoughPlayers ? 'Aloita peli' : 'Odotetaan pelaajia…'}
-          </button>
-        ) : (
-          <p className="waiting-host">
-            <span className="dot-pulse" /> Odotetaan, että {host?.username ?? 'host'} aloittaa pelin
-          </p>
-        )}
-      </div>
-    </motion.div>
+    </main>
   );
 }

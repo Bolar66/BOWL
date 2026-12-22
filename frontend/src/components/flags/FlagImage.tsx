@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import Icon, { type IconName } from '../Icon';
 import type { FlagQuestion } from './types';
 import { useQuestionProgress } from './useQuestionProgress';
 
 // The flag and its difficulties: reveal = a pixelated flag sharpens, piece = tiles open up around the flag,
 // mirror = mirror image. The pixels and tiles are finished when 80 % of the time has passed. When the player
 // has answered or the time runs out, the flag returns to normal with an animation.
-const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, string> = {
-  reveal: '👾 Pikselöity',
-  piece: '🧩 Laatat',
-  mirror: '🪞 Peilikuva',
+const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, { icon: IconName; label: string }> = {
+  reveal: { icon: 'pixels', label: 'Pikselöity' },
+  piece: { icon: 'tiles', label: 'Laatat' },
+  mirror: { icon: 'mirror', label: 'Peilikuva' },
 };
 const MIRRORS = ['scaleX(-1)', 'scaleY(-1)', 'rotate(180deg)'];
 const PIXEL_STEPS = [4, 6, 8, 11, 15, 20, 28, 40];
@@ -30,7 +31,7 @@ function tileOrder(seed: number): number[] {
   return order;
 }
 
-export default function FlagImage({ src, question, done, verdict }: { src: string; question: FlagQuestion; done: boolean; verdict?: string }) {
+export default function FlagImage({ src, question, done }: { src: string; question: FlagQuestion; done: boolean }) {
   const img = useRef<HTMLImageElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tiles = useRef<HTMLDivElement>(null);
@@ -78,10 +79,10 @@ export default function FlagImage({ src, question, done, verdict }: { src: strin
   const mirror = MIRRORS[question.index % MIRRORS.length];
   return (
     <motion.div
-      className={`flag-frame effect-${display} ${active ? 'effect-on' : 'effect-off'} ${verdict ? `is-${verdict}` : ''}`}
-      initial={{ opacity: 0, scale: 0.9, rotateX: 18 }}
-      animate={{ opacity: 1, scale: 1, rotateX: 0 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+      className={`flag-frame effect-${display} ${active ? 'effect-on' : 'effect-off'}`}
+      initial={{ opacity: 0, y: -26, rotate: -2.5 }}
+      animate={{ opacity: 1, y: 0, rotate: 0 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 22 }}
     >
       <img
         ref={img}
@@ -97,8 +98,7 @@ export default function FlagImage({ src, question, done, verdict }: { src: strin
           {order.map(i => <span key={i} />)}
         </div>
       )}
-      {display !== 'normal' && <span className="flag-effect-badge">{EFFECT_BADGE[display]}</span>}
-      <span className="flag-shine" aria-hidden="true" />
+      {display !== 'normal' && <span className="flag-effect-badge"><Icon name={EFFECT_BADGE[display].icon} size={15} />{EFFECT_BADGE[display].label}</span>}
     </motion.div>
   );
 }

@@ -1,9 +1,9 @@
 import { finalizeGame, saveRound } from '../../db/gameQueries';
-import { STARTING_HEARTS, determineWinners, getRandomSymbol, symbolsFor, type LobbySettings } from './rules';
+import { STARTING_HEARTS, determineWinners, getRandomSymbol, leadersAtTarget, symbolsFor, type LobbySettings } from './rules';
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 import {
-  addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, emitToRoom, getRoundDuration, hasConnectedPlayers,
+  addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
   heartsSnapshot, isLive, matchWinsSnapshot, readyNames, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
@@ -157,10 +157,16 @@ function startRound(room: KpslRoom, roundNumber: number, isRetry = false) {
   room.roundPaused = false;
   room.spedUp = false;
   room.roundEndsAt = Date.now() + duration * 1000;
-  if (!isRetry) room.dnf = new Set();
+  if (!isRetry) {
+    // In a deciding round only the tied leaders play
+    const decider = deciderIds(room);
+    room.dnf = new Set(decider.length > 0 ? room.players.map(p => p.userId).filter(id => !decider.includes(id)) : []);
+  }
 
   const dnfNames = room.players.filter(p => room.dnf.has(p.userId)).map(p => p.username);
-  emitToRoom(room, 'round:start', { roundNumber, duration, mode: room.mode, dnf: dnfNames, hearts: heartsSnapshot(room) });
+  emitToRoom(room, 'round:start', {
+    roundNumber, duration, mode: room.mode, dnf: dnfNames, hearts: heartsSnapshot(room), decider: deciderNames(room),
+  });
   logger.info({ room: room.code, round: roundNumber, seconds: duration }, 'round started');
 
   scheduleBotPicks(room, roundNumber, duration * 1000);
@@ -243,7 +249,13 @@ function resolveRound(room: KpslRoom, roundNumber: number) {
 
   // A draw: the same round again
   if (isDraw && activePlayers.length > 1) {
-    emitToRoom(room, 'round:retry', { reason: 'draw' });
+    // The hands of the finished try are shown for a moment, so the players see why it was a draw
+    const results = room.players.map(p => ({
+      username: p.username,
+      symbol: room.dnf.has(p.userId) ? null : room.picks[p.userId]!,
+      dnf: room.dnf.has(p.userId),
+    }));
+    emitToRoom(room, 'round:retry', { reason: 'draw', results });
     room.picks = {};
     room.spedUp = false;
     const duration = getRoundDuration(room, roundNumber);
@@ -253,6 +265,7 @@ function resolveRound(room: KpslRoom, roundNumber: number) {
       roundNumber, duration, mode,
       dnf: room.players.filter(p => room.dnf.has(p.userId)).map(p => p.username),
       hearts: heartsSnapshot(room),
+      decider: deciderNames(room),
     });
     room.timers.round = setTimeout(() => handleTimeout(room, roundNumber), duration * 1000);
     return;
@@ -278,7 +291,6 @@ async function finalizeRound(
 ) {
   clearTimeout(room.timers.round);
 
-  const mode = room.mode || 'classic';
   if (!isDraw) winnerUserIds.forEach(id => { room.wins[id] = (room.wins[id] || 0) + 1; });
 
   const resultsOut = players.map(p => ({
@@ -298,7 +310,9 @@ async function finalizeRound(
   const wins = winsSnapshot(room);
   const winnerNames = players.filter(p => winnerUserIds.includes(p.userId)).map(p => p.username);
 
-  emitToRoom(room, 'round:reveal', { roundNumber, results: resultsOut, winners: winnerNames, isDraw, wins, hearts: heartsSnapshot(room) });
+  emitToRoom(room, 'round:reveal', {
+    roundNumber, results: resultsOut, winners: winnerNames, isDraw, wins, hearts: heartsSnapshot(room), decider: deciderNames(room),
+  });
   room.lastReveal = { results: resultsOut, winners: winnerNames, isDraw };
   logger.info({ room: room.code, round: roundNumber, winners: winnerNames }, 'round revealed');
 
@@ -317,42 +331,51 @@ async function finalizeRound(
     } catch (err) { logger.error({ err }, 'saving the round failed'); }
   }
 
-  if (!hasConnectedPlayers(room)) return;
+  // The game can end while the round is being saved, when the others leave
+  if (!hasConnectedPlayers(room) || !room.started) return;
 
-  const required = room.winsRequired || 3;
-  const gameWinnerEntry = Object.entries(room.wins).find(([, w]) => w >= required);
-
-  if (gameWinnerEntry) {
-    const winnerId = parseInt(gameWinnerEntry[0]);
-    const gameWinner = players.find(p => p.userId === winnerId);
-    addMatchWin(room, gameWinner?.userId);
-    emitToRoom(room, 'game:over', { winner: gameWinner?.username || null, finalWins: wins, matchWins: matchWinsSnapshot(room) });
-    room.gameOverWinner = gameWinner?.username || null;
-    room.easterEggUsed = false;
-    // Only games played to the win target count as finished; a forfeit ends in endGameEarly
-    countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
-
-    // The game is marked as ended at once (before the statistics are saved), so that the win dialog works
-    // right away. The room is kept: the players stay for a rematch.
-    room.started = false;
-    clearTimeout(room.timers.nextRound);
-    delete room.timers.nextRound;
-    delete room.pendingNextRound;
-
-    if (gameId) {
-      try {
-        const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
-        await finalizeGame(gameId, mode, playerWins, room.symbolStats, winnerId);
-      } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
-    }
-    return;
-  }
+  const gameWinner = soleLeader(room);
+  if (gameWinner) { await finishGame(room, gameWinner, players); return; }
 
   if ((room.speed || 'fast') === 'relaxed') {
     startReadyCheck(room, 'round-gap');
   } else {
     const gapMs = (room.roundGapSeconds || 5) * 1000;
     room.timers.nextRound = setTimeout(() => startRound(room, roundNumber + 1), gapMs);
+  }
+}
+
+// The winner of the game: alone in the lead with the win target reached
+function soleLeader(room: KpslRoom): RoomPlayer | undefined {
+  const leaders = leadersAtTarget(room.players, room.wins, room.winsRequired || 3);
+  return leaders.length === 1 ? room.players.find(p => p.userId === leaders[0]) : undefined;
+}
+
+// The end of a game that was played to the win target
+async function finishGame(room: KpslRoom, winner: RoomPlayer, players: RoomPlayer[]) {
+  clearTimeout(room.timers.round); delete room.timers.round;
+  clearTimeout(room.timers.nextRound); delete room.timers.nextRound;
+  clearBotPicks(room);
+  delete room.pendingNextRound;
+  room.awaitingReady = false;
+  room.roundPaused = false;
+  room.currentRound = -1;
+  // The game is marked as ended at once (before the statistics are saved), so that the win dialog works
+  // right away. The room is kept: the players stay for a rematch.
+  room.started = false;
+
+  addMatchWin(room, winner.userId);
+  room.gameOverWinner = winner.username;
+  room.easterEggUsed = false;
+  emitToRoom(room, 'game:over', { winner: winner.username, finalWins: winsSnapshot(room), matchWins: matchWinsSnapshot(room) });
+  // Only games played to the win target count as finished; a forfeit ends in endGameEarly
+  countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
+
+  if (room.gameId) {
+    try {
+      const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
+      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winner.userId);
+    } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
   }
 }
 
@@ -429,6 +452,9 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
 
   if (!room.started) return;
   if (remaining.length < 2) { endGameEarly(room, room.players[0]?.userId ?? null, 'forfeit'); return; }
+  // The others of a deciding round left: the one who stayed has won
+  const winner = soleLeader(room);
+  if (winner) { finishGame(room, winner, remaining); return; }
 
   if (room.awaitingReady) {
     emitToRoom(room, 'ready:status', { readyNames: readyNames(room, remaining), total: remaining.length });

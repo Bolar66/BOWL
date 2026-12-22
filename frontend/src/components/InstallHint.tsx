@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { canPromptInstall, isIos, isStandalone, onInstallChange, promptInstall } from '../constants/install';
+import Icon from './Icon';
 
 const DISMISS_KEY = 'kpsl-install-dismissed';
 
@@ -53,7 +54,7 @@ export default function InstallHint() {
             )}
           </div>
           {!ios && <button className="btn btn-primary install-btn" onClick={promptInstall}>Asenna</button>}
-          <button className="install-close" onClick={dismiss} aria-label="Sulje vihje">✕</button>
+          <button className="install-close" onClick={dismiss} aria-label="Sulje vihje"><Icon name="cross" size={18} /></button>
         </motion.div>
       )}
     </AnimatePresence>

@@ -1,0 +1,89 @@
+/* The bowl of the waiting room, seen at an angle: the players are inside it, behind its front edge. The sizes
+   follow the width of the bowl (cqw), so the drawing, the heads and the names keep their places. */
+.player-bowl {
+  --head: 18cqw;
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.player-bowl.many { --head: 13cqw; }
+.bowl-layer { display: block; width: 100%; height: auto; pointer-events: none; }
+.bowl-layer + .bowl-heads + .bowl-layer { position: absolute; inset: 0; }
+.bowl-rim { fill: var(--rim); }
+.bowl-inside { fill: var(--basin-3); }
+.bowl-foot { fill: var(--rim-shade); }
+.bowl-shade-from { stop-color: var(--bowl-side-1); }
+.bowl-shade-to { stop-color: var(--bowl-side-2); }
+
+/* A quarter of a head is behind the front edge */
+.bowl-heads, .bowl-names { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.bowl-head {
+  position: absolute;
+  left: calc(var(--x) * 1% - var(--head) / 2);
+  top: calc(var(--head-y) * 1cqw - var(--head) * 0.76);
+  width: var(--head);
+  height: var(--head);
+}
+.bowl-head .avatar-img { width: 100% !important; height: 100% !important; font-size: calc(var(--head) * 0.46) !important; }
+.bowl-head.away .avatar-img { filter: saturate(0.3) brightness(0.62); }
+
+.bowl-add, .bowl-free { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; }
+.bowl-free { background: color-mix(in srgb, var(--rim) 11%, var(--basin-3)); }
+.bowl-add {
+  padding: 0 0 20%;
+  border: none;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), background 0.15s ease;
+}
+@media (hover: hover) { .bowl-add:hover { background: var(--piece-hover); } }
+.bowl-add:active { transform: translateY(5px); }
+
+.bowl-names { pointer-events: none; }
+.bowl-name {
+  position: absolute;
+  /* The bowl gets narrower downwards, so the names are a little closer to its middle than the heads */
+  left: calc(50% + (var(--x) - 50) * var(--draw-in, 0.95) * 1%);
+  top: calc(var(--name-y) * 1cqw + 1.4cqw);
+  max-width: calc(84cqw / var(--n));
+  transform: translateX(-50%) rotate(var(--lean));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: clamp(13px, 3.7cqw, 17px);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rim-ink);
+}
+.bowl-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bowl-name.hint { font-weight: 500; opacity: 0.74; }
+.bowl-name.away { opacity: 0.6; }
+/* A full room or a small phone: every other name is on a second line, so that each has twice the space */
+@container (max-width: 330px) {
+  .bowl-name { --draw-in: 0.9; max-width: min(36cqw, calc(128cqw / var(--n))); }
+  .bowl-name.odd { --draw-in: 0.84; top: calc(var(--name-y) * 1cqw + 1.4cqw + 1.35em); }
+}
+.player-bowl.many .bowl-name { max-width: calc(140cqw / var(--n)); font-size: clamp(12px, 3.3cqw, 15px); }
+.player-bowl.many .bowl-name.odd { --draw-in: 0.86; top: calc(var(--name-y) * 1cqw + 1.4cqw + 1.45em); }
+
+.remove-bot {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: none;
+  background: var(--piece);
+  color: var(--text);
+  box-shadow: 0 0 0 3px var(--bg);
+  cursor: pointer;
+}
+/* The area to touch is larger than the button looks */
+.remove-bot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+@media (hover: hover) { .remove-bot:hover { background: var(--danger); color: var(--bg); } }

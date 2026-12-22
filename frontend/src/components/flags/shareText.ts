@@ -1,5 +1,5 @@
 import { LEVEL_BY_VALUE } from '../../constants/flags';
-import { SHARE_SQUARE } from './resultIcons';
+import { SHARE_SQUARE } from './shareSquares';
 import type { FlagOver } from './types';
 
 // The text for sharing a result: level, points and a coloured square for each flag

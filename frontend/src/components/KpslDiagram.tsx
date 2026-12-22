@@ -43,7 +43,7 @@ export default function KpslDiagram() {
   NODES.forEach(n => { colorByKey[n.key] = n.color; });
 
   return (
-    <svg viewBox="-34 -6 348 296" width="100%" style={{ maxWidth: 260, margin: '0 auto', display: 'block' }}>
+    <svg className="rules-diagram" viewBox="-44 -20 368 286" aria-hidden="true">
       <defs>
         {NODES.map(n => (
           <marker key={n.key} id={`arrow-${n.key}`} markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
@@ -70,14 +70,16 @@ export default function KpslDiagram() {
         const pos = getPos(i);
         const ux = (pos.x - CENTER.x) / RADIUS;
         const uy = (pos.y - CENTER.y) / RADIUS;
-        const labelX = pos.x + ux * (NODE_RADIUS + 16);
-        const labelY = pos.y + uy * (NODE_RADIUS + 16) + (uy < -0.3 ? -2 : uy > 0.3 ? 8 : 4);
+        // The name is beside the hand on the sides, and above or below it elsewhere
+        const beside = Math.abs(ux) > 0.8;
+        const labelX = beside ? pos.x + Math.sign(ux) * (NODE_RADIUS + 7) : pos.x;
+        const labelY = beside ? pos.y + 4 : pos.y + Math.sign(uy) * (NODE_RADIUS + 12) + 4;
 
         return (
           <g key={n.key}>
             <circle cx={pos.x} cy={pos.y} r={NODE_RADIUS} style={{ fill: 'var(--surface-2)', stroke: 'var(--border-strong)' }} strokeWidth="1" />
             <text x={pos.x} y={pos.y + 6} textAnchor="middle" fontSize="18">{n.emoji}</text>
-            <text x={labelX} y={labelY} textAnchor="middle" fontSize="11" style={{ fill: 'var(--text-2)' }} fontFamily="Inter, sans-serif">
+            <text x={labelX} y={labelY} textAnchor={beside ? (ux > 0 ? 'start' : 'end') : 'middle'} fontSize="13" style={{ fill: 'var(--text-2)' }} fontFamily="Inter, sans-serif">
               {n.label}
             </text>
           </g>

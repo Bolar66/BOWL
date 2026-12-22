@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { BowlMark } from './BowlLogo';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -20,9 +21,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
     if (!this.state.hasError) return this.props.children;
     return (
       <div className="auth-page">
-        <div className="card" style={{ maxWidth: 380, width: '100%', display: 'flex', flexDirection: 'column', gap: 14, textAlign: 'center' }}>
-          <div style={{ fontSize: 40 }} aria-hidden="true">😵</div>
-          <h1 style={{ fontSize: 22 }}>Jokin meni pieleen</h1>
+        <div className="card view-error">
+          <BowlMark size={84} className="tipped-bowl" />
+          <h1>Jokin meni pieleen</h1>
           <p className="muted">Lataa sivu uudelleen. Jos olit pelissä, pääset takaisin samaan huoneeseen.</p>
           <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>Lataa uudelleen</button>
         </div>

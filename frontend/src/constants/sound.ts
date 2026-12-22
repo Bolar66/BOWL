@@ -128,6 +128,11 @@ export const sfx = {
   tick(last: boolean) {
     tone(last ? 1040 : 780, last ? 1040 : 780, 0.07, { type: 'square', volume: 0.05 });
   },
+  // The winning hand is slammed on the others: heavier than locking a pick
+  hit() {
+    tone(170, 55, 0.2, { type: 'triangle', volume: 0.3 });
+    noise(0.08, { volume: 0.14, filter: 700 });
+  },
   // The cards turn
   flip() {
     noise(0.18, { volume: 0.1, filter: 2600 });

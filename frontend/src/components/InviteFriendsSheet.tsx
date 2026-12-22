@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Icon from './Icon';
 import Modal from './Modal';
 import Avatar from './Avatar';
 import { useAuth } from '../context/AuthContext';
@@ -66,7 +67,7 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
                   {inRoom ? (
                     <span className="faint">Huoneessa</span>
                   ) : invited.has(f.id) ? (
-                    <span className="invited">Kutsuttu ✓</span>
+                    <span className="invited"><Icon name="check" size={16} />Kutsuttu</span>
                   ) : (
                     <button className="btn btn-primary btn-sm" onClick={() => invite(f.id)} disabled={busy === f.id}>Kutsu</button>
                   )}

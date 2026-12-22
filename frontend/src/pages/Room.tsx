@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { inviteFriend } from '../api/friends';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
 import { useKpslRoom, type GameOverReason } from '../hooks/useKpslRoom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import KpslTopbar from '../components/KpslTopbar';
 import KpslGameView from '../components/KpslGameView';
 import GameOverModal from '../components/GameOverModal';
@@ -11,9 +12,9 @@ import ReadyCheckModal from '../components/ReadyCheckModal';
 import PauseMenu from '../components/PauseMenu';
 import RoomLobby from '../components/RoomLobby';
 import SmokeEffect from '../components/SmokeEffect';
+import BowlArt from '../components/BowlArt';
 import AudioSettingsSheet from '../components/AudioSettings';
 import ChatSheet from '../components/ChatSheet';
-import { MODE_LABEL } from '../constants/symbols';
 import './Room.css';
 
 const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
@@ -34,16 +35,27 @@ export default function Room() {
   const room = useKpslRoom({ socket, roomCode, user, onAuthRejected: logout });
   const { players, mode, winsRequired, chat, amInRoom } = room;
   const [audioOpen, setAudioOpen] = useState(false);
+  usePageTitle('Kivi, paperi, sakset');
 
   // "Kutsu peliin" in the friend list creates a room and passes the friend to invite here. The invite is sent
   // only when you are in the room yourself (the server checks it). The state is cleared at once, so that the
   // invite is not sent again e.g. on a page reload.
-  const inviteFriendId = (location.state as { inviteFriendId?: number } | null)?.inviteFriendId;
+  const { inviteFriendId, addBot: wantsBot } = (location.state ?? {}) as { inviteFriendId?: number; addBot?: boolean };
   useEffect(() => {
     if (!inviteFriendId || !amInRoom || !token || !roomCode) return;
     navigate(location.pathname, { replace: true, state: null });
     inviteFriend(token, inviteFriendId, roomCode).catch(err => console.warn('The invite failed', err));
   }, [inviteFriendId, amInRoom, token, roomCode, navigate, location.pathname]);
+
+  // "Pelaa bottia vastaan" in the menu: the bot is added once, when the room is ready
+  const botAdded = useRef(false);
+  const { isHost, addBot } = room;
+  useEffect(() => {
+    if (!wantsBot || !isHost || botAdded.current) return;
+    botAdded.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    addBot();
+  }, [wantsBot, isHost, addBot, navigate, location.pathname]);
 
   function exit() {
     room.leave();
@@ -55,7 +67,7 @@ export default function Room() {
       <div className="room-page">
         <div className="room-center">
           <div className="card rejected">
-            <div className="rejected-icon" aria-hidden="true">🚪</div>
+            <BowlArt pieces="kpsl" />
             <h1>Huoneeseen {roomCode} ei pääse</h1>
             <p className="muted">{room.joinRejected}</p>
             <button className="btn btn-primary btn-block" onClick={() => navigate('/kpsl')}>Takaisin etusivulle</button>
@@ -71,7 +83,7 @@ export default function Room() {
     <div className={`room-page ${room.inGame ? 'in-game' : 'in-lobby'}`}>
       <KpslTopbar room={room} onExit={exit} onOpenAudio={() => setAudioOpen(true)} />
 
-      {!connected && <div className="conn-banner">Yhteys katkesi — yhdistetään uudelleen…</div>}
+      {!connected && <div className="conn-banner" role="status">Yhteys katkesi — yhdistetään uudelleen…</div>}
       {room.error && <div className="alert alert-danger room-alert" role="alert">{room.error}</div>}
 
       {!room.inGame && roomCode && (
@@ -95,22 +107,23 @@ export default function Room() {
       <ReadyCheckModal
         visible={room.readyCheckActive && !isManualPause}
         reason={room.readyReason}
-        pausedByName={room.pausedByName}
         readyNames={room.readyNames}
         players={players}
         myUsername={room.myName}
         mode={mode}
         winsRequired={winsRequired}
+        decider={room.nextDecider}
         onReady={room.submitReady}
+        onExit={exit}
       />
 
       <PauseMenu
         // While the sound settings are open, the pause menu is hidden, so that the controls are on top
         visible={isManualPause && !audioOpen && !chat.isOpen}
         iAmReady={room.iAmReady}
-        readyCount={room.readyNames.length}
-        readyTotal={room.readyTotal}
+        waitingFor={players.filter(p => !room.readyNames.includes(p.username)).map(p => (p.userId === user?.id ? 'sinä' : p.username))}
         pausedByName={room.pausedByName}
+        pausedByMe={room.pausedByName !== null && room.pausedByName === room.myName}
         mode={mode}
         onToggleReady={room.toggleReady}
         onOpenAudio={() => setAudioOpen(true)}
@@ -124,13 +137,11 @@ export default function Room() {
         open={room.gameOver && !room.readyCheckActive}
         winner={room.gameOverWinner}
         subtitle={room.gameOverReason ? GAME_OVER_REASON_TEXT[room.gameOverReason] : null}
-        modeLabel={MODE_LABEL[mode]}
-        winsRequired={winsRequired}
         standings={room.standings.map((w, i) => ({
-          userId: players.find(p => p.username === w.username)?.userId ?? -100 - i,
-          username: w.username,
+          player: players.find(p => p.username === w.username) ?? { userId: -100 - i, username: w.username },
           wins: w.wins,
         }))}
+        myUserId={user?.id}
         myUsername={room.myName}
         matchWins={room.matchWins}
         hostName={room.hostName}

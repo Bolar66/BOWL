@@ -7,6 +7,7 @@ import { duckMusic, setMusicMuffled } from '../constants/audioEngine';
 import type { ChatMessage } from '../constants/chat';
 import { setMusic, setMusicHazy } from '../constants/music';
 import { haptic } from '../constants/players';
+import { HIT_MS } from '../constants/reveal';
 import { crowdFx, sfx } from '../constants/sound';
 import type { GameMode } from '../constants/symbols';
 import { DEFAULT_LOBBY_SETTINGS } from '../../../shared/kpsl';
@@ -43,6 +44,14 @@ export type ReadyReason = 'game-start' | 'round-gap' | 'manual-pause';
 
 export type GameOverReason = 'forfeit' | 'inactive';
 
+// How long a message about a replayed or missed round stays on the screen
+const NOTICE_MS = 4000;
+// The equal hands and "Tasapeli" are on the table only for a moment, because the round is already running again
+const DRAW_NOTICE_MS = 1800;
+// The deciding round is seen first: the result dialog waits until the cards have turned and the winner has
+// been announced
+export const FINAL_REVEAL_MS = 3000;
+
 // The state of a rock-paper-scissors room: messages from the server, the player's actions and the sounds of
 // the game. Contains no user interface, so the course of a game can be tested with just a fake socket.
 export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
@@ -72,6 +81,10 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [wins, setWins] = useState<WinsEntry[]>([]);
   const [hearts, setHearts] = useState<HeartsEntry[]>([]);
   const [dnfPlayers, setDnfPlayers] = useState<string[]>([]);
+  // A deciding round between the players who reached the win target together: who plays in the current round,
+  // and who will play in the next one (known from the reveal). Empty in every other round.
+  const [decider, setDecider] = useState<string[]>([]);
+  const [nextDecider, setNextDecider] = useState<string[]>([]);
   const [gameOverWinner, setGameOverWinner] = useState<string | null>(null);
   // A game can also end without a winner (nobody picked), so the end is a state of its own
   const [gameOver, setGameOver] = useState(false);
@@ -82,6 +95,9 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [paused, setPaused] = useState(false);
   const [waitingFor, setWaitingFor] = useState<string[]>([]);
   const [retryMessage, setRetryMessage] = useState('');
+  const [drawNotice, setDrawNotice] = useState(false);
+  // The hands that ended in a draw, shown with the notice
+  const [drawHands, setDrawHands] = useState<RevealResult[] | null>(null);
 
   const [readyCheckActive, setReadyCheckActive] = useState(false);
   // The game is running from its start to its end, including the moment between the ready check and the first
@@ -112,6 +128,17 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   useEffect(() => {
     if (!socket || !roomCode) return;
 
+    let revealedAt = 0;
+    let gameOverTimer: ReturnType<typeof setTimeout> | undefined;
+    let messageTimer: ReturnType<typeof setTimeout> | undefined;
+    let drawTimer: ReturnType<typeof setTimeout> | undefined;
+    let hitTimer: ReturnType<typeof setTimeout> | undefined;
+    function showRetryMessage(text: string) {
+      setRetryMessage(text);
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => setRetryMessage(''), NOTICE_MS);
+    }
+
     // The room is joined whenever a connection is made, also when a lost connection comes back
     function joinRoom() {
       socket!.emit('room:join', { roomCode });
@@ -131,6 +158,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       wins: WinsEntry[];
       hearts: HeartsEntry[];
       dnf: string[];
+      decider: string[];
       ready: { reason: ReadyReason; readyNames: string[]; total: number; pausedByName: string | null } | null;
       gameOverWinner: string | null;
       gameOver: boolean;
@@ -139,6 +167,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       matchWins: { userId: number; wins: number }[];
       chat: ChatMessage[];
     }) => {
+      clearTimeout(gameOverTimer);
       setChatHistory(state.chat ?? []);
       setMatchWins(Object.fromEntries((state.matchWins ?? []).map(m => [m.userId, m.wins])));
       setMode(state.mode);
@@ -157,6 +186,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setWins(state.roundNumber !== null || state.gameOver ? state.wins : []);
       setHearts(state.hearts);
       setDnfPlayers(state.dnf);
+      setDecider(state.roundActive ? state.decider ?? [] : []);
+      setNextDecider(state.roundActive ? [] : state.decider ?? []);
       setReadyCheckActive(state.ready !== null);
       setReadyReason(state.ready?.reason ?? null);
       setReadyNames(state.ready?.readyNames ?? []);
@@ -175,8 +206,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('settings:update', (s: LobbySettings) => setSettings(s));
 
-    socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts }: {
-      roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[];
+    socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts, decider }: {
+      roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[]; decider: string[];
     }) => {
       setGameActive(true);
       setRoundNumber(roundNumber);
@@ -192,27 +223,38 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setCountdown(roundDuration);
       setDnfPlayers(dnf || []);
       setHearts(hearts || []);
+      setDecider(decider || []);
+      setNextDecider([]);
       setReadyCheckActive(false);
       setShowWinnerBanner(false);
       sfx.roundStart();
     });
 
-    socket.on('round:retry', ({ reason }: { reason: string }) => {
-      if (reason === 'draw') setRetryMessage('Tasapeli — uusi yritys!');
+    socket.on('round:retry', ({ reason, results }: { reason: string; results?: RevealResult[] }) => {
+      if (reason !== 'draw') return;
+      showRetryMessage('Tasapeli — uusi yritys!');
+      setDrawNotice(true);
+      setDrawHands(results ?? null);
+      sfx.flip();
+      sfx.draw();
+      clearTimeout(drawTimer);
+      drawTimer = setTimeout(() => {
+        setDrawNotice(false);
+        setDrawHands(null);
+      }, DRAW_NOTICE_MS);
     });
 
     socket.on('round:missed', ({ names, retry }: { names: string[]; retry: boolean }) => {
       const iMissed = names.includes(myName);
       const others = names.filter(n => n !== myName);
-      const who = iMissed ? (others.length ? `Sinä ja ${others.join(', ')}` : 'Et') : others.join(', ');
-      const verb = iMissed && others.length === 0 ? 'ehtinyt valita' : 'ei ehtinyt valita';
-      setRetryMessage(`${who} ${verb} — −1 ❤${retry ? ', kierros uusitaan' : ', käsi arvottiin'}`);
+      const who = !iMissed ? `${others.join(' ja ')} ${others.length > 1 ? 'eivät ehtineet' : 'ei ehtinyt'}`
+        : others.length ? `Sinä ja ${others.join(' ja ')} ette ehtineet` : 'Et ehtinyt';
+      showRetryMessage(`${who} valita: yksi sydän pois, ${retry ? 'kierros uusitaan' : 'käsi arvottiin'}`);
       if (iMissed) haptic([60, 40, 60]);
     });
 
     socket.on('pick:count', (data: { picked: number; total: number; pickedNames: string[] }) => {
       setPickCount(data);
-      setRetryMessage('');
     });
 
     // Everyone has picked: the time gets shorter, but the scale of the ring stays the same (the ring glides
@@ -224,36 +266,41 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('round:reveal', (data: {
       roundNumber: number; results: RevealResult[]; winners: string[]; isDraw: boolean; wins: WinsEntry[]; hearts: HeartsEntry[];
+      decider: string[];
     }) => {
+      revealedAt = Date.now();
       setCountdown(null);
       setEndsAt(null);
+      setDrawNotice(false);
+      setDrawHands(null);
       setRevealResults(data.results);
       setWinners(data.winners);
       setIsDraw(data.isDraw);
       setWins(data.wins);
       setHearts(data.hearts || []);
+      setNextDecider(data.decider || []);
       setRetryMessage('');
       setShowWinnerBanner(true);
       const iWon = data.winners.includes(myName) && !data.isDraw;
-      haptic(iWon ? [20, 40, 70] : 35);
       sfx.flip();
       // The music ducks for the reveal and the crowd
       duckMusic(0.4, 2.4);
-      // The result sound when the cards have turned
+      // The result is heard, felt and counted when the winning hand hits the table (constants/reveal.ts)
       if (!data.isDraw) myStreak.current = iWon ? myStreak.current + 1 : 0;
       const streakNow = myStreak.current;
-      setTimeout(() => {
-        if (data.isDraw) sfx.draw();
-        else if (iWon) { sfx.win(); crowdFx.roundWin(streakNow); }
+      clearTimeout(hitTimer);
+      hitTimer = setTimeout(() => {
+        haptic(iWon ? [20, 40, 70] : 35);
+        if (data.isDraw) { sfx.draw(); return; }
+        sfx.hit();
+        if (iWon) { sfx.win(); crowdFx.roundWin(streakNow); }
         else { sfx.lose(); crowdFx.otherWin(); }
-      }, 550);
-      if (!data.isDraw) {
         setStreaks(prev => {
           const next: Record<string, number> = {};
           for (const w of data.winners) next[w] = (prev[w] ?? 0) + 1;
           return next;
         });
-      }
+      }, HIT_MS);
     });
 
     socket.on('easter:light', ({ userId }: { userId: number; username: string }) => {
@@ -269,11 +316,6 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       }, SMOKE_DURATION_MS);
     });
 
-    socket.on('chat:slowdown', () => {
-      setError('Hidasta vähän — liian monta viestiä lyhyessä ajassa');
-      setTimeout(() => setError(''), 2500);
-    });
-
     socket.on('room:joinRejected', ({ message }: { message: string }) => setJoinRejected(message));
 
     socket.on('connect_error', (err: Error) => {
@@ -284,25 +326,32 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     socket.on('game:over', ({ winner, reason, finalWins, matchWins: mw }: {
       winner: string | null; reason?: GameOverReason; finalWins: WinsEntry[]; matchWins: { userId: number; wins: number }[];
     }) => {
-      setMatchWins(Object.fromEntries((mw ?? []).map(m => [m.userId, m.wins])));
-      setGameOverWinner(winner);
-      setGameOver(true);
-      setFinalWins(finalWins);
-      setGameOverReason(reason ?? null);
-      setReadyCheckActive(false);
-      setCountdown(null);
-      if (winner === myName) {
-        haptic([60, 50, 60, 50, 140]);
-        sfx.gameWin();
-        duckMusic(0.2, 5.5);
-        setTimeout(() => crowdFx.gameWin(), 900);
-      } else {
-        duckMusic(0.35, 3.5);
-        setTimeout(() => crowdFx.gameLose(), 900);
-      }
+      const finish = () => {
+        setMatchWins(Object.fromEntries((mw ?? []).map(m => [m.userId, m.wins])));
+        setGameOverWinner(winner);
+        setGameOver(true);
+        setFinalWins(finalWins);
+        setGameOverReason(reason ?? null);
+        setReadyCheckActive(false);
+        setCountdown(null);
+        if (winner === myName) {
+          haptic([60, 50, 60, 50, 140]);
+          sfx.gameWin();
+          duckMusic(0.2, 5.5);
+          setTimeout(() => crowdFx.gameWin(), 900);
+        } else {
+          duckMusic(0.35, 3.5);
+          setTimeout(() => crowdFx.gameLose(), 900);
+        }
+      };
+      clearTimeout(gameOverTimer);
+      const wait = reason ? 0 : revealedAt + FINAL_REVEAL_MS - Date.now();
+      if (wait > 0) gameOverTimer = setTimeout(finish, wait);
+      else finish();
     });
 
     socket.on('game:reset', ({ mode, winsRequired }: { mode: GameMode; winsRequired: number }) => {
+      clearTimeout(gameOverTimer);
       setMode(mode);
       setWinsRequired(winsRequired);
       setRoundNumber(null);
@@ -313,6 +362,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setWins([]);
       setHearts([]);
       setDnfPlayers([]);
+      setDecider([]);
+      setNextDecider([]);
       setPickCount(null);
       setCountdown(null);
     });
@@ -325,6 +376,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     socket.on('ready:check', ({ reason, readyNames, total, mode: readyMode, winsRequired: readyWins }: {
       reason: ReadyReason; readyNames: string[]; total: number; mode: GameMode; winsRequired: number;
     }) => {
+      clearTimeout(gameOverTimer);
       setReadyCheckActive(true);
       setGameActive(true);
       setReadyReason(reason);
@@ -366,11 +418,12 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     if (socket.connected) joinRoom();
 
     return () => {
+      [gameOverTimer, messageTimer, drawTimer, hitTimer].forEach(clearTimeout);
       socket.off('connect', joinRoom);
       [
         'room:state', 'room:players', 'settings:update', 'round:start', 'round:retry', 'pick:count', 'round:speedup',
         'round:reveal', 'room:joinRejected', 'connect_error', 'game:over', 'game:reset', 'game:pause', 'ready:check',
-        'ready:status', 'ready:allReady', 'game:pausedBy', 'round:missed', 'error:message', 'easter:light', 'chat:slowdown',
+        'ready:status', 'ready:allReady', 'game:pausedBy', 'round:missed', 'error:message', 'easter:light',
       ].forEach(ev => socket.off(ev));
     };
   }, [socket, roomCode, onAuthRejected, myName, setChatHistory]);
@@ -378,7 +431,9 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   // The number of seconds is calculated from the end time, so it does not drift from the server's timer
   useEffect(() => {
     if (paused || endsAt === null) return;
-    const id = setInterval(() => setCountdown(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))), 100);
+    // The interval can fire once more between the end of the round and the clean-up of this effect. A round that
+    // has already ended (null) then stays ended, instead of leaving a zero on the table for the whole result.
+    const id = setInterval(() => setCountdown(prev => (prev === null ? null : Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))), 100);
     return () => clearInterval(id);
   }, [endsAt, paused]);
 
@@ -414,6 +469,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     if (hasPicked) return;
     setHasPicked(true);
     setPickedSymbol(symbol);
+    setRetryMessage('');
     haptic(15);
     sfx.pick();
     socket?.emit('pick:submit', { roomCode, symbol });
@@ -452,12 +508,13 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
   return {
     // Room and players
-    players, settings, mode, winsRequired, matchWins, leafWinners, joinRejected, error,
+    players, settings, mode, winsRequired, matchWins, leafWinners, joinRejected, error: error || chat.notice,
     myName, isHost, amInRoom: me !== undefined, hostName: players.find(p => p.isHost)?.username ?? null,
     inGame: gameActive || roundNumber !== null || gameOver || readyCheckActive,
     // Round
-    roundNumber, endsAt, totalMs, countdown, hasPicked, pickedSymbol, pickCount, retryMessage,
+    roundNumber, endsAt, totalMs, countdown, hasPicked, pickedSymbol, pickCount, retryMessage, drawNotice, drawHands,
     revealResults, winners, isDraw, showWinnerBanner, wins, hearts, streaks, dnfPlayers, iAmDnf,
+    decider, nextDecider,
     // Pause and ready check
     paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, pausedByName,
     // End of the game

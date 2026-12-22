@@ -37,6 +37,15 @@ export function determineWinners(
   return { winnerUserIds: validResults.map(r => r.userId), isDraw: true };
 }
 
+// Who leads once the win target has been reached. A single leader has won the game. Several players can get
+// there in the same round, because a round can have many winners: they play a deciding round. Empty = nobody
+// has reached the target yet.
+export function leadersAtTarget(players: { userId: number }[], wins: Record<number, number>, winsRequired: number): number[] {
+  const best = Math.max(0, ...players.map(p => wins[p.userId] || 0));
+  if (best < winsRequired) return [];
+  return players.filter(p => (wins[p.userId] || 0) === best).map(p => p.userId);
+}
+
 const clampSetting = (value: unknown, { min, max, default: fallback }: { min: number; max: number; default: number }) =>
   clampNumber(value, min, max, fallback);
 

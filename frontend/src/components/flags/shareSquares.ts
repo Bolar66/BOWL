@@ -1,4 +1,4 @@
 import type { Correctness } from './types';
 
-export const RESULT_ICON: Record<Correctness, string> = { full: '✓', half: '½', wrong: '✗', none: '–' };
+// The results as coloured squares for the shared text
 export const SHARE_SQUARE: Record<Correctness, string> = { full: '🟩', half: '🟨', wrong: '🟥', none: '⬜' };

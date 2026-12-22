@@ -1,0 +1,32 @@
+/* The bowl and its pieces. The sizes are relative to the width of the picture (cqw). */
+.bowl-art { position: relative; display: block; width: 100%; aspect-ratio: 200 / 176; container-type: inline-size; pointer-events: none; user-select: none; }
+.bowl-front { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; fill: var(--bowl, var(--rim)); }
+.bowl-piece { position: absolute; left: 0; right: 0; bottom: 34cqw; display: flex; justify-content: center; }
+.bowl-piece-body {
+  display: block;
+  transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * -1cqw)) rotate(calc(var(--r) * 1deg));
+  transform-origin: 50% 90%;
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+/* The winners in the bowl: they keep their share of a small bowl */
+.bowl-piece .avatar-img { width: min(42cqw, 92px) !important; height: min(42cqw, 92px) !important; font-size: min(19cqw, 42px) !important; }
+.art-card {
+  display: grid;
+  place-items: center;
+  width: 31cqw;
+  height: 42cqw;
+  border-radius: 5cqw;
+  background: var(--art-card, #23281C);
+  box-shadow: 0 1.5cqw 0 var(--art-card-edge, #0F120B);
+  font-size: 20cqw;
+  line-height: 1;
+}
+.art-flag { display: block; width: 46cqw; height: 34.5cqw; border-radius: 3.5cqw; object-fit: cover; box-shadow: 0 0 0 0.6cqw rgba(20, 23, 15, 0.16), 0 1.5cqw 0 rgba(20, 23, 15, 0.45); }
+.bowl-art-all .art-card { width: 26cqw; height: 35cqw; font-size: 17cqw; }
+.bowl-art-all .art-flag { width: 36cqw; height: 27cqw; }
+.art-die { display: block; width: 25cqw; height: 25cqw; }
+.art-die-body { fill: var(--surface-3); }
+.art-die circle { fill: var(--text); }
+.art-ball { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; background: var(--accent); box-shadow: inset 0 -2cqw 0 var(--accent-edge); }
+.art-ring { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; border: 5cqw solid var(--accent); }
+

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 export type ThemePreference = 'system' | 'dark' | 'light';
 
 const STORAGE_KEY = 'bowl-theme';
-const THEME_COLORS = { dark: '#0B0B0C', light: '#F4F4F0' };
+const THEME_COLORS = { dark: '#0B0D09', light: '#ECEEE3' };
 const listeners = new Set<() => void>();
 const media = window.matchMedia('(prefers-color-scheme: light)');
 
