@@ -31,14 +31,11 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      # E-mails for password reset (e.g. Gmail: smtp.gmail.com, port 465, an app password)
-      - key: SMTP_HOST
+      # E-mail: password reset and address confirmation. A free service cannot use SMTP (ports 25, 465 and 587 are
+      # blocked), so the messages go over HTTPS with the API of Brevo. MAIL_FROM is a sender confirmed in Brevo.
+      - key: BREVO_API_KEY
         sync: false
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      - key: MAIL_FROM
         sync: false
       # The address in reset links. If empty, FRONTEND_URL is used.
       - key: APP_URL

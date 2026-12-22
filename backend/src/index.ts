@@ -8,6 +8,7 @@ import { purgeExpiredSessions } from './auth/tokens';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from './auth/guests';
 import { purgeOldSecurityEvents } from './security/events';
 import { purgeOldFaults } from './monitoring/clientFaults';
+import { checkMail, mailAvailable } from './utils/mailer';
 import { logger } from './utils/logger';
 
 // Start-up: checks the environment, runs HTTP and Socket.IO on the same port, shuts down cleanly. Parts of
@@ -34,7 +35,10 @@ setInterval(() => {
   purgeExpiredVerifications().catch(err => logger.error({ err }, 'cleaning up verifications failed'));
   purgeOldSecurityEvents().catch(err => logger.error({ err }, 'cleaning up security events failed'));
   purgeOldFaults().catch(err => logger.error({ err }, 'cleaning up faults failed'));
+  if (!mailAvailable()) void checkMail();
 }, 60 * 60 * 1000).unref();
+
+void checkMail();
 
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => logger.info({ port: PORT }, 'server running'));

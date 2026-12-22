@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
-import { sendMail } from '../utils/mailer';
+import { mailAvailable, sendMail } from '../utils/mailer';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -33,7 +33,7 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   }
 
   const to = process.env.FEEDBACK_EMAIL;
-  if (to) {
+  if (to && mailAvailable()) {
     sendMail(
       to,
       `BOWL feedback: ${CATEGORY_LABEL[category]} (${req.username})`,

@@ -3,7 +3,7 @@ import { pool } from '../db/pool';
 import { rateLimit } from '../middleware/rateLimit';
 import crypto from 'crypto';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
-import { sendMail } from '../utils/mailer';
+import { mailAvailable, sendMail } from '../utils/mailer';
 import { appLinkOrigin } from '../web/frontendOrigin';
 import { confirmEmail, hashToken, requestEmailVerification } from '../auth/emailVerification';
 import { endSession, renewSession, revokeTokens, startSession } from '../auth/tokens';
@@ -58,6 +58,9 @@ router.post('/register', async (req, res) => {
   const emailCheck = validateEmail(req.body?.email);
   if (!emailCheck.ok) return res.status(400).json({ error: emailCheck.error });
   const { email } = emailCheck;
+  if (email && !mailAvailable()) {
+    return res.status(503).json({ error: 'The server can’t send email right now. Leave the email empty: you can add it later in your profile.' });
+  }
 
   try {
     const existing = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
@@ -204,8 +207,9 @@ async function sendResetLink(identifier: string, req: Request) {
 
 // Requesting a reset link with a username or e-mail address. The answer is always the same and is sent at
 // once, before the database query and the e-mail: neither the content of the answer nor the time it takes
-// reveals whether the account exists.
+// reveals whether the account exists. If the server cannot send e-mail at all, everyone is told so.
 router.post('/forgot', (req, res) => {
+  if (!mailAvailable()) return res.status(503).json({ error: 'The server can’t send email right now, so there is no way to get a reset link. Try again later.' });
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   res.json({ ok: true, message: 'If the account has an email address, we sent a reset link to it.' });
   if (!identifier || identifier.length > 254) return;
