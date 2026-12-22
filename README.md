@@ -211,7 +211,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests
