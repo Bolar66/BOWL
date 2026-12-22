@@ -1,0 +1,111 @@
+import { randomBytes } from 'crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { purgeExpiredVerifications } from '../../src/auth/emailVerification';
+import { purgeGamesWithoutPlayers, purgeUnusedGuests } from '../../src/auth/guests';
+import { purgeExpiredSessions } from '../../src/auth/tokens';
+import { pool } from '../../src/db/pool';
+import { clearTrouble, countTrouble } from '../../src/monitoring/alerts';
+import { cleanFault, purgeOldFaults, saveFault } from '../../src/monitoring/clientFaults';
+import { purgeOldSecurityEvents } from '../../src/security/events';
+import { api, guest, member, newName, ok, useRealServer } from './helpers';
+
+const mailer = vi.hoisted(() => ({
+  sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}), mailAvailable: () => true, checkMail: async () => {},
+}));
+vi.mock('../../src/utils/mailer', () => mailer);
+useRealServer();
+
+describe('accounts in a real database', () => {
+  it('friends see each other’s statistics, and can stop being friends', async () => {
+    const [me, friend] = [await member(), await member()];
+    const { profile } = await ok('/profile/me', { token: friend.token });
+    expect((await ok(`/friends/lookup/${profile.friendCode}`, { token: me.token })).relation).toBe('none');
+    expect((await ok('/friends/requests', { method: 'POST', token: me.token, body: { code: profile.friendCode } })).relation).toBe('outgoing');
+    expect((await ok('/friends', { token: friend.token })).incoming).toHaveLength(1);
+    await ok(`/friends/requests/${me.id}/accept`, { method: 'POST', token: friend.token });
+    expect((await ok('/friends', { token: me.token })).friends).toEqual([expect.objectContaining({ username: friend.name })]);
+    const seen = await ok(`/friends/${friend.id}/profile?range=30d`, { token: me.token });
+    expect(seen).toMatchObject({ headToHead: { games: 0, myWins: 0, theirWins: 0 }, flagHeadToHead: { games: 0 }, stats: { games: [] } });
+    await ok(`/friends/${friend.id}`, { method: 'DELETE', token: me.token });
+    expect((await ok('/friends', { token: me.token })).friends).toEqual([]);
+  });
+
+  it('an address is confirmed, and the password is reset with it', async () => {
+    const email = `${newName().toLowerCase()}@example.com`;
+    const account = await member(email);
+    const linkIn = async (path: string) => {
+      const text = await vi.waitFor(() => {
+        const sent = mailer.sendMail.mock.calls.find(([to, , body]) => to === email && body.includes(path));
+        expect(sent).toBeDefined();
+        return sent![2];
+      }, { timeout: 5_000 });
+      return /token=([a-f0-9]{64})/.exec(text)![1];
+    };
+    await ok('/auth/verify-email', { method: 'POST', body: { token: await linkIn('/verify-email') } });
+    expect((await ok('/profile/me', { token: account.token })).profile.email).toBe(email);
+
+    await ok('/auth/forgot', { method: 'POST', body: { identifier: account.name } });
+    const password = randomBytes(12).toString('hex');
+    const reset = { method: 'POST', body: { token: await linkIn('/reset-password'), password } };
+    await ok('/auth/reset', reset);
+    expect((await api('/auth/reset', reset)).status).toBe(400);
+    // Every device was logged out, and only the new password works
+    expect((await api('/profile/me', { token: account.token })).status).toBe(401);
+    expect((await api('/auth/login', { method: 'POST', body: { username: account.name, password: account.password } })).status).toBe(401);
+    await ok('/auth/login', { method: 'POST', body: { username: account.name, password } });
+  });
+
+  it('a login is renewed and ended, and a guest becomes a member', async () => {
+    const visitor = await guest();
+    const renewed = (await ok('/auth/refresh', { method: 'POST', token: visitor.token })).token as string;
+    const password = randomBytes(12).toString('hex');
+    const { token, profile } = await ok('/profile/password', { method: 'POST', token: renewed, body: { password } });
+    expect(profile.isGuest).toBe(false);
+    expect((await api('/profile/me', { token: renewed })).status).toBe(401);
+    const other = (await ok('/auth/login', { method: 'POST', body: { username: visitor.name, password } })).token as string;
+    await ok('/auth/logout', { method: 'POST', token });
+    expect((await api('/auth/refresh', { method: 'POST', token })).status).toBe(401);
+    // The other device stays logged in
+    await ok('/profile/me', { method: 'PATCH', token: other, body: { bio: 'Hello', avatarEmoji: null } });
+    expect((await ok('/profile/friend-code', { method: 'POST', token: other })).friendCode).toMatch(/\w{3}/);
+    await ok('/feedback', { method: 'POST', token: other, body: { category: 'idea', message: 'A test', page: '/profile' } });
+    await pool.query("DELETE FROM feedback WHERE user_id = $1", [visitor.id]);
+  });
+});
+
+describe('the upkeep in a real database', () => {
+  it('deletes a guest who has been away for 90 days, but not a member', async () => {
+    const [visitor, account] = [await guest(), await member()];
+    await pool.query("UPDATE users SET last_active_at = now() - interval '91 days' WHERE id = ANY($1::int[])", [[visitor.id, account.id]]);
+    await purgeUnusedGuests();
+    await purgeGamesWithoutPlayers();
+    const left = await pool.query('SELECT id FROM users WHERE id = ANY($1::int[])', [[visitor.id, account.id]]);
+    expect(left.rows).toEqual([{ id: account.id }]);
+  });
+
+  it('counts the same fault of a browser in one row', async () => {
+    const message = `Fault ${newName()}`;
+    const fault = cleanFault({ kind: 'error', message, stack: 'at x (https://bowl.example/assets/a.js:1:2)', page: '/room/ABCD', version: 'abc1234' }, 'iPhone Safari');
+    await saveFault(fault);
+    await saveFault(fault);
+    const { rows } = await pool.query('DELETE FROM client_faults WHERE message = $1 RETURNING count, page, places', [fault.message]);
+    expect(rows).toEqual([{ count: 2, page: '/room/*', places: 'a.js:1:2' }]);
+  });
+
+  it('sends one alert in 6 hours', async () => {
+    const before = new Date();
+    for (let round = 0; round < 2; round++) {
+      clearTrouble();
+      for (let i = 0; i < 30; i++) countTrouble('login_failed');
+      await vi.waitFor(async () => {
+        const { rows } = await pool.query("SELECT 1 FROM security_events WHERE event = 'alert_sent' AND details->>'subject' = 'security' AND created_at > now() - interval '6 hours'");
+        expect(rows).toHaveLength(1);
+      }, { timeout: 5_000 });
+    }
+    await pool.query("DELETE FROM security_events WHERE event = 'alert_sent' AND created_at >= $1", [before]);
+  });
+
+  it('every hourly clean-up runs', async () => {
+    await Promise.all([purgeExpiredSessions(), purgeExpiredVerifications(), purgeOldSecurityEvents(), purgeOldFaults()]);
+  });
+});

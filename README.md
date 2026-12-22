@@ -143,7 +143,7 @@ backend/
     routes/        REST endpoints
     utils/         validation, email, push, room codes
     web/           handoff page on the API's old address, paths
-  tests/           unit and integration tests
+  tests/           unit, integration and database tests
 frontend/
   public/          service worker, manifest, flag images, music, the voice of the trivia host
   src/             pages, components, hooks, contexts
@@ -199,6 +199,8 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 **Backend:** Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
+**Database:** a separate set of tests plays each game to the end against a real PostgreSQL and reads the statistics, the records and the account pages back through the API. It runs in CI after all migrations have been undone and run again. Locally it needs `TEST_DATABASE_URL`, a database that may be written to.
+
 - **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
 - **Integration:** full rock-paper-scissors, flag quiz and trivia games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
@@ -213,6 +215,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ```bash
 cd backend && npm test          # backend unit and integration tests
+cd backend && npm run test:database   # whole games against a real database (TEST_DATABASE_URL)
 cd frontend && npm test         # frontend unit and component tests
 cd frontend && npx playwright test   # E2E: needs the backend and `vite preview` running
 ```
