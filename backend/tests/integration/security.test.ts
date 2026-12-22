@@ -270,6 +270,7 @@ describe('against account takeover', () => {
   it('a reset link works only once and logs out all devices', async () => {
     let used = false;
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
+      if (/^\s*SELECT u.username FROM password_resets/i.test(sql)) return { rows: [{ username: 'Ville' }], rowCount: 1 };
       // The token is marked as used in the same query that checks it (no race condition)
       if (/UPDATE password_resets SET used_at = now\(\)\s+WHERE token_hash/i.test(sql)) {
         if (used) return { rows: [], rowCount: 0 };

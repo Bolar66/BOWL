@@ -1,8 +1,9 @@
 import { pool } from './pool';
 import { generateRoomCode } from '../utils/roomCode';
 
-// Bots added to a room have a negative id and no user row, so they are not saved
-const isRealUser = (userId: number) => userId > 0;
+// Each of these saves everything in one statement, so a fault in the middle never leaves half a game. The players are joined
+// to the users table: bots have a negative id and no row there, and somebody may have deleted the account during the game,
+// which must not keep the others' results from being saved.
 
 export async function getGameIdByRoomCode(roomCode: string): Promise<number | null> {
   const result = await pool.query(
@@ -34,15 +35,12 @@ export async function markGameStarted(
   winsRequired: number
 ): Promise<void> {
   await pool.query(
-    'UPDATE games SET status = $1, mode = $2, wins_required = $3 WHERE id = $4',
-    ['playing', mode, winsRequired, gameId]
+    `WITH game AS (UPDATE games SET status = 'playing', mode = $2, wins_required = $3 WHERE id = $1 RETURNING id)
+     INSERT INTO game_players (game_id, user_id)
+     SELECT game.id, u.id FROM game, users u WHERE u.id = ANY($4::int[])
+     ON CONFLICT (game_id, user_id) DO NOTHING`,
+    [gameId, mode, winsRequired, playerUserIds]
   );
-  for (const userId of playerUserIds.filter(isRealUser)) {
-    await pool.query(
-      'INSERT INTO game_players (game_id, user_id) VALUES ($1, $2) ON CONFLICT (game_id, user_id) DO NOTHING',
-      [gameId, userId]
-    );
-  }
 }
 
 export async function saveRound(
@@ -50,19 +48,15 @@ export async function saveRound(
   roundNumber: number,
   picks: { userId: number; symbol: string | null; isBot: boolean; outcome: 'win' | 'loss' | 'draw' }[]
 ): Promise<void> {
-  const roundResult = await pool.query(
-    'INSERT INTO rounds (game_id, round_number, resolved_at) VALUES ($1, $2, now()) RETURNING id',
-    [gameId, roundNumber]
+  const picked = picks.filter(p => p.symbol !== null);
+  await pool.query(
+    `WITH round AS (INSERT INTO rounds (game_id, round_number, resolved_at) VALUES ($1, $2, now()) RETURNING id)
+     INSERT INTO round_picks (round_id, user_id, symbol, is_bot_pick, outcome)
+     SELECT round.id, p.user_id, p.symbol, p.is_bot, p.outcome
+       FROM round, unnest($3::int[], $4::text[], $5::boolean[], $6::text[]) AS p (user_id, symbol, is_bot, outcome)
+       JOIN users u ON u.id = p.user_id`,
+    [gameId, roundNumber, picked.map(p => p.userId), picked.map(p => p.symbol), picked.map(p => p.isBot), picked.map(p => p.outcome)]
   );
-  const roundId = roundResult.rows[0].id;
-
-  for (const pick of picks) {
-    if (pick.symbol === null || !isRealUser(pick.userId)) continue;
-    await pool.query(
-      'INSERT INTO round_picks (round_id, user_id, symbol, is_bot_pick, outcome) VALUES ($1, $2, $3, $4, $5)',
-      [roundId, pick.userId, pick.symbol, pick.isBot, pick.outcome]
-    );
-  }
 }
 
 interface SymbolStat {
@@ -79,68 +73,58 @@ export async function finalizeGame(
   symbolStats: Record<number, Record<string, SymbolStat>>,
   winnerUserId: number | null
 ): Promise<void> {
-  await pool.query('UPDATE games SET status = $1, winner_user_id = $2 WHERE id = $3', [
-    'finished', winnerUserId !== null && isRealUser(winnerUserId) ? winnerUserId : null, gameId,
-  ]);
-
-  for (const { userId, wins } of playerWins.filter(p => isRealUser(p.userId))) {
-    await pool.query(
-      'UPDATE game_players SET wins = $1 WHERE game_id = $2 AND user_id = $3',
-      [wins, gameId, userId]
-    );
-  }
-
-  // A game counts as a bot game if it had only one real player (the rest were bots)
-  const realPlayers = await pool.query('SELECT COUNT(*)::int AS n FROM game_players WHERE game_id = $1', [gameId]);
-  const vsBots = realPlayers.rows[0].n < 2;
-
-  for (const userIdStr of Object.keys(symbolStats)) {
-    const userId = parseInt(userIdStr);
-    if (!isRealUser(userId)) continue;
-    for (const symbol of Object.keys(symbolStats[userId]!)) {
-      const s = symbolStats[userId]![symbol]!;
-      await pool.query(
-        `INSERT INTO stats (user_id, mode, symbol, count, wins, losses, draws, vs_bots)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT (user_id, mode, symbol, vs_bots) DO UPDATE SET
-           count = stats.count + EXCLUDED.count,
-           wins = stats.wins + EXCLUDED.wins,
-           losses = stats.losses + EXCLUDED.losses,
-           draws = stats.draws + EXCLUDED.draws`,
-        [userId, mode, symbol, s.count, s.wins, s.losses, s.draws, vsBots]
-      );
-    }
-  }
+  const stats = Object.entries(symbolStats).flatMap(([userId, bySymbol]) =>
+    Object.entries(bySymbol).map(([symbol, s]) => ({ userId: Number(userId), symbol, ...s })));
+  const column = (key: keyof (typeof stats)[number]) => stats.map(s => s[key]);
+  await pool.query(
+    // A game counts as a bot game if it had only one real player (the rest were bots)
+    `WITH game AS (
+       UPDATE games SET status = 'finished', winner_user_id = (SELECT id FROM users WHERE id = $2) WHERE id = $1
+     ), players AS (
+       UPDATE game_players g SET wins = p.wins FROM unnest($3::int[], $4::int[]) AS p (user_id, wins)
+        WHERE g.game_id = $1 AND g.user_id = p.user_id
+     )
+     INSERT INTO stats (user_id, mode, symbol, count, wins, losses, draws, vs_bots)
+     SELECT s.user_id, $5, s.symbol, s.count, s.wins, s.losses, s.draws, (SELECT COUNT(*) < 2 FROM game_players WHERE game_id = $1)
+       FROM unnest($6::int[], $7::text[], $8::int[], $9::int[], $10::int[], $11::int[]) AS s (user_id, symbol, count, wins, losses, draws)
+       JOIN users u ON u.id = s.user_id
+     ON CONFLICT (user_id, mode, symbol, vs_bots) DO UPDATE SET
+       count = stats.count + EXCLUDED.count,
+       wins = stats.wins + EXCLUDED.wins,
+       losses = stats.losses + EXCLUDED.losses,
+       draws = stats.draws + EXCLUDED.draws`,
+    [
+      gameId, winnerUserId, playerWins.map(p => p.userId), playerWins.map(p => p.wins), mode,
+      column('userId'), column('symbol'), column('count'), column('wins'), column('losses'), column('draws'),
+    ]
+  );
 }
 
-// Creates a new games row for a rematch (technically with another room_code, because the column is unique),
-// while the socket room code that players see stays the same.
+// Creates a game with a room code that no other game has had. For a rematch only the id is used: the room code that the players
+// see stays the same.
 export async function createGameRow(
   mode: string,
   winsRequired: number,
   hostUserId: number,
   playerUserIds: number[]
-): Promise<number> {
-  let dbRoomCode = generateRoomCode();
-  let exists = await pool.query('SELECT id FROM games WHERE room_code = $1', [dbRoomCode]);
-  while (exists.rows.length > 0) {
-    dbRoomCode = generateRoomCode();
-    exists = await pool.query('SELECT id FROM games WHERE room_code = $1', [dbRoomCode]);
+): Promise<{ id: number; roomCode: string }> {
+  for (let i = 0; i < 20; i++) {
+    const roomCode = generateRoomCode();
+    const { rows } = await pool.query<{ id: number }>(
+      `WITH game AS (
+         INSERT INTO games (room_code, mode, wins_required, host_user_id, status) VALUES ($1, $2, $3, $4, 'lobby')
+         ON CONFLICT (room_code) DO NOTHING RETURNING id
+       ), players AS (
+         INSERT INTO game_players (game_id, user_id) SELECT game.id, u.id FROM game, users u WHERE u.id = ANY($5::int[])
+       )
+       SELECT id FROM game`,
+      [roomCode, mode, winsRequired, hostUserId, playerUserIds]
+    );
+    if (rows[0]) return { id: rows[0].id, roomCode };
   }
-
-  const result = await pool.query(
-    `INSERT INTO games (room_code, mode, wins_required, host_user_id, status)
-     VALUES ($1, $2, $3, $4, 'lobby') RETURNING id`,
-    [dbRoomCode, mode, winsRequired, hostUserId]
-  );
-  const gameId = result.rows[0].id;
-
-  for (const userId of playerUserIds.filter(isRealUser)) {
-    await pool.query('INSERT INTO game_players (game_id, user_id) VALUES ($1, $2)', [gameId, userId]);
-  }
-
-  return gameId;
+  throw new Error('no free room code was found');
 }
+
 // Fetches the player's profile picture when they join a room
 export async function getUserAvatar(userId: number): Promise<{ avatarEmoji: string | null; avatarColor: string | null; avatarImage: string | null }> {
   const result = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);

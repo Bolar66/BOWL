@@ -201,23 +201,26 @@ router.post('/reset', async (req, res) => {
         WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now()`,
       [hashToken(token)]
     );
-    const ownError = owner.rows[0] && validatePassword(req.body.password, owner.rows[0].username);
+    const usedUp = () => res.status(400).json({ error: 'The reset link has expired or has already been used. Ask for a new one.' });
+    if (!owner.rows[0]) return usedUp();
+    const ownError = validatePassword(req.body.password, owner.rows[0].username);
     if (ownError) return res.status(400).json({ error: ownError });
 
-    // The token is marked as used by the same query that checks it. Two requests at the same time with the
-    // same link cannot both succeed (race condition).
-    const result = await pool.query(
-      `UPDATE password_resets SET used_at = now()
-        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-        RETURNING user_id`,
-      [hashToken(token)]
+    // The link is used and the password changed by the same statement: two requests at the same time with the same link cannot
+    // both succeed, and a fault cannot use up the link without changing the password. The other links of the account end, too.
+    const result = await pool.query<{ user_id: number }>(
+      `WITH used AS (
+         UPDATE password_resets SET used_at = now()
+          WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING user_id
+       ), others AS (
+         UPDATE password_resets r SET used_at = now() FROM used
+          WHERE r.user_id = used.user_id AND r.token_hash <> $1 AND r.used_at IS NULL
+       )
+       UPDATE users SET password_hash = $2 FROM used WHERE users.id = used.user_id RETURNING users.id AS user_id`,
+      [hashToken(token), await hashPassword(req.body.password)]
     );
     const reset = result.rows[0];
-    if (!reset) return res.status(400).json({ error: 'The reset link has expired or has already been used. Ask for a new one.' });
-
-    const passwordHash = await hashPassword(req.body.password);
-    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, reset.user_id]);
-    await pool.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [reset.user_id]);
+    if (!reset) return usedUp();
     // A reset often means that someone else got into the account: all devices are logged out
     await revokeTokens(reset.user_id);
     securityEvent('password_reset_completed', { req, userId: reset.user_id });
