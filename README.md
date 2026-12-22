@@ -159,7 +159,7 @@ SECURITY.md
 
 ## Running locally
 
-Requires Node.js 22 or newer and a PostgreSQL database (for example a Neon development branch).
+Requires Node.js 24 or newer and a PostgreSQL database (for example a Neon development branch).
 
 ```bash
 # backend: create backend/.env with at least DATABASE_URL and JWT_SECRET
@@ -211,7 +211,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests
@@ -239,7 +239,7 @@ Pushing to `main` deploys both.
 
 ## How work is organised
 
-- **Backlog:** [GitHub issues](https://github.com/Bolar66/BOWL/issues), each with a type, a priority and a size. The next goal is a [milestone](https://github.com/Bolar66/BOWL/milestones).
+- **Backlog:** [GitHub issues](https://github.com/Bolar66/BOWL/issues), each with a type, a priority and a size. The next goal is a [milestone](https://github.com/Bolar66/BOWL/milestones), now [A game night that just works](https://github.com/Bolar66/BOWL/milestone/2): the game stays in step on real phones, a release does not cut it, and an error leaves a trace.
 - **One issue, one branch, one pull request.** The [template](.github/pull_request_template.md) carries the Definition of Done: tests, a browser check, server-side validation, no secrets and updated documentation.
 - **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed at once.
 - **Decisions** that are expensive to change are written down in [docs/adr](docs/adr/README.md).
@@ -247,4 +247,10 @@ Pushing to `main` deploys both.
 
 ## How this was built
 
-I developed BOWL with Claude Code as a coding assistant. I made the design decisions (game rules, architecture, what to protect against and how), reviewed every change and tested the app in the browser and with friends who play it. Each change is a pull request that is squash-merged after CI passes.
+BOWL was made together with Claude Code, an AI coding assistant, and the work was divided like this:
+
+- **I decided what to make and why:** the games and their rules, how the app looks, what to do next, and the choice between alternatives when a decision was expensive to change. I also tried the results in the browser and on a phone, played with friends and brought back what did not work.
+- **Claude Code wrote most of the code, the tests and the documentation.** I have not reviewed the code line by line.
+- **The checks are automatic instead:** types, lint, unit, integration, database and browser tests, CodeQL and `npm audit` run on every pull request. Claude Code also reviewed the whole app as a security specialist, a senior engineer and a team lead, and the findings became [issues](https://github.com/Bolar66/BOWL/issues?q=is%3Aissue).
+
+Not every pull request has been small. The trivia show, for example, came in one that was far too big to review in one sitting. The rule of one issue and one small pull request has been followed since the milestone [A game night that just works](https://github.com/Bolar66/BOWL/milestone/2).

@@ -26,7 +26,7 @@ export const logger = pino({
   // To be safe: these are never written to the log, even if they end up in a logged object
   redact: {
     paths: ['password', 'currentPassword', 'token', 'authorization', '*.password', '*.currentPassword', '*.token', '*.authorization'],
-    censor: '[poistettu]',
+    censor: '[removed]',
   },
 });
 

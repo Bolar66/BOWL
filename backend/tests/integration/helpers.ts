@@ -45,7 +45,7 @@ export function waitFor<T = any>(socket: Socket, event: string, predicate: (data
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       socket.off(event, handler);
-      reject(new Error(`Aikaraja: ${event}`));
+      reject(new Error(`Timed out waiting for ${event}`));
     }, timeoutMs);
     const handler = (data: T) => {
       if (!predicate(data)) return;
@@ -62,7 +62,7 @@ export function expectNoEvent(socket: Socket, event: string, ms: number): Promis
   return new Promise((resolve, reject) => {
     const handler = (data: unknown) => {
       clearTimeout(timer);
-      reject(new Error(`Odottamaton tapahtuma ${event}: ${JSON.stringify(data)}`));
+      reject(new Error(`Unexpected event ${event}: ${JSON.stringify(data)}`));
     };
     const timer = setTimeout(() => { socket.off(event, handler); resolve(); }, ms);
     socket.on(event, handler);
