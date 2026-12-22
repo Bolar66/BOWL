@@ -55,11 +55,11 @@ test('picks a topic and answers in the trivia show', async ({ page, guest }) => 
   const desk = page.locator('.tv-desk.up');
   await expect(desk).toBeVisible({ timeout: 30_000 });
   const lock = desk.getByRole('button', { name: 'Lock it in' });
-  const options = desk.locator('.tv-opt');
   if (await lock.isVisible()) {
-    for (const option of await options.all()) if (await option.getAttribute('aria-pressed') === 'false') await option.click();
+    // Only as many taps as the button needs: the 3D studio is slow without a graphics card, and the clock is running
+    while (await lock.isDisabled()) await desk.locator('.tv-opt[aria-pressed="false"]').first().click();
     await lock.click();
-  } else await options.first().click();
+  } else await desk.locator('.tv-opt').first().click();
 
   // The desk goes down, and the next topic can be picked after the right answer has been shown
   await expect(desk).toBeHidden({ timeout: 10_000 });
