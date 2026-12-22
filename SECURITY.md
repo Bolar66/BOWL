@@ -93,6 +93,11 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 ### Usage totals
 - The server counts started and finished games and new accounts as one number per day ([`usage/counters.ts`](backend/src/usage/counters.ts)). The table has no column for a user, room, IP address or device, and no API returns it. `npm run stats` reads it in a read-only transaction.
 
+### Faults in browsers
+- An unexpected error in a player's browser is counted on the server ([`monitoring/clientFaults.ts`](backend/src/monitoring/clientFaults.ts)): the message, the file and the position, the page and a rough kind of the device. There is no column for a user, room or IP address.
+- The endpoint works without a login, so its input is not trusted. The server removes quoted values, addresses, e-mail addresses and longer numbers from the message, and codes from the address of the page.
+- Reports are limited to 20 per IP address in 10 minutes, all together to one in two seconds (a burst of 60), and the table to 300 kinds of faults. Faults are deleted 30 days after they were last seen.
+
 ### Supply chain and CI
 - CI runs type checks, tests and `npm audit --omit=dev --audit-level=high` on every pull request and every change to `main`.
 - **CodeQL** (security-extended queries) scans every pull request, every change to `main`, and the whole code weekly. Its findings were fixed; two false positives (the current-password checks themselves, which user input cannot bypass) were dismissed with a justification.

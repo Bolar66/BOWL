@@ -39,6 +39,8 @@ export function contentSecurityPolicy(apiUrl: string | undefined): string {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
+  // Render tells the commit that it builds. A report of a fault carries it (src/monitoring/faults.ts).
+  define: { __APP_VERSION__: JSON.stringify((process.env.RENDER_GIT_COMMIT ?? 'dev').slice(0, 7)) },
   plugins: [react(), publicOrigin(loadEnv(mode, process.cwd()).VITE_PUBLIC_URL)],
   build: {
     rolldownOptions: {

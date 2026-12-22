@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { reportError } from '../monitoring/faults';
 import { BowlMark } from './BowlLogo';
 
 interface ErrorBoundaryState {
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
 
   componentDidCatch(error: unknown) {
     console.error('Error in the view:', error);
+    reportError(error);
   }
 
   render() {

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'framer-motion';
 import App from './App';
 import { setupInstall } from './constants/install';
+import { watchFaults } from './monitoring/faults';
 import './constants/theme';
 // The fonts are loaded from our own server (not Google's servers → no IP addresses sent to a third party)
 import '@fontsource/inter/400.css';
@@ -16,6 +17,7 @@ import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import './index.css';
 
+watchFaults();
 setupInstall();
 
 // After a new release, the old page files of a tab that was left open have been removed from the server. If

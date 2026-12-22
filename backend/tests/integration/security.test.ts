@@ -450,6 +450,31 @@ describe('guessing the password with a stolen token', () => {
   });
 });
 
+describe('faults in browsers', () => {
+  const fault = { kind: 'error', message: 'Bad value "Ville"', stack: 'at x (https://bowl.example/assets/a-1.js:1:2)', page: '/room/ABCD', version: 'abc1234' };
+  const send = (json: unknown, ip: string) => api('/api/faults', { method: 'POST', headers: { 'X-Forwarded-For': ip }, json });
+
+  it('are stored without a login and without anything about the player', async () => {
+    poolMock.query.mockClear();
+    expect((await send({ ...fault, username: 'Ville' }, '203.0.113.80')).status).toBe(204);
+    const call = await vi.waitFor(() => {
+      const found = poolMock.query.mock.calls.find(([sql]) => /INSERT INTO client_faults/i.test(sql as string));
+      expect(found).toBeDefined();
+      return found!;
+    });
+    expect((call[1] as unknown[]).slice(1, 7)).toEqual(['error', 'Bad value <value>', 'a-1.js:1:2', '/room/*', expect.any(String), 'abc1234']);
+    expect(JSON.stringify(call[1])).not.toMatch(/Ville|ABCD|203\.0/);
+  });
+
+  it('are refused in the wrong form, and when one address sends too many', async () => {
+    expect((await send({ kind: 'other' }, '203.0.113.81')).status).toBe(400);
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await send(fault, '203.0.113.82')).status);
+    expect(statuses.slice(0, 20).every(s => s === 204)).toBe(true);
+    expect(statuses[20]).toBe(429);
+  });
+});
+
 describe('limits on input', () => {
   it('a push subscription accepts only the push services of browser vendors (against SSRF)', async () => {
     const subscribe = (endpoint: string) => api('/api/push/subscribe', {

@@ -1,6 +1,7 @@
 import type { UsageMetric } from './counters';
 
 export interface UsageRow { day: string; metric: string; count: number }
+export interface FaultRow { kind: string; message: string; places: string; page: string; device: string; version: string; count: number; last_seen: string }
 
 const GAMES: { title: string; kinds: { label: string; started: UsageMetric; finished: UsageMetric }[] }[] = [
   {
@@ -57,6 +58,15 @@ export function formatUsageReport(rows: UsageRow[], days: number): string {
     }
   }
   return out.join('\n');
+}
+
+// Faults in the browsers of the players, the most common first (monitoring/clientFaults.ts)
+export function formatFaults(rows: FaultRow[]): string {
+  if (rows.length === 0) return 'Faults in browsers: none';
+  return ['Faults in browsers', ...rows.flatMap(r => [
+    `  ${String(r.count).padStart(4)}x  ${r.message}`,
+    `         ${[r.page, r.device, `release ${r.version}`, `last ${r.last_seen}`, r.places].filter(Boolean).join(', ')}`,
+  ])].join('\n');
 }
 
 // `npm run stats -- 7` shows a week; anything that is not a sensible number of days falls back to 30

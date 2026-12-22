@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { Client } from 'pg';
-import { formatUsageReport, parseDays, type UsageRow } from './report';
+import { formatFaults, formatUsageReport, parseDays, type FaultRow, type UsageRow } from './report';
 
-// npm run stats [-- days]: prints the anonymous usage totals. Reads STATS_DATABASE_URL if it is set (e.g. a
+// npm run stats [-- days]: prints the anonymous usage totals and the faults in browsers. Reads STATS_DATABASE_URL if it is set (e.g. a
 // read-only production connection), otherwise the development database. The session is read-only either way.
 async function main() {
   const connectionString = process.env.STATS_DATABASE_URL || process.env.DATABASE_URL;
@@ -21,6 +21,12 @@ async function main() {
     // Shown so that development numbers are not mistaken for production numbers
     console.log(`Database: ${process.env.STATS_DATABASE_URL ? 'STATS_DATABASE_URL' : 'DATABASE_URL (development)'}`);
     console.log(formatUsageReport(rows, days));
+    const faults = await client.query<FaultRow>(
+      `SELECT kind, message, places, page, device, version, count, to_char(last_seen, 'YYYY-MM-DD') AS last_seen
+         FROM client_faults WHERE last_seen > now() - make_interval(days => $1) ORDER BY count DESC, last_seen DESC LIMIT 20`,
+      [days]
+    );
+    console.log(`\n${formatFaults(faults.rows)}`);
   } finally {
     await client.end();
   }
