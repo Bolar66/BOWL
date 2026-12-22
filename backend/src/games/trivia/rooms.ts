@@ -83,6 +83,8 @@ export interface Offer {
 // One question of a game: the options in the order of this game, and the results after the reveal
 export interface Round {
   question: TriviaQuestion;
+  // The first question of its kind in this game, so the host tells what to do
+  first: boolean;
   options: string[] | null;
   timeMs: number;
   // How many clues have appeared (only in a question with clues)
@@ -253,12 +255,13 @@ export function publicOffer(room: Room) {
 export function publicQuestion(room: Room) {
   const round = currentRound(room);
   if (!round) return null;
-  const { question: q, options, timeMs, cluesShown, pot, chooserId } = round;
+  const { question: q, first, options, timeMs, cluesShown, pot, chooserId } = round;
   return {
     index: room.index,
     total: totalRounds(room),
     topic: q.topic,
     kind: q.kind,
+    first,
     text: q.text,
     options,
     stick: q.kind === 'number' ? q.stick : null,

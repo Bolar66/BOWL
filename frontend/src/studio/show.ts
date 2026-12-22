@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { BALL_STICK, revealSteps, SECRETS_FOUND_MS, SECRET_CHIP_MS, POT_SUSPENSE_MS, type Topic } from '../../../shared/trivia';
+import { helpLines, voiceOf, type Line } from '../../../shared/speech';
+import { BALL_STICK, potLine, potSuspenseMs, revealSteps, SECRETS_FOUND_MS, SECRET_CHIP_MS, VERDICT_MS, type Topic } from '../../../shared/trivia';
 import type { Pots, ShowEvent, ShowListener, TriviaQuestion, TriviaReveal, TriviaView } from '../components/trivia/types';
 import { answerText } from '../components/trivia/answerText';
-import { formatNumber, HOT_POT, listNames, TOPIC_INFO, voiceOf } from '../constants/trivia';
+import { formatNumber, HOT_POT, listNames, TOPIC_INFO } from '../constants/trivia';
 import { byScore } from './boards';
 import type { Contestant } from './contestants';
 import type { View } from './cue';
 import { IN_BOWL } from './host';
-import { LINES, type Line } from './lines';
+import { LINES } from './lines';
 import { random } from './parts';
 import { loadFaces, nameOf, type Person, type ScreenState } from './screen';
 import { loadLine, loadLines, setMood, speak, stopSpeaking, studioFx } from './sound';
@@ -15,7 +16,8 @@ import { SCREEN } from './stageSet';
 import type { Studio } from './studio';
 
 // The director of the show: what the host says and does, where the camera looks and what is on the big screen. The server
-// decides what happens and when; each of its messages starts a scene here, and cuts the one before it.
+// decides what happens and when; each of its messages starts a scene here, and cuts the one before it. Only the speech
+// is never cut: the host finishes the sentence, and the lines of the new scene wait for it.
 
 const CUT = new Error('The next scene started');
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
@@ -23,6 +25,8 @@ const shuffle = <T,>(list: readonly T[]) => list.map(value => ({ value, key: Mat
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, Math.max(0, ms)); });
 // How long a line stays when it is not heard
 const readingTime = (text: string) => 900 + text.length * 42;
+// The breath between two sentences
+const BREATH = 180;
 
 interface Scene {
   wait: (ms: number) => Promise<void>;
@@ -30,6 +34,8 @@ interface Scene {
   until: (time: number) => Promise<void>;
   // The host speaks, and the text is in the bubble. Ready when the line is over.
   say: (line: Line, text?: string) => Promise<void>;
+  // Said only if the host is not in the middle of another sentence
+  remark: (line: Line, text?: string) => Promise<void>;
   // Only heard, because the text is already on the big screen
   read: (file: string, text: string) => Promise<void>;
 }
@@ -49,8 +55,6 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
   let people: Person[] = [];
   let view: TriviaView | null = null;
   let leader: Person | null = null;
-  // Told once in a game
-  let told = new Set<string>();
   let lastChooser: number | null = null;
   let opened: TriviaView['starting'] = null;
   let lastComment: Line | null = null;
@@ -71,6 +75,8 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
   // ---------- Talking ----------
   let run = 0;
   let words = 0;
+  // The sentence that is being said right now
+  let sentence: Promise<void> | null = null;
   let hiding: ReturnType<typeof setTimeout> | undefined;
   function showBubble(text: string) {
     clearTimeout(hiding);
@@ -78,11 +84,27 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     bubble.textContent = text;
     bubble.classList.add('on');
   }
+  // In the middle of a sentence: only when the game is paused or the studio is closed
   function hush() {
     words += 1;
+    sentence = null;
     cue.talking = false;
     bubble.classList.remove('on');
     stopSpeaking();
+  }
+
+  async function pronounce(file: string, text: string, seen: boolean) {
+    const mine = ++words;
+    if (seen) showBubble(text);
+    const heard = await speak(file);
+    if (mine !== words) return;
+    cue.talking = seen || heard !== null;
+    await sleep(heard ?? readingTime(text));
+    if (mine !== words) return;
+    cue.talking = false;
+    hiding = setTimeout(() => bubble.classList.remove('on'), heard === null ? 0 : 350);
+    await sleep(BREATH);
+    if (mine === words) sentence = null;
   }
 
   function newScene(id: number): Scene {
@@ -90,23 +112,17 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     const wait = async (ms: number) => { await sleep(ms); alive(); };
     async function talk(file: string, text: string, seen: boolean) {
       alive();
-      const mine = ++words;
-      if (seen) showBubble(text);
-      const heard = await speak(file);
-      alive();
-      if (mine !== words) return;
-      cue.talking = seen || heard !== null;
-      await sleep(heard ?? readingTime(text));
-      if (mine === words) {
-        cue.talking = false;
-        hiding = setTimeout(() => bubble.classList.remove('on'), heard === null ? 0 : 350);
-      }
+      // Another line may have started while this one waited
+      while (sentence) { await sentence; alive(); }
+      sentence = pronounce(file, text, seen);
+      await sentence;
       alive();
     }
     return {
       wait,
       until: time => wait(time - performance.now()),
       say: (line, text = LINES[line]) => talk(line, text, true),
+      remark: async (line, text = LINES[line]) => { if (!sentence) await talk(line, text, true); },
       read: (file, text) => talk(file, text, false),
     };
   }
@@ -115,8 +131,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
   let scene = newScene(0);
   function begin(play: (s: Scene) => Promise<void>) {
     const id = ++run;
-    hush();
-    Object.assign(cue, { tense: false, gaze: null, lit: null, focus: null, answering: false, whirl: 0.95 });
+    Object.assign(cue, { tense: false, gaze: null, lit: null, focus: null, answering: false, whirl: 0.8 });
     studio.onGrab = null;
     scene = newScene(id);
     play(scene).catch((err: unknown) => { if (err !== CUT) console.error('The show stopped:', err); });
@@ -215,7 +230,6 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     const quick = !first || alone();
     opened = v.starting;
     begin(async s => {
-      told = new Set();
       lastChooser = null;
       balls.putAway();
       balls.emptyBowl();
@@ -331,16 +345,16 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
           balls.countOne(i);
           studioFx.tick(i / 3);
           set.screen.set({ title: `${i + 1}`, big: true });
-          await s.wait(Math.min(130, 2400 / count!));
+          await s.wait(Math.min(180, 3100 / count!));
         }
-        await s.wait(400);
+        await s.wait(600);
         balls.emptyBowl();
         look('screen');
         studioFx.hit();
         cue.shake = 0.6;
         const guesses = list.flatMap(({ userId, value }) => { const who = person(userId); return who && value !== null ? [{ who, value }] : []; });
         set.screen.set({ title: 'How many balls were in the bowl?', stick: { ...BALL_STICK, step: 1 }, answer: count!, guesses });
-        await s.wait(2300);
+        await s.wait(3000);
       } else if (kind === 'buzzer') {
         const early = list.filter(o => o.value !== null && o.value < 0).map(o => o.userId);
         await s.wait(250);
@@ -358,7 +372,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
         host.feel('wow', 1800);
         tokens.forEach(t => (t.who === starter ? balls.fly(t, new THREE.Vector3(0, 3.3, studio.wide ? 1.9 : 2.6), 1.5) : balls.toBowl(t)));
         applause(0.6);
-        await s.wait(1700);
+        await s.wait(2000);
         balls.putAway();
       }
       if (!starter) return;
@@ -376,7 +390,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       studioFx.streak();
       const line: Line = starter.me ? 'start-me' : 'start-other';
       aside(s.say(line, starter.me ? undefined : `${starter.username} starts, and drops the first chip into a pot.`));
-      await s.wait(2300);
+      await s.wait(3000);
       const c = cast.find(starter.userId);
       if (c) { closeUp(c); celebrate(c, 1500); } else { look('studio'); host.feel('joy', 2200); set.confetti.fire(studio.wide); }
       applause(0.7);
@@ -428,9 +442,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     const c = cast.find(userId);
     if (c) cast.hop(c, 3);
     aside(balls.toss(c ? cast.handOf(c) : studio.ownHand(), IN_BOWL, false).then(() => { host.squeeze(2.4); studioFx.tick(-6); }));
-    if (!c || cue.talking) return;
+    if (!c || sentence) return;
     host.feel('sly', 2400);
-    aside(scene.say(pick(['secret-1', 'secret-2'] as const), `${c.who.username} hid a chip. Where did it go?`));
+    aside(scene.remark(pick(['secret-1', 'secret-2'] as const), `${c.who.username} hid a chip. Where did it go?`));
   }
 
   function topics(v: TriviaView) {
@@ -470,7 +484,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
           const ball = balls.topics[topic];
           ball.look = true;
           studioFx.tick(random(-2, 2));
-          await s.wait(620).finally(() => { ball.look = false; });
+          await s.wait(800).finally(() => { ball.look = false; });
         }
       }
     });
@@ -497,9 +511,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       balls.fly(ball, new THREE.Vector3(0, 3.3, studio.wide ? 1.9 : 2.6), 1.15);
       const line = byUserId === null ? s.say('too-slow', by || alone() ? undefined : 'Too slow! The bowl picks this one.')
         : boost ? s.say(by?.me ? 'boost-me' : 'boost-other', by?.me ? `You raise the stakes to ${pot}! I love it.` : `${by?.username} adds a boost of ${boost}!`)
-          : s.say(comment(pot, offered.map(t => pots[t])));
+          : s.remark(comment(pot, offered.map(t => pots[t])));
       aside(line);
-      await Promise.race([Promise.all([line, s.wait(900)]), s.wait(2350)]);
+      await Promise.race([Promise.all([line, s.wait(1600)]), s.wait(3300)]);
       cue.lit = null;
       look('screen');
       studioFx.whoosh();
@@ -514,9 +528,6 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       await s.read(`topic-${topic}`, LINES[`topic-${topic}`]);
     });
   }
-
-  // What the players have to do, told once in a game for each kind of question
-  const HELP: Partial<Record<TriviaQuestion['kind'], Line>> = { number: 'closest', pick: 'pick-right', order: 'order', clues: 'clues' };
 
   function question(v: TriviaView) {
     const q = v.question!;
@@ -534,12 +545,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       setMood('think');
       const fresh = clock.opensAt > performance.now();
       if (fresh) aside((async () => {
+        await s.wait(350);
         await s.read(voiceOf(q.text), q.text);
-        if (q.kind === 'trueFalse') { await s.say('true-false'); return; }
-        const help = HELP[q.kind];
-        if (!help || told.has(help) || (alone() && help === 'closest')) return;
-        told.add(help);
-        await s.say(help);
+        for (const line of helpLines(q.kind, q.first, alone())) await s.say(line);
       })());
       await s.until(clock.opensAt);
       cue.answering = true;
@@ -561,7 +569,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     set.own.setLamp(true);
     studioFx.lock();
     // Somebody is still thinking
-    if (v.room.players.some(p => p.connected && !v.answered.includes(p.userId))) aside(scene.wait(350).then(() => scene.say(pick(['locked-1', 'locked-2', 'locked-3'] as const))));
+    if (v.room.players.some(p => p.connected && !v.answered.includes(p.userId))) aside(scene.wait(500).then(() => scene.remark(pick(['locked-1', 'locked-2', 'locked-3'] as const))));
   }
 
   // ---------- The reveal ----------
@@ -639,8 +647,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     look('studio');
     set.screen.wipe({ title: `Pot ${size}`, big: true });
     cue.tense = true;
-    studioFx.roll(POT_SUSPENSE_MS - 100);
-    const opens = steps.pot! + (alone() ? 700 : POT_SUSPENSE_MS);
+    const suspense = potSuspenseMs(alone());
+    studioFx.roll(suspense - 100);
+    const opens = steps.pot! + suspense;
     // A secret chip shows itself only when somebody wins the pot
     if (r.pot.secrets.length > 0) {
       await at(opens - 500);
@@ -667,12 +676,13 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     const takers = r.results.filter(x => x.pot > 0);
     const chooser = person(r.pot.chooserId);
     if (takers.length === 0) {
-      const stays = r.pot.outcome === 'kept' && !r.last;
+      const line = potLine(r.pot.outcome, r.last);
+      const stays = line === 'pot-kept';
       set.screen.wipe({ title: alone() ? 'The pot is gone' : 'Nobody knew!', big: true, sub: stays ? 'The pot stays and keeps growing' : 'The bowl keeps the pot' });
       host.feel('sly', 2600);
       balls.toBowl(ball);
       studioFx.pop();
-      aside(s.say(stays ? 'pot-kept' : 'pot-kept-last', alone() ? 'This pot stays with me.' : undefined));
+      aside(s.say(line, alone() ? 'This pot stays with me.' : undefined));
       return;
     }
     const gain = takers[0]!.pot;
@@ -711,10 +721,10 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     const before = leader;
     look('board');
     cast.rest();
-    await s.wait(450);
+    await s.wait(600);
     studioFx.pop();
-    await boards.update(1100);
-    await s.wait(0);
+    await boards.update(1500);
+    await s.wait(300);
     const first = findLeader();
     crown(first);
     if (!first || first.userId === before?.userId) return;
@@ -735,7 +745,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
 
   function reveal(v: TriviaView) {
     const r = v.reveal!;
-    const steps = revealSteps({ kind: r.kind, alone: r.alone, last: r.last, potSize: r.pot.size, secrets: r.pot.secrets.length, boosts: r.boosts.length });
+    const steps = revealSteps({ kind: r.kind, alone: r.alone, last: r.last, potSize: r.pot.size, outcome: r.pot.outcome, secrets: r.pot.secrets.length, boosts: r.boosts.length });
     begin(async s => {
       const at = (ms: number) => s.until(r.startedAt + ms);
       const state = answerScreen(r);
@@ -766,9 +776,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       if (state.stick) set.screen.set(state); else set.screen.wipe(state);
       showResults(r);
       const [line, text] = verdict(r);
-      await s.wait(500);
+      await at(steps.answer + VERDICT_MS);
       aside(s.say(line, text));
-      await at(steps.answer + (alone() ? 1500 : 1900));
+      await at(steps.players);
       look('studio');
       if (steps.boost !== null) {
         await at(steps.boost);
@@ -847,6 +857,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
 
   // Behind the results and while the game is paused the studio only sways
   function rests(v: TriviaView) {
+    hush();
     begin(async () => {
       balls.putAway();
       balls.emptyBowl();

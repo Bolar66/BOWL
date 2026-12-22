@@ -29,7 +29,7 @@ import './Flags.css';
 import './Trivia.css';
 
 // The winner is celebrated in the studio before the results are opened
-const FINALE_MS = 6000;
+const FINALE_MS = 9000;
 
 // The room of the trivia show: lobby, the show in the studio, pause and results (solo and with friends)
 export default function TriviaRoom() {

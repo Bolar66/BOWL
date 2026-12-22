@@ -1,7 +1,9 @@
+import type { Line } from '../../../shared/speech';
+
 // What the host says. Each line has been recorded beforehand (public/voice), and its text is in the bubble. The names of
 // the players and the points are only in the text, because the voice cannot know them.
 
-export const LINES = {
+export const LINES: Readonly<Record<Line, string>> = {
   welcome: 'Good evening, and welcome to Brain Bowl! I’m your host. And yes, I am a bowl.',
   'welcome-back': 'Welcome back to Brain Bowl! Shall we go again?',
   'solo-start': 'Just you and me tonight. Let’s see what you know!',
@@ -100,6 +102,4 @@ export const LINES = {
   'topic-culture': 'Culture!',
   'topic-sport': 'Sport!',
   'topic-food': 'Food and drink!',
-} as const;
-
-export type Line = keyof typeof LINES;
+};

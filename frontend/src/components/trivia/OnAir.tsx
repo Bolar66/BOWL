@@ -16,7 +16,7 @@ import type { Desk } from './TriviaStage';
 import type { TriviaView } from './types';
 
 // How long the locked answer is seen before the player looks up again
-const LOCKED_MS = 450;
+const LOCKED_MS = 800;
 const LOW = '(max-height: 520px) and (orientation: landscape)';
 const STREAK_LENGTH = 5;
 

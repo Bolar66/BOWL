@@ -1,6 +1,6 @@
 import type { AvatarData } from '../Avatar';
 import type { ChatMessage } from '../../constants/chat';
-import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, QuestionKind, Stick, Topic, TriviaSettings } from '../../../../shared/trivia';
+import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, Stick, Topic, TriviaSettings } from '../../../../shared/trivia';
 
 // What the server sends in the trivia quiz (backend/src/games/trivia/rooms.ts and game.ts)
 
@@ -68,6 +68,8 @@ export interface TriviaQuestion extends Timed {
   total: number;
   topic: Topic;
   kind: QuestionKind;
+  // The first question of its kind in this game: the host tells what to do
+  first: boolean;
   text: string;
   options: string[] | null;
   stick: Stick | null;
@@ -101,7 +103,7 @@ export interface AnsweredQuestion {
   values: { numbers: number[]; format: NumberFormat } | null;
   fact: string | null;
   sources: string[];
-  pot: { size: number; chooserId: number | null; outcome: 'won' | 'stolen' | 'kept' | 'lost'; secrets: { userId: number; value: number }[] };
+  pot: { size: number; chooserId: number | null; outcome: PotOutcome; secrets: { userId: number; value: number }[] };
   results: TriviaResult[];
 }
 

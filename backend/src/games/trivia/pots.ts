@@ -1,4 +1,4 @@
-import { TOPICS, type Topic } from '../../../../shared/trivia';
+import { TOPICS, type PotOutcome, type Topic } from '../../../../shared/trivia';
 import type { Result } from './kinds';
 
 // Trivia quiz: the pots, as pure functions. Every topic has a pot that starts empty and grows while nobody chooses the
@@ -17,10 +17,6 @@ const GOOD_POINTS = 50;
 export const emptyPots = () => Object.fromEntries(TOPICS.map(topic => [topic, 0])) as Pots;
 
 export const isGood = (result: Result | undefined) => !!result && (result.correct || result.points - result.bonus >= GOOD_POINTS);
-
-// won = the chooser got it, stolen = the others shared it, kept = nobody knew and it stays in the ball,
-// lost = a player alone did not get it, so the bowl eats it
-export type PotOutcome = 'won' | 'stolen' | 'kept' | 'lost';
 
 // A chip that a player has hidden in the pot of a topic
 export interface SecretChip { userId: number; topic: Topic; value: number }

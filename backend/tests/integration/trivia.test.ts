@@ -25,9 +25,9 @@ beforeEach(() => {
   // Short waits, but the players still have their full time to choose and answer. The contest and the chips pass by
   // quickly unless a test is about them.
   Object.assign(TIMING, structuredClone(REAL_TIMING), {
-    start: 30, again: 30, soloStart: 30, picked: 10, read: { least: 0, letter: 0, most: 0 }, allAnswered: 10, revealPace: 0.005, grace: 40,
+    start: 30, again: 30, soloStart: 30, picked: 10, readingPace: 0, allAnswered: 10, revealPace: 0.005, grace: 40,
     openingIntro: { guess: 0, buzzer: 0, luck: 0 }, order: { guess: 10, buzzer: 10, luck: 10 }, rules: 0, secretRules: 0,
-    look: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20, secretChips: 20,
+    look: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20, secretChips: 20, chipsLeast: 0,
   });
 });
 afterEach(() => closeAllSockets());
@@ -128,7 +128,7 @@ describe('trivia quiz: a whole game', () => {
     // Every kind of question was played, and none of them carries the answer in any field
     expect(new Set(questions.map(q => q.kind)).size).toBe(6);
     for (const q of questions) {
-      expect(Object.keys(q).sort()).toEqual(['chooserId', 'clues', 'ends', 'index', 'kind', 'options', 'pot', 'remainingMs', 'stick', 'text', 'timeMs', 'topic', 'total']);
+      expect(Object.keys(q).sort()).toEqual(['chooserId', 'clues', 'ends', 'first', 'index', 'kind', 'options', 'pot', 'remainingMs', 'stick', 'text', 'timeMs', 'topic', 'total']);
       if (q.kind === 'clues') expect(q.clues).toEqual(['Vaikea vihje']);
     }
 

@@ -162,11 +162,13 @@ function askQuestion(room: Room, topic: Topic) {
   if (questions.every(q => room.used.has(q.id))) for (const q of questions) room.used.delete(q.id);
   const question = drawQuestion(questions, room.plan[room.index]!, room.used, room.seen);
   room.used.add(question.id);
+  const first = !room.rounds.some(r => r.question.kind === question.kind);
   // Counted when it is asked, so that also the questions of an unfinished game are remembered
   markSeen(connectedPlayers(room).map(p => p.userId), question.id)
     .catch(err => logger.error({ err }, 'saving a seen trivia question failed'));
   room.rounds[room.index] = {
     question,
+    first,
     options: optionsOf(question),
     timeMs: TIMING.answer[question.kind],
     cluesShown: 1,
@@ -177,7 +179,7 @@ function askQuestion(room: Room, topic: Topic) {
     potResult: null,
   };
   room.phase = 'question';
-  room.startedAt = Date.now() + readingMs(question.text);
+  room.startedAt = Date.now() + readingMs(question.text, question.kind, first, isAlone(room));
   broadcastRoom(room);
   roomEmit(room, 'tv:question', publicQuestion(room));
   waitForAnswers(room);
@@ -281,7 +283,7 @@ function revealQuestion(room: Room) {
   }
   const boosts = rewardFullAnswers(room, new Map([...round.answers].filter(([userId]) => isFull(round.results.get(userId), kind, alone))));
   const last = !nextTurn(room.turns, presentIds(room));
-  const steps = revealSteps({ kind, alone, last, potSize: round.pot, secrets: opened.length, boosts: boosts.length });
+  const steps = revealSteps({ kind, alone, last, potSize: round.pot, outcome: round.potResult.outcome, secrets: opened.length, boosts: boosts.length });
   const nextInMs = steps.end * TIMING.revealPace;
   room.phase = 'reveal';
   room.lastReveal = { ...answeredQuestion(room, round, room.index), boosts, alone, last, nextInMs };

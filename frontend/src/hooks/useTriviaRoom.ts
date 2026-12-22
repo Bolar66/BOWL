@@ -74,7 +74,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
     };
     // The points of a question are added when the answer is shown, and the pot when it flies to its winner
     const showPoints = (r: TriviaReveal) => {
-      const steps = revealSteps({ kind: r.kind, alone: r.alone, last: r.last, potSize: r.pot.size, secrets: r.pot.secrets.length, boosts: r.boosts.length });
+      const steps = revealSteps({ kind: r.kind, alone: r.alone, last: r.last, potSize: r.pot.size, outcome: r.pot.outcome, secrets: r.pot.secrets.length, boosts: r.boosts.length });
       const players = latest.current!.room.players;
       const add = (pots: boolean) => {
         const shown = shownOf(players);
