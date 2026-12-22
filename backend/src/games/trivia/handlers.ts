@@ -10,11 +10,13 @@ import { triviaSchemas } from '../../realtime/schemas';
 import { logger } from '../../utils/logger';
 import type { TriviaClientPayloads } from '../../../../shared/socketEvents';
 import {
-  MAX_PLAYERS, broadcastRoom, connectedPlayers, createRoom, currentRound, ensureHost, getAvatar, roomInfo, rooms, sanitizeSettings,
+  MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, getAvatar, roomInfo, rooms, sanitizeSettings,
   setNamespace, handOf, type Room,
 } from './rooms';
+import { connectedPlayers } from '../clock';
+import { clock } from './clock';
 import { chipsDone, dropChip } from './chipPhase';
-import { backToLobby, checkAllReady, isRunning, pauseGame, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
+import { backToLobby, isRunning, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
 import { answerOpening } from './openingPhase';
 
 // Trivia quiz (the /trivia namespace): socket events from the client. The same engine runs solo games (a room for
@@ -77,7 +79,7 @@ export function attachTrivia(namespace: Namespace) {
       ensureHost(room);
       broadcastRoom(room);
       // Nobody waits for a player who left
-      checkAllReady(room);
+      clock.checkAllReady(room);
       stopWaiting(room);
     };
 
@@ -177,7 +179,7 @@ export function attachTrivia(namespace: Namespace) {
     // Pause: anyone can stop the game; it goes on when everyone present is ready
     on('tv:pause', () => {
       const player = currentRoom?.players.get(userId);
-      if (currentRoom && player) pauseGame(currentRoom, player.username);
+      if (currentRoom && player) clock.pause(currentRoom, player.username);
     });
 
     on('tv:ready', ({ ready }) => {
@@ -186,7 +188,7 @@ export function attachTrivia(namespace: Namespace) {
       if (ready) room.paused.ready.add(userId);
       else room.paused.ready.delete(userId);
       broadcastRoom(room);
-      checkAllReady(room);
+      clock.checkAllReady(room);
     });
 
     on('tv:toLobby', () => {

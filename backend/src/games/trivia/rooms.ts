@@ -6,6 +6,7 @@ import type { ChatMessage } from '../../utils/chat';
 import {
   TOPICS, TRIVIA_COUNTS, TRIVIA_MAX_PLAYERS, type OpeningKind, type QuestionKind, type Topic, type TriviaSettings,
 } from '../../../../shared/trivia';
+import { connectedPlayers, type RoomWithClock } from '../clock';
 import type { TriviaQuestion } from './questions';
 import type { EarnedChip } from './chips';
 import type { GivenAnswer, Result } from './kinds';
@@ -43,6 +44,12 @@ export interface Player {
 
 export type Phase = 'lobby' | 'starting' | 'opening' | 'order' | 'chips' | 'topic' | 'question' | 'reveal' | 'over';
 
+// What can be waited for, in the order of the show. The steps without a wait of their own are here too, so that every part of
+// the show can go to them.
+export type Step =
+  | 'openShow' | 'turnGreen' | 'settleOpening' | 'beginTurns'
+  | 'endChips' | 'openTopics' | 'drawTopic' | 'askQuestion' | 'showNextClue' | 'revealQuestion' | 'nextRound';
+
 // The contest for the first turn
 export interface Opening {
   kind: OpeningKind;
@@ -52,7 +59,6 @@ export interface Opening {
   answers: Map<number, GivenAnswer>;
   // The result, the starter first
   order: Placed[] | null;
-  next: (order: Placed[]) => void;
 }
 
 // rules = the pots, before the first chip; secret = the secret chips, when they can be hidden for the first time
@@ -69,7 +75,6 @@ export interface ChipBreak {
   hid: Set<number>;
   done: Set<number>;
   timeMs: number;
-  next: () => void;
 }
 
 // The topics that rose from the bowl with their pots, and who chooses
@@ -97,7 +102,7 @@ export interface Round {
   potResult: PotResult | null;
 }
 
-export interface Room {
+export interface Room extends RoomWithClock<Step> {
   code: string;
   hostId: number;
   solo: boolean;
@@ -128,14 +133,10 @@ export interface Room {
   // Questions asked in this room, also in the earlier games, and how familiar the questions are to the players
   used: Set<string>;
   seen: Map<string, Seen>;
-  timer?: NodeJS.Timeout;
   chat: ChatMessage[];
   lastReveal: object | null;
   lastOver: object | null;
   emptySince: number | null;
-  // The next timed step; a pause stops it and resumes with the time that was left
-  scheduled: { fn: () => void; dueAt: number } | null;
-  paused: { byName: string; ready: Set<number>; at: number; remainingMs: number } | null;
   // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
   playKind?: TriviaPlayKind;
 }
@@ -174,10 +175,6 @@ export function destroyRoom(room: Room) {
 // Only values from the allowed list are accepted; anything else is ignored
 export function sanitizeSettings(input: Partial<TriviaSettings>, current: TriviaSettings): TriviaSettings {
   return { count: TRIVIA_COUNTS.includes(input.count as number) ? input.count! : current.count };
-}
-
-export function connectedPlayers(room: Room) {
-  return [...room.players.values()].filter(p => p.sockets.size > 0);
 }
 
 export const presentIds = (room: Room): ReadonlySet<number> => new Set(connectedPlayers(room).map(p => p.userId));

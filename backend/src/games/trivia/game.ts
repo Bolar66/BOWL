@@ -3,17 +3,18 @@ import { logger } from '../../utils/logger';
 import { voiceOf } from '../../../../shared/speech';
 import { revealSteps, roundsFor, SECRET_CHIPS, TOPICS, type AnswerValue, type Topic } from '../../../../shared/trivia';
 import { QUESTIONS } from './questions';
-import { endChipsIfReady, startChips } from './chipPhase';
+import { connectedPlayers } from '../clock';
+import { endChips, endChipsIfReady, startChips } from './chipPhase';
 import { chipsAfter, isFull, nextStreak, startersChip } from './chips';
-import { schedule, stopClock } from './clock';
+import { clock } from './clock';
 import { checkValue, optionsOf, scoreAnswers, solutionOf } from './kinds';
-import { settleIfAllAnswered, startOpening } from './openingPhase';
+import { settleIfAllAnswered, settleOpening, startOpening, turnGreen } from './openingPhase';
 import { addToPot, emptyPots, growPots, settlePot } from './pots';
 import { shuffle } from './random';
 import { bestTopic, drawQuestion, offerTopics, planKinds, rank } from './rules';
 import { getSoloBest, loadSeen, markSeen, saveGame } from './records';
 import {
-  broadcastRoom, connectedPlayers, currentRound, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
+  broadcastRoom, currentRound, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
 } from './rooms';
 import { readingMs, TIMING } from './timing';
 import { nextTurn, thereAndBack } from './turns';
@@ -24,30 +25,24 @@ import { nextTurn, thereAndBack } from './turns';
 const RUNNING = ['starting', 'opening', 'order', 'chips', 'topic', 'question', 'reveal'];
 export const isRunning = (room: Room) => RUNNING.includes(room.phase);
 
-// ---------- Pause ----------
-export function pauseGame(room: Room, byName: string) {
-  if (room.paused || !isRunning(room)) return;
-  clearTimeout(room.timer);
-  const remainingMs = room.scheduled ? Math.max(0, room.scheduled.dueAt - Date.now()) : 0;
-  room.paused = { byName, ready: new Set(), at: Date.now(), remainingMs };
-  broadcastRoom(room);
-}
-
-export function checkAllReady(room: Room) {
-  const paused = room.paused;
-  const present = connectedPlayers(room);
-  if (!paused || present.length === 0 || !present.every(p => paused.ready.has(p.userId))) return;
-  room.paused = null;
-  // The clock of the current step moves forward by the length of the pause, so no time is lost
-  const pausedMs = Date.now() - paused.at;
-  room.startedAt += pausedMs;
-  if (room.opening?.greenAt) room.opening.greenAt += pausedMs;
-  if (room.scheduled) schedule(room, room.scheduled.fn, paused.remainingMs);
-  broadcastRoom(room);
-  roomEmit(room, 'tv:resumed', stateOfPhase(room));
-  // Someone may have left during the pause
-  stopWaiting(room);
-}
+clock.define({
+  steps: {
+    openShow, turnGreen, settleOpening, beginTurns, endChips, openTopics, askQuestion, showNextClue, revealQuestion, nextRound,
+    drawTopic: (room) => pickTopic(room, null, null),
+  },
+  isRunning,
+  paused: broadcastRoom,
+  shift: (room, pausedMs) => {
+    room.startedAt += pausedMs;
+    if (room.opening?.greenAt) room.opening.greenAt += pausedMs;
+  },
+  resumed: (room) => {
+    broadcastRoom(room);
+    roomEmit(room, 'tv:resumed', stateOfPhase(room));
+    // Someone may have left during the pause
+    stopWaiting(room);
+  },
+});
 
 // Nobody waits for a player who has left, whatever the step is
 export function stopWaiting(room: Room) {
@@ -76,7 +71,7 @@ function forgetAbsentPlayers(room: Room) {
 }
 
 export function startGame(room: Room) {
-  stopClock(room);
+  clock.stop(room);
   forgetAbsentPlayers(room);
   const ids = [...room.players.keys()];
   const count = roundsFor(room.settings.count, ids.length);
@@ -101,12 +96,19 @@ export function startGame(room: Room) {
   const first = room.games === 1;
   const inMs = ids.length === 1 ? TIMING.soloStart : first ? TIMING.start : TIMING.again;
   roomEmit(room, 'tv:starting', { inMs, first });
-  const begin = (order: number[]) => {
-    room.order = order;
-    room.turns = thereAndBack(order, count / order.length);
-    nextRound(room);
-  };
-  schedule(room, () => (ids.length > 1 ? startOpening(room, order => begin(order.map(o => o.userId))) : begin(ids)), inMs);
+  clock.schedule(room, 'openShow', inMs);
+}
+
+function openShow(room: Room) {
+  if (room.order.length > 1) startOpening(room);
+  else beginTurns(room);
+}
+
+// The result of the contest is the order of the turns. A player alone has no contest.
+function beginTurns(room: Room) {
+  if (room.opening?.order) room.order = room.opening.order.map(o => o.userId);
+  room.turns = thereAndBack(room.order, room.plan.length / room.order.length);
+  nextRound(room);
 }
 
 // ---------- The chips and the topic ----------
@@ -119,7 +121,7 @@ function nextRound(room: Room) {
   if (isAlone(room)) { openTopics(room); return; }
   const first = room.index === 0;
   const explain = room.games > 1 ? null : first ? 'rules' : room.index === 1 ? 'secret' : null;
-  startChips(room, { earned: first ? [startersChip(room.order[0]!)] : room.earned, secret: !first, explain }, () => openTopics(room));
+  startChips(room, { earned: first ? [startersChip(room.order[0]!)] : room.earned, secret: !first, explain });
 }
 
 function openTopics(room: Room) {
@@ -138,7 +140,7 @@ function openTopics(room: Room) {
   room.startedAt = Date.now();
   broadcastRoom(room);
   roomEmit(room, 'tv:topics', publicOffer(room));
-  schedule(room, () => pickTopic(room, null, null), TIMING.topic);
+  clock.schedule(room, 'drawTopic', TIMING.topic);
 }
 
 // The chooser's topic, or one drawn by the bowl when the time runs out or the chooser leaves
@@ -159,7 +161,7 @@ export function pickTopic(room: Room, userId: number | null, topic: Topic | null
     // The recording is loaded while the ball flies, so that the host can start to read at once
     voice: voiceOf(room.next.text),
   });
-  schedule(room, () => askQuestion(room), raised || userId === null ? TIMING.raised : TIMING.picked);
+  clock.schedule(room, 'askQuestion', raised || userId === null ? TIMING.raised : TIMING.picked);
 }
 
 // ---------- The question ----------
@@ -202,8 +204,8 @@ function askQuestion(room: Room) {
 function waitForAnswers(room: Room) {
   const { question, timeMs, cluesShown } = currentRound(room)!;
   const until = (ms: number) => room.startedAt + ms - Date.now();
-  if (question.kind === 'clues' && cluesShown < question.clues.length) schedule(room, () => showNextClue(room), until((timeMs / question.clues.length) * cluesShown));
-  else schedule(room, () => revealQuestion(room), until(timeMs) + TIMING.grace);
+  if (question.kind === 'clues' && cluesShown < question.clues.length) clock.schedule(room, 'showNextClue', until((timeMs / question.clues.length) * cluesShown));
+  else clock.schedule(room, 'revealQuestion', until(timeMs) + TIMING.grace);
 }
 
 function showNextClue(room: Room) {
@@ -233,7 +235,7 @@ function revealIfAllAnswered(room: Room) {
   const present = connectedPlayers(room);
   const answers = currentRound(room)?.answers;
   if (room.phase !== 'question' || room.paused || !answers || present.length === 0) return;
-  if (present.every(p => answers.has(p.userId))) schedule(room, () => revealQuestion(room), TIMING.allAnswered);
+  if (present.every(p => answers.has(p.userId))) clock.schedule(room, 'revealQuestion', TIMING.allAnswered);
 }
 
 // ---------- The reveal ----------
@@ -305,7 +307,7 @@ function revealQuestion(room: Room) {
   room.lastReveal = { ...answeredQuestion(room, round, room.index), boosts, alone, last, nextInMs };
   broadcastRoom(room);
   roomEmit(room, 'tv:reveal', publicReveal(room));
-  schedule(room, () => nextRound(room), nextInMs);
+  clock.schedule(room, 'nextRound', nextInMs);
 }
 
 // The streaks go on or break, and the chips of the next break are given. Returns the boosts that were gained.
@@ -323,7 +325,7 @@ function rewardFullAnswers(room: Room, full: ReadonlyMap<number, { elapsedMs: nu
 
 // ---------- The end ----------
 async function finishGame(room: Room) {
-  stopClock(room);
+  clock.stop(room);
   room.phase = 'over';
   // The timer can run the questions out after everyone has left; that is not a finished game
   const abandoned = connectedPlayers(room).length === 0;
@@ -373,7 +375,7 @@ async function finishGame(room: Room) {
 }
 
 export function backToLobby(room: Room) {
-  stopClock(room);
+  clock.stop(room);
   forgetAbsentPlayers(room);
   Object.assign(room, { phase: 'lobby', offer: null, rounds: [], index: -1 });
   for (const p of room.players.values()) p.score = 0;

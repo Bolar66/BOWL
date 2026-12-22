@@ -8,10 +8,12 @@ import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
 import {
-  isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, connectedPlayers, createRoom, ensureHost, getAvatar,
+  isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, createRoom, ensureHost, getAvatar, isRunning,
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
 } from './rooms';
-import { backToLobby, checkAllReady, pauseGame, revealQuestion, schedule, startGame, submitAnswer } from './game';
+import { connectedPlayers } from '../clock';
+import { clock } from './clock';
+import { backToLobby, startGame, submitAnswer } from './game';
 import { logger } from '../../utils/logger';
 import { flagSchemas } from '../../realtime/schemas';
 import type { FlagClientPayloads } from '../../../../shared/socketEvents';
@@ -29,8 +31,7 @@ export function attachFlagQuiz(namespace: Namespace) {
   addRoomResolvers({
     name: 'Flag Quiz',
     path: (roomCode) => `/flag-quiz/${roomCode}`,
-    inGame: (userId) => [...rooms.values()].some(r =>
-      (r.phase === 'starting' || r.phase === 'question' || r.phase === 'reveal') && !!r.players.get(userId)?.sockets.size),
+    inGame: (userId) => [...rooms.values()].some(r => isRunning(r) && !!r.players.get(userId)?.sockets.size),
     isInRoom: (userId, roomCode) => !!rooms.get(roomCode)?.players.has(userId),
   });
 
@@ -77,11 +78,11 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (connectedPlayers(room).length === 0) room.emptySince = Date.now();
       ensureHost(room);
       broadcastRoom(room);
-      checkAllReady(room);
+      clock.checkAllReady(room);
       // If the player who left was the only one being waited for, reveal at once
       if (room.phase === 'question' && !room.paused && connectedPlayers(room).length > 0
         && connectedPlayers(room).every(p => room.answers.has(p.userId))) {
-        schedule(room, () => revealQuestion(room), 300);
+        clock.schedule(room, 'revealQuestion', 300);
       }
     };
 
@@ -109,7 +110,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (!room) { socket.emit('fq:joinRejected', { message: 'Room not found. The game may have ended, or the server was updated in the middle of it.' }); return; }
       if (!existing) {
         if (room.solo && userId !== room.hostId) { socket.emit('fq:joinRejected', { message: 'This is another player’s solo game' }); return; }
-        if (room.phase !== 'lobby' && room.phase !== 'over') { socket.emit('fq:joinRejected', { message: 'The game is already running. Wait until it ends.' }); return; }
+        if (isRunning(room)) { socket.emit('fq:joinRejected', { message: 'The game is already running. Wait until it ends.' }); return; }
         if (room.players.size >= MAX_PLAYERS) { socket.emit('fq:joinRejected', { message: 'The room is full' }); return; }
         clearJoinAttempt(userId, 'flags', room.code);
       }
@@ -152,7 +153,7 @@ export function attachFlagQuiz(namespace: Namespace) {
 
     on('fq:start', ({ settings }) => {
       const room = currentRoom;
-      if (!room || room.hostId !== userId || (room.phase !== 'lobby' && room.phase !== 'over')) return;
+      if (!room || room.hostId !== userId || isRunning(room)) return;
       if (settings) room.settings = sanitizeSettings(settings, room.settings);
       startGame(room);
     });
@@ -162,7 +163,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       const room = currentRoom;
       const player = room?.players.get(userId);
       if (!room || !player) return;
-      pauseGame(room, player.username);
+      clock.pause(room, player.username);
     });
 
     on('fq:ready', ({ ready }) => {
@@ -171,7 +172,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (ready === false) room.paused.ready.delete(userId);
       else room.paused.ready.add(userId);
       broadcastRoom(room);
-      checkAllReady(room);
+      clock.checkAllReady(room);
     });
 
     on('fq:toLobby', () => {
