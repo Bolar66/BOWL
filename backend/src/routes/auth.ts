@@ -6,7 +6,7 @@ import { validateEmail, validatePassword, validateUsername } from '../utils/vali
 import { sendMail } from '../utils/mailer';
 import { appLinkOrigin } from '../web/frontendOrigin';
 import { confirmEmail, hashToken, requestEmailVerification } from '../auth/emailVerification';
-import { revokeTokens, signToken } from '../auth/tokens';
+import { endSession, renewSession, revokeTokens, startSession } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
 import { isUniqueViolation } from '../utils/errors';
@@ -17,15 +17,27 @@ import { countUsage } from '../usage/counters';
 
 const router = Router();
 
-// Renews a token. Needs a valid (not revoked) token, so a token that has expired or was revoked by a password
-// change cannot be renewed. Placed before the general rate limit, because the frontend calls this by itself
-// and it is not something to guess at.
+// Renews a token. Needs a valid (not revoked) token, so a token that has expired or whose login has ended cannot be
+// renewed. This and logging out are placed before the general rate limit: both need a valid token, so there is nothing to
+// guess at.
 router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
   try {
-    const result = await pool.query('SELECT id, username, token_version FROM users WHERE id = $1', [req.userId]);
+    const result = await pool.query('SELECT id, username, token_version, password_hash FROM users WHERE id = $1', [req.userId]);
     const user = result.rows[0];
-    if (!user) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
-    res.json({ token: signToken(user) });
+    const token = user && await renewSession({ ...user, isGuest: user.password_hash === GUEST_PASSWORD_MARKER }, req.sessionId ?? null);
+    if (!token) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
+    res.json({ token });
+  } catch (err) {
+    req.log.error({ err }, 'server error');
+    res.status(500).json({ error: 'Server error. Please try again.' });
+  }
+});
+
+// Logging out ends the login on the server too, so a copy of the token stops working
+router.post('/logout', authenticateToken, async (req: AuthRequest, res) => {
+  try {
+    if (req.sessionId) await endSession(req.userId!, req.sessionId);
+    res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });
@@ -62,7 +74,7 @@ router.post('/register', async (req, res) => {
     );
 
     const user = result.rows[0];
-    const token = signToken(user);
+    const token = await startSession({ ...user, isGuest: false });
 
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: false } });
     countUsage('account_registered');
@@ -95,7 +107,7 @@ router.post('/guest', async (req, res) => {
       [username, GUEST_PASSWORD_MARKER]
     );
     const user = result.rows[0];
-    const token = signToken(user);
+    const token = await startSession({ ...user, isGuest: true });
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: true } });
     countUsage('account_guest');
 
@@ -146,7 +158,7 @@ router.post('/login', async (req, res) => {
         .catch(err => logger.error({ err }, 'updating the password hash failed'));
     }
 
-    const token = signToken(user);
+    const token = await startSession({ ...user, isGuest: false });
 
     res.json({
       token,

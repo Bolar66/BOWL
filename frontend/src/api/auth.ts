@@ -59,13 +59,19 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return data;
 }
 
-// Exchanges a valid token for a new one (another 7 days). 401 = the token is no longer valid.
+// Exchanges a valid token for a new one. 401 = the token is no longer valid, or the login is too old to go on.
 export async function refreshToken(token: string): Promise<string> {
   const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
   if (!res.ok) throw new Error('Renewing the login failed');
   const data: { token: string } = await res.json();
   return data.token;
+}
+
+// Ends the login on the server, so that no copy of the token works after this. keepalive: the request is sent even if the
+// page is closed right away.
+export async function endLogin(token: string): Promise<void> {
+  await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true });
 }
 
 // Requests a reset link with a username or e-mail address

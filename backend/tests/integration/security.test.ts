@@ -3,8 +3,8 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { io as connect } from 'socket.io-client';
 import { startServer, tokenFor } from './helpers';
-import { countedUsage, defaultQuery, poolMock, tokenVersions } from './mocks';
-import { clearTokenVersionCache } from '../../src/auth/tokens';
+import { countedUsage, defaultQuery, poolMock, sessions, tokenVersions } from './mocks';
+import { clearTokenCache } from '../../src/auth/tokens';
 import { clearEmailCooldowns } from '../../src/auth/emailVerification';
 
 // Security tests: authentication, permissions, limits on input, and attack scenarios. The database is a
@@ -36,7 +36,8 @@ afterAll(async () => {
 });
 beforeEach(() => {
   tokenVersions.clear();
-  clearTokenVersionCache();
+  sessions.clear();
+  clearTokenCache();
   mailer.sendMail.mockClear();
   clearEmailCooldowns();
   poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
@@ -87,11 +88,12 @@ describe('login tokens (JWT)', () => {
     expect((await api('/api/profile/me', { token })).status).toBe(200);
   });
 
-  it('a token is valid for 7 days and can be renewed with a valid token', async () => {
+  it('a token is valid for 7 days, and one from the time before the logins were stored becomes a login', async () => {
     const res = await api('/api/auth/refresh', { method: 'POST', token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(200);
     const { token } = await res.json() as { token: string };
-    const claims = jwt.decode(token) as { iat: number; exp: number; userId: number };
+    const claims = jwt.decode(token) as { iat: number; exp: number; userId: number; sid: number };
+    expect(sessions.get(claims.sid)?.userId).toBe(7);
     expect(claims.userId).toBe(7);
     expect(claims.exp - claims.iat).toBe(7 * 24 * 60 * 60);
     expect((await api('/api/profile/me', { token })).status).toBe(200);
@@ -102,6 +104,71 @@ describe('login tokens (JWT)', () => {
     expect((await api('/api/auth/refresh', { method: 'POST', token: expired })).status).toBe(401);
     tokenVersions.set(7, 1); // the password was changed on another device
     expect((await api('/api/auth/refresh', { method: 'POST', token: tokenFor(7, 'Ville') })).status).toBe(401);
+  });
+
+  // The claims of a token, and a real login with a password
+  const claimsOf = (token: string) => jwt.decode(token) as { iat: number; exp: number; sid: number };
+  async function logIn() {
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      !/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE (id|username) = \$1/i.test(sql) && [7, 'Ville'].includes(params[0] as number | string)
+        ? { rows: [user7()], rowCount: 1 }
+        : defaultQuery(sql, params));
+    const res = await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.70' }, json: { username: 'Ville', password: PASSWORD } });
+    expect(res.status).toBe(200);
+    return (await res.json() as { token: string }).token;
+  }
+  const renew = (token: string) => api('/api/auth/refresh', { method: 'POST', token });
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  it('logging out ends the login on the server, and only on that device', async () => {
+    const [phone, computer] = [await logIn(), await logIn()];
+    const open = (token: string) => connect(`${url}/presence`, { auth: { token }, transports: ['websocket'], forceNew: true, reconnection: false });
+    const [phoneSocket, computerSocket] = [open(phone), open(computer)];
+    await Promise.all([phoneSocket, computerSocket].map(s => new Promise<void>(resolve => s.once('connect', () => resolve()))));
+    const closed = new Promise<string>(resolve => phoneSocket.once('disconnect', resolve));
+
+    expect((await api('/api/auth/logout', { method: 'POST', token: phone })).status).toBe(200);
+    expect(await closed).toBe('io server disconnect');
+    expect((await api('/api/profile/me', { token: phone })).status).toBe(401);
+    // A copy of the token cannot be renewed either
+    expect((await renew(phone)).status).toBe(401);
+
+    expect((await api('/api/profile/me', { token: computer })).status).toBe(200);
+    expect(computerSocket.connected).toBe(true);
+    computerSocket.disconnect();
+  });
+
+  it('a login with a password can be renewed for 30 days at most', async () => {
+    const token = await logIn();
+    const { sid } = claimsOf(token);
+    sessions.get(sid)!.startedAt = daysAgo(28);
+    const late = await (await renew(token)).json() as { token: string };
+    // Only the two days that are left, not a new week
+    expect(claimsOf(late.token).sid).toBe(sid);
+    expect((claimsOf(late.token).exp - Date.now() / 1000) / (24 * 60 * 60)).toBeCloseTo(2, 2);
+    sessions.get(sid)!.startedAt = daysAgo(30);
+    expect((await renew(late.token)).status).toBe(401);
+  });
+
+  it('a guest stays logged in for 90 days after the last use, however old the login is', async () => {
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      !/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE id = \$1/i.test(sql)
+        ? { rows: [{ ...user7(), password_hash: 'guest' }], rowCount: 1 }
+        : defaultQuery(sql, params));
+    const res = await api('/api/auth/guest', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.71' }, json: { username: 'Vieras' } });
+    const { token } = await res.json() as { token: string };
+    expect(claimsOf(token).exp - claimsOf(token).iat).toBe(90 * 24 * 60 * 60);
+
+    sessions.set(9001, { userId: 7, startedAt: daysAgo(400) });
+    const old = jwt.sign({ userId: 7, username: 'Vieras', tv: 0, sid: 9001 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    const next = claimsOf((await (await renew(old)).json() as { token: string }).token);
+    expect(next.exp - next.iat).toBe(90 * 24 * 60 * 60);
+  });
+
+  it('a token with the login number of someone else is not valid', async () => {
+    sessions.set(9000, { userId: 8, startedAt: new Date() });
+    const mixed = jwt.sign({ userId: 7, username: 'Ville', tv: 0, sid: 9000 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    expect((await api('/api/profile/me', { token: mixed })).status).toBe(401);
   });
 
   it('the token of a deleted user is not valid', async () => {

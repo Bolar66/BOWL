@@ -4,6 +4,8 @@ import { verifyToken } from '../auth/tokens';
 export interface AuthRequest extends Request {
   userId?: number;
   username?: string;
+  // The login that the token belongs to (auth/tokens.ts)
+  sessionId?: number | null;
 }
 
 // Authentication of REST requests: "Authorization: Bearer <token>". A wrong, expired or revoked token → 401
@@ -17,6 +19,7 @@ export function authenticateToken(req: AuthRequest, res: Response, next: NextFun
     if (!claims) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
     req.userId = claims.userId;
     req.username = claims.username;
+    req.sessionId = claims.sessionId;
     next();
   }).catch(err => {
     req.log.error({ err }, 'server error');

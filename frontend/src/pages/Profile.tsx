@@ -23,7 +23,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 ];
 
 export default function Profile() {
-  const { token, user, setAuth, logout } = useAuth();
+  const { token, user, setAuth, logout, signOut } = useAuth();
   const theme = useThemePreference();
   usePageTitle('Profile');
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -162,7 +162,8 @@ export default function Profile() {
           {profile && !profile.isGuest && (
             <button className="btn btn-secondary btn-block" onClick={() => setPasswordOpen(true)}>Change password</button>
           )}
-          <button className="btn btn-ghost btn-block" onClick={() => (profile?.isGuest ? setConfirmLogout(true) : logout())}>
+          {/* A guest is warned first, so it has to be known who is logging out */}
+          <button className="btn btn-ghost btn-block" disabled={!profile && !error} onClick={() => (profile?.isGuest ? setConfirmLogout(true) : signOut())}>
             Log out
           </button>
           <div className="profile-links">
@@ -215,7 +216,7 @@ export default function Profile() {
         <p className="sheet-sub">You’re playing as a guest without a password. If you log out, you can’t get back to this profile and its stats.</p>
         <div className="sheet-actions">
           <button className="btn btn-primary btn-block" onClick={() => { setConfirmLogout(false); setPasswordOpen(true); }}>Add a password first</button>
-          <button className="btn btn-danger btn-block" onClick={logout}>Log out anyway</button>
+          <button className="btn btn-danger btn-block" onClick={signOut}>Log out anyway</button>
           <button className="btn btn-ghost btn-block" onClick={() => setConfirmLogout(false)}>Cancel</button>
         </div>
       </Modal>
