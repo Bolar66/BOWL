@@ -16,7 +16,7 @@ import {
 } from './rooms';
 import {
   beginGame, checkAllReady, checkResumeAfterPlayerReady, manualPause, playerDisconnected, removePlayerFromRoom,
-  startReadyCheck, submitPick,
+  submitPick,
 } from './rounds';
 
 // Rock-paper-scissors: socket events from the client. The handlers check permissions and input, then call the
@@ -230,6 +230,12 @@ export function attachKpsl(namespace: Namespace) {
         socket.emit('error:message', { message: 'Server error. Please try again.' });
         return;
       }
+      // While the start was being saved the game may have started already (two taps), or the others may have left
+      if (room.started || getRoom(roomCode) !== room) return;
+      if (room.players.length < 2) {
+        socket.emit('error:message', { message: 'At least 2 players are needed' });
+        return;
+      }
 
       beginGame(room, settings);
     });
@@ -260,6 +266,8 @@ export function attachKpsl(namespace: Namespace) {
         socket.emit('error:message', { message: 'Only the host can start a new game' });
         return;
       }
+      // Only after the end of a game
+      if (room.started) return;
       const finalMode = mode === 'extended' ? 'extended' : 'classic';
       const finalWins = clampWinsRequired(winsRequired);
       if (autoStart && room.players.length < 2) {
@@ -276,7 +284,14 @@ export function attachKpsl(namespace: Namespace) {
         socket.emit('error:message', { message: 'Server error. Please try again.' });
         return;
       }
+      if (room.started || getRoom(roomCode) !== room) return;
 
+      if (autoStart) {
+        const { speed, roundGapSeconds: roundGap, firstRoundSeconds, laterRoundSeconds } = room;
+        room.currentRound = -1;
+        beginGame(room, sanitizeSettings({ winsRequired: finalWins, mode: finalMode, speed, roundGap, firstRoundSeconds, laterRoundSeconds }));
+        return;
+      }
       room.wins = {};
       room.symbolStats = {};
       room.hearts = {};
@@ -291,13 +306,7 @@ export function attachKpsl(namespace: Namespace) {
       delete room.gameOverWinner;
       delete room.gameOverReason;
 
-      if (autoStart) {
-        room.started = true;
-        startReadyCheck(room, 'game-start');
-      } else {
-        room.started = false;
-        emitToRoom(room, 'game:reset', { mode: finalMode, winsRequired: finalWins });
-      }
+      emitToRoom(room, 'game:reset', { mode: finalMode, winsRequired: finalWins });
     });
 
     onEvent(socket, 'pick:submit', ({ roomCode, symbol }) => {

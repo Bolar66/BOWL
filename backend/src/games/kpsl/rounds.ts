@@ -5,15 +5,15 @@ import { logger } from '../../utils/logger';
 import { keepRooms } from '../savedRooms';
 import {
   addMatchWin, addRoom, allRooms, anyPlayerWaiting, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
-  heartsSnapshot, isLive, matchWinsSnapshot, readyNames, winsSnapshot,
+  heartsSnapshot, matchWinsSnapshot, readyNames, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
 // Rock-paper-scissors: the course of a game. A round starts → picks (bots pick by themselves) → reveal → next
 // round or the end of the game. Timers, hearts, pauses and lost connections are handled here.
 
-export const RECONNECT_GRACE_MS = 60 * 1000;
-export const PAUSE_GRACE_MS = 5 * 1000;
+// How long a player whose connection dropped may be away before the game is paused, and before a bot takes the seat
+export const GRACE = { pauseMs: 5_000, returnMs: 60_000 };
 const ALL_PICKED_COUNTDOWN_MS = 3 * 1000;
 
 // Start of a game: store the settings, reset wins and hearts, then the ready check
@@ -144,10 +144,24 @@ export function checkAllReady(room: KpslRoom) {
     const nextRound = (room.lastCompletedRound || 0) + 1;
     // A round interrupted by a pause goes on as the same round (hearts and players sitting out are kept)
     const isResume = room.roundPaused && room.currentRound === nextRound;
-    setTimeout(() => {
-      if (isLive(room)) startRound(room, nextRound, isResume);
-    }, 800);
+    scheduleRound(room, nextRound, 800, isResume);
   }
+}
+
+// The game waits for somebody: the connection has been down for longer than a page reload takes
+const isWaiting = (room: KpslRoom) => room.players.some(p => !p.isConnected && !p.isBot && !room.timers.pauseGrace[p.userId]);
+
+// The next round starts after a moment. A room has only one such wait, and a pause, the end of the game and the removal of the
+// room stop it (timers.nextRound): without that a round could start on top of a finished or paused game.
+function scheduleRound(room: KpslRoom, roundNumber: number, ms: number, isRetry = false) {
+  clearTimeout(room.timers.nextRound);
+  delete room.pendingNextRound;
+  room.timers.nextRound = setTimeout(() => {
+    delete room.timers.nextRound;
+    if (!isWaiting(room)) startRound(room, roundNumber, isRetry);
+    // It starts when the player is back (checkResumeAfterPlayerReady). An interrupted round is remembered as it is.
+    else if (!isRetry) room.pendingNextRound = roundNumber;
+  }, ms);
 }
 
 function startRound(room: KpslRoom, roundNumber: number, isRetry = false) {
@@ -290,7 +304,8 @@ async function finalizeRound(
   isDraw: boolean,
   dnfSet: Set<number>
 ) {
-  clearTimeout(room.timers.round);
+  // Deleted too: between the rounds there is no round that a pause could interrupt (pauseRound)
+  clearTimeout(room.timers.round); delete room.timers.round;
 
   if (!isDraw) winnerUserIds.forEach(id => { room.wins[id] = (room.wins[id] || 0) + 1; });
 
@@ -337,12 +352,13 @@ async function finalizeRound(
 
   const gameWinner = soleLeader(room);
   if (gameWinner) { await finishGame(room, gameWinner, players); return; }
+  // Somebody paused the game while the round was being saved: the ready check starts the next round, or has already done it
+  if (room.awaitingReady || room.timers.nextRound || room.currentRound !== -1) return;
 
   if ((room.speed || 'fast') === 'relaxed') {
     startReadyCheck(room, 'round-gap');
   } else {
-    const gapMs = (room.roundGapSeconds || 5) * 1000;
-    room.timers.nextRound = setTimeout(() => startRound(room, roundNumber + 1), gapMs);
+    scheduleRound(room, roundNumber + 1, (room.roundGapSeconds || 5) * 1000);
   }
 }
 
@@ -485,7 +501,7 @@ export function checkResumeAfterPlayerReady(room: KpslRoom) {
     // The server stopped between the last round and the end of the game
     const winner = soleLeader(room);
     if (winner) { void finishGame(room, winner, room.players); return; }
-    room.timers.nextRound = setTimeout(() => startRound(room, next), 1000);
+    scheduleRound(room, next, 1000);
   }
 }
 
@@ -505,9 +521,9 @@ export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
     if (player.isConnected || !room.players.includes(player)) return;
     pauseRound(room);
     broadcastPauseState(room);
-  }, PAUSE_GRACE_MS);
+  }, GRACE.pauseMs);
 
-  room.timers.disconnect[player.userId] = setTimeout(() => convertToBot(room, player.userId), RECONNECT_GRACE_MS);
+  room.timers.disconnect[player.userId] = setTimeout(() => convertToBot(room, player.userId), GRACE.returnMs);
 
   emitToRoom(room, 'room:players', { players: room.players });
 }
@@ -536,7 +552,7 @@ keepRooms('kpsl', {
         if (p.isConnected) return;
         if (room.started) convertToBot(room, p.userId);
         else { removePlayerFromRoom(room, p.userId); broadcastPauseState(room); }
-      }, RECONNECT_GRACE_MS);
+      }, GRACE.returnMs);
     }
   },
 });
