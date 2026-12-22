@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
+import { MAX_PLAYERS } from '../../../shared/flags';
 import type { FlagClientEvents, UntypedEvents } from '../../../shared/socketEvents';
 import { motion } from 'framer-motion';
 import BowlArt from '../components/BowlArt';
@@ -28,7 +29,9 @@ import type {
   AnswerMark, Correctness, FlagOver, FlagPlayer, FlagQuestion, FlagReveal, HintState,
 } from '../components/flags/types';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { keepSteady, type Sent } from '../hooks/steadyConnection';
 import { useRoomChat } from '../hooks/useRoomChat';
+import { useWakeLock } from '../hooks/useWakeLock';
 import type { ChatMessage } from '../constants/chat';
 import { LEVEL_BY_VALUE, type QuizSettings } from '../constants/flags';
 import { sfx, crowdFx, flagFx } from '../constants/sound';
@@ -55,7 +58,11 @@ interface RoomInfo {
   practice: number | null;
 }
 
-const MAX_PLAYERS = 8;
+// The countdown and the question are shown from the moment when the server sent them
+type SentQuestion = Omit<FlagQuestion, 'receivedAt'>;
+
+// A message that has been on its way for longer than this is shown without its sounds: the moment has passed
+const LATE_MS = 1500;
 
 // The settings of a solo game are remembered for the next time
 const SOLO_SETTINGS_KEY = 'bowl-flag-solo-settings';
@@ -107,22 +114,28 @@ export default function FlagRoom() {
     if (!signedIn || !roomCode) return;
     // The token is read when connecting: a renewal in the background does not interrupt the game
     const s: FlagSocket = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
-    s.on('connect', () => { setConnected(true); s.emit('fq:join', { roomCode }); });
+    const joinRoom = () => { s.emit('fq:join', { roomCode }); };
+    const steady = keepSteady(s, (silence, answer) => { s.timeout(silence).emit('fq:time', answer); }, joinRoom);
+    const sentAt = (message: Sent) => Date.now() - steady.ageOf(message);
+    const isLate = (message: Sent) => steady.ageOf(message) > LATE_MS;
+    s.on('connect', () => { setConnected(true); joinRoom(); });
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));
-    s.on('fq:state', (state: RoomInfo & { question: Omit<FlagQuestion, 'receivedAt'> | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
+    s.on('fq:state', (state: RoomInfo & Sent & { question: SentQuestion | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
       setRoom(state);
-      setQuestion(state.question ? { ...state.question, receivedAt: Date.now() } : null);
+      setQuestion(state.question ? { ...state.question, receivedAt: sentAt(state) } : null);
+      if (state.phase !== 'starting') setStartingAt(null);
       setHintsLeft(state.hintsLeft);
       setReveal(state.reveal);
       setOver(state.over);
       setChatHistory(state.chat ?? []);
-      // A page reload during a question: the earlier answer is not shown, but another answer is ignored
-      setMyAnswer(state.myAnswered && state.question ? { index: state.question.index, value: '' } : null);
+      // After a page reload during a question the earlier answer is not known, but another answer is ignored
+      const answered = state.myAnswered && state.question ? state.question.index : null;
+      setMyAnswer(mine => (answered === null ? null : mine?.index === answered ? mine : { index: answered, value: '' }));
     });
     s.on('fq:room', (info: RoomInfo) => setRoom(info));
-    s.on('fq:starting', ({ inMs, hintsLeft: hints }: { inMs: number; hintsLeft: number }) => {
+    s.on('fq:starting', ({ inMs, hintsLeft: hints, at }: { inMs: number; hintsLeft: number } & Sent) => {
       setHintsLeft(hints);
       setHint(null);
       setOver(null);
@@ -131,19 +144,19 @@ export default function FlagRoom() {
       setStreak(0);
       setMyResults([]);
       setNow(Date.now());
-      setStartingAt(Date.now() + inMs);
+      setStartingAt(sentAt({ at }) + inMs);
     });
-    s.on('fq:question', (q: Omit<FlagQuestion, 'receivedAt'>) => {
+    s.on('fq:question', (q: SentQuestion & Sent) => {
       setStartingAt(null);
       setReveal(null);
-      setQuestion({ ...q, receivedAt: Date.now() });
+      setQuestion({ ...q, receivedAt: sentAt(q) });
       setMyAnswer(null);
       setAnswerTimes({ index: q.index, times: {} });
-      flagFx.whoosh();
+      if (!isLate(q)) flagFx.whoosh();
     });
     // After a pause the time of the question goes on from where it stopped
-    s.on('fq:resumed', ({ question: q }: { question: Omit<FlagQuestion, 'receivedAt'> | null }) => {
-      if (q) setQuestion({ ...q, receivedAt: Date.now() });
+    s.on('fq:resumed', ({ question: q, at }: { question: SentQuestion | null } & Sent) => {
+      if (q) setQuestion({ ...q, receivedAt: sentAt({ at }) });
     });
     s.on('fq:answered', ({ userId, elapsedMs }: { userId: number; elapsedMs: number }) => {
       setRoom(prev => prev && { ...prev, players: prev.players.map(p => (p.userId === userId ? { ...p, answered: true } : p)) });
@@ -153,7 +166,7 @@ export default function FlagRoom() {
       setHint({ index: h.index, letters: h.letters, removed: h.removed });
       setHintsLeft(h.hintsLeft);
     });
-    s.on('fq:reveal', (r: FlagReveal) => {
+    s.on('fq:reveal', (r: FlagReveal & Sent) => {
       setReveal(r);
       const mine = r.results.find(x => x.userId === myIdRef.current);
       setStreak(mine?.streak ?? 0);
@@ -162,14 +175,16 @@ export default function FlagRoom() {
         next[r.index] = mine?.correctness ?? 'none';
         return next;
       });
+      if (isLate(r)) return;
       if (mine?.correctness === 'full') { flagFx.correct(mine.streak); haptic(30); }
       else if (mine?.correctness === 'half') flagFx.half();
       else { flagFx.wrong(); haptic([20, 40, 20]); }
     });
-    s.on('fq:over', (o: FlagOver) => {
+    s.on('fq:over', (o: FlagOver & Sent) => {
       setOver(o);
       setQuestion(null);
       setReveal(null);
+      if (isLate(o)) return;
       if (o.newRecord || overSummary(o, myIdRef.current).iWon) crowdFx.gameWin();
       else sfx.gameWin();
     });
@@ -178,6 +193,7 @@ export default function FlagRoom() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(s);
     return () => {
+      steady.stop();
       s.emit('fq:leave');
       s.disconnect();
     };
@@ -187,6 +203,8 @@ export default function FlagRoom() {
   const paused = !!room?.paused;
   const isHost = !!room && room.hostId === user?.id;
   const solo = !!room?.solo;
+
+  useWakeLock(phase === 'question' || phase === 'reveal' || phase === 'starting');
 
   // Game music during the questions, calmer in the lobby and at the end; turned down during a pause
   useEffect(() => {

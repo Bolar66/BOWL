@@ -4,7 +4,7 @@ import type { TriviaClientEvents, UntypedEvents } from '../../../shared/socketEv
 import type { AnswerValue, Topic } from '../../../shared/trivia';
 import { stepsOf } from '../components/trivia/revealTiming';
 import type {
-  Clock, Pots, Sent, ShowEvent, ShowListener, Shown, Timed, TriviaChips, TriviaHand, TriviaOffer, TriviaOpening, TriviaOver, TriviaPlayer,
+  Clock, Pots, ShowEvent, ShowListener, Shown, Timed, TriviaChips, TriviaHand, TriviaOffer, TriviaOpening, TriviaOver, TriviaPlayer,
   TriviaQuestion, TriviaReveal, TriviaRoomInfo, TriviaSnapshot, TriviaView,
 } from '../components/trivia/types';
 import type { ChatMessage } from '../constants/chat';
@@ -12,20 +12,14 @@ import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { currentToken } from '../context/authStorage';
 import { reportFault } from '../monitoring/faults';
-import { createInbox, createServerClock, type Arrival } from './serverClock';
+import { createInbox, type Arrival } from './serverClock';
+import { keepSteady, type Sent } from './steadyConnection';
 
 export type TriviaSocket = Socket<UntypedEvents, TriviaClientEvents>;
 
 // Messages take a different time to reach each device. A step of the show waits for this long after it was sent, so that it
 // starts at the same moment for everyone, also when the players sit in the same room.
 const TOGETHER_MS = 250;
-// The server is asked for its time a few times at first and then regularly. If it says nothing for long, the connection is
-// dead, although the device has not noticed it (a phone changes from one network to another), and it is made again.
-const FIRST_ASKS_MS = [0, 200, 500, 1_000, 2_000];
-const ASK_EVERY_MS = 5_000;
-const SILENCE_MS = 6_000;
-// The page has been in the background so long that something may have been missed
-const AWAY_MS = 1_000;
 // A step that comes this much late is told to the server as a fault
 const BEHIND_MS = 2_000;
 
@@ -81,43 +75,14 @@ export function useTriviaRoom(roomCode: string | undefined) {
     let timers: ReturnType<typeof setTimeout>[] = [];
     const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-    // ---------- The same time on every device ----------
-    const clock = createServerClock();
     const inbox = createInbox();
-    let asks: ReturnType<typeof setTimeout>[] = [];
-    let visits = 0;
-    let hiddenAt = 0;
-    const askTime = (silence: number) => {
-      const askedAt = performance.now();
-      const visit = visits;
-      s.timeout(silence).emit('tv:time', (err, now) => {
-        // A page in the background may have slept in between
-        if (visit !== visits || document.hidden) return;
-        if (!err) clock.add(askedAt, now, performance.now());
-        else if (s.connected) { reportFault('silent'); s.io.engine.close(); }
-      });
-    };
-    const startAsking = () => {
-      asks.forEach(clearTimeout);
-      clock.forget();
-      asks = FIRST_ASKS_MS.map(ms => setTimeout(() => askTime(SILENCE_MS), ms));
-    };
-    const regularly = setInterval(() => { if (s.connected && !document.hidden) askTime(SILENCE_MS); }, ASK_EVERY_MS);
-    // What happened while the page was in the background is not played afterwards: the present state is asked for instead
-    const onVisible = () => {
-      if (document.hidden) { visits += 1; hiddenAt = Date.now(); return; }
-      if (Date.now() - hiddenAt < AWAY_MS || !s.connected) return;
-      startAsking();
-      s.emit('tv:join', { roomCode });
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const joinRoom = () => { s.emit('tv:join', { roomCode }); };
+    const steady = keepSteady(s, (silence, answer) => { s.timeout(silence).emit('tv:time', answer); }, joinRoom);
 
     const arrivalOf = (data: Sent | undefined): Arrival => {
       const now = performance.now();
-      const known = typeof data?.at === 'number' ? clock.toPage(data.at) : null;
-      if (known === null) return { sentAt: now, due: now };
-      const sentAt = Math.min(known, now);
-      return { sentAt, due: sentAt + TOGETHER_MS };
+      const sentAt = steady.sentAt(data);
+      return sentAt === null ? { sentAt: now, due: now } : { sentAt, due: sentAt + TOGETHER_MS };
     };
     // A step of the game is shown at the same moment everywhere
     const onStep = <T>(name: string, handle: (data: T, arrival: Arrival) => void) => s.on(name, (data: T & Sent) => {
@@ -156,7 +121,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
       if (steps.prize !== null) timers.push(setTimeout(() => add(true), at(steps.prize + 800)));
     };
 
-    s.on('connect', () => { setConnected(true); startAsking(); s.emit('tv:join', { roomCode }); });
+    s.on('connect', () => { setConnected(true); joinRoom(); });
     s.on('disconnect', () => setConnected(false));
     s.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     s.on('tv:joinRejected', ({ message }: { message: string }) => setRejected(message));
@@ -236,9 +201,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(s);
     return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      clearInterval(regularly);
-      asks.forEach(clearTimeout);
+      steady.stop();
       inbox.clear();
       stopTimers();
       latest.current = null;

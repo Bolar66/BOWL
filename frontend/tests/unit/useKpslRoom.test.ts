@@ -69,6 +69,25 @@ describe('useKpslRoom', () => {
     expect(result.current.countdown).toBe(7);
   });
 
+  it('a message that was held up on the way does not give more time, and it is shown without its sounds', () => {
+    const { socket, result } = setup();
+    // The clock of the server is 50 seconds ahead of this device
+    const serverNow = () => performance.now() + 50_000;
+    socket.onAsk = (_event, answer) => answer(null, serverNow());
+    socket.receive('connect');
+    act(() => { vi.advanceTimersByTime(10); });
+    socket.receive('round:start', { ...start, at: serverNow() });
+    expect(result.current.countdown).toBe(10);
+    expect(sfx.roundStart).toHaveBeenCalledTimes(1);
+    socket.receive('round:start', { ...start, roundNumber: 2, at: serverNow() - 4000 });
+    expect(result.current).toMatchObject({ roundNumber: 2, countdown: 6 });
+    socket.receive('round:reveal', { ...reveal(['Ville']), at: serverNow() - 4000 });
+    act(() => { vi.advanceTimersByTime(HIT_MS); });
+    expect(result.current).toMatchObject({ winners: ['Ville'], streaks: { Ville: 1 } });
+    expect(sfx.roundStart).toHaveBeenCalledTimes(1);
+    expect(sfx.win).not.toHaveBeenCalled();
+  });
+
   it('a late tick of the counter does not bring the time back after the round has ended', () => {
     const { socket, result } = setup();
     socket.receive('round:start', { ...start, duration: 1 });

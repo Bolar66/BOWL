@@ -5,6 +5,7 @@ import { createChatComposer } from '../../realtime/roomChat';
 import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../../realtime/createGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
+import { tellTime } from '../../realtime/serverTime';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { triviaSchemas } from '../../realtime/schemas';
 import { logger } from '../../utils/logger';
@@ -139,11 +140,7 @@ export function attachTrivia(namespace: Namespace) {
 
     on('tv:leave', () => leaveCurrent());
 
-    // The players compare their clocks with this one, so that the show runs at the same time on every device. It has
-    // no content to check, only a question to answer.
-    socket.on('tv:time', (ack: unknown) => {
-      if (typeof ack === 'function' && bucket.take()) ack(Date.now());
-    });
+    tellTime(socket, 'tv:time', bucket);
 
     on('tv:settings', ({ settings }) => {
       const room = currentRoom;

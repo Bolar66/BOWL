@@ -4,6 +4,7 @@ import { inviteFriend } from '../api/friends';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
 import { useKpslRoom, type GameOverReason } from '../hooks/useKpslRoom';
+import { useWakeLock } from '../hooks/useWakeLock';
 import { usePageTitle } from '../hooks/usePageTitle';
 import KpslTopbar from '../components/KpslTopbar';
 import KpslGameView from '../components/KpslGameView';
@@ -33,6 +34,7 @@ export default function Room() {
   const location = useLocation();
   // An expired or invalid login: the user is logged out, which leads to the login page
   const room = useKpslRoom({ socket, roomCode, user, onAuthRejected: logout });
+  useWakeLock(room.inGame);
   const { players, mode, winsRequired, chat, amInRoom } = room;
   const [audioOpen, setAudioOpen] = useState(false);
   usePageTitle('Rock Paper Scissors');

@@ -127,15 +127,6 @@ describe('useTriviaRoom', () => {
     expect(result.current.view?.answered).toEqual([2]);
   });
 
-  it('a connection that has gone silent is made again', () => {
-    socket.onAsk = (_event, answer) => { setTimeout(() => answer(new Error('operation has timed out')), 6000); };
-    setup();
-    act(() => { vi.advanceTimersByTime(5900); });
-    expect(socket.io.engine.close).not.toHaveBeenCalled();
-    act(() => { vi.advanceTimersByTime(200); });
-    expect(socket.io.engine.close).toHaveBeenCalled();
-  });
-
   it('asks for the present state after a while in the background', () => {
     setup();
     const joins = () => socket.sent.filter(m => m.event === 'tv:join').length;

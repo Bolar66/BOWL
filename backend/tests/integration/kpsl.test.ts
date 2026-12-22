@@ -278,7 +278,7 @@ describe('KPSL: rounds and the winner', () => {
     const retry = waitFor(a, 'round:retry');
     const restart = waitFor(a, 'round:start');
     a.emit('pick:submit', { roomCode, symbol: 'rock' });
-    expect(await missed).toEqual({ names: ['Matti'], retry: true });
+    expect(await missed).toMatchObject({ names: ['Matti'], retry: true });
     expect((await retry).reason).toBe('missed-pick');
     const { hearts } = await restart;
     expect(hearts).toEqual([{ username: 'Ville', hearts: 3 }, { username: 'Matti', hearts: 2 }]);
@@ -397,7 +397,7 @@ describe('KPSL: pause, coming back and chat', () => {
       await reveal;
       const paused = waitFor(a, 'game:pause');
       b.disconnect();
-      expect(await paused).toEqual({ paused: true, waitingFor: ['Matti'] });
+      expect(await paused).toMatchObject({ paused: true, waitingFor: ['Matti'] });
       await expectNoEvent(a, 'round:start', 2_300);
       const resumed = waitFor(a, 'round:start');
       (await connectAs(url, 2, 'Matti')).emit('room:join', { roomCode });

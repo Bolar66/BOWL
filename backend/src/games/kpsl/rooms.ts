@@ -92,8 +92,9 @@ export function setNamespace(namespace: Namespace) {
   ns = namespace;
 }
 
-export function emitToRoom(room: KpslRoom, event: string, data?: unknown) {
-  ns?.to(room.code).emit(event, data);
+// Every message has the time when it was sent, so that the browser knows if it was held up on the way
+export function emitToRoom(room: KpslRoom, event: string, data?: object) {
+  ns?.to(room.code).emit(event, { ...data, at: Date.now() });
 }
 
 export function getRoom(code: string): KpslRoom | undefined {

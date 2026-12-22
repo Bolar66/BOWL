@@ -5,6 +5,7 @@ import { createChatComposer } from '../../realtime/roomChat';
 import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../../realtime/createGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
+import { tellTime } from '../../realtime/serverTime';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
 import {
@@ -87,6 +88,8 @@ export function attachFlagQuiz(namespace: Namespace) {
       }
     };
 
+    tellTime(socket, 'fq:time', bucket);
+
     on('fq:create', async ({ solo, level, practice }, ack) => {
       if (!allowRoomCreation(userId)) { ack?.({ error: TOO_MANY_ROOMS_MESSAGE }); return; }
       // Practice on missed flags: only known flags, no duplicates
@@ -140,6 +143,7 @@ export function attachFlagQuiz(namespace: Namespace) {
         reveal: room.phase === 'reveal' ? room.lastReveal : null,
         over: room.phase === 'over' ? room.lastOver : null,
         chat: room.chat,
+        at: Date.now(),
       });
       socket.to(room.code).emit('fq:room', roomInfo(room));
       clock.arrived(room, userId);
