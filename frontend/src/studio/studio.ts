@@ -70,14 +70,26 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   // Phones differ a lot: the picture gets a little coarser if the device cannot keep up
   let sharpness = Math.min(window.devicePixelRatio, 2);
   let slow = { ms: 0, pictures: 0 };
+  // The latest cut. If it did not help, the phone only limits the pictures (an iPhone that saves its battery shows 30 a
+  // second), and the picture is made sharp again for good.
+  let cut: { mean: number; from: number } | null = null;
+  let settled = false;
   function keepUp(ms: number) {
     // The page was in the background
-    if (ms > 250) return;
+    if (ms > 250 || settled) return;
     slow.ms += ms;
     if (++slow.pictures < 90) return;
     const mean = slow.ms / slow.pictures;
     slow = { ms: 0, pictures: 0 };
-    if (mean > 24 && sharpness > 0.8) { sharpness = Math.max(0.8, sharpness - 0.3); resize(); }
+    if (mean <= 24) return;
+    if (cut && mean > cut.mean * 0.92) {
+      sharpness = cut.from;
+      settled = true;
+    } else if (sharpness > 0.8) {
+      cut = { mean, from: sharpness };
+      sharpness = Math.max(0.8, sharpness - 0.3);
+    } else return;
+    resize();
   }
 
   function resize() {
