@@ -186,7 +186,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     setGoals();
     turn = toward(turn, turnGoal, 9, dt);
     if (calm) { eye.copy(eyeGoal); aim.copy(aimGoal); }
-    else { glide(eye, eyeSpeed, eyeGoal, 0.42, dt); glide(aim, aimSpeed, aimGoal, 0.36, dt); }
+    else { glide(eye, eyeSpeed, eyeGoal, 0.6, dt); glide(aim, aimSpeed, aimGoal, 0.52, dt); }
     camera.position.copy(eye);
     cue.shake = Math.max(0, cue.shake - dt * 2.4);
     if (!calm) {

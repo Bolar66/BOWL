@@ -30,7 +30,7 @@ export interface Cue {
 }
 
 export const createCue = (): Cue => ({
-  view: 'studio', focus: null, lit: null, gaze: null, tense: false, talking: false, answering: false, whirl: 0.95, shake: 0, kick: 0, cheer: 0, wave: 99,
+  view: 'studio', focus: null, lit: null, gaze: null, tense: false, talking: false, answering: false, whirl: 0.8, shake: 0, kick: 0, cheer: 0, wave: 99,
 });
 
 // What every part needs to know for the next picture

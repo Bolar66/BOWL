@@ -20,11 +20,11 @@ const everyoneReady = (room: Room) => !connectedPlayers(room).some(p => hasMoves
 export function startChips(room: Room, { earned, secret, explain }: { earned: readonly EarnedChip[]; secret: boolean; explain: Explanation }, next: () => void) {
   const here = new Set(connectedPlayers(room).map(p => p.userId));
   const mine = earned.filter(c => here.has(c.userId));
-  const timeMs = (mine.length > 0 ? TIMING.earnedChips : TIMING.secretChips) + (explain === 'secret' ? TIMING.secretRules : 0);
+  const timeMs = mine.length > 0 ? TIMING.earnedChips : TIMING.secretChips;
   room.chips = { explain, earned: mine, secret, hid: new Set(), done: new Set(), timeMs, next };
   if (everyoneReady(room)) { room.chips = null; next(); return; }
   room.phase = 'chips';
-  const introMs = explain === 'rules' ? TIMING.rules : 0;
+  const introMs = explain === 'rules' ? TIMING.rules : explain === 'secret' ? TIMING.secretRules : 0;
   room.startedAt = Date.now() + introMs;
   broadcastRoom(room);
   roomEmit(room, 'tv:chips', publicChips(room));
@@ -68,8 +68,9 @@ export function chipsDone(room: Room, userId: number) {
 
 export function endChipsIfReady(room: Room) {
   if (room.phase !== 'chips' || room.paused || connectedPlayers(room).length === 0 || !everyoneReady(room)) return;
-  // The host still finishes the explanation
-  schedule(room, () => endChips(room), Math.max(TIMING.allAnswered, room.startedAt - Date.now()));
+  // The host still finishes the explanation, or what they say about this break
+  const spokenAt = room.startedAt + (room.chips?.explain ? 0 : TIMING.chipsLeast);
+  schedule(room, () => endChips(room), Math.max(TIMING.allAnswered, spokenAt - Date.now()));
 }
 
 // The host throws the chips that were left in the hands to random pots

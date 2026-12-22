@@ -2,6 +2,8 @@
 // server and the user interface. The names and pictures of the topics are in the frontend. The questions and their
 // answers are only on the server.
 
+import { said, saidOne } from './speech';
+
 export const TOPICS = ['finland', 'world', 'history', 'science', 'culture', 'sport', 'food'] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -51,10 +53,12 @@ export const SECRET_CHIPS: readonly number[] = [20, 40, 60];
 export const BOOSTS: Readonly<Record<number, number>> = { 3: 60, 5: 100 };
 
 // The course of a reveal in milliseconds from its start. The server waits this long before it goes on, and the studio in
-// the browser shows each part at its time, so the two always agree.
+// the browser shows each part at its time, so the two always agree. Every part lasts at least as long as its line.
 export interface RevealSteps {
   // The right answer appears. Before it come the drums, and the guesses drop on the measuring stick.
   answer: number;
+  // The view turns from the big screen to the players
+  players: number;
   // Someone gets a boost from a streak
   boost: number | null;
   // The pot is opened: first a moment of suspense, then its secret chips one by one, and then who gets it
@@ -65,30 +69,44 @@ export interface RevealSteps {
   end: number;
 }
 
-// The pot hangs in the air, the host finds out that there are secret chips in it, and each of them is opened
-export const POT_SUSPENSE_MS = 1_100;
-export const SECRETS_FOUND_MS = 900;
-export const SECRET_CHIP_MS = 1_000;
+// won = the chooser got it, stolen = the others shared it, kept = nobody knew and it stays in the ball,
+// lost = a player alone did not get it, so the bowl eats it
+export type PotOutcome = 'won' | 'stolen' | 'kept' | 'lost';
 
-export function revealSteps({ kind, alone, last, potSize, secrets, boosts }: {
-  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; secrets: number; boosts: number;
+// The pot hangs in the air, the host finds out that there are secret chips in it, and each of them is opened
+export const potSuspenseMs = (alone: boolean) => (alone ? 1_200 : 1_600);
+export const SECRETS_FOUND_MS = said('secret-open');
+export const SECRET_CHIP_MS = 1_500;
+// The host says what the answer was a moment after it has appeared
+export const VERDICT_MS = 600;
+const VERDICTS = ['right-1', 'right-2', 'right-3', 'partly', 'near', 'exact', 'wrong-1', 'wrong-2', 'time-up', 'nobody-knew', 'everybody-knew'] as const;
+
+export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boosts }: {
+  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; outcome: PotOutcome; secrets: number; boosts: number;
 }): RevealSteps {
-  const answer = (alone ? 900 : 1_500) + (kind === 'number' ? 1_300 : 0);
-  let time = answer + (alone ? 2_600 : 3_000);
+  const answer = (alone ? 1_400 : 1_900) + (kind === 'number' ? 1_600 : 0);
+  // A list of things takes longer to read than one answer
+  const reading = (alone ? 2_800 : 3_400) + (kind === 'order' || kind === 'pick' ? 1_200 : 0);
+  const players = answer + reading;
+  let time = Math.max(players + (alone ? 1_200 : 1_800), answer + VERDICT_MS + saidOne(...VERDICTS));
   const next = (wanted: boolean, ms: number) => {
     if (!wanted) return null;
     const start = time;
     time += ms;
     return start;
   };
-  const boost = next(boosts > 0, 2_400);
+  const boost = next(boosts > 0, saidOne('streak-3', 'streak-5', 'streak-other') + 400);
   // An empty pot is not worth a show
   const played = potSize > 0 || secrets > 0;
-  const pot = next(played, (alone ? 700 : POT_SUSPENSE_MS) + (secrets > 0 ? SECRETS_FOUND_MS + secrets * SECRET_CHIP_MS : 0));
-  const prize = next(played, alone ? 1_900 : 2_500);
-  const standings = next(!alone && !last, 2_700);
-  return { answer, boost, pot, prize, standings, end: time };
+  const pot = next(played, potSuspenseMs(alone) + (secrets > 0 ? SECRETS_FOUND_MS + secrets * SECRET_CHIP_MS : 0));
+  const prizeLines = outcome === 'won' ? saidOne('pot-mine', 'pot-theirs') : outcome === 'stolen' ? saidOne('pot-i-steal', 'pot-stolen') : said(potLine(outcome, last));
+  const prize = next(played, Math.max(alone ? 3_000 : 3_600, prizeLines + 500));
+  const standings = next(!alone && !last, 4_800);
+  return { answer, players, boost, pot, prize, standings, end: time };
 }
+
+// What the host says when nobody gets the pot
+export const potLine = (outcome: PotOutcome, last: boolean) => (outcome === 'kept' && !last ? 'pot-kept' : 'pot-kept-last');
 
 // How a number is written
 export interface NumberFormat {

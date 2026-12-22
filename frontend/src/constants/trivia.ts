@@ -30,10 +30,3 @@ export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'
 // "Aino", "Aino and Eetu", "Aino, Eetu and Leo"
 export const listNames = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-// The recorded question has a name that is made from its text (FNV-1a). If a text is changed later, its old recording is
-// not found, so the host never reads a wrong question.
-export function voiceOf(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return `q/${(hash >>> 0).toString(16).padStart(8, '0')}`;
-}

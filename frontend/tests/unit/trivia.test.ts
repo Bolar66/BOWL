@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { LINE_MS, voiceOf } from '../../../shared/speech';
+import { LINES } from '../../src/studio/lines';
 import { revealSteps } from '../../../shared/trivia';
 import { answerText, sourceName } from '../../src/components/trivia/answerText';
 import { triviaResult } from '../../src/components/trivia/triviaResult';
 import type { TriviaStanding } from '../../src/components/trivia/types';
 import { isRoomPath } from '../../src/constants/roomPath';
-import { formatNumber, listNames, ordinal, voiceOf } from '../../src/constants/trivia';
+import { formatNumber, listNames, ordinal } from '../../src/constants/trivia';
 
 const ME = 1;
 const standings = (...list: [number, string, number, number][]) => list.map(([userId, username, score, placement]) => ({ userId, username, score, placement }) as unknown as TriviaStanding);
@@ -32,6 +34,10 @@ describe('texts of the trivia show', () => {
     expect(answerText({ kind: 'trueFalse', options: null, stick: null }, false)).toBe('False');
     expect(answerText({ kind: 'number', options: null, stick: { min: 0, max: 10, step: 1, unit: 'km' } }, 7)).toBe('7 km');
     expect(answerText({ kind: 'choice', options, stick: null }, null)).toBe('no answer');
+  });
+
+  it('has the same lines as the lengths that the server counts with', () => {
+    expect(Object.keys(LINES).sort()).toEqual(Object.keys(LINE_MS).sort());
   });
 
   it('names a source by its article or its site', () => {
@@ -63,7 +69,7 @@ describe('triviaResult', () => {
 });
 
 describe('revealSteps', () => {
-  const step = { kind: 'choice' as const, alone: false, last: false, potSize: 100, secrets: 0, boosts: 0 };
+  const step = { kind: 'choice' as const, alone: false, last: false, potSize: 100, outcome: 'won' as const, secrets: 0, boosts: 0 };
   it('shows the answer, the pot and the standings one after another', () => {
     const s = revealSteps(step);
     const times = [s.answer, s.pot, s.prize, s.standings, s.end].map(Number);
