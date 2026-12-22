@@ -33,6 +33,7 @@ export default function Privacy() {
             <li><b>Feedback</b>, if you send any: the message, your username, and the type of your browser and device for finding faults.</li>
             <li><b>Security log:</b> failed logins, and changes of the password, the email and the account, to protect accounts from misuse. Of the IP address only a keyed hash is stored, and the address can’t be read from it. Entries are deleted after 90 days.</li>
             <li><b>Usage totals:</b> every day the server counts how many games are started and finished and how many accounts are created. The numbers are only totals and don’t show who played.</li>
+            <li><b>Faults:</b> if something breaks in your browser, the server gets the error message, its place in the code, the page and the kind of device, such as “iOS Safari”. Nothing tells who you are, and names, codes and numbers are removed. Faults are deleted 30 days after they were last seen.</li>
           </ul>
           <p className="muted">Other players in the same room see your name and profile picture.</p>
         </section>

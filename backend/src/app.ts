@@ -11,6 +11,7 @@ import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import triviaRoutes from './routes/trivia';
+import faultRoutes from './routes/faults';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
 import { FRONTEND_DIR } from './web/paths';
 import { apiLimit } from './middleware/rateLimit';
@@ -59,6 +60,7 @@ app.use('/api/friends', friendRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/flags', flagRoutes);
 app.use('/api/trivia', triviaRoutes);
+app.use('/api/faults', faultRoutes);
 
 // Invalid JSON or a request that is too large: a clear answer without any server internals
 app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {

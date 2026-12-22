@@ -91,7 +91,7 @@ Key decisions:
 - **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
 - **Pages load on demand.** Every page is a lazy route and libraries are in their own chunk. The first load dropped from 207 kB to 156 kB (gzip), game rooms load only when entered, and after a release browsers re-download only the ~22 kB app entry.
 - **Rooms live in memory, results in the database.** Rooms are short-lived and need fast updates; finished games, statistics and records are written to PostgreSQL. Migrations run automatically on every deploy.
-- **Usage is measured without tracking.** The server keeps one anonymous number per day, such as "flag quiz started solo". Nothing about the player is stored, and `npm run stats` prints the totals.
+- **Usage and faults are measured without tracking.** The server keeps one anonymous number per day, such as "flag quiz started solo", and counts the errors that happen in browsers. Nothing about the player is stored, and `npm run stats` prints both.
 
 The alternatives and costs of the main decisions are in the [architecture decision records](docs/adr/README.md).
 
@@ -136,6 +136,7 @@ backend/
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     games/trivia/  trivia show: question bank, kinds of tasks, pots, chips, turns, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
+    monitoring/    faults in the browsers of the players
     security/      security event log
     usage/         anonymous daily totals and the stats command
     realtime/      Socket.IO server, message schemas, presence, room chat
@@ -237,7 +238,7 @@ Pushing to `main` deploys both.
 - **One issue, one branch, one pull request.** The [template](.github/pull_request_template.md) carries the Definition of Done: tests, a browser check, server-side validation, no secrets and updated documentation.
 - **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed at once.
 - **Decisions** that are expensive to change are written down in [docs/adr](docs/adr/README.md).
-- **Measuring:** `cd backend && npm run stats` shows which games are played, with whom and how many are played to the end (`npm run stats -- 7` for the last week).
+- **Measuring:** `cd backend && npm run stats` shows which games are played, with whom and how many are played to the end, and what has broken in browsers (`npm run stats -- 7` for the last week).
 
 ## How this was built
 

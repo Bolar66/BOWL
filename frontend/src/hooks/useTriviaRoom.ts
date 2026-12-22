@@ -11,6 +11,7 @@ import type { ChatMessage } from '../constants/chat';
 import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { currentToken } from '../context/authStorage';
+import { reportFault } from '../monitoring/faults';
 import { createInbox, createServerClock, type Arrival } from './serverClock';
 
 export type TriviaSocket = Socket<UntypedEvents, TriviaClientEvents>;
@@ -25,6 +26,8 @@ const ASK_EVERY_MS = 5_000;
 const SILENCE_MS = 6_000;
 // The page has been in the background so long that something may have been missed
 const AWAY_MS = 1_000;
+// A step that comes this much late is told to the server as a fault
+const BEHIND_MS = 2_000;
 
 type Parts = Pick<TriviaSnapshot, 'opening' | 'chips' | 'offer' | 'question' | 'reveal' | 'over'>;
 
@@ -91,7 +94,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
         // A page in the background may have slept in between
         if (visit !== visits || document.hidden) return;
         if (!err) clock.add(askedAt, now, performance.now());
-        else if (s.connected) s.io.engine.close();
+        else if (s.connected) { reportFault('silent'); s.io.engine.close(); }
       });
     };
     const startAsking = () => {
@@ -126,7 +129,11 @@ export function useTriviaRoom(roomCode: string | undefined) {
       const arrival = arrivalOf(data);
       inbox.put(() => handle(data, arrival), 0);
     });
-    const lateness = ({ due }: Arrival) => Math.max(0, performance.now() - due);
+    const lateness = ({ due }: Arrival) => {
+      const late = Math.max(0, performance.now() - due);
+      if (late > BEHIND_MS && !document.hidden) reportFault('behind');
+      return late;
+    };
 
     const update = (change: Partial<TriviaView>, event?: ShowEvent, late = 0) => {
       if (!latest.current) return;
