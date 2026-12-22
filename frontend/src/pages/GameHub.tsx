@@ -45,7 +45,7 @@ export default function GameHub() {
           <Link to="/rps" className="poster poster-kpsl">
             <span className="poster-text">
               <b className="poster-title">Rock Paper Scissors</b>
-              <span className="poster-sub">Classic or Lizard–Spock, 2–4 players</span>
+              <span className="poster-sub">Classic or Lizard–Spock, <span className="together">2–4 players</span></span>
             </span>
             <BowlArt pieces="kpsl" />
           </Link>
@@ -61,7 +61,7 @@ export default function GameHub() {
           <Link to="/trivia" className="poster poster-trivia">
             <span className="poster-text">
               <b className="poster-title">{SHOW_NAME}</b>
-              <span className="poster-sub">Trivia in a TV studio, 1–6 players</span>
+              <span className="poster-sub">Trivia in a TV studio, <span className="together">1–6 players</span></span>
             </span>
             <BowlArt pieces="trivia" />
           </Link>

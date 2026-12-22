@@ -81,6 +81,7 @@
 .poster-text { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: 54%; padding: 22px 0 22px 22px; }
 .poster-title { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
 .poster-sub { font-size: 14px; font-weight: 500; line-height: 1.35; }
+.poster-sub .together { white-space: nowrap; }
 .poster .bowl-art { position: absolute; right: 10px; bottom: -26px; width: 184px; }
 /* Pointing at a poster spreads the pieces */
 @media (hover: hover) {
