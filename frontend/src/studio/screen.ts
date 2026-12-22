@@ -82,7 +82,7 @@ const DIM = '#7d8371';
 function drawTitle(g: CanvasRenderingContext2D, s: ScreenState, w: number, h: number) {
   const list = s.clues ?? s.ranked;
   let size = s.big ? 170 : s.stick || list ? 60 : s.turns ? 80 : 92;
-  const room = list ? 130 : s.stick || s.sub || s.options ? 235 : h - 90;
+  const room = list ? 130 : s.stick ? 190 : s.sub || s.options ? 235 : h - 90;
   g.font = font(size);
   let lines = wrap(g, s.title!, w - 110);
   while ((lines.length * size * 1.08 > room || lines.some(l => g.measureText(l).width > w - 60)) && size > 30) {
@@ -90,7 +90,8 @@ function drawTitle(g: CanvasRenderingContext2D, s: ScreenState, w: number, h: nu
     g.font = font(size);
     lines = wrap(g, s.title!, w - 110);
   }
-  const middle = s.stick ? 66 : list ? 82 : s.turns ? 76 : s.options ? 140 : s.sub ? h / 2 - 44 : h / 2;
+  // A long question on top of the stick starts at the edge of the screen and grows downwards
+  const middle = s.stick ? Math.max(66, 22 + lines.length * size * 0.54) : list ? 82 : s.turns ? 76 : s.options ? 140 : s.sub ? h / 2 - 44 : h / 2;
   g.fillStyle = s.win ? INK : BONE;
   lines.forEach((line, i) => g.fillText(line, w / 2, middle + (i - (lines.length - 1) / 2) * size * 1.08));
   if (s.sub && !s.turns && !list && !s.options) {

@@ -1,5 +1,6 @@
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
+import { voiceOf } from '../../../../shared/speech';
 import { revealSteps, roundsFor, SECRET_CHIPS, TOPICS, type AnswerValue, type Topic } from '../../../../shared/trivia';
 import { QUESTIONS } from './questions';
 import { endChipsIfReady, startChips } from './chipPhase';
@@ -63,7 +64,7 @@ export function stateOfPhase(room: Room) {
     chips: room.phase === 'chips' ? publicChips(room) : null,
     offer: room.phase === 'topic' ? publicOffer(room) : null,
     question: room.phase === 'question' ? publicQuestion(room) : null,
-    reveal: room.phase === 'reveal' ? room.lastReveal : null,
+    reveal: room.phase === 'reveal' ? publicReveal(room) : null,
     over: room.phase === 'over' ? room.lastOver : null,
   };
 }
@@ -81,7 +82,7 @@ export function startGame(room: Room) {
   const count = roundsFor(room.settings.count, ids.length);
   Object.assign(room, {
     phase: 'starting', plan: planKinds(count), index: -1, opening: null, order: ids, turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [],
-    chips: null, rounds: [], lastReveal: null, lastOver: null,
+    chips: null, next: null, rounds: [], lastReveal: null, lastOver: null,
   });
   for (const p of room.players.values()) {
     Object.assign(p, { score: 0, correct: 0, closest: 0, answered: 0, answerMs: 0, streak: 0, boost: 0, secrets: SECRET_CHIPS });
@@ -132,6 +133,7 @@ function openTopics(room: Room) {
     chooserId: turn.chooserId,
     picked: null,
   };
+  room.next = null;
   room.phase = 'topic';
   room.startedAt = Date.now();
   broadcastRoom(room);
@@ -151,17 +153,27 @@ export function pickTopic(room: Room, userId: number | null, topic: Topic | null
     chooser.boost = 0;
     room.pots = addToPot(room.pots, offer.picked, raised);
   }
-  roomEmit(room, 'tv:topicPicked', { index: room.index, topic: offer.picked, byUserId: userId, boost: raised, pot: room.pots[offer.picked] });
-  schedule(room, () => askQuestion(room, offer.picked!), TIMING.picked);
+  room.next = nextQuestion(room, offer.picked);
+  roomEmit(room, 'tv:topicPicked', {
+    index: room.index, topic: offer.picked, byUserId: userId, boost: raised, pot: room.pots[offer.picked],
+    // The recording is loaded while the ball flies, so that the host can start to read at once
+    voice: voiceOf(room.next.text),
+  });
+  schedule(room, () => askQuestion(room), raised || userId === null ? TIMING.raised : TIMING.picked);
 }
 
 // ---------- The question ----------
-function askQuestion(room: Room, topic: Topic) {
+function nextQuestion(room: Room, topic: Topic) {
   const questions = QUESTIONS[topic];
   // The whole topic has been used in this room: it starts again from the beginning
   if (questions.every(q => room.used.has(q.id))) for (const q of questions) room.used.delete(q.id);
   const question = drawQuestion(questions, room.plan[room.index]!, room.used, room.seen);
   room.used.add(question.id);
+  return question;
+}
+
+function askQuestion(room: Room) {
+  const question = room.next!;
   const first = !room.rounds.some(r => r.question.kind === question.kind);
   // Counted when it is asked, so that also the questions of an unfinished game are remembered
   markSeen(connectedPlayers(room).map(p => p.userId), question.id)
@@ -174,7 +186,7 @@ function askQuestion(room: Room, topic: Topic) {
     cluesShown: 1,
     answers: new Map(),
     results: new Map(),
-    pot: room.pots[topic],
+    pot: room.pots[question.topic],
     chooserId: room.offer?.chooserId ?? null,
     potResult: null,
   };
@@ -206,9 +218,9 @@ export function submitAnswer(room: Room, userId: number, index: number, value: A
   const round = currentRound(room);
   if (room.phase !== 'question' || room.paused || index !== room.index || !round) return;
   if (!room.players.has(userId) || round.answers.has(userId)) return;
-  // The question is still being read
-  if (Date.now() < room.startedAt) return;
-  const elapsedMs = Date.now() - room.startedAt;
+  // The question is still being read. The clocks of the devices follow the clock of the server closely but not exactly.
+  if (Date.now() < room.startedAt - TIMING.grace) return;
+  const elapsedMs = Math.max(0, Date.now() - room.startedAt);
   const checked = checkValue(round.question, round.options, value);
   if (checked === null || elapsedMs > round.timeMs + TIMING.grace) return;
   round.answers.set(userId, { value: checked, elapsedMs });
@@ -262,6 +274,9 @@ function answeredQuestion(room: Room, round: Round, index: number) {
   };
 }
 
+// How long ago it started tells a player who comes back where the show is
+const publicReveal = (room: Room) => room.lastReveal && { ...room.lastReveal, elapsedMs: Date.now() - room.startedAt };
+
 function revealQuestion(room: Room) {
   const round = currentRound(room);
   if (room.phase !== 'question' || !round) return;
@@ -283,12 +298,13 @@ function revealQuestion(room: Room) {
   }
   const boosts = rewardFullAnswers(room, new Map([...round.answers].filter(([userId]) => isFull(round.results.get(userId), kind, alone))));
   const last = !nextTurn(room.turns, presentIds(room));
-  const steps = revealSteps({ kind, alone, last, potSize: round.pot, outcome: round.potResult.outcome, secrets: opened.length, boosts: boosts.length });
+  const steps = revealSteps({ kind, alone, last, potSize: round.pot, outcome: round.potResult.outcome, secrets: opened.length, boosts: boosts.length, fact: round.question.fact?.length });
   const nextInMs = steps.end * TIMING.revealPace;
   room.phase = 'reveal';
+  room.startedAt = Date.now();
   room.lastReveal = { ...answeredQuestion(room, round, room.index), boosts, alone, last, nextInMs };
   broadcastRoom(room);
-  roomEmit(room, 'tv:reveal', room.lastReveal);
+  roomEmit(room, 'tv:reveal', publicReveal(room));
   schedule(room, () => nextRound(room), nextInMs);
 }
 

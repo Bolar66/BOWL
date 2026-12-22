@@ -70,6 +70,8 @@ export type FlagClientEvents = Omit<EventsOf<FlagClientPayloads>, 'fq:create'> &
 };
 export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create'> & {
   'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: { roomCode: string }) => void) => void;
+  // The time on the clock of the server
+  'tv:time': (ack: (now: number) => void) => void;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default

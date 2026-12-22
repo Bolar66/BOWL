@@ -38,15 +38,17 @@ export const TIMING = {
   // they can be used for the first time. The balls fly out before the first explanation.
   rules: 1_400 + said('rules-1', 'rules-2'),
   secretRules: said('chips-first') + 300,
-  // Dropping chips in the pots: a player who has earned one needs more time than one who only may hide a secret one.
-  // The break lasts at least as long as the host talks about it.
-  earnedChips: 20_000,
-  secretChips: 14_000,
-  chipsLeast: saidOne('chip-last-me', 'chip-fast-me', 'chip-last-other', 'last-round') + 300,
+  // Dropping chips in the pots: a player who has earned one needs more time than one who only may hide a secret one. When
+  // the last earned chip is in its pot, the others still get a moment for theirs.
+  earnedChips: 15_000,
+  secretChips: 10_000,
+  lastSecrets: 5_000,
   // Choosing the topic and weighing the pots; after this the bowl draws one
   topic: 20_000,
-  // The chosen ball flies to the big screen, which shows the topic and its pot
-  picked: 6_000,
+  // The chosen ball flies to the big screen, which shows the topic and its pot. The host says a word about the choice, or
+  // more when somebody raised the pot or the time ran out.
+  picked: saidOne('pick-safe', 'pick-safe-2', 'pick-mid', 'pick-mid-2', 'pick-mid-3', 'pick-big', 'pick-big-2', 'pick-big-3') + 100,
+  raised: saidOne('boost-me', 'boost-other', 'too-slow') + 900,
   // The question is on the big screen and the host reads it before the clock starts, so that nobody has to hurry. A
   // question without a recording gets its time from its length.
   read: { before: 700, letter: 60, after: 400 },

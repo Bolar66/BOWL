@@ -32,9 +32,10 @@ A mobile-first web app for playing quick real-time games with friends.
 **Brain Bowl (trivia)**
 - A quiz show in a 3D TV studio (three.js): each player stands behind a podium, and the host is a bowl that juggles the topics, speaks and reacts to the answers
 - Solo with records, or 2–6 players in a room; everyone picks a topic equally often
-- 700 questions in seven topics, each stored with its sources, and six kinds of tasks: four options, a measuring stick, put in order, pick the right ones, clues, and true or false
+- 700 questions in seven topics, each stored with its sources and a short explanation of the answer, and six kinds of tasks: four options, a measuring stick, put in order, pick the right ones, clues, and true or false
 - Every topic has a pot that grows until somebody picks it. The picker wins it with a good answer; otherwise those who knew steal it
 - The server remembers which questions each player has had, and gives a room the ones its players have seen least
+- Every device follows the clock of the server, so the show runs at the same time for everyone; one that falls behind catches up, and a connection that has died is made again
 - The studio loads only when a game room is opened, lowers its picture quality on a slow device, and has a plain version for devices without WebGL
 
 **Social**
@@ -193,15 +194,15 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 297 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 304 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
-- **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
+- **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
 - **Integration:** full rock-paper-scissors, flag quiz and trivia games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 166 Vitest and Testing Library tests in jsdom
+**Frontend:** 185 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the seats around the table for 2 to 4 players, the pile of hands after a round, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
-- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room and the chat shared by all games, tested with a fake socket and no UI
+- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room (also late messages, a dead connection and a return from the background) and the chat shared by all games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 

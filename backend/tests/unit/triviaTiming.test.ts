@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LINE_MS, said, voiceOf, type Line } from '../../../shared/speech';
+import { LINE_MS, said, saidOne, voiceOf, type Line } from '../../../shared/speech';
 import { potSuspenseMs, revealSteps, SECRETS_FOUND_MS, VERDICT_MS, type PotOutcome } from '../../../shared/trivia';
 import { QUESTIONS } from '../../src/games/trivia/questions';
 import { QUESTION_MS } from '../../src/games/trivia/questions/speech';
@@ -42,7 +42,13 @@ describe('the host has time to finish', () => {
     expect(TIMING.start).toBeGreaterThan(said('welcome'));
     expect(TIMING.rules).toBeGreaterThan(said('rules-1', 'rules-2'));
     expect(TIMING.secretRules).toBeGreaterThan(said('chips-first'));
-    expect(TIMING.picked).toBeGreaterThan(said('pick-big-2', 'topic-world'));
+    expect(TIMING.raised).toBeGreaterThan(saidOne('boost-me', 'too-slow'));
+  });
+
+  it('goes on to the question as soon as the host has said a word about the topic', () => {
+    const comments = saidOne('pick-safe-2', 'pick-mid-2', 'pick-big-2');
+    expect(TIMING.picked).toBeGreaterThan(comments);
+    expect(TIMING.picked).toBeLessThan(comments + 500);
   });
 
   const base = { kind: 'choice' as const, last: false, potSize: 100, secrets: 0, boosts: 0 };
@@ -52,6 +58,16 @@ describe('the host has time to finish', () => {
       const steps = revealSteps({ ...base, alone, outcome });
       for (const line of PRIZE[outcome]) expect((steps.standings ?? steps.end) - steps.prize!, line).toBeGreaterThan(said(line));
     }
+  });
+  it('leaves the explanation on the page long enough to read it', () => {
+    for (const alone of [true, false]) for (const potSize of [0, 100]) for (const last of [true, false]) {
+      const steps = revealSteps({ ...base, alone, last, potSize, outcome: 'won', fact: 160 });
+      expect(steps.end - steps.fact).toBeGreaterThanOrEqual(9_000);
+      expect(steps.players).toBeGreaterThan(steps.fact);
+    }
+    // A round with a lot to show does not get any longer
+    const busy = { ...base, alone: false, outcome: 'won' as const, secrets: 2, boosts: 1 };
+    expect(revealSteps({ ...busy, fact: 160 }).end).toBe(revealSteps(busy).end);
   });
   it('says the verdict, the boost and the secret chips before the next part', () => {
     const steps = revealSteps({ ...base, alone: false, outcome: 'won', secrets: 1, boosts: 1 });

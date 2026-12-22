@@ -125,11 +125,18 @@ export function attachTrivia(namespace: Namespace) {
         myAnswer: room.phase === 'question' ? currentRound(room)?.answers.get(userId)?.value ?? null : null,
         hand: handOf(room, player),
         chat: room.chat,
+        at: Date.now(),
       });
       socket.to(room.code).emit('tv:room', roomInfo(room));
     });
 
     on('tv:leave', () => leaveCurrent());
+
+    // The players compare their clocks with this one, so that the show runs at the same time on every device. It has
+    // no content to check, only a question to answer.
+    socket.on('tv:time', (ack: unknown) => {
+      if (typeof ack === 'function' && bucket.take()) ack(Date.now());
+    });
 
     on('tv:settings', ({ settings }) => {
       const room = currentRoom;

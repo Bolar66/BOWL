@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { helpLines, voiceOf, type Line } from '../../../shared/speech';
-import { BALL_STICK, potLine, potSuspenseMs, revealSteps, SECRETS_FOUND_MS, SECRET_CHIP_MS, VERDICT_MS, type Topic } from '../../../shared/trivia';
+import { helpLines, LINE_MS, voiceOf, type Line } from '../../../shared/speech';
+import { BALL_STICK, potLine, potSuspenseMs, SECRETS_FOUND_MS, SECRET_CHIP_MS, VERDICT_MS, type RevealSteps, type Topic } from '../../../shared/trivia';
 import type { Pots, ShowEvent, ShowListener, TriviaQuestion, TriviaReveal, TriviaView } from '../components/trivia/types';
+import type { Desk } from '../components/trivia/TriviaStage';
 import { answerText } from '../components/trivia/answerText';
+import { stepsOf } from '../components/trivia/revealTiming';
 import { formatNumber, HOT_POT, listNames, TOPIC_INFO } from '../constants/trivia';
 import { byScore } from './boards';
 import type { Contestant } from './contestants';
@@ -23,10 +25,14 @@ const CUT = new Error('The next scene started');
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 const shuffle = <T,>(list: readonly T[]) => list.map(value => ({ value, key: Math.random() })).sort((a, b) => a.key - b.key).map(x => x.value);
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, Math.max(0, ms)); });
-// How long a line stays when it is not heard
-const readingTime = (text: string) => 900 + text.length * 42;
+// How long a line stays when it is not heard: about as long as for those who hear it, so that everyone goes on together
+const silentMs = (text: string, voiceMs: number) => Math.max(voiceMs, Math.min(900 + text.length * 42, voiceMs + 600));
+// A question whose recording is not known here
+const readingMs = (text: string) => text.length * 60;
 // The breath between two sentences
 const BREATH = 180;
+// A device that is this much behind the others leaves a line unsaid
+const TOO_LATE = 1_500;
 
 interface Scene {
   wait: (ms: number) => Promise<void>;
@@ -37,7 +43,9 @@ interface Scene {
   // Said only if the host is not in the middle of another sentence
   remark: (line: Line, text?: string) => Promise<void>;
   // Only heard, because the text is already on the big screen
-  read: (file: string, text: string) => Promise<void>;
+  read: (file: string, ms: number) => Promise<void>;
+  // The same, but only if the host is silent
+  mention: (file: string, ms: number) => Promise<void>;
 }
 
 const TRUE_FALSE = ['True', 'False'];
@@ -93,13 +101,13 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     stopSpeaking();
   }
 
-  async function pronounce(file: string, text: string, seen: boolean) {
+  async function pronounce(file: string, text: string, ms: number) {
     const mine = ++words;
-    if (seen) showBubble(text);
+    if (text) showBubble(text);
     const heard = await speak(file);
     if (mine !== words) return;
-    cue.talking = seen || heard !== null;
-    await sleep(heard ?? readingTime(text));
+    cue.talking = !!text || heard !== null;
+    await sleep(heard ?? silentMs(text, ms));
     if (mine !== words) return;
     cue.talking = false;
     hiding = setTimeout(() => bubble.classList.remove('on'), heard === null ? 0 : 350);
@@ -107,33 +115,48 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     if (mine === words) sentence = null;
   }
 
-  function newScene(id: number): Scene {
+  // behind = how much later than on the other devices the scene starts. It is taken back little by little by waiting less.
+  function newScene(id: number, behind = 0): Scene {
     const alive = () => { if (id !== run) throw CUT; };
-    const wait = async (ms: number) => { await sleep(ms); alive(); };
-    async function talk(file: string, text: string, seen: boolean) {
+    const wait = async (ms: number) => {
+      const less = Math.min(behind, ms * 0.7);
+      behind -= less;
+      await sleep(ms - less);
+      alive();
+    };
+    async function talk(file: string, text: string, ms: number) {
       alive();
       // Another line may have started while this one waited
       while (sentence) { await sentence; alive(); }
-      sentence = pronounce(file, text, seen);
+      if (behind > TOO_LATE) {
+        const shown = text ? Math.max(1_200, ms - behind) : 0;
+        behind = Math.max(0, behind - (ms - shown));
+        if (text) { showBubble(text); await sleep(shown); bubble.classList.remove('on'); }
+        alive();
+        return;
+      }
+      sentence = pronounce(file, text, ms);
       await sentence;
       alive();
     }
     return {
       wait,
-      until: time => wait(time - performance.now()),
-      say: (line, text = LINES[line]) => talk(line, text, true),
-      remark: async (line, text = LINES[line]) => { if (!sentence) await talk(line, text, true); },
-      read: (file, text) => talk(file, text, false),
+      until: async time => { await sleep(time - performance.now()); alive(); },
+      say: (line, text = LINES[line]) => talk(line, text, LINE_MS[line]),
+      remark: async (line, text = LINES[line]) => { if (!sentence) await talk(line, text, LINE_MS[line]); },
+      read: (file, ms) => talk(file, '', ms),
+      mention: async (file, ms) => { if (!sentence) await talk(file, '', ms); },
     };
   }
 
   // Starts a scene, and with it everything that the last one may have left on is put off
+  let late = 0;
   let scene = newScene(0);
   function begin(play: (s: Scene) => Promise<void>) {
     const id = ++run;
     Object.assign(cue, { tense: false, gaze: null, lit: null, focus: null, answering: false, whirl: 0.8 });
     studio.onGrab = null;
-    scene = newScene(id);
+    scene = newScene(id, late);
     play(scene).catch((err: unknown) => { if (err !== CUT) console.error('The show stopped:', err); });
   }
   // Something on the side of a scene
@@ -509,11 +532,10 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       // The ball comes close, and then flies into the big screen
       for (const other of offered) if (other !== topic) balls.toBowl(balls.topics[other]);
       balls.fly(ball, new THREE.Vector3(0, 3.3, studio.wide ? 1.9 : 2.6), 1.15);
-      const line = byUserId === null ? s.say('too-slow', by || alone() ? undefined : 'Too slow! The bowl picks this one.')
+      aside(byUserId === null ? s.say('too-slow', by || alone() ? undefined : 'Too slow! The bowl picks this one.')
         : boost ? s.say(by?.me ? 'boost-me' : 'boost-other', by?.me ? `You raise the stakes to ${pot}! I love it.` : `${by?.username} adds a boost of ${boost}!`)
-          : s.remark(comment(pot, offered.map(t => pots[t])));
-      aside(line);
-      await Promise.race([Promise.all([line, s.wait(1600)]), s.wait(3300)]);
+          : s.remark(comment(pot, offered.map(t => pots[t]))));
+      await s.wait(1_150);
       cue.lit = null;
       look('screen');
       studioFx.whoosh();
@@ -525,7 +547,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       set.screen.wipe({ title: TOPIC_INFO[topic].name, big: true, sub: pot ? `Pot ${pot}` : 'The pot is empty' });
       setRound(index, total, topic, pot);
       studioFx.hit();
-      await s.read(`topic-${topic}`, LINES[`topic-${topic}`]);
+      await s.mention(`topic-${topic}`, LINE_MS[`topic-${topic}`]);
     });
   }
 
@@ -546,7 +568,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       const fresh = clock.opensAt > performance.now();
       if (fresh) aside((async () => {
         await s.wait(350);
-        await s.read(voiceOf(q.text), q.text);
+        await s.read(voiceOf(q.text), readingMs(q.text));
         for (const line of helpLines(q.kind, q.first, alone())) await s.say(line);
       })());
       await s.until(clock.opensAt);
@@ -635,7 +657,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     }
   }
 
-  async function openPot(s: Scene, r: TriviaReveal, at: (ms: number) => Promise<void>, steps: ReturnType<typeof revealSteps>) {
+  async function openPot(s: Scene, r: TriviaReveal, at: (ms: number) => Promise<void>, steps: RevealSteps) {
     const ball = balls.topics[r.topic];
     const air = new THREE.Vector3(0, studio.wide ? 3.7 : 4, -0.7);
     let { size } = r.pot;
@@ -745,7 +767,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
 
   function reveal(v: TriviaView) {
     const r = v.reveal!;
-    const steps = revealSteps({ kind: r.kind, alone: r.alone, last: r.last, potSize: r.pot.size, outcome: r.pot.outcome, secrets: r.pot.secrets.length, boosts: r.boosts.length });
+    const steps = stepsOf(r);
     begin(async s => {
       const at = (ms: number) => s.until(r.startedAt + ms);
       const state = answerScreen(r);
@@ -873,8 +895,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     lobby: rests, starting: opensShow, opening, order: orderOfTurns, chips, topic: topics, question, reveal: revealed, over: ends,
   };
 
-  const listener: ShowListener = (event: ShowEvent, v) => {
+  const listener: ShowListener = (event: ShowEvent, v, lateness) => {
     view = v;
+    late = lateness;
     switch (event.type) {
       case 'people': takePeople(v, false); return;
       case 'paused': rests(v); return;
@@ -899,7 +922,10 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       case 'chipDropped': chipDropped(event.userId, event.topic, event.pots); return;
       case 'chipHidden': chipHidden(event.userId); return;
       case 'topics': takePeople(v, true); topics(v); return;
-      case 'topicPicked': topicPicked(event.topic, event.byUserId, event.boost, event.pot); return;
+      case 'chipsDone': return;
+      case 'topicPicked':
+        if (event.voice) aside(loadLine(event.voice));
+        topicPicked(event.topic, event.byUserId, event.boost, event.pot); return;
       case 'question': question(v); return;
       case 'clue': {
         const clues = v.question!.clues!;
@@ -920,9 +946,9 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     listener,
     set onCatch(handler: ((topic: Topic) => void) | null) { onCatch = handler; },
     // The player looks down at the own podium, where a panel covers the bottom of the picture
-    setDesk(open: boolean, covered: number) {
+    setDesk({ open, covered, left }: Desk) {
       atDesk = open;
-      studio.setCovered(covered);
+      studio.setCovered(covered, left);
       look(base);
     },
     redraw: redrawFaces,

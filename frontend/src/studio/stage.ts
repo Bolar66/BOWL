@@ -1,3 +1,4 @@
+import type { Desk } from '../components/trivia/TriviaStage';
 import type { ShowListener } from '../components/trivia/types';
 import type { Topic } from '../../../shared/trivia';
 import { createShow } from './show';
@@ -10,7 +11,7 @@ export interface Stage {
   listener: ShowListener;
   // Behind the lobby and the results the studio rests
   setActive: (active: boolean) => void;
-  setDesk: (open: boolean, covered: number) => void;
+  setDesk: (desk: Desk) => void;
   setCatch: (handler: ((topic: Topic) => void) | null) => void;
   dispose: () => void;
 }

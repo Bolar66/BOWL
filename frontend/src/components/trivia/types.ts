@@ -112,6 +112,8 @@ export interface TriviaReveal extends AnsweredQuestion {
   alone: boolean;
   last: boolean;
   nextInMs: number;
+  // How long ago the reveal began
+  elapsedMs: number;
 }
 
 export interface TriviaStanding extends AvatarData {
@@ -145,6 +147,9 @@ export interface TriviaSnapshot extends TriviaRoomInfo {
   chat: ChatMessage[];
 }
 
+// The time on the clock of the server when a message was sent
+export interface Sent { at?: number }
+
 // ---------- The game as the page and the studio see it ----------
 // When a step opens for answers and when it ends, on the clock of this device (performance.now)
 export interface Clock { opensAt: number; endsAt: number; timeMs: number }
@@ -175,8 +180,9 @@ export interface TriviaView {
 // middle of a game, a lost connection or a pause.
 export type ShowEvent =
   | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
-  | { type: 'openingAnswered' | 'answered' | 'chipHidden'; userId: number }
+  | { type: 'openingAnswered' | 'answered' | 'chipHidden' | 'chipsDone'; userId: number }
   | { type: 'chipDropped'; userId: number; topic: Topic; value: number; pots: Pots }
-  | { type: 'topicPicked'; topic: Topic; byUserId: number | null; boost: number; pot: number };
+  | { type: 'topicPicked'; topic: Topic; byUserId: number | null; boost: number; pot: number; voice?: string };
 
-export type ShowListener = (event: ShowEvent, view: TriviaView) => void;
+// late = how many milliseconds after the other devices this one shows the event
+export type ShowListener = (event: ShowEvent, view: TriviaView, late: number) => void;
