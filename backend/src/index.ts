@@ -8,7 +8,8 @@ import { purgeExpiredSessions } from './auth/tokens';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from './auth/guests';
 import { purgeOldSecurityEvents } from './security/events';
 import { purgeOldFaults } from './monitoring/clientFaults';
-import { countTrouble } from './monitoring/alerts';
+import { alertCrash, countTrouble } from './monitoring/alerts';
+import { leaveRoomsToNextServer, purgeSavedRooms, saveRooms } from './games/savedRooms';
 import { checkMail, mailAvailable } from './utils/mailer';
 import { logger, watchErrors } from './utils/logger';
 
@@ -25,9 +26,36 @@ watchErrors(() => countTrouble('server_error'));
 const httpServer = createServer(app);
 const io = createSocketServer(httpServer);
 
-// An unexpected error is logged instead of bringing down the whole server
+// Stops the server so that the games go on in the next one: the rooms are saved, and only then the connections are closed,
+// because the devices of the players connect again at once.
+let stopping = false;
+async function stop({ crashed }: { crashed: boolean }) {
+  if (stopping) return;
+  stopping = true;
+  // Whatever happens, the process ends
+  setTimeout(() => process.exit(crashed ? 1 : 0), 8_000).unref();
+  const told = crashed ? alertCrash().catch(err => logger.error({ err }, 'telling about the crash failed')) : null;
+  leaveRoomsToNextServer();
+  try {
+    logger.info({ rooms: await saveRooms({ crashed }) }, 'rooms saved');
+  } catch (err) { logger.error({ err }, 'saving the rooms failed'); }
+  io.close();
+  httpServer.close();
+  await told;
+  // A result that is being saved gets a moment
+  await new Promise(resolve => setTimeout(resolve, 500));
+  await pool.end().catch(err => logger.error({ err }, 'closing the database connections failed'));
+  process.exit(crashed ? 1 : 0);
+}
+
+// A promise that nobody waited for has failed: usually one message or query of one player, so the server goes on
 process.on('unhandledRejection', err => logger.error({ err }, 'unhandled rejection'));
-process.on('uncaughtException', err => logger.error({ err }, 'uncaught exception'));
+// An error that nothing caught: the state of the program is not known any more, so the server is started again. Render does it
+// when the process ends.
+process.on('uncaughtException', err => {
+  logger.fatal({ err }, 'uncaught exception: starting again');
+  void stop({ crashed: true });
+});
 
 // Every hour: expired logins, guest accounts that have not been used for 90 days, e-mail addresses that were never
 // verified (valid for a day), security events older than 90 days and faults that have not been seen for 30 days are
@@ -37,21 +65,22 @@ setInterval(() => {
   purgeUnusedGuests().then(purgeGamesWithoutPlayers).catch(err => logger.error({ err }, 'cleaning up guest accounts failed'));
   purgeExpiredVerifications().catch(err => logger.error({ err }, 'cleaning up verifications failed'));
   purgeOldSecurityEvents().catch(err => logger.error({ err }, 'cleaning up security events failed'));
+  purgeSavedRooms().catch(err => logger.error({ err }, 'cleaning up saved rooms failed'));
   purgeOldFaults().catch(err => logger.error({ err }, 'cleaning up faults failed'));
   if (!mailAvailable()) void checkMail();
 }, 60 * 60 * 1000).unref();
 
 void checkMail();
+// The rooms of the previous server that nobody came back to
+setTimeout(() => purgeSavedRooms().catch(err => logger.error({ err }, 'cleaning up saved rooms failed')), 6 * 60 * 1000).unref();
 
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => logger.info({ port: PORT }, 'server running'));
 
-// Clean shutdown (e.g. Render is releasing a new version): connections are closed properly
+// Render is releasing a new version, which is already running
 process.on('SIGTERM', () => {
   logger.info('SIGTERM: shutting down');
-  io.close();
-  httpServer.close(() => pool.end().finally(() => process.exit(0)));
-  setTimeout(() => process.exit(0), 8000).unref();
+  void stop({ crashed: false });
 });
 
 // The integration tests start the server on a random port (PORT=0) and need its address

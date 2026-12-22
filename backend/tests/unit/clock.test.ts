@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createClock, type RoomWithClock } from '../../src/games/clock';
+import { RETURN, createClock, type RoomWithClock } from '../../src/games/clock';
+import { pack, unpack } from '../../src/games/savedRooms';
 
 type Step = 'first' | 'second';
 interface Room extends RoomWithClock<Step> { running: boolean; startedAt: number }
@@ -15,6 +16,7 @@ clock.define({
   paused: () => { told.push('paused'); },
   shift: (room, pausedMs) => { room.startedAt += pausedMs; },
   resumed: () => { told.push('resumed'); },
+  regrouped: () => { told.push('regrouped'); },
 });
 
 const roomOf = (...connected: boolean[]): Room => ({
@@ -25,6 +27,75 @@ const ready = (room: Room, userId: number) => { room.paused!.ready.add(userId); 
 
 beforeEach(() => { vi.useFakeTimers(); told.length = 0; });
 afterEach(() => { vi.useRealTimers(); });
+
+// The next server gets the room from the database
+function restart(room: Room, downMs: number): Room {
+  const saved = pack(clock.freeze(room));
+  vi.advanceTimersByTime(downMs);
+  const back = unpack<Room>(saved);
+  clock.wait(back);
+  return back;
+}
+const comeBack = (room: Room, userId: number) => { room.players.get(userId)!.sockets.add('new'); clock.arrived(room, userId); };
+
+describe('a restart of the server', () => {
+  it('the game goes on from the same place when everyone is back', () => {
+    const room = roomOf(true, true, false);
+    const { startedAt } = room;
+    clock.schedule(room, 'second', 1_000);
+    vi.advanceTimersByTime(400);
+    const back = restart(room, 5_000);
+    // The old server does nothing more with the room
+    expect(told).toEqual(['paused']);
+    expect(back.expected).toEqual(new Set([1, 2]));
+    comeBack(back, 1);
+    // A player who is in a hurry cannot leave the other one behind
+    ready(back, 1);
+    vi.advanceTimersByTime(3_000);
+    expect(back.paused).toMatchObject({ byRestart: true, remainingMs: 600 });
+    comeBack(back, 2);
+    vi.advanceTimersByTime(RETURN.settleMs);
+    expect(told).toEqual(['paused', 'regrouped', 'resumed']);
+    expect(back.startedAt).toBe(startedAt + 5_000 + 3_000 + RETURN.settleMs);
+    vi.advanceTimersByTime(600);
+    expect(told).toEqual(['paused', 'regrouped', 'resumed', 'second']);
+  });
+
+  it('a player who does not come back is not waited for longer than the limit', () => {
+    const room = roomOf(true, true);
+    clock.schedule(room, 'second', 1_000);
+    const back = restart(room, 2_000);
+    comeBack(back, 1);
+    vi.advanceTimersByTime(RETURN.waitMs - 1);
+    expect(back.paused).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(told).toEqual(['paused', 'regrouped', 'resumed']);
+  });
+
+  it('a pause of a player stays a pause, and a room where no game is running only waits for the players', () => {
+    const room = roomOf(true, true);
+    clock.schedule(room, 'second', 1_000);
+    clock.pause(room, 'Ville');
+    room.paused!.ready.add(1);
+    const back = restart(room, 2_000);
+    comeBack(back, 1);
+    comeBack(back, 2);
+    vi.advanceTimersByTime(60_000);
+    expect(back.paused).toMatchObject({ byName: 'Ville' });
+    ready(back, 2);
+    expect(back.paused).toBeNull();
+    clock.stop(back);
+
+    told.length = 0;
+    const lobby = roomOf(true);
+    lobby.running = false;
+    const same = restart(lobby, 2_000);
+    comeBack(same, 1);
+    vi.advanceTimersByTime(60_000);
+    expect(told).toEqual(['regrouped']);
+    expect([same.paused, same.scheduled, same.expected]).toEqual([null, null, undefined]);
+  });
+});
 
 describe('the clock of a room', () => {
   it('waits for one step at a time, and a new one replaces the old one', () => {

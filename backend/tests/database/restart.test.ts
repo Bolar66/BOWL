@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Socket } from 'socket.io-client';
+import { allRooms } from '../../src/games/kpsl/rooms';
+import { rooms as flagRooms } from '../../src/games/flags/rooms';
+import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
+import { TIMING } from '../../src/games/trivia/timing';
+import { saveRooms } from '../../src/games/savedRooms';
+import { expectNoEvent, waitFor } from '../integration/helpers';
+import { guest, ok, open, useRealServer, type Account } from './helpers';
+
+vi.mock('../../src/games/flags/rooms', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/games/flags/rooms')>(), REVEAL_MS: 20, FIRST_QUESTION_DELAY_MS: 20,
+}));
+useRealServer();
+
+// The server stops: the rooms go to the database, the memory is empty and the connections are gone
+async function restart(sockets: Socket[], ...codes: string[]) {
+  expect(await saveRooms({ crashed: false })).toBeGreaterThanOrEqual(codes.length);
+  sockets.forEach(s => s.disconnect());
+  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...[...allRooms()].map(r => r.code)];
+  for (const code of codes) expect(inMemory).not.toContain(code);
+}
+async function comeBack(accounts: Account[], namespace: string, join: string, state: string, roomCode: string) {
+  const sockets = await Promise.all(accounts.map(a => open(a, namespace)));
+  const states = await Promise.all(sockets.map(socket => {
+    const answer = waitFor(socket, state);
+    socket.emit(join, { roomCode });
+    return answer;
+  }));
+  return { sockets, states };
+}
+
+describe('a restart of the server in the middle of a game', () => {
+  it('the flag quiz goes on with the same question, points and pictures', async () => {
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/flags')));
+    const { roomCode } = await before[0]!.emitWithAck('fq:create', { solo: false, level: 'tourist' });
+    for (const socket of before) { const state = waitFor(socket, 'fq:state'); socket.emit('fq:join', { roomCode }); await state; }
+    const asked = waitFor(before[1]!, 'fq:question');
+    before[0]!.emit('fq:start', { settings: { count: 10 } });
+    await asked;
+    const question = flagRooms.get(roomCode)!.questions[0]!;
+    flagRooms.get(roomCode)!.players.get(accounts[0]!.id)!.score = 123;
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/flags', 'fq:join', 'fq:state', roomCode);
+    expect(states[0].players.map((p: { score: number }) => p.score).sort()).toEqual([0, 123]);
+    expect(states[0].hostId).toBe(accounts[0]!.id);
+    expect(flagRooms.get(roomCode)!.questions[0]).toEqual(question);
+    await waitFor(sockets[0]!, 'fq:resumed');
+    const revealed = waitFor(sockets[0]!, 'fq:reveal');
+    sockets.forEach(s => s.emit('fq:answer', { index: 0, value: 0 }));
+    expect((await revealed).index).toBe(0);
+  });
+
+  it('the trivia show goes on with the same topics', async () => {
+    Object.assign(TIMING, { start: 30, openingIntro: { guess: 0, buzzer: 0, luck: 0 }, order: { guess: 10, buzzer: 10, luck: 10 }, rules: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20 });
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/trivia')));
+    const { roomCode } = await before[0]!.emitWithAck('tv:create', { solo: false });
+    for (const socket of before) { const state = waitFor(socket, 'tv:state'); socket.emit('tv:join', { roomCode }); await state; }
+    const offered = waitFor(before[0]!, 'tv:topics');
+    before[0]!.emit('tv:start', { settings: { count: 10 } });
+    const offer = await offered;
+    await restart(before, roomCode);
+
+    const { sockets } = await comeBack(accounts, '/trivia', 'tv:join', 'tv:state', roomCode);
+    await waitFor(sockets[0]!, 'tv:resumed');
+    expect(triviaRooms.get(roomCode)!.offer).toMatchObject({ topics: offer.topics, chooserId: offer.chooserId, picked: null });
+    const asked = waitFor(sockets[0]!, 'tv:question');
+    sockets.forEach(s => s.emit('tv:pickTopic', { topic: offer.topics[0] }));
+    expect(await asked).toMatchObject({ index: 0, topic: offer.topics[0] });
+  });
+
+  it('rock-paper-scissors starts the interrupted round again, and the wins are kept', async () => {
+    const accounts = [await guest(), await guest()];
+    const { game } = await ok('/games', { method: 'POST', token: accounts[0]!.token, body: { mode: 'classic', winsRequired: 2 } });
+    const roomCode = game.room_code as string;
+    const before = await Promise.all(accounts.map(a => open(a)));
+    for (const socket of before) { const state = waitFor(socket, 'room:state'); socket.emit('room:join', { roomCode }); await state; }
+    before[0]!.on('ready:check', () => before.forEach(s => s.emit('ready:submit', { roomCode })));
+    const second = waitFor(before[0]!, 'round:start', ({ roundNumber }) => roundNumber === 2, 20_000);
+    before.forEach((socket, i) => socket.once('round:start', () => socket.emit('pick:submit', { roomCode, symbol: i === 0 ? 'rock' : 'scissors' })));
+    before[0]!.emit('game:start', { roomCode, mode: 'classic', winsRequired: 2, speed: 'fast', roundGap: 2, firstRoundSeconds: 5, laterRoundSeconds: 5 });
+    await second;
+    await restart(before, roomCode);
+
+    // The guest comes back first: the round waits for the host, who still is the host
+    const first = await comeBack([accounts[1]!], '', 'room:join', 'room:state', roomCode);
+    await expectNoEvent(first.sockets[0]!, 'round:start', 300);
+    const again = waitFor(first.sockets[0]!, 'round:start');
+    const players = waitFor(first.sockets[0]!, 'room:players');
+    const last = await comeBack([accounts[0]!], '', 'room:join', 'room:state', roomCode);
+    expect((await again).roundNumber).toBe(2);
+    expect((await players).players.find((p: { isHost: boolean }) => p.isHost).userId).toBe(accounts[0]!.id);
+    expect(last.states[0].wins).toContainEqual({ username: accounts[0]!.name, wins: 1 });
+    const over = waitFor(first.sockets[0]!, 'game:over');
+    [last.sockets[0]!, first.sockets[0]!].forEach((s, i) => s.emit('pick:submit', { roomCode, symbol: i === 0 ? 'rock' : 'scissors' }));
+    expect((await over).winner).toBe(accounts[0]!.name);
+  });
+});

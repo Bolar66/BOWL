@@ -14,6 +14,7 @@ import {
   setNamespace, handOf, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';
+import { findSavedRoom } from '../savedRooms';
 import { clock } from './clock';
 import { chipsDone, dropChip } from './chipPhase';
 import { backToLobby, isRunning, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
@@ -91,6 +92,7 @@ export function attachTrivia(namespace: Namespace) {
     on('tv:join', async ({ roomCode }) => {
       const reject = (message: string) => socket.emit('tv:joinRejected', { message });
       const code = parseRoomCode(roomCode);
+      if (code && !rooms.has(code)) await findSavedRoom('trivia', code);
       const room = code ? rooms.get(code) : undefined;
       const existing = room?.players.get(userId);
       // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come
@@ -132,6 +134,7 @@ export function attachTrivia(namespace: Namespace) {
         at: Date.now(),
       });
       socket.to(room.code).emit('tv:room', roomInfo(room));
+      clock.arrived(room, userId);
     });
 
     on('tv:leave', () => leaveCurrent());

@@ -14,7 +14,7 @@ import { shuffle } from './random';
 import { bestTopic, drawQuestion, offerTopics, planKinds, rank } from './rules';
 import { getSoloBest, loadSeen, markSeen, saveGame } from './records';
 import {
-  broadcastRoom, currentRound, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
+  broadcastRoom, currentRound, ensureHost, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
 } from './rooms';
 import { readingMs, TIMING } from './timing';
 import { nextTurn, thereAndBack } from './turns';
@@ -36,6 +36,7 @@ clock.define({
     room.startedAt += pausedMs;
     if (room.opening?.greenAt) room.opening.greenAt += pausedMs;
   },
+  regrouped: (room) => { ensureHost(room); broadcastRoom(room); },
   resumed: (room) => {
     broadcastRoom(room);
     roomEmit(room, 'tv:resumed', stateOfPhase(room));

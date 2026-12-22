@@ -7,7 +7,7 @@ import {
 } from './quiz';
 import {
   FIRST_QUESTION_DELAY_MS, MAX_STREAK_BONUS, REVEAL_MS, SOLO_REVEAL_MS, STREAK_STEP,
-  broadcastRoom, imageToken, isRunning, publicQuestion, roomEmit, type Answer, type Room,
+  broadcastRoom, ensureHost, imageToken, isRunning, publicQuestion, roomEmit, type Answer, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';
 import { clock } from './clock';
@@ -19,6 +19,7 @@ clock.define({
   isRunning,
   paused: broadcastRoom,
   shift: (room, pausedMs) => { room.questionStartedAt += pausedMs; },
+  regrouped: (room) => { ensureHost(room); broadcastRoom(room); },
   resumed: (room) => {
     broadcastRoom(room);
     if (room.phase === 'question') roomEmit(room, 'fq:resumed', { question: publicQuestion(room) });

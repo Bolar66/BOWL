@@ -1,3 +1,5 @@
+import { logger } from '../utils/logger';
+
 // The clock and the pause of a room, shared by the flag quiz and the trivia show.
 //
 // A game goes on in timed steps, and one of them at a time is waited for. The room knows the next step by its name and not
@@ -10,6 +12,8 @@ export interface Pause {
   at: number;
   // What was left of the wait for the next step
   remainingMs: number;
+  // The server was restarted in the middle of the game. It goes on by itself when the players are back.
+  byRestart?: boolean;
 }
 
 export interface RoomWithClock<Step extends string> {
@@ -17,7 +21,12 @@ export interface RoomWithClock<Step extends string> {
   timer?: NodeJS.Timeout;
   scheduled: { step: Step; dueAt: number } | null;
   paused: Pause | null;
+  // After a restart: the players who were here before it and have not come back yet
+  expected?: Set<number>;
 }
+
+// How long the others are waited for after a restart, and the moment to find one's place when everyone is back
+export const RETURN = { waitMs: 20_000, settleMs: 1_500 };
 
 export function connectedPlayers<P extends { sockets: Set<string> }>(room: { players: Map<number, P> }): P[] {
   return [...room.players.values()].filter(p => p.sockets.size > 0);
@@ -32,6 +41,8 @@ interface Course<Room, Step extends string> {
   // The game goes on. shift moves the times of the present step forward, so that nobody loses time because of the pause.
   shift: (room: Room, pausedMs: number) => void;
   resumed: (room: Room) => void;
+  // After a restart nobody is waited for any more
+  regrouped: (room: Room) => void;
 }
 
 export function createClock<Room extends RoomWithClock<Step>, Step extends string>() {
@@ -40,10 +51,35 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
   // Goes to a step at once
   const go = (room: Room, step: Step) => course!.steps[step](room);
 
+  // An error in one room must not bring down the server, and with it the games of the others
+  function goSafely(room: Room, step: Step) {
+    try { go(room, step); } catch (err) { logger.error({ err, step }, 'a step of a game failed'); }
+  }
+
   function schedule(room: Room, step: Step, ms: number) {
     clearTimeout(room.timer);
     room.scheduled = { step, dueAt: Date.now() + ms };
-    room.timer = setTimeout(() => { room.scheduled = null; go(room, step); }, ms);
+    room.timer = setTimeout(() => { room.scheduled = null; goSafely(room, step); }, ms);
+  }
+
+  // The game goes on when everyone who is present is ready. An empty room waits for somebody to come back, and after a restart
+  // the others are waited for.
+  function checkAllReady(room: Room) {
+    const { paused } = room;
+    const present = connectedPlayers(room);
+    if (!paused || room.expected || present.length === 0 || !present.every(p => paused.ready.has(p.userId))) return;
+    room.paused = null;
+    course!.shift(room, Date.now() - paused.at);
+    if (room.scheduled) schedule(room, room.scheduled.step, paused.remainingMs);
+    course!.resumed(room);
+  }
+
+  // After a restart: everyone is back, or the rest are not waited for
+  function goOn(room: Room) {
+    delete room.expected;
+    course!.regrouped(room);
+    if (room.paused?.byRestart) for (const p of connectedPlayers(room)) room.paused.ready.add(p.userId);
+    checkAllReady(room);
   }
 
   return {
@@ -56,6 +92,7 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       clearTimeout(room.timer);
       room.scheduled = null;
       room.paused = null;
+      delete room.expected;
     },
 
     // Anyone can stop the game
@@ -67,15 +104,30 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       course!.paused(room);
     },
 
-    // The game goes on when everyone who is present is ready. An empty room waits for somebody to come back.
-    checkAllReady(room: Room) {
-      const { paused } = room;
-      const present = connectedPlayers(room);
-      if (!paused || present.length === 0 || !present.every(p => paused.ready.has(p.userId))) return;
-      room.paused = null;
-      course!.shift(room, Date.now() - paused.at);
-      if (room.scheduled) schedule(room, room.scheduled.step, paused.remainingMs);
-      course!.resumed(room);
+    checkAllReady,
+
+    // The server stops: the state of the room for the next one (games/savedRooms.ts). The chat is not saved.
+    freeze(room: Room): object {
+      const expected = new Set(connectedPlayers(room).map(p => p.userId));
+      if (!room.paused && course!.isRunning(room)) {
+        this.pause(room, '');
+        room.paused!.byRestart = true;
+      }
+      clearTimeout(room.timer);
+      return { ...room, timer: undefined, expected, chat: [], players: new Map([...room.players].map(([id, p]) => [id, { ...p, sockets: new Set() }])) };
+    },
+
+    // The next server has the room again
+    wait(room: Room) {
+      clearTimeout(room.timer);
+      room.timer = setTimeout(() => goOn(room), RETURN.waitMs);
+    },
+
+    // A player joined the room. After a restart the game goes on a moment after the last one has come back.
+    arrived(room: Room, userId: number) {
+      if (!room.expected?.delete(userId) || room.expected.size > 0) return;
+      clearTimeout(room.timer);
+      room.timer = setTimeout(() => goOn(room), RETURN.settleMs);
     },
   };
 }

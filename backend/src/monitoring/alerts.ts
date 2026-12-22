@@ -10,7 +10,7 @@ import { mailAvailable, sendMail } from '../utils/mailer';
 // e-mail. The message has only numbers, no usernames or addresses.
 
 export type Trouble = SecurityEventName | 'server_error' | 'browser_error';
-type Subject = 'security' | 'errors';
+type Subject = 'security' | 'errors' | 'crash';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const QUIET_HOURS = 6;
@@ -25,7 +25,7 @@ const LIMITS: Partial<Record<Trouble, { limit: number; subject: Subject; text: s
   browser_error: { limit: 5, subject: 'errors', text: 'new kinds of errors in browsers' },
 };
 
-const TITLES: Record<Subject, string> = { security: 'BOWL: unusual activity', errors: 'BOWL: errors in the app' };
+const TITLES: Record<Subject, string> = { security: 'BOWL: unusual activity', errors: 'BOWL: errors in the app', crash: 'BOWL: the server crashed' };
 
 // In memory, like the other limits: how many times in the present 15 minutes
 let counts = new Map<Trouble, number>();
@@ -39,20 +39,25 @@ export function countTrouble(kind: Trouble): void {
   const count = (counts.get(kind) ?? 0) + 1;
   counts.set(kind, count);
   // Exactly at the limit, so once in 15 minutes for each kind
-  if (count === rule.limit) alert(rule.subject).catch(err => logger.warn({ err }, 'sending the alert failed'));
+  if (count === rule.limit) alert(rule.subject, countsOf(rule.subject)).catch(err => logger.warn({ err }, 'sending the alert failed'));
 }
 
-function messageOf(subject: Subject): string {
+function countsOf(subject: Subject): string {
   const lines = [...counts].flatMap(([kind, count]) => (LIMITS[kind]?.subject === subject ? [`- ${count} ${LIMITS[kind].text}`] : []));
-  return [
-    'Within 15 minutes at the most:', ...lines, '',
+  return ['Within 15 minutes at the most:', ...lines].join('\n');
+}
+
+// One time is enough for a crash
+export function alertCrash(): Promise<void> {
+  return alert('crash', 'An unexpected error stopped the server, and it is starting again. The error is in the log ("level":"fatal").');
+}
+
+async function alert(subject: Subject, what: string): Promise<void> {
+  const text = [
+    what, '',
     'What to do: see "When an alert arrives" in SECURITY.md.',
     `The next message about this subject comes after ${QUIET_HOURS} hours at the earliest.`,
   ].join('\n');
-}
-
-async function alert(subject: Subject): Promise<void> {
-  const text = messageOf(subject);
   // The log has it in any case
   logger.warn({ alert: subject, text }, 'alert');
   const to = process.env.ALERT_EMAIL || process.env.FEEDBACK_EMAIL;

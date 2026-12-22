@@ -124,7 +124,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 2. **Failed logins or locked accounts:** the server already slows the guessing down, and an account is locked for a while after 10 wrong passwords. If one account is the target, tell its owner to change the password.
 3. **Wrong passwords from someone who is logged in:** a login may have been stolen. `DELETE FROM sessions WHERE user_id = …` ends every login of that account.
 4. **New accounts or rate limits:** if the game still works for others, nothing has to be done. If it does not, suspend the service on Render until the traffic ends.
-5. **Errors:** `npm run stats` lists the errors in browsers. If they began with a release, go back to the previous one on Render (Deploys → Rollback).
+5. **Errors or a crash:** the log has the error, and `npm run stats` lists the errors in browsers. If they began with a release, go back to the previous one on Render (Deploys → Rollback).
 6. **If a secret may have leaked,** change it on Render. A new `JWT_SECRET` ends every login, and guests lose their accounts.
 
 ## Known limitations
