@@ -9,6 +9,7 @@ import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } 
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 import { isUniqueViolation } from '../utils/errors';
 import { cancelEmailVerification, requestEmailVerification } from '../auth/emailVerification';
+import { mailAvailable } from '../utils/mailer';
 import { securityEvent } from '../security/events';
 
 const router = Router();
@@ -136,6 +137,9 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       if (!checked.ok) return res.status(400).json({ error: checked.error });
       const current = await loadUser(req.userId!);
       if (current && (current.email ?? null) !== checked.email) {
+        if (checked.email !== null && !mailAvailable()) {
+          return res.status(503).json({ error: 'The server can’t send email right now, so the address can’t be confirmed. Try again later.' });
+        }
         const confirmed = await confirmPassword(req, 'email_change');
         if (confirmed === 'wrong') return res.status(403).json({ error: 'Changing the email needs your current password', field: 'currentPassword' });
         // Removing the address takes effect at once. A new address waits for verification, and the old one

@@ -15,7 +15,9 @@ process.env.FRONTEND_URL = FRONTEND;
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
-const mailer = vi.hoisted(() => ({ sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}) }));
+const mailer = vi.hoisted(() => ({
+  sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}), mailAvailable: vi.fn(() => true), checkMail: vi.fn(async () => {}),
+}));
 vi.mock('../../src/utils/mailer', () => mailer);
 
 const PASSWORD = 'oikea-salasana';
@@ -237,6 +239,20 @@ describe('against account takeover', () => {
       /FROM users WHERE email IS NOT NULL/i.test(sql) ? { rows: [user7()], rowCount: 1 } : defaultQuery(sql, params));
     const known = await (await api('/api/auth/forgot', { method: 'POST', json: { identifier: 'Ville' } })).json();
     expect(known).toEqual(unknown);
+  });
+
+  it('says so when the server cannot send e-mail, in the same way for every name', async () => {
+    mailer.mailAvailable.mockReturnValue(false);
+    try {
+      const answers = await Promise.all(['eiole', 'Ville'].map(identifier => api('/api/auth/forgot', { method: 'POST', json: { identifier } })));
+      expect(answers.map(r => r.status)).toEqual([503, 503]);
+      expect(await answers[0]!.text()).toBe(await answers[1]!.text());
+      const signUp = await api('/api/auth/register', { method: 'POST', json: { username: 'Uusi', password: 'pitka-ja-outo-8', email: 'uusi@example.com' } });
+      expect(signUp.status).toBe(503);
+      expect(mailer.sendMail).not.toHaveBeenCalled();
+    } finally {
+      mailer.mailAvailable.mockReturnValue(true);
+    }
   });
 
   it('a reset link works only once and logs out all devices', async () => {

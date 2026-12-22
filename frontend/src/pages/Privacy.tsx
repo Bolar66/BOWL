@@ -45,7 +45,7 @@ export default function Privacy() {
 
         <section className="card">
           <h2>Where the data is</h2>
-          <p className="muted">The server runs on Render and the database on Neon, both in the EU. The data is not given to anyone else. The game uses no cookies and no outside analytics; your login is kept only in your own browser.</p>
+          <p className="muted">The server runs on Render and the database on Neon, both in the EU. When the game sends you an email, the email service Brevo, based in France, delivers it and gets your address and the message. The data is not given to anyone else. The game uses no cookies and no outside analytics; your login is kept only in your own browser.</p>
         </section>
 
         <section className="card">

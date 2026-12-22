@@ -71,7 +71,7 @@ flowchart LR
 
     DB[("Neon PostgreSQL<br/>users, friends, stats,<br/>records, push subscriptions")]
     Push["Browser push services<br/>(FCM, Mozilla, Apple, Microsoft)"]
-    Mail["SMTP<br/>password reset email"]
+    Mail["Email service<br/>password reset email"]
 
     UI -- "HTML, JS, CSS" --> Static
     UI -- "HTTPS + JWT" --> REST
@@ -184,7 +184,8 @@ npm run dev          # http://localhost:5173
 | `APP_URL` | Origin used in password reset links (defaults to `FRONTEND_URL`) |
 | `PORT`, `NODE_ENV` | Server settings |
 | `LOG_LEVEL` | Log level (`info` by default; `debug`, `warn`, `error`, `silent`) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email for password reset; without SMTP, emails are printed to the console in development |
+| `BREVO_API_KEY`, `MAIL_FROM` | Email over HTTPS with [Brevo](https://www.brevo.com), for production: Render blocks the SMTP ports on free services. `MAIL_FROM` is a sender confirmed in Brevo |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email with any SMTP server instead. Without either, emails are printed to the console in development, and in production the app says that it can't send email |
 | `FEEDBACK_EMAIL` | Where player feedback is sent |
 | `STATS_DATABASE_URL` | Optional, only for `npm run stats`: the database to read the usage totals from, if not `DATABASE_URL` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys (`npx web-push generate-vapid-keys`) |
