@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { purgeExpiredVerifications } from '../../src/auth/emailVerification';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from '../../src/auth/guests';
+import { purgeExpiredResets } from '../../src/auth/passwordReset';
 import { purgeExpiredSessions } from '../../src/auth/tokens';
 import { pool } from '../../src/db/pool';
 import { clearTrouble, countTrouble } from '../../src/monitoring/alerts';
@@ -44,13 +45,15 @@ describe('accounts in a real database', () => {
     await ok('/auth/verify-email', { method: 'POST', body: { token: await linkIn('/verify-email') } });
     expect((await ok('/profile/me', { token: account.token })).profile.email).toBe(email);
 
-    await ok('/auth/forgot', { method: 'POST', body: { identifier: account.name } });
+    // Many requests at the same time send one message
+    await Promise.all(Array.from({ length: 5 }, () => ok('/auth/forgot', { method: 'POST', body: { identifier: account.name } })));
     const password = randomBytes(12).toString('hex');
     const token = await linkIn('/reset-password');
     // The own username is refused, and the link still works after that
     expect((await api('/auth/reset', { method: 'POST', body: { token, password: account.name } })).status).toBe(400);
     const reset = { method: 'POST', body: { token, password } };
     await ok('/auth/reset', reset);
+    expect(mailer.sendMail.mock.calls.filter(([to, subject]) => to === email && subject.includes('reset'))).toHaveLength(1);
     expect((await api('/auth/reset', reset)).status).toBe(400);
     // Every device was logged out, and only the new password works
     expect((await api('/profile/me', { token: account.token })).status).toBe(401);
@@ -109,6 +112,6 @@ describe('the upkeep in a real database', () => {
   });
 
   it('every hourly clean-up runs', async () => {
-    await Promise.all([purgeExpiredSessions(), purgeExpiredVerifications(), purgeOldSecurityEvents(), purgeOldFaults()]);
+    await Promise.all([purgeExpiredSessions(), purgeExpiredVerifications(), purgeExpiredResets(), purgeOldSecurityEvents(), purgeOldFaults()]);
   });
 });

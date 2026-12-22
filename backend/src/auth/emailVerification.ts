@@ -4,6 +4,7 @@ import { sendMail } from '../utils/mailer';
 import { isUniqueViolation } from '../utils/errors';
 import { appLinkOrigin } from '../web/frontendOrigin';
 import { logger } from '../utils/logger';
+import { allowAccountMail } from './mailLimit';
 
 // E-mail verification. An address is taken into use (users.email) only when the user opens the link.
 //
@@ -13,9 +14,6 @@ import { logger } from '../utils/logger';
 // account.
 
 export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
-// One user can trigger at most one message a minute (so nobody can fill another person's inbox)
-const MAIL_COOLDOWN_MS = 60 * 1000;
-const lastMailAt = new Map<number, number>();
 
 export const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -27,11 +25,7 @@ const send = (to: string, subject: string, text: string) => {
 // profile already shows "waiting for verification"; how long the sending takes, or whether it fails, does not
 // show in the response.
 export async function requestEmailVerification(userId: number, username: string, email: string): Promise<void> {
-  const now = Date.now();
-  if ((lastMailAt.get(userId) ?? 0) > now - MAIL_COOLDOWN_MS) return;
-  lastMailAt.set(userId, now);
-  if (lastMailAt.size > 10_000) lastMailAt.clear();
-
+  if (!allowAccountMail('verify', userId)) return;
   const origin = appLinkOrigin();
   if (!origin) {
     logger.error('verification link not sent: APP_URL or FRONTEND_URL is missing');
@@ -44,7 +38,7 @@ export async function requestEmailVerification(userId: number, username: string,
   await pool.query('DELETE FROM email_verifications WHERE user_id = $1', [userId]);
   await pool.query(
     'INSERT INTO email_verifications (user_id, email, token_hash, expires_at) VALUES ($1, $2, $3, $4)',
-    [userId, email, hashToken(token), new Date(now + VERIFY_TTL_MS)]
+    [userId, email, hashToken(token), new Date(Date.now() + VERIFY_TTL_MS)]
   );
 
   if (taken.rows.length > 0) {
@@ -92,9 +86,4 @@ export async function confirmEmail(token: string): Promise<VerifyResult> {
 // Expired addresses that were never verified are deleted (privacy: nothing is kept without a reason)
 export async function purgeExpiredVerifications(): Promise<void> {
   await pool.query('DELETE FROM email_verifications WHERE expires_at < now()');
-}
-
-// Tests reset the message limit between test cases
-export function clearEmailCooldowns() {
-  lastMailAt.clear();
 }

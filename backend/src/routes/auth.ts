@@ -1,11 +1,10 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import { pool } from '../db/pool';
 import { rateLimit } from '../middleware/rateLimit';
-import crypto from 'crypto';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
-import { mailAvailable, sendMail } from '../utils/mailer';
-import { appLinkOrigin } from '../web/frontendOrigin';
+import { mailAvailable } from '../utils/mailer';
 import { confirmEmail, hashToken, requestEmailVerification } from '../auth/emailVerification';
+import { sendResetLink } from '../auth/passwordReset';
 import { endSession, renewSession, revokeTokens, startSession } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
@@ -177,34 +176,6 @@ router.post('/login', async (req, res) => {
 });
 
 // ---------- Password reset ----------
-const RESET_TTL_MS = 60 * 60 * 1000;
-
-async function sendResetLink(identifier: string, req: Request) {
-  const result = await pool.query(
-    'SELECT id, username, email FROM users WHERE email IS NOT NULL AND (LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1))',
-    [identifier]
-  );
-  const user = result.rows[0];
-  if (!user) return;
-  securityEvent('password_reset_requested', { req, userId: user.id, username: user.username });
-  const origin = appLinkOrigin();
-  if (!origin) {
-    logger.error('reset link not sent: APP_URL or FRONTEND_URL is missing');
-    return;
-  }
-  const token = crypto.randomBytes(32).toString('hex');
-  await pool.query('UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [user.id]);
-  await pool.query(
-    'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
-    [user.id, hashToken(token), new Date(Date.now() + RESET_TTL_MS)]
-  );
-  await sendMail(
-    user.email,
-    'BOWL: reset your password',
-    `Hi ${user.username}!\n\nYou can set a new password with this link (valid for one hour):\n${origin}/reset-password?token=${token}\n\nIf you did not ask for this, you can ignore this message.`
-  );
-}
-
 // Requesting a reset link with a username or e-mail address. The answer is always the same and is sent at
 // once, before the database query and the e-mail: neither the content of the answer nor the time it takes
 // reveals whether the account exists. If the server cannot send e-mail at all, everyone is told so.
