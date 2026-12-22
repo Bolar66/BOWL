@@ -6,11 +6,23 @@ import type { IncomingMessage, ServerResponse } from 'http';
 // be filtered for e.g. all errors or one type of event. The log is silent in tests, so that the test output
 // is not buried in log lines.
 
+// Every error in the log is also counted (index.ts connects this to monitoring/alerts.ts)
+let onError: (() => void) | null = null;
+export function watchErrors(listener: () => void) {
+  onError = listener;
+}
+
 export const logger = pino({
   level: process.env.LOG_LEVEL ?? (process.env.VITEST ? 'silent' : 'info'),
   base: undefined, // no pid/hostname fields: one process in one service
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: { level: (label) => ({ level: label }) },
+  hooks: {
+    logMethod(args, method, level) {
+      if (level >= pino.levels.values.error!) onError?.();
+      method.apply(this, args);
+    },
+  },
   // To be safe: these are never written to the log, even if they end up in a logged object
   redact: {
     paths: ['password', 'currentPassword', 'token', 'authorization', '*.password', '*.currentPassword', '*.token', '*.authorization'],

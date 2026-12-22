@@ -40,6 +40,9 @@ services:
       # The address in reset links. If empty, FRONTEND_URL is used.
       - key: APP_URL
         sync: false
+      # Alerts about unusual activity are sent to this address. If empty, FEEDBACK_EMAIL is used.
+      - key: ALERT_EMAIL
+        sync: false
       # Feedback from players is sent to this address (it is also stored in the database)
       - key: FEEDBACK_EMAIL
         sync: false

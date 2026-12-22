@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import { pool } from '../db/pool';
 import { clientIp } from '../web/clientIp';
 import { TokenBucket } from '../realtime/tokenBucket';
+import { countTrouble } from '../monitoring/alerts';
 import { logger } from '../utils/logger';
 
 // Security events: every event is written to the log (a JSON line with the field security: true) and to the
@@ -27,7 +28,8 @@ export type SecurityEventName =
   | 'email_verified'
   | 'email_removed'
   | 'account_deleted'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'alert_sent';             // the maintainer was told by e-mail (monitoring/alerts.ts)
 
 const WARN_EVENTS = new Set<SecurityEventName>(['login_failed', 'login_locked', 'password_check_failed', 'rate_limited']);
 export const RETENTION_DAYS = 90;
@@ -53,6 +55,7 @@ const dbBudget = new TokenBucket(120, 2);
 
 export function securityEvent(event: SecurityEventName, { req, userId = null, username = null, details }: EventContext = {}) {
   const ipHash = req ? hashIp(clientIp(req)) : null;
+  countTrouble(event);
   const level = WARN_EVENTS.has(event) ? 'warn' : 'info';
   const stored = dbBudget.take();
   logger[level]({ security: true, event, userId, username, ipHash, ...details, ...(stored ? {} : { notStored: true }) }, 'security event');
