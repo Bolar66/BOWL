@@ -14,7 +14,7 @@ export async function getGameIdByRoomCode(roomCode: string): Promise<number | nu
 
 export async function getLatestGameByRoomCode(
   roomCode: string
-): Promise<{ id: number; status: string; hostUserId: number } | null> {
+): Promise<{ id: number; status: string; hostUserId: number | null } | null> {
   const result = await pool.query(
     'SELECT id, status, host_user_id FROM games WHERE room_code = $1 ORDER BY id DESC LIMIT 1',
     [roomCode]

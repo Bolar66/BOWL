@@ -5,6 +5,7 @@ import { app } from './app';
 import { createSocketServer } from './realtime/socketServer';
 import { purgeExpiredVerifications } from './auth/emailVerification';
 import { purgeExpiredSessions } from './auth/tokens';
+import { purgeGamesWithoutPlayers, purgeUnusedGuests } from './auth/guests';
 import { purgeOldSecurityEvents } from './security/events';
 import { logger } from './utils/logger';
 
@@ -23,10 +24,11 @@ const io = createSocketServer(httpServer);
 process.on('unhandledRejection', err => logger.error({ err }, 'unhandled rejection'));
 process.on('uncaughtException', err => logger.error({ err }, 'uncaught exception'));
 
-// Every hour: expired logins, e-mail addresses that were never verified (valid for a day) and security events older than
-// 90 days are deleted (privacy: nothing is kept without a reason)
+// Every hour: expired logins, guest accounts that have not been used for 90 days, e-mail addresses that were never
+// verified (valid for a day) and security events older than 90 days are deleted (privacy: nothing is kept without a reason)
 setInterval(() => {
   purgeExpiredSessions().catch(err => logger.error({ err }, 'cleaning up logins failed'));
+  purgeUnusedGuests().then(purgeGamesWithoutPlayers).catch(err => logger.error({ err }, 'cleaning up guest accounts failed'));
   purgeExpiredVerifications().catch(err => logger.error({ err }, 'cleaning up verifications failed'));
   purgeOldSecurityEvents().catch(err => logger.error({ err }, 'cleaning up security events failed'));
 }, 60 * 60 * 1000).unref();

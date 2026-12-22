@@ -110,7 +110,8 @@ export function attachKpsl(namespace: Namespace) {
         if (!game) { reject('Room not found'); return; }
         if (!getRoom(roomCode)) {
           if (game.status !== 'lobby') { reject('This game has already ended'); return; }
-          createRoom(roomCode, game.hostUserId);
+          // null = the account of the host has been deleted
+          createRoom(roomCode, game.hostUserId ?? undefined);
         }
       }
 
