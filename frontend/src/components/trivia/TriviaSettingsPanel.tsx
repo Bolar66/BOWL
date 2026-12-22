@@ -10,7 +10,7 @@ export default function TriviaSettingsPanel({ settings, players, editable, hostN
     <section className={`card trivia-settings ${editable ? '' : 'readonly'}`}>
       <div className="section-head">
         <h2>Questions</h2>
-        <button className="text-btn" onClick={onRules}>How the show works</button>
+        <button className="text-btn" onClick={onRules}>How to play</button>
       </div>
       <div className="trivia-lengths" role="radiogroup" aria-label="Questions">
         {TRIVIA_COUNTS.map((count, i) => {

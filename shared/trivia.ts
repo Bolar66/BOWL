@@ -42,6 +42,9 @@ export type OpeningKind = (typeof OPENINGS)[number];
 // The measuring stick for guessing the balls
 export const BALL_STICK = { min: 0, max: 40 };
 
+// What a pot grows by when another topic is chosen
+export const POT_STEP = 20;
+
 // The chips that a player adds to the pots. Earned ones are dropped where everyone sees: the first one belongs to the
 // starter, the others to the fastest right answer and, after every lap, to the player in the last place.
 export const CHIPS = { start: 40, fastest: 20, last: 60 } as const;

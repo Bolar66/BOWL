@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Result } from '../../src/games/trivia/kinds';
-import { addToPot, emptyPots, growPots, isGood, POT_MAX, POT_STEP, settlePot } from '../../src/games/trivia/pots';
-import { TOPICS } from '../../../shared/trivia';
+import { addToPot, emptyPots, growPots, isGood, POT_MAX, settlePot } from '../../src/games/trivia/pots';
+import { POT_STEP, TOPICS } from '../../../shared/trivia';
 
 const result = (points: number, more: Partial<Result> = {}): Result => ({ points, bonus: 0, correct: false, closest: false, ...more });
 const right = result(130, { correct: true });

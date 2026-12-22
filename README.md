@@ -198,7 +198,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 - **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
 - **Integration:** full rock-paper-scissors, flag quiz and trivia games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 163 Vitest and Testing Library tests in jsdom
+**Frontend:** 166 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the seats around the table for 2 to 4 players, the pile of hands after a round, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
 - Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room and the chat shared by all games, tested with a fake socket and no UI

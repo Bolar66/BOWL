@@ -47,6 +47,12 @@ test('picks a topic and answers in the trivia show', async ({ page, guest }) => 
   await page.goto('/trivia');
   await page.getByRole('button', { name: /Play solo/ }).click();
   await expect(page).toHaveURL(/\/trivia\/[A-Z0-9]{4}$/);
+  // The guide opens by itself for a new player
+  const guide = page.getByRole('dialog', { name: 'How to play' });
+  await guide.getByRole('button', { name: 'Next' }).click();
+  await expect(guide.getByRole('heading', { name: 'Every topic has a pot' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
   await page.getByRole('button', { name: 'Start the show' }).click();
 
   await page.locator('.tv-topic').first().click({ timeout: 30_000 });
