@@ -87,9 +87,9 @@ export default function PlayerBowl({
                 {/* The bubble of the outermost players is anchored to the edge, so that it does not go past
                     the screen */}
                 <ChatBubble bubble={bubbles[p.userId] ?? null} side={i === 0 && places > 1 ? 'up-start' : i === last && places > 1 ? 'up-end' : 'up'} />
-                {wins > 0 && <span className="match-wins" title="Voitetut pelit tässä huoneessa"><Icon name="trophy" size={13} />{wins}</span>}
+                {wins > 0 && <span className="match-wins" title="Games won in this room"><Icon name="trophy" size={13} />{wins}</span>}
                 {p.isBot && onRemoveBot && (
-                  <button className="remove-bot" onClick={() => onRemoveBot(p.userId)} aria-label={`Poista ${p.username}`}><Icon name="cross" size={14} /></button>
+                  <button className="remove-bot" onClick={() => onRemoveBot(p.userId)} aria-label={`Remove ${p.username}`}><Icon name="cross" size={14} /></button>
                 )}
               </motion.span>
             );
@@ -98,7 +98,7 @@ export default function PlayerBowl({
         {Array.from({ length: free }, (_, i) => (
           <span key={`free-${i}`} className="bowl-head" style={placeAt(players.length + i, places)}>
             {onAddBot && i === 0
-              ? <button className="bowl-add" onClick={onAddBot} aria-label="Lisää botti"><Icon name="plus" size={24} /></button>
+              ? <button className="bowl-add" onClick={onAddBot} aria-label="Add a bot"><Icon name="plus" size={24} /></button>
               : <span className="bowl-free" />}
           </span>
         ))}
@@ -116,15 +116,15 @@ export default function PlayerBowl({
         <path className="bowl-rim" d={PATHS.front} />
       </svg>
 
-      <ul className="bowl-names" aria-label={`Pelaajat ${players.length}/${capacity}`}>
+      <ul className="bowl-names" aria-label={`Players ${players.length}/${capacity}`}>
         {players.map((p, i) => (
           <li key={p.userId} className={`bowl-name ${i % 2 ? 'odd' : ''} ${p.away ? 'away' : ''}`} style={placeAt(i, places)} title={p.username}>
-            {p.userId === hostId && <><Icon name="crown" size={13} /><span className="sr-only">Pelinjohtaja: </span></>}
-            <span>{p.userId === myUserId ? 'Sinä' : p.username}</span>
+            {p.userId === hostId && <><Icon name="crown" size={13} /><span className="sr-only">Host: </span></>}
+            <span>{p.userId === myUserId ? 'You' : p.username}</span>
           </li>
         ))}
         {onAddBot && free > 0 && (
-          <li className="bowl-name hint" style={placeAt(players.length, places)} aria-hidden="true"><span>Lisää botti</span></li>
+          <li className="bowl-name hint" style={placeAt(players.length, places)} aria-hidden="true"><span>Add a bot</span></li>
         )}
       </ul>
     </div>

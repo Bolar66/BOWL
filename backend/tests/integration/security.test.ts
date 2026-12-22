@@ -114,7 +114,7 @@ describe('login tokens (JWT)', () => {
     const socket = connect(`${url}/presence`, { auth: { token: tokenFor(7, 'Ville', 2) }, transports: ['websocket'], forceNew: true, reconnection: false });
     const error = await new Promise<Error>(resolve => socket.once('connect_error', resolve));
     socket.disconnect();
-    expect(error.message).toBe('Virheellinen token');
+    expect(error.message).toBe('Invalid token');
   });
 
   it('revoking closes a connection that is already open', async () => {
@@ -160,7 +160,7 @@ describe('against account takeover', () => {
     expect(res.status).toBe(200);
     await vi.waitFor(() => expect(mailer.sendMail).toHaveBeenCalled());
     const text = mailer.sendMail.mock.calls[0]![2];
-    expect(text).toContain(`${FRONTEND}/palauta?token=`);
+    expect(text).toContain(`${FRONTEND}/reset-password?token=`);
     expect(text).not.toContain('evil.example');
   });
 
@@ -223,7 +223,7 @@ describe('e-mail verification', () => {
     clearEmailCooldowns(); // the stand-in gives both the same user id
     await register('taken@example.com', 'Uusi2');
     await vi.waitFor(() => expect(mailer.sendMail).toHaveBeenCalledTimes(2));
-    expect(mailTo('vapaa@example.com')[0]![2]).toContain(`${FRONTEND}/vahvista?token=`);
+    expect(mailTo('vapaa@example.com')[0]![2]).toContain(`${FRONTEND}/verify-email?token=`);
     expect(mailTo('taken@example.com')[0]![2]).not.toContain('token=');
   });
 
@@ -321,14 +321,14 @@ describe('security event log', () => {
   });
 
   it('an unknown account is logged without the typed name (it may be a password entered by accident)', async () => {
-    await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.8' }, json: { username: 'Salasana123vahingossa', password: 'x' } });
+    await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.8' }, json: { username: 'Password123byaccident', password: 'x' } });
     await new Promise(r => setTimeout(r, 20));
     const [event] = storedEvents();
     expect(event).toMatchObject({ event: 'login_failed', userId: null, username: null, details: { reason: 'unknown_user' } });
   });
 
   it('a wrong current password in a sensitive action is logged', async () => {
-    const res = await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville'), json: { currentPassword: 'väärä' } });
+    const res = await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville'), json: { currentPassword: 'wrong' } });
     expect(res.status).toBe(403);
     await new Promise(r => setTimeout(r, 20));
     expect(storedEvents()).toEqual([expect.objectContaining({ event: 'password_check_failed', userId: 7, details: { action: 'account_delete' } })]);
@@ -336,7 +336,7 @@ describe('security event log', () => {
 
   it('changing the password and deleting the account are logged', async () => {
     const token = tokenFor(7, 'Ville');
-    expect((await api('/api/profile/password', { method: 'POST', token, json: { currentPassword: PASSWORD, password: 'Uusi-Pitkä-Lause-42' } })).status).toBe(200);
+    expect((await api('/api/profile/password', { method: 'POST', token, json: { currentPassword: PASSWORD, password: 'A-New-Long-Phrase-42' } })).status).toBe(200);
     expect((await api('/api/profile/me', { method: 'DELETE', token: tokenFor(7, 'Ville', 1), json: { currentPassword: PASSWORD } })).status).toBe(200);
     await new Promise(r => setTimeout(r, 20));
     expect(storedEvents().map(e => e.event)).toEqual(['password_changed', 'account_deleted']);
@@ -463,7 +463,7 @@ describe('security headers', () => {
   });
 
   it('the handoff page at the old address allows only its own script', async () => {
-    const csp = (await api('/pelit')).headers.get('content-security-policy') ?? '';
+    const csp = (await api('/games')).headers.get('content-security-policy') ?? '';
     expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/=]+'/);
     expect(csp).not.toContain('unsafe-inline');
   });

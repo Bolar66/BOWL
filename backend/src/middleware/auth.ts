@@ -11,15 +11,15 @@ export interface AuthRequest extends Request {
 export function authenticateToken(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers['authorization'];
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'Kirjautuminen puuttuu' });
+  if (!token) return res.status(401).json({ error: 'You are not logged in' });
 
   verifyToken(token).then(claims => {
-    if (!claims) return res.status(401).json({ error: 'Kirjautuminen on vanhentunut, kirjaudu uudelleen' });
+    if (!claims) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
     req.userId = claims.userId;
     req.username = claims.username;
     next();
   }).catch(err => {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   });
 }

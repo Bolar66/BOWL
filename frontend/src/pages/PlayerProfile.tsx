@@ -18,7 +18,7 @@ import './Lobby.css';
 import './Profile.css';
 import './Friends.css';
 
-const PRESENCE_LABEL = { playing: 'Pelaa nyt', online: 'Paikalla', offline: 'Ei paikalla' };
+const PRESENCE_LABEL = { playing: 'Playing now', online: 'Online', offline: 'Offline' };
 
 // A friend's public profile: cover picture, bio, head-to-head games and statistics by time range
 export default function PlayerProfile() {
@@ -38,11 +38,11 @@ export default function PlayerProfile() {
   const [error, setError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
-  usePageTitle(profile?.username ?? 'Pelaaja');
+  usePageTitle(profile?.username ?? 'Player');
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
-    setError(err instanceof Error ? err.message : 'Jokin meni pieleen');
+    setError(err instanceof Error ? err.message : 'Something went wrong');
   }, [logout]);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function PlayerProfile() {
     try {
       await removeFriend(token!, id);
       refresh();
-      navigate('/kaverit', { replace: true });
+      navigate('/friends', { replace: true });
     } catch (err) {
       handleError(err);
       setBusy(false);
@@ -82,19 +82,19 @@ export default function PlayerProfile() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<BackLink to="/kaverit">Kaverit</BackLink>} />
+      <AppHeader left={<BackLink to="/friends">Friends</BackLink>} />
 
       <main className="lobby-main split">
         <div className="split-head">
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
-          {!profile && !error && <p className="muted">Ladataan…</p>}
+          {!profile && !error && <p className="muted">Loading…</p>}
         </div>
 
         {profile && (
           <>
             <div className="split-top">
             <ProfileHeader user={profile} badge={<span className={`presence ${profile.presence}`}>{PRESENCE_LABEL[profile.presence]}</span>}>
-              <button className="btn btn-primary btn-sm" onClick={invite} disabled={busy}>Kutsu peliin</button>
+              <button className="btn btn-primary btn-sm" onClick={invite} disabled={busy}>Invite to a game</button>
             </ProfileHeader>
             </div>
 
@@ -103,15 +103,15 @@ export default function PlayerProfile() {
 
             {h2h && user && (
               <section className="card h2h-card">
-                <div className="section-head"><h2>Keskinäiset ottelut</h2><span className="faint">{h2h.games} peliä</span></div>
+                <div className="section-head"><h2>Head to head</h2><span className="faint">{h2h.games} {h2h.games === 1 ? 'game' : 'games'}</span></div>
                 {h2h.games === 0 ? (
-                  <p className="muted empty-stats">Ette ole vielä pelanneet toisianne vastaan. Kutsu {profile.username} peliin!</p>
+                  <p className="muted empty-stats">You haven’t played against each other yet. Invite {profile.username} to a game!</p>
                 ) : (
                   <div className="h2h">
                     <div className={`h2h-side ${h2h.myWins >= h2h.theirWins ? 'lead' : ''}`}>
                       <Avatar player={{ userId: user.id, username: user.username, avatarEmoji: user.avatarEmoji, avatarColor: user.avatarColor, avatarImage: user.avatarImage }} size={40} />
                       <b>{h2h.myWins}</b>
-                      <span className="faint">Sinä</span>
+                      <span className="faint">You</span>
                     </div>
                     <span className="h2h-vs">–</span>
                     <div className={`h2h-side ${h2h.theirWins >= h2h.myWins ? 'lead' : ''}`}>
@@ -146,17 +146,17 @@ export default function PlayerProfile() {
 
             </div>
 
-            <button className="btn btn-ghost btn-block split-bottom" onClick={() => setConfirmRemove(true)}>Poista kavereista</button>
+            <button className="btn btn-ghost btn-block split-bottom" onClick={() => setConfirmRemove(true)}>Remove friend</button>
           </>
         )}
       </main>
 
-      <Modal open={confirmRemove} label="Poista kaveri" onBackdrop={() => setConfirmRemove(false)}>
-        <h2 className="sheet-title">Poistetaanko {profile?.username} kavereista?</h2>
-        <p className="sheet-sub">Ette näe enää toistenne profiileja. Kaveriksi voi lisätä myöhemmin uudelleen koodilla.</p>
+      <Modal open={confirmRemove} label="Remove friend" onBackdrop={() => setConfirmRemove(false)}>
+        <h2 className="sheet-title">Remove {profile?.username} from your friends?</h2>
+        <p className="sheet-sub">You’ll no longer see each other’s profiles. You can add each other again later with a friend code.</p>
         <div className="sheet-actions">
-          <button className="btn btn-danger btn-block" onClick={remove} disabled={busy}>Poista kavereista</button>
-          <button className="btn btn-ghost btn-block" onClick={() => setConfirmRemove(false)}>Peruuta</button>
+          <button className="btn btn-danger btn-block" onClick={remove} disabled={busy}>Remove friend</button>
+          <button className="btn btn-ghost btn-block" onClick={() => setConfirmRemove(false)}>Cancel</button>
         </div>
       </Modal>
     </div>

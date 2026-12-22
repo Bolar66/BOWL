@@ -54,7 +54,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
       setPush('done');
     } catch (err) {
       setPush('idle');
-      setPushError(err instanceof Error ? err.message : 'Ilmoitusten käyttöönotto epäonnistui');
+      setPushError(err instanceof Error ? err.message : 'Turning on notifications failed');
     }
   }
 
@@ -66,20 +66,20 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
   }
 
   return (
-    <Modal open={open} label="BOWL muutti" onBackdrop={close}>
+    <Modal open={open} label="BOWL has moved" onBackdrop={close}>
       <div className="moved-guide">
         <span className="token-art"><Icon name="home" size={42} /></span>
-        <h2 className="sheet-title">BOWL muutti uuteen osoitteeseen</h2>
-        <p className="sheet-sub">Olet yhä kirjautuneena, ja tilastosi ovat tallessa. Uusi osoite aukeaa heti, eikä palvelimen heräämistä tarvitse odottaa tyhjän sivun kanssa.</p>
+        <h2 className="sheet-title">BOWL has moved to a new address</h2>
+        <p className="sheet-sub">You’re still logged in, and your stats are safe. The new address opens at once, so you no longer wait on an empty page while the server wakes up.</p>
 
         <ol className="moved-steps">
           {isGuest && (
             <li>
               <span className="moved-num" aria-hidden="true" />
               <div>
-                <b>Tallenna tilisi</b>
-                <p>Pelaat vieraana. Lisää salasana, niin pääset tilillesi millä tahansa laitteella, myös kotinäytön sovelluksessa.</p>
-                <Link to="/profile" className="btn btn-secondary btn-sm" onClick={close}>Lisää salasana</Link>
+                <b>Save your account</b>
+                <p>You’re playing as a guest. Add a password, and you can use your account on any device, also in the home screen app.</p>
+                <Link to="/profile" className="btn btn-secondary btn-sm" onClick={close}>Add a password</Link>
               </div>
             </li>
           )}
@@ -87,9 +87,9 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
           <li>
             <span className="moved-num" aria-hidden="true" />
             <div>
-              <b>Uusi osoite</b>
-              <p><span className="moved-address">{address}</span> — päivitä kirjanmerkki tai jaa tämä linkki kavereille.</p>
-              <button className="btn btn-secondary btn-sm" onClick={copyLink}>{copied ? 'Kopioitu' : 'Kopioi linkki'}</button>
+              <b>New address</b>
+              <p><span className="moved-address">{address}</span> is the one to bookmark and share with friends.</p>
+              <button className="btn btn-secondary btn-sm" onClick={copyLink}>{copied ? 'Copied' : 'Copy the link'}</button>
             </div>
           </li>
 
@@ -97,15 +97,15 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
             <li>
               <span className="moved-num" aria-hidden="true" />
               <div>
-                <b>Lisää BOWL kotinäytölle</b>
+                <b>Add BOWL to your home screen</b>
                 {standalone ? (
-                  <p><Icon name="check" size={16} className="inline-check" />BOWL on jo kotinäytölläsi. Poista vanha BOWL-kuvake, jos sellainen on vielä jäljellä.</p>
+                  <p><Icon name="check" size={16} className="inline-check" />BOWL is already on your home screen. Remove the old BOWL icon if you still have it.</p>
                 ) : (
                   <>
-                    <p>Poista ensin vanha BOWL-kuvake, koska se avaa vanhan osoitteen.{' '}
-                      {ios ? 'Napauta sitten Safarin Jaa-nappia ja valitse ”Lisää Koti-valikkoon”.' : canPromptInstall() ? '' : 'Lisää sitten BOWL selaimen valikosta kohdasta ”Lisää aloitusnäytölle”.'}
+                    <p>First remove the old BOWL icon, because it opens the old address.{' '}
+                      {ios ? 'Then tap Share in Safari and choose “Add to Home Screen”.' : canPromptInstall() ? '' : 'Then add BOWL from the browser menu with “Add to Home screen”.'}
                     </p>
-                    {!ios && canPromptInstall() && <button className="btn btn-secondary btn-sm" onClick={promptInstall}>Asenna</button>}
+                    {!ios && canPromptInstall() && <button className="btn btn-secondary btn-sm" onClick={promptInstall}>Install</button>}
                   </>
                 )}
               </div>
@@ -116,16 +116,16 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
             <li>
               <span className="moved-num" aria-hidden="true" />
               <div>
-                <b>Ilmoitukset kaverikutsuista</b>
+                <b>Notifications of invites</b>
                 {support === 'needs-install' ? (
-                  <p>Avaa BOWL kotinäytöltä ja ota ilmoitukset käyttöön Kaverit-sivun alareunasta. iPhonessa ne toimivat vain kotinäytön sovelluksessa.</p>
+                  <p>Open BOWL from the home screen and turn on notifications at the bottom of the Friends page. On an iPhone they work only in the home screen app.</p>
                 ) : push === 'done' ? (
-                  <p><Icon name="check" size={16} className="inline-check" />Ilmoitukset ovat päällä.</p>
+                  <p><Icon name="check" size={16} className="inline-check" />Notifications are on.</p>
                 ) : (
                   <>
-                    <p>Ilmoitukset pitää ottaa uudessa osoitteessa uudelleen käyttöön.</p>
+                    <p>Notifications have to be turned on again at the new address.</p>
                     {pushError && <p className="alert alert-warn">{pushError}</p>}
-                    <button className="btn btn-secondary btn-sm" onClick={allowPush} disabled={push === 'busy'}>{push === 'busy' ? 'Hetki…' : 'Ota ilmoitukset käyttöön'}</button>
+                    <button className="btn btn-secondary btn-sm" onClick={allowPush} disabled={push === 'busy'}>{push === 'busy' ? 'One moment…' : 'Turn on notifications'}</button>
                   </>
                 )}
               </div>
@@ -134,7 +134,7 @@ export default function MovedGuide({ open, onClose }: { open: boolean; onClose: 
         </ol>
 
         <div className="sheet-actions">
-          <button className="btn btn-primary btn-block" onClick={close}>Selvä!</button>
+          <button className="btn btn-primary btn-block" onClick={close}>Got it!</button>
         </div>
       </div>
     </Modal>

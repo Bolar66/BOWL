@@ -50,15 +50,15 @@ export async function requestEmailVerification(userId: number, username: string,
   if (taken.rows.length > 0) {
     send(
       email,
-      'BOWL — sähköpostiosoitettasi yritettiin lisätä',
-      `Hei!\n\nJoku yritti lisätä tämän osoitteen BOWL-tunnukseen ${username}. Osoite on jo liitetty tunnukseesi, eikä sitä siirretty.\n\nJos unohdit salasanasi, voit pyytää palautuslinkin kirjautumissivulta. Muuten voit jättää tämän viestin huomiotta.`
+      'BOWL: someone tried to add your email address',
+      `Hi!\n\nSomeone tried to add this address to the BOWL account ${username}. The address already belongs to your account, and it was not moved.\n\nIf you have forgotten your password, you can ask for a reset link on the login page. Otherwise you can ignore this message.`
     );
     return;
   }
   send(
     email,
-    'BOWL — vahvista sähköpostiosoitteesi',
-    `Hei ${username}!\n\nVahvista sähköpostiosoitteesi tästä linkistä (voimassa vuorokauden):\n${origin}/vahvista?token=${token}\n\nOsoite otetaan käyttöön salasanan palautusta varten vasta, kun avaat linkin. Jos et lisännyt osoitetta, voit jättää tämän viestin huomiotta.`
+    'BOWL: confirm your email address',
+    `Hi ${username}!\n\nConfirm your email address with this link (valid for 24 hours):\n${origin}/verify-email?token=${token}\n\nThe address can be used for resetting your password only after you have opened the link. If you did not add the address, you can ignore this message.`
   );
 }
 

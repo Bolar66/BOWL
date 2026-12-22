@@ -32,7 +32,7 @@ export default function FlagMenu() {
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
-    setError(err instanceof Error ? err.message : 'Jokin meni pieleen');
+    setError(err instanceof Error ? err.message : 'Something went wrong');
   }, [logout]);
 
   const recordKey = `${level}-${count}`;
@@ -63,7 +63,7 @@ export default function FlagMenu() {
     setError('');
     try {
       const code = await createFlagRoom(token, { solo });
-      navigate(`/lippu/${code}`);
+      navigate(`/flag-quiz/${code}`);
     } catch (err) {
       handleError(err);
       setBusy(null);
@@ -74,32 +74,32 @@ export default function FlagMenu() {
 
   const recordLists = (
     <>
-      <div className="seg level-seg" role="tablist" aria-label="Taso">
+      <div className="seg level-seg" role="tablist" aria-label="Level">
         {LEVELS.map(l => (
           <button key={l.value} role="tab" aria-selected={level === l.value} className={level === l.value ? 'active' : ''} onClick={() => setLevel(l.value)} title={l.label} aria-label={l.label}>
             <Icon name={l.icon} size={18} /><span className="level-seg-label">{l.label}</span>
           </button>
         ))}
       </div>
-      <div className="seg" role="tablist" aria-label="Pituus">
+      <div className="seg" role="tablist" aria-label="Length">
         {COUNT_OPTIONS.map(c => (
-          <button key={c} role="tab" aria-selected={count === c} className={count === c ? 'active' : ''} onClick={() => setCount(c)}>{c} lippua</button>
+          <button key={c} role="tab" aria-selected={count === c} className={count === c ? 'active' : ''} onClick={() => setCount(c)}>{c} flags</button>
         ))}
       </div>
       {shownRecords === undefined ? (
-        <p className="muted empty-stats">Ladataan…</p>
+        <p className="muted empty-stats">Loading…</p>
       ) : shownRecords === null ? (
-        <p className="muted empty-stats">Ennätyksiä ei saatu haettua. Yritetään uudelleen…</p>
+        <p className="muted empty-stats">The records could not be loaded. Trying again…</p>
       ) : shownRecords.length === 0 ? (
-        <p className="muted empty-stats">Ei vielä tuloksia tällä tasolla. Pelaa yksinpeli ja aseta ensimmäinen ennätys!</p>
+        <p className="muted empty-stats">No results on this level yet. Play a solo game and set the first record!</p>
       ) : (
         <ol className="record-list">
           {shownRecords.map((r, i) => (
             <li key={r.userId} className={r.isMe ? 'me' : ''}>
               <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
               <Avatar player={{ userId: r.userId, username: r.username, avatarEmoji: r.avatarEmoji, avatarColor: r.avatarColor, avatarImage: r.avatarImage }} size={30} />
-              <span className="record-name">{r.isMe ? 'Sinä' : r.username}</span>
-              <b className="record-score">{r.best.toLocaleString('fi-FI')}</b>
+              <span className="record-name">{r.isMe ? 'You' : r.username}</span>
+              <b className="record-score">{r.best.toLocaleString('en-GB')}</b>
             </li>
           ))}
         </ol>
@@ -109,13 +109,13 @@ export default function FlagMenu() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
+      <AppHeader left={<BackLink to="/games">Games</BackLink>} />
 
       <main className="lobby-main game-home">
         <section className="game-intro">
-          <h1 className="page-title">Lippuvisa</h1>
+          <h1 className="page-title">Flag Quiz</h1>
           <BowlArt pieces="flags" />
-          <p className="muted game-lead">Tunnistatko maailman liput? Mitä nopeammin vastaat oikein, sitä enemmän pisteitä saat.</p>
+          <p className="muted game-lead">Do you know the flags of the world? The faster you answer right, the more points you get.</p>
         </section>
 
         <div className="game-actions">
@@ -124,37 +124,37 @@ export default function FlagMenu() {
         <div className="flag-mode-grid">
           <button className="flag-mode primary" onClick={() => start(false)} disabled={busy !== null}>
             <Icon name="friends" size={28} />
-            <b>{busy === 'room' ? 'Luodaan…' : 'Pelaa kavereiden kanssa'}</b>
-            <span>Luo huone ja kutsu kaverit</span>
+            <b>{busy === 'room' ? 'Creating…' : 'Play with friends'}</b>
+            <span>Create a room and invite your friends</span>
           </button>
           <button className="flag-mode" onClick={() => start(true)} disabled={busy !== null}>
             <Icon name="target" size={28} />
-            <b>{busy === 'solo' ? 'Avataan…' : 'Yksinpeli'}</b>
-            <span>Harjoittele ja tee ennätyksiä</span>
+            <b>{busy === 'solo' ? 'Opening…' : 'Play solo'}</b>
+            <span>Practise and set records</span>
           </button>
         </div>
 
-        <JoinRoomForm onJoin={(code) => navigate(`/lippu/${code}`)} disabled={busy !== null} />
+        <JoinRoomForm onJoin={(code) => navigate(`/flag-quiz/${code}`)} disabled={busy !== null} />
 
         {compact ? (
           <button className="setup-open" onClick={() => setRecordsOpen(true)}>
             <Icon name="trophy" size={24} />
-            <span className="disclosure-text"><b>Ennätykset</b><span>Parhaat tulokset joka tasolla</span></span>
+            <span className="disclosure-text"><b>Records</b><span>Best results on every level</span></span>
             <Icon name="next" />
           </button>
         ) : (
           <section className="card records-card">
-            <div className="section-head"><h2>Yksinpelin ennätykset</h2></div>
+            <div className="section-head"><h2>Solo records</h2></div>
             {recordLists}
           </section>
         )}
         </div>
       </main>
 
-      <Modal open={recordsOpen && compact} label="Yksinpelin ennätykset" onBackdrop={() => setRecordsOpen(false)}>
-        <h2 className="sheet-title">Ennätykset</h2>
+      <Modal open={recordsOpen && compact} label="Solo records" onBackdrop={() => setRecordsOpen(false)}>
+        <h2 className="sheet-title">Records</h2>
         <div className="records-card sheet-records">{recordLists}</div>
-        <button className="btn btn-secondary btn-block" onClick={() => setRecordsOpen(false)}>Sulje</button>
+        <button className="btn btn-secondary btn-block" onClick={() => setRecordsOpen(false)}>Close</button>
       </Modal>
     </div>
   );

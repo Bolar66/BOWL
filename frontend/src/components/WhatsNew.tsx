@@ -11,39 +11,39 @@ const token = (icon: IconName) => <span className="token-art"><Icon name={icon} 
 const SLIDES = [
   {
     art: <BowlArt pieces="flags" />,
-    title: 'Uusi peli: Lippuvisa',
-    text: 'Tunnista maailman liput neljällä tasolla: Turisti, Reppureissaaja, Maailmanmatkaaja ja Arpajaiset. Pelaa yksin ja tee ennätyksiä, tai haasta kaverit samaan huoneeseen.',
-    tip: 'Kirjoitusvastauksissa kelpaavat suomen- ja englanninkieliset nimet, ja pienestä kirjoitusvirheestä saa puolet pisteistä.',
+    title: 'New game: Flag Quiz',
+    text: 'Recognise the flags of the world on four levels: Tourist, Backpacker, Globetrotter and Lottery. Play alone and set records, or challenge your friends in the same room.',
+    tip: 'When you type an answer, both English and Finnish names count, and a small spelling mistake still gives half the points.',
   },
   {
     art: <BowlMark size={104} />,
-    title: 'Uusi nimi: BOWL',
-    text: 'KPSL on nyt BOWL — kulhollinen pelejä kavereiden kanssa. Kaikki pelit löytyvät pelivalikosta, ja tietovisat ja noppapelit ovat tulossa.',
-    tip: 'iPhonella: poista vanha ikoni ja lisää BOWL uudelleen kotinäytölle, niin saat uuden logon.',
+    title: 'New name: BOWL',
+    text: 'KPSL is now BOWL, a bowlful of games with friends. All the games are in the game menu, and trivia and dice games are on their way.',
+    tip: 'On an iPhone: remove the old icon and add BOWL to the home screen again to get the new logo.',
   },
   {
     art: token('friends'),
-    title: 'Kaverit',
-    text: 'Yläpalkin Kaverit-napista löydät oman kaverikoodisi (esim. K7M-4QX). Jaa se kaverille tai syötä hänen koodinsa, niin hän saa kaveripyynnön.',
-    tip: 'Kaverilistasta näet, kuka on paikalla ja kuka pelaa juuri nyt. Kaverit vaativat tunnuksen, joten vieraana pelaava lisää ensin salasanan profiilissa.',
+    title: 'Friends',
+    text: 'The Friends button at the top shows your friend code (such as K7M-4QX). Share it with a friend, or enter theirs to send them a friend request.',
+    tip: 'The list shows who is online and who is playing right now. Friends need an account, so as a guest you first add a password in your profile.',
   },
   {
     art: token('mail'),
-    title: 'Kutsu peliin',
-    text: 'Paina kaverilistassa ”Kutsu peliin”, tai pelihuoneen aulassa ”Kutsu kavereita”. Kaveri saa ilmoituksen, josta pääsee suoraan huoneeseesi.',
-    tip: 'Ota ilmoitukset käyttöön Kaverit-sivun alareunasta. iPhonessa ne toimivat, kun BOWL on lisätty kotinäytölle.',
+    title: 'Invite to a game',
+    text: 'Press “Invite to a game” in your friend list, or “Invite a friend” in a game room. Your friend gets a notification that leads straight to your room.',
+    tip: 'Turn on notifications at the bottom of the Friends page. On an iPhone they work when BOWL is on the home screen.',
   },
   {
     art: token('chart'),
-    title: 'Profiili ja tilastot',
-    text: 'Lisää profiiliisi taustakuva ja lyhyt bio. Kaverit näkevät profiilisi, valintasi ja keskinäiset ottelunne. Tilastoja voi katsoa kaikilta ajoilta, viimeisistä 5 tai 20 pelistä tai 30 päivältä.',
-    tip: 'Klikkaa kaveria kaverilistassa, niin näet hänen profiilinsa.',
+    title: 'Profile and stats',
+    text: 'Add a cover picture and a short bio to your profile. Friends see your profile, your picks and the games you’ve played against each other. Stats can cover all your games, the last 5 or 20, or the last 30 days.',
+    tip: 'Tap a friend in your friend list to see their profile.',
   },
   {
     art: token('theme'),
-    title: 'Vaalea teema ja chat',
-    text: 'Peli seuraa nyt puhelimen tummaa tai vaaleaa tilaa. Voit valita teeman itse kohdasta Profiili → Ulkoasu.',
-    tip: 'Pelin aikana puhekuplanapista lähetät emoteja ja viestejä, jotka näkyvät puhekuplina pelaajien vieressä.',
+    title: 'Light theme and chat',
+    text: 'The game now follows the dark or light mode of your phone. You can also choose the theme yourself in your profile, under Appearance.',
+    tip: 'During a game the speech bubble button sends emotes and messages, which appear in bubbles next to the players.',
   },
 ];
 
@@ -65,9 +65,9 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return (
-    <Modal open={open} label="Uutta BOWLissa" onBackdrop={close}>
+    <Modal open={open} label="New in BOWL" onBackdrop={close}>
       <div className="whats-new">
-        <p className="eyebrow whats-new-eyebrow">Uutta BOWLissa, {index + 1}/{SLIDES.length}</p>
+        <p className="eyebrow whats-new-eyebrow">New in BOWL, {index + 1}/{SLIDES.length}</p>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={index}
@@ -88,10 +88,10 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
         </div>
         <div className="whats-new-actions">
           {index > 0
-            ? <button className="btn btn-ghost" onClick={() => setIndex(i => i - 1)}>Takaisin</button>
-            : <button className="btn btn-ghost" onClick={close}>Ohita</button>}
+            ? <button className="btn btn-ghost" onClick={() => setIndex(i => i - 1)}>Back</button>
+            : <button className="btn btn-ghost" onClick={close}>Skip</button>}
           <button className="btn btn-primary" onClick={() => (last ? close() : setIndex(i => i + 1))}>
-            {last ? 'Aloitetaan!' : 'Seuraava'}
+            {last ? 'Let’s go!' : 'Next'}
           </button>
         </div>
       </div>

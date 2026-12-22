@@ -53,7 +53,7 @@ describe('KPSL: joining a room', () => {
     const s = await connectAs(url, 1, 'Ville');
     const rejected = waitFor(s, 'room:joinRejected');
     s.emit('room:join', { roomCode: 'ZZZZ' });
-    expect((await rejected).message).toBe('Huonetta ei löytynyt');
+    expect((await rejected).message).toBe('Room not found');
   });
 
   it('an invalid room code is ignored silently', async () => {
@@ -82,19 +82,19 @@ describe('KPSL: joining a room', () => {
     const s5 = await connectAs(url, 5, 'Myöhäinen');
     const rejected = waitFor(s5, 'room:joinRejected');
     s5.emit('room:join', { roomCode });
-    expect((await rejected).message).toBe('Huone on täynnä');
+    expect((await rejected).message).toBe('The room is full');
   });
 
   it('only the host can start, and at least two players are needed', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const notHost = waitFor(sockets[1]!, 'error:message');
     sockets[1]!.emit('game:start', { roomCode, ...FAST });
-    expect((await notHost).message).toBe('Vain host voi aloittaa pelin');
+    expect((await notHost).message).toBe('Only the host can start the game');
 
     const solo = await setupRoom([{ id: 3, name: 'Yksin' }]);
     const tooFew = waitFor(solo.sockets[0]!, 'error:message');
     solo.sockets[0]!.emit('game:start', { roomCode: solo.roomCode, ...FAST });
-    expect((await tooFew).message).toBe('Tarvitaan vähintään 2 pelaajaa');
+    expect((await tooFew).message).toBe('At least 2 players are needed');
   });
 
   it('a new player cannot join a game in progress', async () => {
@@ -103,7 +103,7 @@ describe('KPSL: joining a room', () => {
     const late = await connectAs(url, 3, 'Myöhäinen');
     const rejected = waitFor(late, 'room:joinRejected');
     late.emit('room:join', { roomCode });
-    expect((await rejected).message).toBe('Peli on jo käynnissä — odota että se päättyy');
+    expect((await rejected).message).toBe('The game is already running. Wait until it ends.');
   });
 });
 
@@ -299,7 +299,7 @@ describe('KPSL: rounds and the winner', () => {
     const added = waitFor(a, 'room:players', d => d.players.length === 2);
     a.emit('room:addBot', { roomCode });
     const bot = (await added).players[1];
-    expect(bot).toMatchObject({ isBot: true, username: 'Robo-Kalle' });
+    expect(bot).toMatchObject({ isBot: true, username: 'Robo-Ron' });
     expect(bot.userId).toBeLessThan(0);
 
     await startGame(roomCode, sockets);

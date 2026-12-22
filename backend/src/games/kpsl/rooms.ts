@@ -141,18 +141,18 @@ export function getRoomJoinError(roomCode: string, userId: number): string | nul
   const room = rooms.get(roomCode);
   if (!room) return undefined;
   if (room.players.some(p => p.userId === userId)) return null;
-  if (room.started) return 'Peli on jo käynnissä — odota että se päättyy';
-  if (room.players.length >= MAX_PLAYERS) return 'Huone on täynnä';
+  if (room.started) return 'The game is already running. Wait until it ends.';
+  if (room.players.length >= MAX_PLAYERS) return 'The room is full';
   return null;
 }
 
 // Added bots get a negative id, which tells them apart from real users
-const BOT_NAMES = ['Robo-Kalle', 'Bitti-Liisa', 'Sirpa-3000', 'Turbo-Teppo'];
+const BOT_NAMES = ['Robo-Ron', 'Bit-Betty', 'Sue-3000', 'Turbo-Ted'];
 let nextBotUserId = -1;
 
 export function addBot(room: KpslRoom): RoomPlayer {
   const takenNames = new Set(room.players.map(p => p.username));
-  const name = BOT_NAMES.find(n => !takenNames.has(n)) ?? `Botti ${room.players.length + 1}`;
+  const name = BOT_NAMES.find(n => !takenNames.has(n)) ?? `Bot ${room.players.length + 1}`;
   // Bots are not "connected", so the room is cleaned up when the last person leaves
   const bot: RoomPlayer = {
     socketId: '', userId: nextBotUserId--, username: name,

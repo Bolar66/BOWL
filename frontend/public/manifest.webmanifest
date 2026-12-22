@@ -1,8 +1,8 @@
 {
-  "name": "BOWL — pelejä kavereiden kanssa",
+  "name": "BOWL: games with friends",
   "short_name": "BOWL",
-  "description": "Pelejä kavereiden kanssa reaaliajassa: kivi, paperi, sakset ja lisää tulossa.",
-  "lang": "fi",
+  "description": "Games with friends in real time: Rock Paper Scissors, a flag quiz and more on the way.",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

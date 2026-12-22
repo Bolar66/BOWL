@@ -62,8 +62,8 @@ app.use('/api/flags', flagRoutes);
 app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   // body-parser marks its own errors with a type field
   const type = err && typeof err === 'object' && 'type' in err ? err.type : undefined;
-  if (type === 'entity.too.large') return res.status(413).json({ error: 'Pyyntö on liian suuri' });
-  if (type === 'entity.parse.failed') return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large' });
+  if (type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request' });
   next(err);
 });
 

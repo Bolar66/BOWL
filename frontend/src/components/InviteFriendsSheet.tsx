@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { getFriends, inviteFriend, type FriendLists } from '../api/friends';
 import '../pages/Friends.css';
 
-const PRESENCE_LABEL = { playing: 'Pelaa nyt', online: 'Paikalla', offline: 'Ei paikalla' };
+const PRESENCE_LABEL = { playing: 'Playing now', online: 'Online', offline: 'Offline' };
 
 // Inviting friends from the lobby of a game room: the friend gets a notification that leads straight to the
 // room
@@ -25,7 +25,7 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
     let cancelled = false;
     getFriends(token)
       .then(l => { if (!cancelled) { setLists(l); setError(''); } })
-      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Kavereita ei voitu hakea'); });
+      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Your friends could not be loaded'); });
     return () => { cancelled = true; };
   }, [open, token]);
 
@@ -35,18 +35,18 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
       await inviteFriend(token!, userId, roomCode);
       setInvited(prev => new Set(prev).add(userId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kutsu epäonnistui');
+      setError(err instanceof Error ? err.message : 'The invite failed');
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <Modal open={open} label="Kutsu kavereita" onBackdrop={onClose}>
-      <h2 className="sheet-title">Kutsu kavereita</h2>
+    <Modal open={open} label="Invite friends" onBackdrop={onClose}>
+      <h2 className="sheet-title">Invite friends</h2>
       {error && <p className="alert alert-warn">{error}</p>}
       {lists && lists.friends.length === 0 && (
-        <p className="sheet-sub">Sinulla ei ole vielä kavereita. <Link to="/kaverit">Lisää kavereita</Link> kaverikoodilla.</p>
+        <p className="sheet-sub">You don’t have any friends here yet. <Link to="/friends">Add friends</Link> with a friend code.</p>
       )}
       {lists && lists.friends.length > 0 && (
         <ul className="friend-list invite-list">
@@ -65,11 +65,11 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
                 </span>
                 <span className="friend-actions">
                   {inRoom ? (
-                    <span className="faint">Huoneessa</span>
+                    <span className="faint">In the room</span>
                   ) : invited.has(f.id) ? (
-                    <span className="invited"><Icon name="check" size={16} />Kutsuttu</span>
+                    <span className="invited"><Icon name="check" size={16} />Invited</span>
                   ) : (
-                    <button className="btn btn-primary btn-sm" onClick={() => invite(f.id)} disabled={busy === f.id}>Kutsu</button>
+                    <button className="btn btn-primary btn-sm" onClick={() => invite(f.id)} disabled={busy === f.id}>Invite</button>
                   )}
                 </span>
               </li>
@@ -77,8 +77,8 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
           })}
         </ul>
       )}
-      {!lists && !error && <p className="sheet-sub">Ladataan…</p>}
-      <button className="btn btn-ghost btn-block" onClick={onClose}>Sulje</button>
+      {!lists && !error && <p className="sheet-sub">Loading…</p>}
+      <button className="btn btn-ghost btn-block" onClick={onClose}>Close</button>
     </Modal>
   );
 }

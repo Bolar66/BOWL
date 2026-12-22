@@ -17,7 +17,7 @@ const STROKE = 9;
 const RADIUS = 41;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const OUTER = 55;
-const CHANT: Record<number, string> = { 3: 'Kivi', 2: 'Paperi', 1: 'Sakset!', 0: 'Nyt!' };
+const CHANT: Record<number, string> = { 3: 'Rock', 2: 'Paper', 1: 'Scissors!', 0: 'Shoot!' };
 
 // The colour changes with time: the colour of the bowl → orange → red
 function ringColor(fraction: number) {
@@ -69,7 +69,7 @@ export default function CountdownRing({ countdown, endsAt, totalMs, players }: C
   // mode="wait": the word leaves the bowl before the numbers of the next round come in its place
   return (
     <>
-      <span className="sr-only" aria-live="polite">{picked}/{players.length} valinnut</span>
+      <span className="sr-only" aria-live="polite">{picked}/{players.length} have picked</span>
       <AnimatePresence mode="wait" initial={false}>
         {chant ? (
           <motion.span

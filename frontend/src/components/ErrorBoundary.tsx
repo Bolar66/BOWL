@@ -23,9 +23,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
       <div className="auth-page">
         <div className="card view-error">
           <BowlMark size={84} className="tipped-bowl" />
-          <h1>Jokin meni pieleen</h1>
-          <p className="muted">Lataa sivu uudelleen. Jos olit pelissä, pääset takaisin samaan huoneeseen.</p>
-          <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>Lataa uudelleen</button>
+          <h1>Something went wrong</h1>
+          <p className="muted">Reload the page. If you were in a game, you’ll get back to the same room.</p>
+          <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>Reload</button>
         </div>
       </div>
     );

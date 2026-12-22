@@ -8,24 +8,24 @@ const status = (over: Partial<RoundStatusInput> = {}) => roundStatus({
 
 describe('roundStatus', () => {
   it('tells the player to pick while a round is running', () => {
-    expect(status()).toEqual({ text: 'Valitse käsi ennen kuin aika loppuu', kind: 'info' });
+    expect(status()).toEqual({ text: 'Pick a hand before time runs out', kind: 'info' });
     expect(status({ roundRunning: false }).text).toBeNull();
   });
 
   it('shows after the pick how many players are ready', () => {
-    expect(status({ hasPicked: true })).toEqual({ text: 'Valinta lukittu, 1/3 valmiina', kind: 'accent' });
-    expect(status({ hasPicked: true, pickCount: { picked: 2, total: 2 } }).text).toBe('Valinta lukittu, 2/2 valmiina');
+    expect(status({ hasPicked: true })).toEqual({ text: 'Locked in, 1/3 ready', kind: 'accent' });
+    expect(status({ hasPicked: true, pickCount: { picked: 2, total: 2 } }).text).toBe('Locked in, 2/2 ready');
   });
 
   it('tells apart a round without hearts and a deciding round between others', () => {
-    expect(status({ iAmDnf: true }).text).toBe('Sydämet loppuivat — katsot tämän kierroksen sivusta');
-    expect(status({ iAmDnf: true, outOfDecider: true }).text).toBe('Katsot ratkaisukierrosta sivusta');
+    expect(status({ iAmDnf: true }).text).toBe('Out of hearts. You’re watching this round.');
+    expect(status({ iAmDnf: true, outOfDecider: true }).text).toBe('You’re watching the tiebreaker');
   });
 
   it('a pause comes before a replay, and a replay before the reveal', () => {
-    const all = { waitingFor: ['Aino', 'Eero'], retryMessage: 'Tasapeli — uusi yritys!', isReveal: true, iAmDnf: true };
-    expect(status({ ...all, paused: true })).toEqual({ text: 'Odotetaan, että Aino, Eero palaa…', kind: 'warn' });
-    expect(status(all)).toEqual({ text: 'Tasapeli — uusi yritys!', kind: 'warn' });
+    const all = { waitingFor: ['Aino', 'Eero'], retryMessage: 'A draw. Try again!', isReveal: true, iAmDnf: true };
+    expect(status({ ...all, paused: true })).toEqual({ text: 'Waiting for Aino, Eero to come back…', kind: 'warn' });
+    expect(status(all)).toEqual({ text: 'A draw. Try again!', kind: 'warn' });
     expect(status({ ...all, retryMessage: '' }).text).toBeNull();
   });
 });

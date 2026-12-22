@@ -55,9 +55,9 @@ export default function FlagGameOverView({ over, myUserId, isHost, hostName, onR
             <img src={apiAsset(q.image)} alt="" draggable={false} />
             <span className="summary-name">
               {q.name}
-              {result?.label && result.correctness !== 'full' && <span>Vastasit: {result.label}</span>}
+              {result?.label && result.correctness !== 'full' && <span>You answered: {result.label}</span>}
             </span>
-            {!alone && <span className="muted">{correctCount}/{q.results.length} tiesi</span>}
+            {!alone && <span className="muted">{correctCount}/{q.results.length} knew it</span>}
             <ResultIcon result={result?.correctness ?? 'none'} />
           </li>
         );
@@ -70,38 +70,38 @@ export default function FlagGameOverView({ over, myUserId, isHost, hostName, onR
       <section className="flag-over-head">
         <BowlArt pieces="flags" drop heroes={winners} flags={winners.length > 0 ? recognised.slice(0, 2) : recognised} />
         <h1>{title}</h1>
-        {me && <p className="muted">{me.correct}/{over.count} lippua oikein, {over.practice ? 'harjoitus' : `taso ${over.levelLabel}`}</p>}
-        {alone && over.newRecord && <span className="record-badge"><Icon name="trophy" />Uusi ennätys</span>}
-        {alone && !over.newRecord && !over.practice && over.previousBest !== null && <p className="muted">Ennätyksesi on {over.previousBest.toLocaleString('fi-FI')}</p>}
+        {me && <p className="muted">{me.correct}/{over.count} flags right, {over.practice ? 'practice' : `level: ${over.levelLabel}`}</p>}
+        {alone && over.newRecord && <span className="record-badge"><Icon name="trophy" />New record</span>}
+        {alone && !over.newRecord && !over.practice && over.previousBest !== null && <p className="muted">Your record is {over.previousBest.toLocaleString('en-GB')}</p>}
       </section>
 
       {!alone && (
         <ResultList
           myUserId={myUserId}
-          rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} oikein` }))}
+          rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} right` }))}
         />
       )}
 
       <div className="flag-over-actions">
         {isHost ? (
-          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Pelaa uudestaan</button>
+          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Play again</button>
         ) : (
-          <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName} aloittaa uuden pelin</p>
+          <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName} to start a new game</p>
         )}
         {missed.length > 0 && (
-          <button className="btn btn-secondary btn-block" onClick={() => onPractice(missed)}><Icon name="book" />Harjoittele virheet ({missed.length})</button>
+          <button className="btn btn-secondary btn-block" onClick={() => onPractice(missed)}><Icon name="book" />Practise the ones you missed ({missed.length})</button>
         )}
         <div className="over-tools">
-          <button className="btn btn-ghost" onClick={share}><Icon name={copied ? 'check' : 'share'} />{copied ? 'Kopioitu' : 'Jaa tulos'}</button>
-          {isHost && !over.practice && <button className="btn btn-ghost" onClick={onSettings}>Asetukset</button>}
-          <button className="btn btn-ghost" onClick={onExit}>Poistu</button>
+          <button className="btn btn-ghost" onClick={share}><Icon name={copied ? 'check' : 'share'} />{copied ? 'Copied' : 'Share result'}</button>
+          {isHost && !over.practice && <button className="btn btn-ghost" onClick={onSettings}>Settings</button>}
+          <button className="btn btn-ghost" onClick={onExit}>Leave</button>
         </div>
       </div>
 
       {compact ? (
         <button className="setup-open" onClick={() => setShowSummary(true)}>
           {over.fact && <img className="setup-flag" src={apiAsset(over.fact.image)} alt="" draggable={false} />}
-          <span className="disclosure-text"><b>Pelin liput</b><span>{over.fact ? `Vastaukset, ja tiesitkö tämän: ${over.fact.name}` : 'Mikä meni oikein ja mikä väärin'}</span></span>
+          <span className="disclosure-text"><b>Flags of this game</b><span>{over.fact ? 'Answers and a flag fact' : 'What went right and what went wrong'}</span></span>
           <Icon name="next" />
         </button>
       ) : (
@@ -109,18 +109,18 @@ export default function FlagGameOverView({ over, myUserId, isHost, hostName, onR
           {fact}
 
           <button className="disclosure" onClick={() => setShowSummary(s => !s)} aria-expanded={showSummary}>
-            <span className="disclosure-text"><b>Pelin liput</b><span>Mikä meni oikein ja mikä väärin</span></span>
+            <span className="disclosure-text"><b>Flags of this game</b><span>What went right and what went wrong</span></span>
             <Icon name="down" />
           </button>
           {showSummary && flags}
         </div>
       )}
 
-      <Modal open={showSummary && compact} label="Pelin liput" onBackdrop={() => setShowSummary(false)}>
-        <h2 className="sheet-title">Pelin liput</h2>
+      <Modal open={showSummary && compact} label="Flags of this game" onBackdrop={() => setShowSummary(false)}>
+        <h2 className="sheet-title">Flags of this game</h2>
         {fact}
         {flags}
-        <button className="btn btn-secondary btn-block" onClick={() => setShowSummary(false)}>Sulje</button>
+        <button className="btn btn-secondary btn-block" onClick={() => setShowSummary(false)}>Close</button>
       </Modal>
     </div>
   );

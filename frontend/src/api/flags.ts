@@ -17,8 +17,8 @@ export interface FlagRecord {
 export async function getFlagRecords(token: string, level: QuizLevel, count: number): Promise<FlagRecord[]> {
   const res = await fetch(`${API_URL}/flags/records?level=${level}&count=${count}`, { headers: { Authorization: `Bearer ${token}` } });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 || res.status === 403) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
-  if (!res.ok) throw new Error(data.error || 'Ennätyksiä ei voitu hakea');
+  if (res.status === 401 || res.status === 403) throw new AuthError('Your login has expired. Please log in again.');
+  if (!res.ok) throw new Error(data.error || 'The records could not be loaded');
   return data.records;
 }
 
@@ -31,7 +31,7 @@ export function createFlagRoom(token: string, options: { solo: boolean; practice
     socket.on('connect', () => {
       socket.timeout(8000).emit('fq:create', options, (err: Error | null, res: { roomCode: string }) => {
         socket.disconnect();
-        if (err || !res?.roomCode) reject(new Error('Huoneen luonti epäonnistui'));
+        if (err || !res?.roomCode) reject(new Error('Creating the room failed'));
         else resolve(res.roomCode);
       });
     });

@@ -84,8 +84,8 @@ async function request<T>(token: string, path: string, method = 'GET', body?: un
   const data = await res.json();
   // 401 = the login is no longer valid (expired, revoked, or the account was deleted). 403 = not allowed to
   // do this (e.g. a wrong current password), in which case the server's message is shown.
-  if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
-  if (!res.ok) throw new Error(data.error || 'Jokin meni pieleen');
+  if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
 

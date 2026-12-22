@@ -71,22 +71,22 @@ const PHONETIC_LETTERS = /[\u0250-\u02af\u1d00-\u1dbf\ua720-\ua7ff\uab30-\uab6f]
 // player. NFKC normalisation merges look-alike forms (e.g. full-width "Ｖ" → "V", and a separate diaeresis +
 // a → ä). Login does not use this, so accounts with an older name still work.
 export function validateUsername(value: unknown, min = 2): { ok: true; username: string } | { ok: false; error: string } {
-  if (typeof value !== 'string') return { ok: false, error: 'Nimimerkki vaaditaan' };
+  if (typeof value !== 'string') return { ok: false, error: 'A name is required' };
   const username = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (username.length < min || username.length > 20) {
-    return { ok: false, error: `Nimimerkin pituus ${min}–20 merkkiä` };
+    return { ok: false, error: `The name must have ${min}–20 characters` };
   }
   if (INVISIBLE.test(username)) {
-    return { ok: false, error: 'Nimimerkissä ei voi olla näkymättömiä merkkejä' };
+    return { ok: false, error: 'The name can’t have invisible characters' };
   }
   if (PHONETIC_LETTERS.test(username)) {
-    return { ok: false, error: 'Nimimerkissä ei voi olla foneettisia erikoiskirjaimia' };
+    return { ok: false, error: 'The name can’t have phonetic letters' };
   }
   if (!/^[\p{L}\p{N}_.\- ]+$/u.test(username)) {
-    return { ok: false, error: 'Nimimerkissä saa olla vain kirjaimia, numeroita, välilyöntejä ja merkit _ - .' };
+    return { ok: false, error: 'The name can only have letters, numbers, spaces and the characters _ - .' };
   }
   if (mixesScripts(username)) {
-    return { ok: false, error: 'Nimimerkissä ei voi sekoittaa eri kirjoitusjärjestelmien kirjaimia' };
+    return { ok: false, error: 'The name can’t mix letters from different writing systems' };
   }
   return { ok: true, username };
 }
@@ -98,19 +98,19 @@ export const MIN_PASSWORD_LENGTH = 8;
 // limit: bcrypt uses only the first 72 bytes, and very long passwords slow down the server. Old, shorter
 // passwords still work for logging in; the rule applies only to new ones.
 export function validatePassword(value: unknown, username?: string): string | null {
-  if (typeof value !== 'string' || value.length < MIN_PASSWORD_LENGTH) return `Salasanan pituus vähintään ${MIN_PASSWORD_LENGTH} merkkiä`;
-  if (Buffer.byteLength(value) > 72) return 'Salasana on liian pitkä (enintään 72 merkkiä)';
-  if (isWeakPassword(value, username)) return 'Salasana on liian helppo arvata — valitse jokin harvinaisempi';
+  if (typeof value !== 'string' || value.length < MIN_PASSWORD_LENGTH) return `The password must have at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (Buffer.byteLength(value) > 72) return 'The password is too long (at most 72 characters)';
+  if (isWeakPassword(value, username)) return 'The password is too easy to guess. Choose a less common one.';
   return null;
 }
 
 // The e-mail address is optional; an empty string means there is none
 export function validateEmail(value: unknown): { ok: true; email: string | null } | { ok: false; error: string } {
   if (value === undefined || value === null || value === '') return { ok: true, email: null };
-  if (typeof value !== 'string') return { ok: false, error: 'Virheellinen sähköpostiosoite' };
+  if (typeof value !== 'string') return { ok: false, error: 'Invalid email address' };
   const email = value.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, error: 'Virheellinen sähköpostiosoite' };
+    return { ok: false, error: 'Invalid email address' };
   }
   return { ok: true, email };
 }

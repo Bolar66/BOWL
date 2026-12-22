@@ -70,7 +70,7 @@ describe('the old address', () => {
       'bowl-push-prompted': '1',
       'kpsl-install-dismissed': '1',
     });
-    expect(html).toContain('BOWL on muuttanut');
+    expect(html).toContain('BOWL has moved');
     const [address, fragment] = target.split('#handoff=');
     expect(address).toBe(`${FRONTEND}/room/ABCD?x=1`);
     // The profile picture is left out (it does not fit in the address), and notification and install settings
@@ -79,8 +79,8 @@ describe('the old address', () => {
   });
 
   it('without a login it redirects without a handoff', async () => {
-    const { target } = await runHandoffPage('/lippu', {});
-    expect(target).toBe(`${FRONTEND}/lippu`);
+    const { target } = await runHandoffPage('/flag-quiz', {});
+    expect(target).toBe(`${FRONTEND}/flag-quiz`);
   });
 
   it('the old service worker is replaced with one that removes itself', async () => {

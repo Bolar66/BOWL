@@ -6,10 +6,10 @@ import type { FlagReveal, RevealResult } from './types';
 // shown next to their pictures (FlagPlayerChips).
 export default function RevealStrip({ reveal, mine }: { reveal: FlagReveal; mine?: RevealResult }) {
   const result = mine?.correctness ?? 'none';
-  const verdict = { full: 'Oikein!', half: 'Melkein!', wrong: 'Väärin', none: 'Aika loppui' }[result];
+  const verdict = { full: 'Correct!', half: 'Almost!', wrong: 'Wrong', none: 'Time’s up' }[result];
   let note: string | null = null;
-  if (mine && mine.streak >= 2) note = `${mine.streak} oikein putkeen${mine.streakBonus > 0 ? `, bonus +${mine.streakBonus}` : ''}`;
-  else if (mine?.label && result !== 'full' && reveal.kind === 'write') note = `Vastasit: ${mine.label}`;
+  if (mine && mine.streak >= 2) note = `${mine.streak} right in a row${mine.streakBonus > 0 ? `, bonus +${mine.streakBonus}` : ''}`;
+  else if (mine?.label && result !== 'full' && reveal.kind === 'write') note = `You answered: ${mine.label}`;
   return (
     <div className="flag-foot">
       <div className={`flag-verdict ${result}`} role="status">

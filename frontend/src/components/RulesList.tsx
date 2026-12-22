@@ -4,7 +4,7 @@ import './RulesList.css';
 import { SYMBOLS_BY_MODE, SYMBOL_INFO, rulesForMode, type GameMode } from '../constants/symbols';
 
 // One row for each hand. In the bigger mode a hand beats two others, and both are in the same sentence:
-// "Paperi peittää kiven ja kumoaa Spockin". A repeated verb is said once.
+// "Paper covers rock and disproves Spock". A repeated verb is said once.
 export default function RulesList({ mode }: { mode: GameMode }) {
   const rules = rulesForMode(mode);
   return (
@@ -20,7 +20,7 @@ export default function RulesList({ mode }: { mode: GameMode }) {
                 <b>{SYMBOL_INFO[hand]!.label}</b>
                 {beats.map((r, i) => (
                   <Fragment key={r.to}>
-                    {i > 0 && ' ja'}{r.verb !== beats[i - 1]?.verb && ` ${r.verb}`} <span className="muted">{r.object}</span>
+                    {i > 0 && ' and'}{r.verb !== beats[i - 1]?.verb && ` ${r.verb}`} <span className="muted">{r.object}</span>
                   </Fragment>
                 ))}
               </span>
@@ -29,7 +29,7 @@ export default function RulesList({ mode }: { mode: GameMode }) {
           );
         })}
       </ul>
-      <p className="rules-note">Jos useampi pääsee tavoitteeseen samalla kierroksella, he pelaavat voitosta ratkaisukierroksen.</p>
+      <p className="rules-note">If several players reach the target in the same round, they play a tiebreaker for the win.</p>
     </div>
   );
 }

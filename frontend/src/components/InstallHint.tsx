@@ -46,15 +46,15 @@ export default function InstallHint() {
         >
           <img src="/icon-192.png" alt="" className="install-icon" />
           <div className="install-text">
-            <b>Lisää peli kotinäytölle</b>
+            <b>Add the game to your home screen</b>
             {ios ? (
-              <span>Napauta Safarin <ShareIcon /> Jaa-nappia ja valitse ”Lisää Koti-valikkoon”.</span>
+              <span>Tap <ShareIcon /> Share in Safari and choose “Add to Home Screen”.</span>
             ) : (
-              <span>Avautuu kuin sovellus.</span>
+              <span>It opens like an app.</span>
             )}
           </div>
-          {!ios && <button className="btn btn-primary install-btn" onClick={promptInstall}>Asenna</button>}
-          <button className="install-close" onClick={dismiss} aria-label="Sulje vihje"><Icon name="cross" size={18} /></button>
+          {!ios && <button className="btn btn-primary install-btn" onClick={promptInstall}>Install</button>}
+          <button className="install-close" onClick={dismiss} aria-label="Close the tip"><Icon name="cross" size={18} /></button>
         </motion.div>
       )}
     </AnimatePresence>

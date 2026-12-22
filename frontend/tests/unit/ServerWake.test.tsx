@@ -23,7 +23,7 @@ describe('WakeReaction', () => {
     press(target);
     expect(onPlay).toHaveBeenCalled();
     press(target);
-    expect(screen.getByText(/Liian aikaisin!/)).toBeInTheDocument();
+    expect(screen.getByText(/Too early!/)).toBeInTheDocument();
     expect(localStorage.getItem('bowl-wake-best')).toBeNull();
   });
 
@@ -33,11 +33,11 @@ describe('WakeReaction', () => {
     const target = screen.getByRole('button');
     press(target);
     act(() => { vi.advanceTimersByTime(1200); });
-    expect(target).toHaveAccessibleName('Nyt!');
+    expect(target).toHaveAccessibleName('Go!');
     press(target);
     expect(now).toHaveBeenCalledTimes(2);
     expect(screen.getByText('234 ms')).toBeInTheDocument();
-    expect(screen.getByText(/uusi ennätys/)).toBeInTheDocument();
+    expect(screen.getByText(/a new record/)).toBeInTheDocument();
     expect(localStorage.getItem('bowl-wake-best')).toBe('234');
   });
 
@@ -50,7 +50,7 @@ describe('WakeReaction', () => {
     act(() => { vi.advanceTimersByTime(1200); });
     press(target);
     expect(screen.getByText('350 ms')).toBeInTheDocument();
-    expect(screen.queryByText(/uusi ennätys/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/a new record/)).not.toBeInTheDocument();
     expect(localStorage.getItem('bowl-wake-best')).toBe('200');
   });
 });
@@ -75,22 +75,22 @@ describe('ServerWake', () => {
   it('closes by itself if the user did not play', async () => {
     render(<ServerWake />);
     act(() => { vi.advanceTimersByTime(1600); });
-    expect(screen.getByText('Herätetään palvelinta…')).toBeInTheDocument();
+    expect(screen.getByText('Waking up the server…')).toBeInTheDocument();
     await serverWakes();
-    expect(screen.queryByText('Herätetään palvelinta…')).not.toBeInTheDocument();
-    expect(screen.queryByText('Palvelin on hereillä!')).not.toBeInTheDocument();
+    expect(screen.queryByText('Waking up the server…')).not.toBeInTheDocument();
+    expect(screen.queryByText('The server is awake!')).not.toBeInTheDocument();
   });
 
-  it('does not interrupt a game: tells that the server is awake and waits for the Jatka button', async () => {
+  it('does not interrupt a game: tells that the server is awake and waits for the Continue button', async () => {
     render(<ServerWake />);
     act(() => { vi.advanceTimersByTime(1600); });
-    press(screen.getByRole('button', { name: /Herätä palvelin/ }));
+    press(screen.getByRole('button', { name: /Wake up the server/ }));
     await serverWakes();
-    expect(screen.getByText('Palvelin on hereillä!')).toBeInTheDocument();
+    expect(screen.getByText('The server is awake!')).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Jatka' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       vi.advanceTimersByTime(100); // exit animation
     });
-    expect(screen.queryByText('Palvelin on hereillä!')).not.toBeInTheDocument();
+    expect(screen.queryByText('The server is awake!')).not.toBeInTheDocument();
   });
 });

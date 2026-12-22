@@ -25,7 +25,7 @@ async function saveSubscription(token: string, subscription: PushSubscription) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ subscription: subscription.toJSON() }),
   });
-  if (!res.ok) throw new Error('Ilmoitusten tallennus epäonnistui');
+  if (!res.ok) throw new Error('Saving the notification settings failed');
 }
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
@@ -36,7 +36,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 
 export async function enablePush(token: string): Promise<void> {
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') throw new Error('Ilmoitukset on estetty. Salli ne puhelimen asetuksista.');
+  if (permission !== 'granted') throw new Error('Notifications are blocked. Allow them in the settings of your phone.');
   setPushOptOut(false);
   await subscribe(token);
 }
@@ -45,7 +45,7 @@ export async function enablePush(token: string): Promise<void> {
 // has been given.
 async function subscribe(token: string): Promise<void> {
   const keyRes = await fetch(`${API_URL}/push/key`).then(r => r.json());
-  if (!keyRes.publicKey) throw new Error('Ilmoitukset eivät ole vielä käytössä palvelimella');
+  if (!keyRes.publicKey) throw new Error('Notifications are not available on the server yet');
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription()
     ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey) });

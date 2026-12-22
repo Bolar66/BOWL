@@ -19,20 +19,20 @@ export default function AppHeader({ left }: { left: ReactNode }) {
       <header className="topbar">
         <div className="topbar-left">{left}</div>
         <div className="topbar-actions">
-          <button className="icon-btn" onClick={() => setAudioOpen(true)} aria-label="Äänet" title="Äänet">
+          <button className="icon-btn" onClick={() => setAudioOpen(true)} aria-label="Sound" title="Sound">
             <Icon name={audioSettings.muted ? 'soundOff' : 'sound'} size={22} />
           </button>
           <Link
-            to="/kaverit"
+            to="/friends"
             className="icon-btn"
-            aria-label={incomingCount ? `Kaverit, ${incomingCount} uutta pyyntöä` : 'Kaverit'}
-            title="Kaverit"
+            aria-label={incomingCount ? `Friends, new requests: ${incomingCount}` : 'Friends'}
+            title="Friends"
           >
             <Icon name="friends" size={22} />
             {incomingCount > 0 && <span className="unread">{incomingCount > 9 ? '9+' : incomingCount}</span>}
           </Link>
           {user && (
-            <Link to="/profile" className="user-chip" aria-label="Oma profiili">
+            <Link to="/profile" className="user-chip" aria-label="Your profile">
               <span className="user-chip-name">{user.username}</span>
               <Avatar player={{ userId: user.id, username: user.username, avatarEmoji: user.avatarEmoji, avatarColor: user.avatarColor, avatarImage: user.avatarImage }} size={38} />
             </Link>

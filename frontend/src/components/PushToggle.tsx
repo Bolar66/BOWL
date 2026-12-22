@@ -24,7 +24,7 @@ export default function PushToggle() {
       if (enabled) { await disablePush(token); setEnabled(false); }
       else { await enablePush(token); setEnabled(true); }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ilmoitusten asetus epäonnistui');
+      setError(err instanceof Error ? err.message : 'Changing the notifications failed');
     } finally {
       setBusy(false);
     }
@@ -32,18 +32,18 @@ export default function PushToggle() {
 
   return (
     <section className="card push-card">
-      <div className="section-head"><h2>Ilmoitukset</h2></div>
-      <p className="muted push-text">Saat ilmoituksen, kun kaveri kutsuu sinut peliin, lähettää kaveripyynnön tai hyväksyy pyyntösi.</p>
+      <div className="section-head"><h2>Notifications</h2></div>
+      <p className="muted push-text">You’ll hear about it when a friend invites you to a game, sends a friend request or accepts yours.</p>
       {support === 'supported' && (
         <button className="btn btn-secondary btn-block" onClick={toggle} disabled={busy || enabled === null}>
-          {busy ? 'Hetki…' : enabled ? 'Poista ilmoitukset käytöstä' : 'Ota ilmoitukset käyttöön'}
+          {busy ? 'One moment…' : enabled ? 'Turn off notifications' : 'Turn on notifications'}
         </button>
       )}
       {support === 'needs-install' && (
-        <p className="alert alert-warn">iPhonessa ilmoitukset toimivat, kun BOWL on lisätty kotinäytölle. Lisää se Safarin Jaa-valikosta ja avaa peli kotinäytöltä.</p>
+        <p className="alert alert-warn">On an iPhone notifications work when BOWL is on the home screen. Add it from the Share menu in Safari and open the game from the home screen.</p>
       )}
-      {support === 'unsupported' && <p className="alert alert-warn">Tämä selain ei tue ilmoituksia.</p>}
-      {support === 'dev' && <p className="faint push-text">Ilmoitukset toimivat julkaistussa versiossa.</p>}
+      {support === 'unsupported' && <p className="alert alert-warn">This browser does not support notifications.</p>}
+      {support === 'dev' && <p className="faint push-text">Notifications work in the published version.</p>}
       {error && <p className="alert alert-danger" role="alert">{error}</p>}
     </section>
   );

@@ -7,16 +7,16 @@ import { logger } from '../utils/logger';
 
 const router = Router();
 const CATEGORIES = new Set(['bug', 'idea', 'other']);
-const CATEGORY_LABEL: Record<string, string> = { bug: 'Bugi', idea: 'Idea', other: 'Muu' };
+const CATEGORY_LABEL: Record<string, string> = { bug: 'Bug', idea: 'Idea', other: 'Other' };
 const MAX_MESSAGE = 1000;
 
-router.use(rateLimit({ name: 'feedback', windowMs: 10 * 60 * 1000, max: 8, message: 'Kiitos palautteista! Odota hetki ennen seuraavaa.' }));
+router.use(rateLimit({ name: 'feedback', windowMs: 10 * 60 * 1000, max: 8, message: 'Thanks for the feedback! Wait a moment before sending more.' }));
 
 // Feedback is stored in the database and sent to the maintainer by e-mail if FEEDBACK_EMAIL is set
 router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
   const { category, message, page } = req.body ?? {};
-  if (typeof category !== 'string' || !CATEGORIES.has(category)) return res.status(400).json({ error: 'Valitse palautteen tyyppi' });
-  if (typeof message !== 'string' || !message.trim()) return res.status(400).json({ error: 'Kirjoita palaute' });
+  if (typeof category !== 'string' || !CATEGORIES.has(category)) return res.status(400).json({ error: 'Choose the type of feedback' });
+  if (typeof message !== 'string' || !message.trim()) return res.status(400).json({ error: 'Write your feedback' });
   const text = message.trim().slice(0, MAX_MESSAGE);
   const pagePath = typeof page === 'string' ? page.slice(0, 200) : null;
   const userAgent = (req.get('user-agent') ?? '').slice(0, 300);
@@ -29,15 +29,15 @@ router.post('/', authenticateToken, async (req: AuthRequest, res: Response) => {
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    return res.status(500).json({ error: 'Palautteen tallennus epäonnistui' });
+    return res.status(500).json({ error: 'Saving the feedback failed' });
   }
 
   const to = process.env.FEEDBACK_EMAIL;
   if (to) {
     sendMail(
       to,
-      `BOWL-palaute: ${CATEGORY_LABEL[category]} (${req.username})`,
-      `${text}\n\n— ${req.username}\nSivu: ${pagePath ?? '-'}\nLaite: ${userAgent}`
+      `BOWL feedback: ${CATEGORY_LABEL[category]} (${req.username})`,
+      `${text}\n\n— ${req.username}\nPage: ${pagePath ?? '-'}\nDevice: ${userAgent}`
     ).catch(err => logger.error({ err }, 'sending the feedback e-mail failed'));
   }
 });

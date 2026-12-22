@@ -70,7 +70,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     socket.on('friends:accepted', ({ by }: { by: FriendUser }) => { refresh(); pushToast({ kind: 'accepted', from: by }); });
     socket.on('friends:changed', refresh);
     socket.on('invite', (data: { from: FriendUser; roomCode: string; game: string; path: string }) => pushToast({ kind: 'invite', ...data }));
-    socket.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token') logout(); });
+    socket.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     return () => { socket.disconnect(); };
   }, [signedIn, refresh, pushToast, logout]);
 
@@ -80,15 +80,15 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
   function open(toast: Toast) {
     dismiss(toast.id);
-    navigate(toast.kind === 'invite' ? toast.path : '/kaverit');
+    navigate(toast.kind === 'invite' ? toast.path : '/friends');
   }
 
   // An invite to the room the user is already in is not shown. A friend request is not shown on the friends
   // page, because it is in the list there (and would otherwise stay on the screen after it was accepted).
-  const inRoom = /^\/(room|lippu)\/./.test(location.pathname);
+  const inRoom = /^\/(room|flag-quiz)\/./.test(location.pathname);
   const visible = toasts.filter(t =>
     !(t.kind === 'invite' && location.pathname === t.path) &&
-    !(t.kind === 'request' && location.pathname === '/kaverit')
+    !(t.kind === 'request' && location.pathname === '/friends')
   );
 
   return (
@@ -108,14 +108,14 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
             >
               <Avatar player={{ userId: t.from.id, ...t.from }} size={38} />
               <div className="toast-text">
-                {t.kind === 'invite' && <><b>{t.from.username}</b> kutsuu sinut peliin<span>{t.game}{inRoom && '. Jos liityt, poistut tästä huoneesta.'}</span></>}
-                {t.kind === 'request' && <><b>{t.from.username}</b> haluaa kaveriksesi</>}
-                {t.kind === 'accepted' && <><b>{t.from.username}</b> hyväksyi kaveripyyntösi</>}
+                {t.kind === 'invite' && <><b>{t.from.username}</b> invites you to play<span>{t.game}{inRoom && '. Joining takes you out of this room.'}</span></>}
+                {t.kind === 'request' && <><b>{t.from.username}</b> wants to be your friend</>}
+                {t.kind === 'accepted' && <><b>{t.from.username}</b> accepted your friend request</>}
               </div>
               <button className="btn btn-primary btn-sm" onClick={() => open(t)}>
-                {t.kind === 'invite' ? 'Liity' : 'Näytä'}
+                {t.kind === 'invite' ? 'Join' : 'Show'}
               </button>
-              <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Sulje ilmoitus"><Icon name="cross" size={18} /></button>
+              <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Close the notification"><Icon name="cross" size={18} /></button>
             </motion.div>
           ))}
         </AnimatePresence>

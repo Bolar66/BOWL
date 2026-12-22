@@ -21,7 +21,7 @@ const GAMES = {
 };
 type Game = keyof typeof GAMES;
 const LIMIT = 15;
-const TOO_MANY = /^Liian monta väärää huonekoodia/;
+const TOO_MANY = /^Too many wrong room codes/;
 
 const connectTo = (game: Game, userId: number) => connectAs(url, userId, `Pelaaja${userId}`, GAMES[game].namespace);
 
@@ -65,7 +65,7 @@ describe.each(['flags', 'kpsl'] as const)('guessing room codes: %s', (game) => {
     const { roomCode } = await openRoom(game, base);
     const guesser = await connectTo(game, base + 1);
     const answers = await guess(guesser, game, LIMIT);
-    expect(answers.every(a => a.startsWith('Huonetta ei löytynyt'))).toBe(true);
+    expect(answers.every(a => a.startsWith('Room not found'))).toBe(true);
 
     const closed = waitFor(guesser, 'disconnect', undefined, 3000);
     expect(await tryJoin(guesser, game, wrongCode(LIMIT))).toMatch(TOO_MANY);
@@ -91,7 +91,7 @@ describe.each(['flags', 'kpsl'] as const)('guessing room codes: %s', (game) => {
     // The room is gone (the server restarted): the page tries the same code on every connection
     for (let i = 0; i < LIMIT + 5; i++) {
       const socket = await connectTo(game, base + 21);
-      expect(await tryJoin(socket, game, 'GONE')).toMatch(/^Huonetta ei löytynyt/);
+      expect(await tryJoin(socket, game, 'GONE')).toMatch(/^Room not found/);
       socket.disconnect();
     }
     // Coming back to a room that exists works just as well
@@ -145,7 +145,7 @@ describe('guessing room codes: both games', () => {
       await silent;
       const answer = waitFor(outsider, 'error:message', undefined, 3000);
       outsider.emit('game:replay', { roomCode: code });
-      expect((await answer).message, code).toBe('Huonetta ei löytynyt palvelimelta');
+      expect((await answer).message, code).toBe('Room not found on the server');
     }
   });
 });

@@ -13,9 +13,9 @@ export const test = base.extend<{ guest: string }>({
 
     const name = `E2E${Date.now().toString().slice(-6)}`;
     await page.goto('/login');
-    await page.getByRole('textbox', { name: 'Nimimerkki' }).fill(name);
-    await page.getByRole('button', { name: 'Pelaa' }).click();
-    await expect(page).toHaveURL(/\/pelit/);
+    await page.getByRole('textbox', { name: 'Nickname' }).fill(name);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page).toHaveURL(/\/games/);
 
     await provide(name);
 
@@ -26,8 +26,8 @@ export const test = base.extend<{ guest: string }>({
 
 async function deleteAccount(page: Page) {
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Poista tili' }).click();
-  await page.getByRole('button', { name: 'Poista tili pysyvästi' }).click();
+  await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete account permanently' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 

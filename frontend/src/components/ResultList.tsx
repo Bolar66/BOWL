@@ -16,7 +16,7 @@ export default function ResultList({ rows, myUserId }: { rows: ResultRow[]; myUs
         <li key={player.userId}>
           <span className={`rank ${place === 1 ? 'first' : ''}`}>{place}</span>
           <Avatar player={player} size={36} />
-          <span className="result-name">{player.userId === myUserId ? 'Sinä' : player.username}</span>
+          <span className="result-name">{player.userId === myUserId ? 'You' : player.username}</span>
           {detail && <span className="result-detail">{detail}</span>}
           <b className="result-score">{score}</b>
         </li>

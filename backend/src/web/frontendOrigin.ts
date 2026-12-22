@@ -33,16 +33,16 @@ export const HANDOFF_PREF_KEYS = ['bowl-theme', 'kpsl-audio', 'bowl-whats-new', 
 export function handoffPage(frontendOrigin: string): string {
   const target = JSON.stringify(frontendOrigin).replace(/</g, '\\u003c');
   return `<!doctype html>
-<html lang="fi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>BOWL on muuttanut</title>
+<title>BOWL has moved</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B0B0C;color:#f4f4f5;font:16px system-ui,sans-serif;text-align:center}a{color:#D4FF3A}</style>
 </head>
 <body>
-<p>BOWL on muuttanut uuteen osoitteeseen…<br><a id="go" href="${frontendOrigin}/">Siirry BOWLiin</a></p>
+<p>BOWL has moved to a new address…<br><a id="go" href="${frontendOrigin}/">Go to BOWL</a></p>
 <script>
 (function () {
   var target = ${target};

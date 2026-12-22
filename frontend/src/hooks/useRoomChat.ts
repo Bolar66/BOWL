@@ -47,7 +47,7 @@ export function useRoomChat(socket: ChatSource | null, myUserId: number | undefi
     }
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
     function onSlowdown() {
-      setNotice('Hidasta vähän — liian monta viestiä lyhyessä ajassa');
+      setNotice('Slow down a little. Too many messages in a short time.');
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(() => setNotice(''), SLOWDOWN_NOTICE_MS);
     }
@@ -65,7 +65,7 @@ export function useRoomChat(socket: ChatSource | null, myUserId: number | undefi
   const close = useCallback(() => { setIsOpen(false); setUnread(0); }, []);
 
   const last = messages[messages.length - 1];
-  const lastMessage = last ? { name: last.userId === myUserId ? 'Sinä' : last.username, text: last.text } : null;
+  const lastMessage = last ? { name: last.userId === myUserId ? 'You' : last.username, text: last.text } : null;
 
   // setHistory: the message history that comes with the state of the room (joining, or a restored connection)
   return { messages, bubbles, isOpen, unread, notice, lastMessage, open, close, setHistory: setMessages };

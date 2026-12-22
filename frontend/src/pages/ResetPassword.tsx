@@ -17,14 +17,14 @@ export default function ResetPassword() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== confirm) { setError('Salasanat eivät täsmää'); return; }
+    if (password !== confirm) { setError('The passwords don’t match'); return; }
     setError('');
     setLoading(true);
     try {
       await resetPassword(token, password);
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Jokin meni pieleen');
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
     }
@@ -36,22 +36,22 @@ export default function ResetPassword() {
       <div className="card auth-card">
         {done ? (
           <>
-            <h1 className="auth-title">Salasana vaihdettu</h1>
-            <p className="muted">Voit nyt kirjautua uudella salasanalla.</p>
-            <button className="btn btn-primary btn-block" onClick={() => navigate('/login')}>Kirjaudu</button>
+            <h1 className="auth-title">Password changed</h1>
+            <p className="muted">You can now log in with the new password.</p>
+            <button className="btn btn-primary btn-block" onClick={() => navigate('/login')}>Log in</button>
           </>
         ) : !token ? (
           <>
-            <h1 className="auth-title">Linkki on virheellinen</h1>
-            <p className="muted">Pyydä uusi palautuslinkki kirjautumissivulta.</p>
-            <Link className="btn btn-secondary btn-block" to="/login">Kirjautumissivulle</Link>
+            <h1 className="auth-title">The link is not valid</h1>
+            <p className="muted">Ask for a new reset link on the login page.</p>
+            <Link className="btn btn-secondary btn-block" to="/login">To the login page</Link>
           </>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit}>
-            <h1 className="auth-title">Uusi salasana</h1>
+            <h1 className="auth-title">New password</h1>
             <label className="field">
-              <span className="field-label">Uusi salasana</span>
-              <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 8 merkkiä"
+              <span className="field-label">New password</span>
+              <input className="input" type="password" autoComplete="new-password" placeholder="at least 8 characters"
                 value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8}
                 // The page has only the field for the new password, so having the cursor ready helps keyboard
                 // users
@@ -59,13 +59,13 @@ export default function ResetPassword() {
                 autoFocus />
             </label>
             <label className="field">
-              <span className="field-label">Toista salasana</span>
+              <span className="field-label">Repeat the password</span>
               <input className="input" type="password" autoComplete="new-password"
                 value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} />
             </label>
             {error && <p className="alert alert-danger" role="alert">{error}</p>}
             <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-              {loading ? 'Tallennetaan…' : 'Aseta salasana'}
+              {loading ? 'Saving…' : 'Set password'}
             </button>
           </form>
         )}

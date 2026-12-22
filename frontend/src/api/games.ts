@@ -23,10 +23,10 @@ export async function createGame(token: string, mode: string, winsRequired: numb
 
   const data = await res.json();
   if (res.status === 401 || res.status === 403) {
-    throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
+    throw new AuthError('Your login has expired. Please log in again.');
   }
   if (!res.ok) {
-    throw new Error(data.error || 'Huoneen luonti epäonnistui');
+    throw new Error(data.error || 'Creating the room failed');
   }
   return data.game;
 }
@@ -42,10 +42,10 @@ export async function joinGame(token: string, roomCode: string): Promise<{ gameI
 
   const data = await res.json();
   if (res.status === 401 || res.status === 403) {
-    throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
+    throw new AuthError('Your login has expired. Please log in again.');
   }
   if (!res.ok) {
-    throw new Error(data.error || 'Huoneeseen liittyminen epäonnistui');
+    throw new Error(data.error || 'Joining the room failed');
   }
   return data;
 }

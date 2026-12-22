@@ -2,11 +2,11 @@
 export default function FlagRules() {
   return (
     <ul className="flag-rules">
-      <li><b>Pisteet:</b> oikeasta 100 ja nopeudesta enintään 50 lisää. Lähes oikein kirjoitettu nimi antaa puolet.</li>
-      <li><b>Putki:</b> kolmannesta peräkkäisestä oikeasta alkaen +10, +20… (enintään +50).</li>
-      <li><b>Kirjoitus:</b> suomen- ja englanninkieliset nimet, lyhenteet ja tutut vaihtoehdot kelpaavat (Hollanti, USA). Ääkköset ja välimerkit saavat puuttua.</li>
-      <li><b>Vinkit:</b> 50/50 poistaa kaksi väärää vaihtoehtoa, alkukirjain näyttää nimen pituuden.</li>
-      <li><b>Tauko:</b> aika pysähtyy kaikilta, ja peli jatkuu kun kaikki ovat valmiita.</li>
+      <li><b>Points:</b> 100 for a right answer and up to 50 more for speed. An almost correct spelling gives half.</li>
+      <li><b>Streak:</b> from the third right answer in a row you get +10, +20… (at most +50).</li>
+      <li><b>Typing:</b> English and Finnish names, abbreviations and familiar alternatives all count (Holland, USA). You can leave out accents and punctuation.</li>
+      <li><b>Hints:</b> 50/50 removes two wrong options, and the first letter also shows how long the name is.</li>
+      <li><b>Pause:</b> the clock stops for everyone, and the game goes on when all players are ready.</li>
     </ul>
   );
 }

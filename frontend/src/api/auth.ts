@@ -16,7 +16,7 @@ export async function register(username: string, password: string, email?: strin
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || 'Rekisteröinti epäonnistui');
+    throw new Error(data.error || 'Creating the account failed');
   }
   return data;
 }
@@ -30,7 +30,7 @@ export async function login(username: string, password: string): Promise<AuthRes
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || 'Kirjautuminen epäonnistui');
+    throw new Error(data.error || 'Logging in failed');
   }
   return data;
 }
@@ -43,7 +43,7 @@ export async function playAsGuest(username: string): Promise<AuthResponse> {
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || 'Vieraana pelaaminen epäonnistui');
+    throw new Error(data.error || 'Playing as a guest failed');
   }
   return data;
 }
@@ -55,15 +55,15 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Jokin meni pieleen');
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
 
 // Exchanges a valid token for a new one (another 7 days). 401 = the token is no longer valid.
 export async function refreshToken(token: string): Promise<string> {
   const res = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-  if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
-  if (!res.ok) throw new Error('Tunnisteen uusinta epäonnistui');
+  if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
+  if (!res.ok) throw new Error('Renewing the login failed');
   const data: { token: string } = await res.json();
   return data.token;
 }

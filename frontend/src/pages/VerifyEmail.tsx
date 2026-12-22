@@ -11,7 +11,7 @@ type State = { status: 'loading' } | { status: 'done'; email: string } | { statu
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
-  const [state, setState] = useState<State>(() => token ? { status: 'loading' } : { status: 'error', message: 'Linkki on virheellinen.' });
+  const [state, setState] = useState<State>(() => token ? { status: 'loading' } : { status: 'error', message: 'The link is not valid.' });
   // The link works only once: the double call in development mode must not use it up a second time
   const sent = useRef(false);
 
@@ -20,26 +20,26 @@ export default function VerifyEmail() {
     sent.current = true;
     verifyEmail(token)
       .then(res => setState({ status: 'done', email: res.email }))
-      .catch(err => setState({ status: 'error', message: err instanceof Error ? err.message : 'Jokin meni pieleen' }));
+      .catch(err => setState({ status: 'error', message: err instanceof Error ? err.message : 'Something went wrong' }));
   }, [token]);
 
   return (
     <div className="auth-page">
       <BowlLogo size={40} />
       <div className="card auth-card" aria-live="polite">
-        {state.status === 'loading' && <h1 className="auth-title">Vahvistetaan…</h1>}
+        {state.status === 'loading' && <h1 className="auth-title">Confirming…</h1>}
         {state.status === 'done' && (
           <>
-            <h1 className="auth-title">Sähköposti vahvistettu</h1>
-            <p className="muted">Osoite <b>{state.email}</b> on nyt liitetty tunnukseesi, ja voit käyttää sitä salasanan palautukseen.</p>
-            <Link className="btn btn-primary btn-block" to="/pelit">Pelaamaan</Link>
+            <h1 className="auth-title">Email confirmed</h1>
+            <p className="muted">The address <b>{state.email}</b> now belongs to your account, and you can use it for resetting your password.</p>
+            <Link className="btn btn-primary btn-block" to="/games">Let’s play</Link>
           </>
         )}
         {state.status === 'error' && (
           <>
-            <h1 className="auth-title">Vahvistus ei onnistunut</h1>
+            <h1 className="auth-title">The confirmation failed</h1>
             <p className="alert alert-danger" role="alert">{state.message}</p>
-            <Link className="btn btn-secondary btn-block" to="/profile">Profiiliin</Link>
+            <Link className="btn btn-secondary btn-block" to="/profile">To your profile</Link>
           </>
         )}
       </div>

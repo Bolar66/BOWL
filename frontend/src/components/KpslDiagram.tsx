@@ -1,11 +1,11 @@
 const NODE_RADIUS = 24;
 
 const NODES = [
-  { key: 'rock', label: 'Kivi', emoji: '✊', color: 'var(--accent-line)' },
+  { key: 'rock', label: 'Rock', emoji: '✊', color: 'var(--accent-line)' },
   { key: 'spock', label: 'Spock', emoji: '🖖', color: 'var(--accent-line)' },
-  { key: 'paper', label: 'Paperi', emoji: '✋', color: 'var(--accent-line)' },
-  { key: 'lizard', label: 'Lisko', emoji: '🦎', color: 'var(--accent-line)' },
-  { key: 'scissors', label: 'Sakset', emoji: '✌️', color: 'var(--accent-line)' },
+  { key: 'paper', label: 'Paper', emoji: '✋', color: 'var(--accent-line)' },
+  { key: 'lizard', label: 'Lizard', emoji: '🦎', color: 'var(--accent-line)' },
+  { key: 'scissors', label: 'Scissors', emoji: '✌️', color: 'var(--accent-line)' },
 ];
 
 const EDGES: [string, string][] = [

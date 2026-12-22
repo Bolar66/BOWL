@@ -21,12 +21,12 @@ export interface RoundStatusInput {
 // The most important first: a pause, a replay, the reveal (no text, the result is on the table), the player's
 // own situation, and last the instruction
 export function roundStatus(s: RoundStatusInput): RoundStatus {
-  if (s.paused) return { text: `Odotetaan, että ${s.waitingFor.join(', ')} palaa…`, kind: 'warn' };
+  if (s.paused) return { text: `Waiting for ${s.waitingFor.join(', ')} to come back…`, kind: 'warn' };
   if (s.retryMessage) return { text: s.retryMessage, kind: 'warn' };
   if (s.isReveal) return { text: null, kind: 'info' };
-  if (s.outOfDecider) return { text: 'Katsot ratkaisukierrosta sivusta', kind: 'info' };
-  if (s.iAmDnf) return { text: 'Sydämet loppuivat — katsot tämän kierroksen sivusta', kind: 'info' };
-  if (s.hasPicked) return { text: `Valinta lukittu, ${s.pickCount?.picked ?? 1}/${s.pickCount?.total ?? s.playerCount} valmiina`, kind: 'accent' };
-  if (s.roundRunning) return { text: 'Valitse käsi ennen kuin aika loppuu', kind: 'info' };
+  if (s.outOfDecider) return { text: 'You’re watching the tiebreaker', kind: 'info' };
+  if (s.iAmDnf) return { text: 'Out of hearts. You’re watching this round.', kind: 'info' };
+  if (s.hasPicked) return { text: `Locked in, ${s.pickCount?.picked ?? 1}/${s.pickCount?.total ?? s.playerCount} ready`, kind: 'accent' };
+  if (s.roundRunning) return { text: 'Pick a hand before time runs out', kind: 'info' };
   return { text: null, kind: 'info' };
 }

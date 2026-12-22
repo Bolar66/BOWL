@@ -11,10 +11,10 @@ export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse';
 export type DisplayKind = 'normal' | 'reveal' | 'piece' | 'mirror';
 
 export const LEVEL_LABEL: Record<QuizLevel, string> = {
-  tourist: 'Turisti',
-  backpacker: 'Reppureissaaja',
-  globetrotter: 'Maailmanmatkaaja',
-  lottery: 'Arpajaiset',
+  tourist: 'Tourist',
+  backpacker: 'Backpacker',
+  globetrotter: 'Globetrotter',
+  lottery: 'Lottery',
 };
 
 type OptionStyle = 'far' | 'mixed' | 'similar';
@@ -85,17 +85,21 @@ function shuffle<T>(items: T[]): T[] {
 
 // ---------- Checking answers ----------
 
-// Case, punctuation, spaces and accents make no difference: "Côte d’Ivoire" = "cotedivoire"
+// Case, punctuation, spaces and accents make no difference: "Côte d’Ivoire" = "cotedivoire". Neither do a "the" at
+// the start, "&" for "and", or "St" for "Saint".
 export function normalizeName(value: string): string {
   return value
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/ß/g, 'ss')
+    .replace(/&/g, ' and ')
+    .replace(/\bst\b/g, 'saint')
+    .replace(/^\s*the\s/, '')
     .replace(/[^a-z0-9]/g, '');
 }
 
-// Edit distance where swapping two adjacent letters (Ruotis → Ruotsi) also counts as one mistake
+// Edit distance where swapping two adjacent letters (Swedne → Sweden) also counts as one mistake
 function editDistance(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0]![j] = j;
@@ -110,7 +114,7 @@ function editDistance(a: string, b: string): number {
 }
 
 function acceptedNames(country: Country): string[] {
-  return [country.fi, country.en, ...(country.alt ?? [])].map(normalizeName).filter(Boolean);
+  return [country.en, country.fi, ...(country.alt ?? [])].map(normalizeName).filter(Boolean);
 }
 
 const ALL_NAMES = COUNTRIES.map(c => ({ code: c.code, names: acceptedNames(c) }));
@@ -262,7 +266,7 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
 
 // The "first letter and length" hint: M _ _ _ _ _ _ _ _ _ (spaces and hyphens are shown)
 export function letterHint(code: string): string {
-  const name = countryByCode(code).fi;
+  const name = countryByCode(code).en;
   return name.split(' ').map((word, w) =>
     [...word].map((ch, i) => (w === 0 && i === 0) || ch === '-' ? ch : '_').join(' ')
   ).join('   ');

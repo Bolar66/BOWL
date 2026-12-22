@@ -8,7 +8,7 @@ export default function SetupRow({ summary, rulesLabel, onOpen, onRules }: {
   return (
     <div className="setup-row">
       <button type="button" className="setup-open" onClick={onOpen}>
-        <span className="disclosure-text"><b>Asetukset</b><span>{summary}</span></span>
+        <span className="disclosure-text"><b>Settings</b><span>{summary}</span></span>
         <Icon name="next" />
       </button>
       <button type="button" className="setup-rules" onClick={onRules} aria-label={rulesLabel} title={rulesLabel}><Icon name="book" size={22} /></button>

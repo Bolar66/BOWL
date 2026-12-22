@@ -11,7 +11,7 @@ export default function JoinRoomForm({ onJoin, disabled = false, joining = false
   const complete = code.length === CODE_LENGTH;
   return (
     <section className="card join-card">
-      <h2>Liity kaverin huoneeseen</h2>
+      <h2>Join a friend’s room</h2>
       <form className="join-form" onSubmit={(e) => { e.preventDefault(); if (complete && !disabled) onJoin(code); }}>
         <input
           className="input code-input"
@@ -21,11 +21,11 @@ export default function JoinRoomForm({ onJoin, disabled = false, joining = false
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}
-          aria-label="Huonekoodi"
+          aria-label="Room code"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase().replace(ROOM_CODE_CHARS, '').slice(0, CODE_LENGTH))}
         />
-        <button className="btn btn-secondary" type="submit" disabled={disabled || !complete}>{joining ? 'Liitytään…' : 'Liity'}</button>
+        <button className="btn btn-secondary" type="submit" disabled={disabled || !complete}>{joining ? 'Joining…' : 'Join'}</button>
       </form>
     </section>
   );
