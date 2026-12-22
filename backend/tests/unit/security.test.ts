@@ -32,7 +32,10 @@ describe('isAllowedPushEndpoint', () => {
 
 describe('validateUsername: impersonation', () => {
   it('allows names in different languages', () => {
-    for (const name of ['Ville', 'Väinö Ääkkönen', 'Иван', 'Ολυμπος', '田中さん', 'Bob_99']) {
+    for (const name of [
+      'Ville', 'Väinö Ääkkönen', 'Åke Öhman', 'Şükrü', 'Işık', 'Žofia', 'Nguyễn', 'Иван', 'Ολυμπος', '田中さん', 'さくら',
+      '김민준', 'Bob_99',
+    ]) {
       expect(validateUsername(name).ok, name).toBe(true);
     }
   });
@@ -50,6 +53,19 @@ describe('validateUsername: impersonation', () => {
   it('blocks invisible characters and direction marks', () => {
     expect(validateUsername('Vil\u200ble').ok).toBe(false);
     expect(validateUsername('\u202eelliV').ok).toBe(false);
+  });
+
+  it('blocks invisible characters that count as letters', () => {
+    // Hangul fillers: U+3164 and U+FFA0 turn into U+1160 in the normalisation
+    for (const name of ['\u3164\u3164\u3164', '\uffa0\uffa0', '\u115f\u1160', 'Vil\u3164le']) {
+      expect(validateUsername(name).ok, JSON.stringify(name)).toBe(false);
+    }
+  });
+
+  it('blocks phonetic letters that look like normal Latin letters', () => {
+    for (const name of ['K\u0251lle', 'Ke\u0261a', '\u1d0dikko', '\ua731ami', 'V\uab35lle']) {
+      expect(validateUsername(name).ok, JSON.stringify(name)).toBe(false);
+    }
   });
 });
 

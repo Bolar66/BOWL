@@ -15,6 +15,17 @@ export function parseUserId(value: unknown): number | null {
   return Number.isInteger(n) && n > 0 && n <= 2_147_483_647 ? n : null;
 }
 
+// Characters that show nothing: joiners, variation selectors, direction marks and fillers. Some of them count
+// as letters (the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0).
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+
+// Is there anything to see in the text? An emoji may contain invisible characters (the joiner U+200D, the
+// variation selector U+FE0F), so they are not removed from a text, but alone they are not enough. The blank
+// Braille pattern U+2800 looks empty too, although Unicode counts it as a symbol.
+export function hasVisibleText(text: string): boolean {
+  return /[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+}
+
 // Room codes have 4 characters (A–Z, 2–9). Returns the normalised code or null.
 export function parseRoomCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -49,14 +60,27 @@ function mixesScripts(text: string): boolean {
   return false;
 }
 
+// Phonetic letters belong to the Latin script, so mixesScripts does not catch them, but many look the same as
+// a normal letter: "Kɑlle" (U+0251) and "Kalle". The blocks IPA Extensions, Phonetic Extensions (and its
+// supplement), Latin Extended-D and Latin Extended-E are left out completely. This also leaves out a few
+// letters of real languages, such as the Azerbaijani "ə" (U+0259).
+const PHONETIC_LETTERS = /[\u0250-\u02af\u1d00-\u1dbf\ua720-\ua7ff\uab30-\uab6f]/;
+
 // Username: 2–20 characters, letters (including ä and ö), digits, space, _ - . Blocks invisible characters,
-// direction marks and mixed writing systems, which could be used to impersonate another player. NFKC
-// normalisation merges look-alike forms (e.g. full-width "Ｖ" → "V", and a separate diaeresis + a → ä).
+// direction marks, phonetic letters and mixed writing systems, which could be used to impersonate another
+// player. NFKC normalisation merges look-alike forms (e.g. full-width "Ｖ" → "V", and a separate diaeresis +
+// a → ä). Login does not use this, so accounts with an older name still work.
 export function validateUsername(value: unknown, min = 2): { ok: true; username: string } | { ok: false; error: string } {
   if (typeof value !== 'string') return { ok: false, error: 'Nimimerkki vaaditaan' };
   const username = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (username.length < min || username.length > 20) {
     return { ok: false, error: `Nimimerkin pituus ${min}–20 merkkiä` };
+  }
+  if (INVISIBLE.test(username)) {
+    return { ok: false, error: 'Nimimerkissä ei voi olla näkymättömiä merkkejä' };
+  }
+  if (PHONETIC_LETTERS.test(username)) {
+    return { ok: false, error: 'Nimimerkissä ei voi olla foneettisia erikoiskirjaimia' };
   }
   if (!/^[\p{L}\p{N}_.\- ]+$/u.test(username)) {
     return { ok: false, error: 'Nimimerkissä saa olla vain kirjaimia, numeroita, välilyöntejä ja merkit _ - .' };
