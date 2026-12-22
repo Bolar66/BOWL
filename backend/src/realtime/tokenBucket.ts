@@ -16,6 +16,12 @@ export class TokenBucket {
     return this.tokens >= 1;
   }
 
+  // Nobody has used it for a while, so it can be forgotten
+  isFull(): boolean {
+    this.hasToken();
+    return this.tokens >= this.burst;
+  }
+
   consume() {
     this.tokens -= 1;
   }
