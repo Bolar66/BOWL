@@ -93,6 +93,23 @@ describe('cleanChatText', () => {
     expect(cleanChatText('   ')).toBeNull();
     expect(cleanChatText(123)).toBeNull();
   });
+  it('drops a message with no visible character', () => {
+    for (const blank of ['\u3164', '\u3164 \uffa0\u115f', '\u200d', '\ufe0f\u2060', '\u00ad', '\u2800\u2800']) {
+      expect(cleanChatText(blank), JSON.stringify(blank)).toBeNull();
+    }
+    // The visible part is left outside the maximum length
+    expect(cleanChatText('\u3164'.repeat(CHAT_MAX_LENGTH) + 'moi')).toBeNull();
+  });
+  it('keeps the invisible characters that emoji are made of', () => {
+    // A family (joiner U+200D), a red heart (variation selector U+FE0F), a keycap and the flag of Scotland (tags)
+    for (const emoji of [
+      '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}', '\u2764\ufe0f', '1\ufe0f\u20e3',
+      '\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}',
+    ]) {
+      expect(cleanChatText(emoji), JSON.stringify(emoji)).toBe(emoji);
+      expect(cleanChatText(`moi ${emoji}`)).toBe(`moi ${emoji}`);
+    }
+  });
   it('cuts the length in characters and never in the middle of an emoji', () => {
     const text = cleanChatText('😀'.repeat(CHAT_MAX_LENGTH + 10))!;
     expect(Array.from(text)).toHaveLength(CHAT_MAX_LENGTH);

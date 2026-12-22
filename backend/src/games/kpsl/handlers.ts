@@ -3,6 +3,7 @@ import { createGameRow, getGameIdByRoomCode, getLatestGameByRoomCode, getUserAva
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
+import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
@@ -23,7 +24,8 @@ import {
 // Limit on messages per connection and event: normal play sends a few messages a second
 const EVENTS_PER_SECOND = 20;
 const EVENT_BURST = 40;
-// Against guessing room codes: too many rejected joins close the connection
+// Too many rejected joins close the connection. Guessing room codes is limited per user in
+// realtime/joinGuard.ts; this stops one connection from asking the database for the same code over and over.
 const MAX_REJECTED_JOINS = 15;
 
 // Every client event goes through this: messages that come too fast are dropped, the content is checked with
@@ -71,9 +73,12 @@ export function attachKpsl(namespace: Namespace) {
     let rejectedJoins = 0;
     const composeChat = createChatComposer(socket);
 
-    // The player in this room on this connection (every event except joining needs this)
+    const isInRoom = (roomCode: string) => !!getRoom(roomCode)?.players.some(p => p.userId === userId);
+
+    // The player in this room on this connection (every event except joining needs this). To someone who is not
+    // in the room it does not exist: a different answer would tell which guessed room codes are right.
     const me = (roomCode: string) => {
-      const room = getRoom(roomCode);
+      const room = isInRoom(roomCode) ? getRoom(roomCode) : undefined;
       return { room, player: room?.players.find(p => p.socketId === socket.id) };
     };
 
@@ -84,6 +89,13 @@ export function attachKpsl(namespace: Namespace) {
         if (rejectedJoins > MAX_REJECTED_JOINS) socket.disconnect(true);
       };
 
+      // A player who is already in the room may always come back
+      if (!isInRoom(roomCode) && !allowJoinAttempt(userId, 'kpsl', roomCode)) {
+        socket.emit('room:joinRejected', { message: TOO_MANY_CODES_MESSAGE });
+        socket.disconnect(true);
+        return;
+      }
+
       // The room is not in memory: check in the database that it exists and has not been played yet
       if (!getRoom(roomCode)) {
         let game;
@@ -91,6 +103,7 @@ export function attachKpsl(namespace: Namespace) {
           game = await getLatestGameByRoomCode(roomCode);
         } catch (err) {
           logger.error({ err, room: roomCode }, 'fetching the room from the database failed');
+          clearJoinAttempt(userId, 'kpsl', roomCode); // the player did nothing wrong
           reject('Palvelinvirhe');
           return;
         }
@@ -115,6 +128,7 @@ export function attachKpsl(namespace: Namespace) {
       const room = getRoom(roomCode);
       if (!room) { reject('Huonetta ei löytynyt'); return; }
 
+      clearJoinAttempt(userId, 'kpsl', roomCode);
       socket.join(roomCode);
       const players = room.players;
       const existing = players.find(p => p.userId === userId);

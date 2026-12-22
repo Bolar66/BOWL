@@ -1,3 +1,5 @@
+import { hasVisibleText } from './validation';
+
 // Chat in the game rooms: shared definitions and cleaning up messages (rock-paper-scissors and the flag quiz)
 export interface ChatMessage {
   id: number;
@@ -16,7 +18,8 @@ export function nextChatId() {
   return chatIdCounter++;
 }
 
-// Cleans up a message: removes control characters and invisible direction marks, collapses spaces
+// Cleans up a message: removes control characters and invisible direction marks, collapses spaces. A message
+// with nothing to see is dropped, because it would show as an empty bubble.
 export function cleanChatText(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value
@@ -25,6 +28,7 @@ export function cleanChatText(value: unknown): string | null {
     .replace(/[\u0000-\u001f\u007f\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!text) return null;
-  return Array.from(text).slice(0, CHAT_MAX_LENGTH).join('');
+  // Checked after cutting: the visible part may be beyond the maximum length
+  const cut = Array.from(text).slice(0, CHAT_MAX_LENGTH).join('');
+  return hasVisibleText(cut) ? cut : null;
 }

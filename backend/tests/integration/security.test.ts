@@ -398,6 +398,37 @@ describe('limits on input', () => {
     expect(res.status).toBe(400);
   });
 
+  it('a username cannot be invisible or use phonetic look-alike letters', async () => {
+    const headers = { 'X-Forwarded-For': '203.0.113.61' };
+    for (const username of ['\u3164\u3164\u3164', 'K\u0251lle']) {
+      const res = await api('/api/auth/guest', { method: 'POST', headers, json: { username } });
+      expect(res.status, JSON.stringify(username)).toBe(400);
+    }
+    expect(poolMock.query.mock.calls.some(([sql]) => /INSERT INTO users/i.test(sql as string))).toBe(false);
+  });
+
+  it('an account made before the username rules can still log in', async () => {
+    const username = 'K\u0251lle';
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      /FROM users WHERE username = \$1/i.test(sql) && params[0] === username ? { rows: [{ ...user7(), username }], rowCount: 1 } : defaultQuery(sql, params));
+    const headers = { 'X-Forwarded-For': '203.0.113.62' };
+    const res = await api('/api/auth/login', { method: 'POST', headers, json: { username, password: PASSWORD } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ user: { username } });
+  });
+
+  it('a bio with no visible character is saved as empty, and emoji are kept', async () => {
+    const savedBio = async (bio: string) => {
+      poolMock.query.mockClear();
+      const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { bio } });
+      expect(res.status).toBe(200);
+      const update = poolMock.query.mock.calls.find(([sql]) => /UPDATE users SET bio = \$1/i.test(sql as string));
+      return update?.[1]?.[0];
+    };
+    expect(await savedBio('\u3164\u3164')).toBeNull();
+    expect(await savedBio('Moi \u2764\ufe0f')).toBe('Moi \u2764\ufe0f');
+  });
+
   it('a request that is too large is rejected before it is handled', async () => {
     const res = await api('/api/feedback', { method: 'POST', token: tokenFor(7, 'Ville'), json: { category: 'bug', message: 'x'.repeat(20_000) } });
     expect(res.status).toBe(413);

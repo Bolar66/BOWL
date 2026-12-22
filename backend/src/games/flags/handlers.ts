@@ -2,6 +2,7 @@ import type { Namespace } from 'socket.io';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
+import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
@@ -95,12 +96,20 @@ export function attachFlagQuiz(namespace: Namespace) {
     on('fq:join', async ({ roomCode }) => {
       const code = parseRoomCode(roomCode);
       const room = code ? rooms.get(code) : undefined;
+      const existing = room?.players.get(userId);
+      // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come
+      // back.
+      if (code && !existing && !allowJoinAttempt(userId, 'flags', code)) {
+        socket.emit('fq:joinRejected', { message: TOO_MANY_CODES_MESSAGE });
+        socket.disconnect(true);
+        return;
+      }
       if (!room) { socket.emit('fq:joinRejected', { message: 'Huonetta ei löytynyt. Peli on voinut päättyä, tai palvelin päivitettiin kesken pelin.' }); return; }
-      const existing = room.players.get(userId);
       if (!existing) {
         if (room.solo && userId !== room.hostId) { socket.emit('fq:joinRejected', { message: 'Tämä on toisen pelaajan yksinpeli' }); return; }
         if (room.phase !== 'lobby' && room.phase !== 'over') { socket.emit('fq:joinRejected', { message: 'Peli on jo käynnissä — odota että se päättyy' }); return; }
         if (room.players.size >= MAX_PLAYERS) { socket.emit('fq:joinRejected', { message: 'Huone on täynnä' }); return; }
+        clearJoinAttempt(userId, 'flags', room.code);
       }
       if (currentRoom && currentRoom !== room) leaveCurrent();
       currentRoom = room;

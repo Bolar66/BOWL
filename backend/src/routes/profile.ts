@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { sensitiveLimit } from '../middleware/rateLimit';
-import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
+import { hasVisibleText, validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { getFlagStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, revokeTokens, signToken } from '../auth/tokens';
@@ -175,7 +175,8 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
         ? bio.replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()
         : '';
       if (clean.length > MAX_BIO_LENGTH) return res.status(400).json({ error: `Bio voi olla enintään ${MAX_BIO_LENGTH} merkkiä` });
-      set('bio', clean || null);
+      // A bio with nothing to see (e.g. only Hangul fillers) is the same as no bio
+      set('bio', hasVisibleText(clean) ? clean : null);
     }
     if (bannerImage !== undefined) {
       if (bannerImage !== null && (typeof bannerImage !== 'string' || !IMAGE_DATA_URL.test(bannerImage) || bannerImage.length > MAX_BANNER_LENGTH)) {
