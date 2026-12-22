@@ -9,48 +9,48 @@ const CONTACT = 'Ville Kantonen, villekkantonen@gmail.com';
 
 export default function Privacy() {
   const navigate = useNavigate();
-  usePageTitle('Tietosuojaseloste');
+  usePageTitle('Privacy');
 
   return (
     <div className="lobby-page">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Takaisin"><Icon name="back" size={22} /></button>
+        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back"><Icon name="back" size={22} /></button>
       </header>
 
       <main className="lobby-main privacy">
-        <h1>Tietosuojaseloste</h1>
-        <p className="muted">Lyhyesti: tallennamme vain sen, mitä peli tarvitsee toimiakseen. Ei mainoksia, ei seurantaa.</p>
+        <h1>Privacy</h1>
+        <p className="muted">In short: we store only what the game needs to work. No ads, no tracking.</p>
 
         <section className="card">
-          <h2>Mitä tietoja tallennetaan</h2>
+          <h2>What is stored</h2>
           <ul>
-            <li><b>Nimimerkki</b> ja, jos olet luonut tunnuksen, <b>salasana</b> salattuna (bcrypt). Salasanaa ei voi lukea selväkielisenä.</li>
-            <li><b>Sähköposti</b>, jos lisäät sen: käytetään vain salasanan palautukseen, eikä se näy muille. Uusi osoite otetaan käyttöön vasta, kun avaat siihen lähetetyn vahvistuslinkin; vahvistamaton osoite poistetaan vuorokauden kuluttua.</li>
-            <li><b>Profiilikuva</b>, jos lisäät sellaisen (emoji, väri tai oma kuva).</li>
-            <li><b>Pelitiedot:</b> pelatut pelit, kierrosten valinnat ja niistä lasketut tilastot.</li>
-            <li><b>Kaverit:</b> kaverikoodisi, kaverisuhteet ja -pyynnöt. Kaverisi näkevät julkisen profiilisi (bio, taustakuva, tilastot) ja sen, oletko paikalla tai pelissä.</li>
-            <li><b>Ilmoitukset</b>, jos otat ne käyttöön: selaimen ilmoitustilaus, jolla pelikutsut ja kaveripyynnöt toimitetaan puhelimeesi. Voit poistaa ne käytöstä milloin tahansa.</li>
-            <li><b>Palaute</b>, jos lähetät sellaisen: viesti, nimimerkkisi sekä selaimen ja laitteen tyyppi vikojen selvittämistä varten.</li>
-            <li><b>Tietoturvaloki:</b> epäonnistuneet kirjautumiset sekä salasanan, sähköpostin ja tilin muutokset tilin suojaamiseksi väärinkäytöltä. IP-osoitteesta tallennetaan vain salattu tiiviste, josta osoitetta ei voi lukea. Merkinnät poistetaan 90 päivän kuluttua.</li>
-            <li><b>Käyttömäärät:</b> palvelin laskee päivittäin, montako peliä aloitetaan ja pelataan loppuun ja montako tunnusta luodaan. Luvut ovat pelkkiä summia, eikä niistä näe, kuka pelasi.</li>
+            <li><b>Your username</b> and, if you have created an account, <b>your password</b> as a hash (bcrypt). Nobody can read the password itself.</li>
+            <li><b>Your email address</b>, if you add one: it is used only for resetting your password, and others can’t see it. A new address is taken into use only when you open the confirmation link sent to it; an unconfirmed address is deleted after 24 hours.</li>
+            <li><b>A profile picture</b>, if you add one (an emoji, a colour or your own picture).</li>
+            <li><b>Game data:</b> the games you have played, your picks in each round and the stats counted from them.</li>
+            <li><b>Friends:</b> your friend code, friendships and friend requests. Your friends see your public profile (bio, cover picture, stats) and whether you are online or in a game.</li>
+            <li><b>Notifications</b>, if you turn them on: the browser’s push subscription, which delivers game invites and friend requests to your phone. You can turn them off at any time.</li>
+            <li><b>Feedback</b>, if you send any: the message, your username, and the type of your browser and device for finding faults.</li>
+            <li><b>Security log:</b> failed logins, and changes of the password, the email and the account, to protect accounts from misuse. Of the IP address only a keyed hash is stored, and the address can’t be read from it. Entries are deleted after 90 days.</li>
+            <li><b>Usage totals:</b> every day the server counts how many games are started and finished and how many accounts are created. The numbers are only totals and don’t show who played.</li>
           </ul>
-          <p className="muted">Nimimerkkisi ja profiilikuvasi näkyvät muille pelaajille samassa huoneessa.</p>
+          <p className="muted">Other players in the same room see your name and profile picture.</p>
         </section>
 
         <section className="card">
-          <h2>Miksi</h2>
-          <p className="muted">Tietoja käytetään vain pelin toteuttamiseen: kirjautumiseen, peliin ja omien tilastojesi näyttämiseen. Käsittelyn peruste on pelipalvelun tarjoaminen sinulle.</p>
+          <h2>Why</h2>
+          <p className="muted">The data is used only for running the game: for logging in, playing and showing your stats. The legal basis is providing the game service to you.</p>
         </section>
 
         <section className="card">
-          <h2>Missä tiedot ovat</h2>
-          <p className="muted">Palvelin toimii Render-palvelussa ja tietokanta Neon-palvelussa EU:n alueella. Tietoja ei luovuteta muille. Peli ei käytä evästeitä eikä ulkopuolisia analytiikkapalveluja; kirjautuminen säilytetään vain omassa selaimessasi.</p>
+          <h2>Where the data is</h2>
+          <p className="muted">The server runs on Render and the database on Neon, both in the EU. The data is not given to anyone else. The game uses no cookies and no outside analytics; your login is kept only in your own browser.</p>
         </section>
 
         <section className="card">
-          <h2>Oikeutesi</h2>
-          <p className="muted">Voit muokata nimimerkkiäsi ja profiilikuvaasi profiilissa. Voit poistaa tilisi ja kaikki siihen liittyvät tiedot pysyvästi kohdasta <b>Profiili → Poista tili</b>. Muissa tietosuoja-asioissa ota yhteyttä ylläpitäjään.</p>
-          <p className="muted">Ylläpitäjä: {CONTACT}</p>
+          <h2>Your rights</h2>
+          <p className="muted">You can change your username and profile picture in your profile. You can also permanently delete your account and everything connected to it there, with <b>Delete account</b>. In other privacy matters, contact the maintainer.</p>
+          <p className="muted">Maintainer: {CONTACT}</p>
         </section>
       </main>
     </div>

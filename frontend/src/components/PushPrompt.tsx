@@ -25,25 +25,25 @@ export default function PushPrompt({ open, onClose }: { open: boolean; onClose: 
       close();
     } catch (err) {
       markPushPrompted();
-      setError(err instanceof Error ? err.message : 'Ilmoitusten käyttöönotto epäonnistui');
+      setError(err instanceof Error ? err.message : 'Turning on notifications failed');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal open={open} label="Ilmoitukset" onBackdrop={close}>
+    <Modal open={open} label="Notifications" onBackdrop={close}>
       <div className="push-prompt">
         <span className="token-art"><Icon name="bell" size={42} /></span>
-        <h2 className="sheet-title">Salli ilmoitukset</h2>
-        <p className="sheet-sub">Saat ilmoituksen, kun kaveri kutsuu sinut peliin tai lähettää kaveripyynnön, vaikka BOWL olisi kiinni.</p>
-        <p className="faint push-prompt-note">Voit ottaa ilmoitukset pois milloin tahansa Kaverit-sivulta.</p>
+        <h2 className="sheet-title">Allow notifications</h2>
+        <p className="sheet-sub">You’ll hear about it when a friend invites you to a game or sends a friend request, even if BOWL is closed.</p>
+        <p className="faint push-prompt-note">You can turn notifications off at any time on the Friends page.</p>
         {error && <p className="alert alert-warn">{error}</p>}
         <div className="sheet-actions">
           {error
-            ? <button className="btn btn-primary btn-block" onClick={close}>Selvä</button>
-            : <button className="btn btn-primary btn-block" onClick={allow} disabled={busy}>{busy ? 'Hetki…' : 'Salli ilmoitukset'}</button>}
-          {!error && <button className="btn btn-ghost btn-block" onClick={close}>Ei nyt</button>}
+            ? <button className="btn btn-primary btn-block" onClick={close}>Got it</button>
+            : <button className="btn btn-primary btn-block" onClick={allow} disabled={busy}>{busy ? 'One moment…' : 'Allow notifications'}</button>}
+          {!error && <button className="btn btn-ghost btn-block" onClick={close}>Not now</button>}
         </div>
       </div>
     </Modal>

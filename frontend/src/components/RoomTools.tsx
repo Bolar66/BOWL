@@ -12,14 +12,14 @@ export default function RoomTools({ onOpenChat, unread = 0, onOpenAudio }: {
         <button
           className="icon-btn"
           onClick={onOpenChat}
-          aria-label={unread ? `Chat ja emotet, ${unread} uutta viestiä` : 'Chat ja emotet'}
-          title="Chat ja emotet"
+          aria-label={unread ? `Chat and emotes, new messages: ${unread}` : 'Chat and emotes'}
+          title="Chat and emotes"
         >
           <Icon name="chat" size={22} />
           {unread > 0 && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
         </button>
       )}
-      <button className="icon-btn" onClick={onOpenAudio} aria-label={muted ? 'Äänet, mykistetty' : 'Äänet'} title="Äänet">
+      <button className="icon-btn" onClick={onOpenAudio} aria-label={muted ? 'Sound, muted' : 'Sound'} title="Sound">
         <Icon name={muted ? 'soundOff' : 'sound'} size={22} />
       </button>
     </div>

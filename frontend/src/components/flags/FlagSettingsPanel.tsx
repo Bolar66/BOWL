@@ -35,7 +35,7 @@ export default function FlagSettingsPanel({ settings, editable, solo, hostName, 
   const activeExtras = settings.extras.filter(e => level.extras.includes(e)).length;
 
   const levels = (
-    <div className="level-grid" role="radiogroup" aria-label="Taso">
+    <div className="level-grid" role="radiogroup" aria-label="Level">
       {LEVELS.map(l => (
         <button
           key={l.value}
@@ -55,16 +55,16 @@ export default function FlagSettingsPanel({ settings, editable, solo, hostName, 
   );
   const basics = (
     <>
-      <SettingSeg label="Lippuja" options={COUNT_OPTIONS} value={settings.count} editable={editable} onChange={(count) => onChange({ count })} />
-      <SettingSeg label="Vinkkejä jokaiselle" options={HINT_OPTIONS} value={settings.hints} editable={editable} onChange={(hints) => onChange({ hints })} format={(h) => (h === 0 ? 'Pois' : String(h))} />
+      <SettingSeg label="Flags" options={COUNT_OPTIONS} value={settings.count} editable={editable} onChange={(count) => onChange({ count })} />
+      <SettingSeg label="Hints for each player" options={HINT_OPTIONS} value={settings.hints} editable={editable} onChange={(hints) => onChange({ hints })} format={(h) => (h === 0 ? 'Off' : String(h))} />
     </>
   );
   const details = (
     <>
-      <SettingSeg label="Aikaa monivalintaan" options={CHOICE_SECONDS} value={settings.choiceSeconds} editable={editable} onChange={(choiceSeconds) => onChange({ choiceSeconds })} format={(s) => `${s} s`} />
-      <SettingSeg label="Aikaa kirjoittamiseen" options={WRITE_SECONDS} value={settings.writeSeconds} editable={editable} onChange={(writeSeconds) => onChange({ writeSeconds })} format={(s) => `${s} s`} />
+      <SettingSeg label="Time for options" options={CHOICE_SECONDS} value={settings.choiceSeconds} editable={editable} onChange={(choiceSeconds) => onChange({ choiceSeconds })} format={(s) => `${s} s`} />
+      <SettingSeg label="Time for typing" options={WRITE_SECONDS} value={settings.writeSeconds} editable={editable} onChange={(writeSeconds) => onChange({ writeSeconds })} format={(s) => `${s} s`} />
       <div className="setting">
-        <span className="setting-label">Lisätavat</span>
+        <span className="setting-label">Extra challenges</span>
         <div className="extra-grid">
           {EXTRAS.map(e => {
             const allowed = level.extras.includes(e.value);
@@ -79,7 +79,7 @@ export default function FlagSettingsPanel({ settings, editable, solo, hostName, 
                 onClick={() => onChange({ extras: on ? settings.extras.filter(x => x !== e.value) : [...settings.extras, e.value] })}
               >
                 <b>{e.label}{on && <Icon name="check" size={16} />}</b>
-                <span>{allowed ? e.text : 'Ei tällä tasolla'}</span>
+                <span>{allowed ? e.text : 'Not on this level'}</span>
               </button>
             );
           })}
@@ -89,16 +89,16 @@ export default function FlagSettingsPanel({ settings, editable, solo, hostName, 
   );
 
   if (compact) {
-    const hints = settings.hints === 0 ? 'ei vinkkejä' : `${settings.hints} ${settings.hints === 1 ? 'vinkki' : 'vinkkiä'}`;
+    const hints = settings.hints === 0 ? 'no hints' : `${settings.hints} ${settings.hints === 1 ? 'hint' : 'hints'}`;
     return (
       <section className={`flag-settings compact ${solo ? 'solo' : ''} ${editable ? '' : 'readonly'}`}>
         {levels}
-        <SetupRow summary={`${settings.count} lippua, ${hints}`} rulesLabel="Näin pisteet lasketaan" onOpen={() => setMore(true)} onRules={onRules} />
-        <Modal open={more} label="Asetukset" onBackdrop={() => setMore(false)}>
-          <h2 className="sheet-title">Asetukset</h2>
-          {!editable && <p className="sheet-sub">{hostName} valitsee asetukset.</p>}
+        <SetupRow summary={`${settings.count} flags, ${hints}`} rulesLabel="How scoring works" onOpen={() => setMore(true)} onRules={onRules} />
+        <Modal open={more} label="Settings" onBackdrop={() => setMore(false)}>
+          <h2 className="sheet-title">Settings</h2>
+          {!editable && <p className="sheet-sub">{hostName} chooses the settings.</p>}
           <div className="setting-lines">{basics}{details}</div>
-          <button className="btn btn-primary btn-block" onClick={() => setMore(false)}>Valmis</button>
+          <button className="btn btn-primary btn-block" onClick={() => setMore(false)}>Done</button>
         </Modal>
       </section>
     );
@@ -107,15 +107,15 @@ export default function FlagSettingsPanel({ settings, editable, solo, hostName, 
   return (
     <section className={`card flag-settings ${editable ? '' : 'readonly'}`}>
       <div className="section-head">
-        <h2>Taso</h2>
-        {editable ? <button className="text-btn" onClick={onRules}>Näin pisteet lasketaan</button> : <span className="faint">{hostName} valitsee</span>}
+        <h2>Level</h2>
+        {editable ? <button className="text-btn" onClick={onRules}>How scoring works</button> : <span className="faint">{hostName} chooses</span>}
       </div>
       {levels}
       {basics}
       <button type="button" className={`disclosure ${more ? 'open' : ''}`} onClick={() => setMore(m => !m)} aria-expanded={more}>
         <span className="disclosure-text">
-          <b>Ajat ja lisätavat</b>
-          <span>Aikaa {settings.choiceSeconds} s, kirjoittamiseen {settings.writeSeconds} s, lisätapoja {activeExtras}</span>
+          <b>Times and extra challenges</b>
+          <span>{settings.choiceSeconds} s to answer, {settings.writeSeconds} s for typing, extras: {activeExtras}</span>
         </span>
         <Icon name="down" />
       </button>

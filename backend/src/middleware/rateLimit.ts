@@ -36,11 +36,11 @@ export function rateLimit({ windowMs, max, message, name, perUser = false }: Lim
 }
 
 // A general ceiling for the whole API: normal use stays well below it, a scripted flood does not
-export const apiLimit = rateLimit({ name: 'api', windowMs: 60 * 1000, max: 300, message: 'Liikaa pyyntöjä — odota hetki' });
+export const apiLimit = rateLimit({ name: 'api', windowMs: 60 * 1000, max: 300, message: 'Too many requests. Wait a moment.' });
 
 // Actions that confirm the password (changing the password or e-mail, deleting the account): stops someone
 // from guessing the password with a stolen login token
 export const sensitiveLimit = rateLimit({
   name: 'sensitive', windowMs: 15 * 60 * 1000, max: 20, perUser: true,
-  message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen',
+  message: 'Too many attempts. Wait a moment and try again.',
 });

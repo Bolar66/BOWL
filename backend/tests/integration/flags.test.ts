@@ -35,12 +35,12 @@ const NS = '/flags';
 function correctValue(q: Question): unknown {
   if (q.kind === 'choice' || q.kind === 'flagChoice') return q.options!.indexOf(q.code);
   if (q.kind === 'trueFalse') return q.claim === q.code;
-  return countryByCode(q.code).fi;
+  return countryByCode(q.code).en;
 }
 function wrongValue(q: Question): unknown {
   if (q.kind === 'choice' || q.kind === 'flagChoice') return q.options!.findIndex(c => c !== q.code);
   if (q.kind === 'trueFalse') return q.claim !== q.code;
-  return 'Ei mikään maa';
+  return 'Not a country';
 }
 
 async function createRoom(host: Socket, options: Record<string, unknown>): Promise<string> {
@@ -64,14 +64,14 @@ describe('flag quiz: rooms', () => {
     const other = await connectAs(url, 2, 'Matti', NS);
     const rejected = waitFor(other, 'fq:joinRejected');
     other.emit('fq:join', { roomCode });
-    expect((await rejected).message).toBe('Tämä on toisen pelaajan yksinpeli');
+    expect((await rejected).message).toBe('This is another player’s solo game');
   });
 
   it('an unknown room is rejected', async () => {
     const s = await connectAs(url, 1, 'Ville', NS);
     const rejected = waitFor(s, 'fq:joinRejected');
     s.emit('fq:join', { roomCode: 'QQQQ' });
-    expect((await rejected).message).toMatch(/^Huonetta ei löytynyt/);
+    expect((await rejected).message).toMatch(/^Room not found/);
   });
 
   it('only the host can change settings, and invalid values are rejected', async () => {

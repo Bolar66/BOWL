@@ -8,7 +8,7 @@ import { securityEvent } from '../security/events';
 // a full room) is not guessing and never reaches the limit.
 export const MAX_WRONG_CODES = 15;
 export const JOIN_WINDOW_MS = 10 * 60 * 1000;
-export const TOO_MANY_CODES_MESSAGE = 'Liian monta väärää huonekoodia — odota 10 minuuttia ja yritä uudelleen';
+export const TOO_MANY_CODES_MESSAGE = 'Too many wrong room codes. Wait 10 minutes and try again.';
 
 type Game = 'kpsl' | 'flags';
 

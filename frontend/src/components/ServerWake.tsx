@@ -62,14 +62,14 @@ export default function ServerWake() {
           <div role="status" aria-live="polite" className="wake-status">
             {awake ? (
               <>
-                <h2>Palvelin on hereillä!</h2>
-                <button type="button" className="btn btn-primary" onClick={() => setWaking(false)}>Jatka</button>
+                <h2>The server is awake!</h2>
+                <button type="button" className="btn btn-primary" onClick={() => setWaking(false)}>Continue</button>
               </>
             ) : (
               <>
-                <h2>Herätetään palvelinta…</h2>
+                <h2>Waking up the server…</h2>
                 <p className="muted">
-                  Palvelin nukahtaa, kun kukaan ei ole pelannut hetkeen. Herääminen kestää yleensä alle minuutin.
+                  The server falls asleep when nobody has played for a while. Waking up usually takes less than a minute.
                 </p>
                 <p className="faint wake-seconds">{seconds} s</p>
               </>

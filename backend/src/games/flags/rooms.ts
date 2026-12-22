@@ -191,12 +191,12 @@ export function publicQuestion(room: Room) {
     display: q.display,
     image: room.images.flag ? `/api/flags/img/${room.images.flag}` : null,
     options: q.kind === 'choice'
-      ? q.options!.map(code => ({ label: countryByCode(code).fi }))
+      ? q.options!.map(code => ({ label: countryByCode(code).en }))
       : q.kind === 'flagChoice'
         ? room.images.options!.map(token => ({ image: `/api/flags/img/${token}` }))
         : null,
     // "Pick the flag" and "true or false" show the country's name
-    name: q.kind === 'flagChoice' ? countryByCode(q.code).fi : q.kind === 'trueFalse' ? countryByCode(q.claim!).fi : null,
+    name: q.kind === 'flagChoice' ? countryByCode(q.code).en : q.kind === 'trueFalse' ? countryByCode(q.claim!).en : null,
     timeMs: q.timeMs,
     remainingMs: Math.max(0, q.timeMs - elapsed),
   };

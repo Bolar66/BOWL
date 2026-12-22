@@ -16,8 +16,8 @@ import './Lobby.css';
 
 // Coming games are shown locked in the menu, so that players see what is on the way
 const COMING_SOON: { icon: IconName; title: string }[] = [
-  { icon: 'quiz', title: 'Tietovisa' },
-  { icon: 'dice', title: 'Noppapelit' },
+  { icon: 'quiz', title: 'Trivia' },
+  { icon: 'dice', title: 'Dice games' },
 ];
 
 // The game menu: the first view after logging in, where the game is chosen
@@ -25,7 +25,7 @@ export default function GameHub() {
   const { user } = useAuth();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(hasUnseenWhatsNew);
-  usePageTitle('Pelit');
+  usePageTitle('Games');
   // Those who came from the old address get the guide first
   const [movedOpen, setMovedOpen] = useState(shouldShowMovedGuide);
 
@@ -37,23 +37,23 @@ export default function GameHub() {
       <WhatsNew open={whatsNewOpen && !movedOpen} onClose={() => setWhatsNewOpen(false)} />
 
       <main className="lobby-main hub">
-        <h1 className="page-title">Mitä pelataan{user && <span className="hub-name">, {user.username}</span>}?</h1>
+        <h1 className="page-title">What shall we play{user && <span className="hub-name">, {user.username}</span>}?</h1>
 
         <InstallHint />
 
         <div className="posters">
-          <Link to="/kpsl" className="poster poster-kpsl">
+          <Link to="/rps" className="poster poster-kpsl">
             <span className="poster-text">
-              <b className="poster-title">Kivi, paperi, sakset</b>
-              <span className="poster-sub">Klassinen tai Lisko–Spock, 2–4 pelaajaa</span>
+              <b className="poster-title">Rock Paper Scissors</b>
+              <span className="poster-sub">Classic or Lizard–Spock, 2–4 players</span>
             </span>
             <BowlArt pieces="kpsl" />
           </Link>
 
-          <Link to="/lippu" className="poster poster-flags">
+          <Link to="/flag-quiz" className="poster poster-flags">
             <span className="poster-text">
-              <b className="poster-title">Lippuvisa</b>
-              <span className="poster-sub">Neljä tasoa, yksin tai kavereiden kanssa</span>
+              <b className="poster-title">Flag Quiz</b>
+              <span className="poster-sub">Four levels, alone or with friends</span>
             </span>
             <BowlArt pieces="flags" />
           </Link>
@@ -61,12 +61,12 @@ export default function GameHub() {
 
         <div className="hub-foot">
           <p className="coming-soon">
-            <span>Tulossa</span>
+            <span>Coming soon</span>
             {COMING_SOON.map(g => <span key={g.title} className="coming-chip"><Icon name={g.icon} size={18} />{g.title}</span>)}
           </p>
           <div className="hub-links">
-            <button className="feedback-link" onClick={() => setWhatsNewOpen(true)}><span>Mitä uutta?</span></button>
-            <button className="feedback-link" onClick={() => setFeedbackOpen(true)}><span>Anna palautetta</span></button>
+            <button className="feedback-link" onClick={() => setWhatsNewOpen(true)}><span>What’s new?</span></button>
+            <button className="feedback-link" onClick={() => setFeedbackOpen(true)}><span>Give feedback</span></button>
           </div>
         </div>
       </main>

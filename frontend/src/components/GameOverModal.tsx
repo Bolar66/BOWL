@@ -77,7 +77,7 @@ export default function GameOverModal({
     <>
     {/* The confetti is outside the dialog, so that it falls over the whole screen */}
     {iWon && !secretActive && <Confetti />}
-    <Modal open={open} label="Peli päättyi">
+    <Modal open={open} label="Game over">
       <div
         className={`trophy ${iWon ? 'won' : ''} ${secretActive ? 'lit' : ''}`}
         onClick={handleTrophyTap}
@@ -86,7 +86,7 @@ export default function GameOverModal({
       >
         {secretActive ? '🔥' : <BowlArt pieces="kpsl" drop heroes={champion ? [champion] : []} />}
       </div>
-      <h2 className="sheet-title big">{iWon ? 'Voitit pelin!' : winner ? `${winner} voitti pelin` : 'Peli päättyi ilman voittajaa'}</h2>
+      <h2 className="sheet-title big">{iWon ? 'You won the game!' : winner ? `${winner} won the game` : 'The game ended without a winner'}</h2>
       {subtitle && <p className="sheet-sub">{subtitle}</p>}
 
       <ResultList
@@ -97,21 +97,21 @@ export default function GameOverModal({
           place: sorted.findIndex(s => s.wins === wins) + 1,
           score: wins,
           detail: (matchWins[player.userId] ?? 0) > 0 && (
-            <span className="result-match" title="Voitetut pelit tässä huoneessa"><Icon name="trophy" size={16} />{matchWins[player.userId]}</span>
+            <span className="result-match" title="Games won in this room"><Icon name="trophy" size={16} />{matchWins[player.userId]}</span>
           ),
         }))}
       />
 
       {isHost ? (
         <div className="sheet-actions">
-          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Pelaa uudestaan</button>
-          <button className="btn btn-secondary btn-block" onClick={onBackToLobby}>Muuta asetuksia</button>
-          <button className="btn btn-ghost btn-block" onClick={onExit}>Poistu huoneesta</button>
+          <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Play again</button>
+          <button className="btn btn-secondary btn-block" onClick={onBackToLobby}>Change settings</button>
+          <button className="btn btn-ghost btn-block" onClick={onExit}>Leave the room</button>
         </div>
       ) : (
         <div className="sheet-actions">
-          <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName ?? 'pelinjohtaja'} aloittaa uuden pelin</p>
-          <button className="btn btn-ghost btn-block" onClick={onExit}>Poistu huoneesta</button>
+          <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName ?? 'the host'} to start a new game</p>
+          <button className="btn btn-ghost btn-block" onClick={onExit}>Leave the room</button>
         </div>
       )}
     </Modal>

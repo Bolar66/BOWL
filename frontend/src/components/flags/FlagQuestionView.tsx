@@ -6,6 +6,7 @@ import { apiAsset } from '../../config';
 import { TOUCH, useMedia } from '../../hooks/useMedia';
 import { useNumberKeys } from '../../hooks/useNumberKeys';
 import FlagImage from './FlagImage';
+import { needsArticle } from './needsArticle';
 import RevealStrip from './RevealStrip';
 import TimerBar from './TimerBar';
 import TouchKeyboard from './TouchKeyboard';
@@ -85,7 +86,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
 
       {question.kind === 'flagChoice' ? (
         <>
-          <p className="flag-prompt">Valitse lippu: <b>{question.name}</b></p>
+          <p className="flag-prompt">Pick the flag: <b>{question.name}</b></p>
           <div className="flag-stage"><div className="flag-option-grid">
             {question.options!.map((o, i) => (
               <button
@@ -93,7 +94,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
                 className={`flag-option-img ${optionState(i)}`}
                 disabled={locked || removed.includes(i)}
                 onClick={() => onAnswer(i)}
-                aria-label={`Lippu ${i + 1}`}
+                aria-label={`Flag ${i + 1}`}
                 aria-keyshortcuts={String(i + 1)}
               >
                 <img src={apiAsset(o.image)} alt="" draggable={false} />
@@ -111,11 +112,11 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
             {shown ? (
               <motion.p key="name" className={`flag-correct-name ${shown.name.length > 22 ? 'long' : ''}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>{shown.name}</motion.p>
             ) : letters ? (
-              <p className="flag-letters"><span className="sr-only">Vinkki: </span>{letters}</p>
+              <p className="flag-letters"><span className="sr-only">Hint: </span>{letters}</p>
             ) : question.kind === 'trueFalse' ? (
-              <p className="flag-prompt">Onko tämä lippu <b>{question.name}</b>?</p>
+              <p className="flag-prompt">Is this the flag of {needsArticle(question.name!) && 'the '}<b>{question.name}</b>?</p>
             ) : (
-              <p className="flag-prompt">{question.kind === 'choice' ? 'Minkä maan lippu?' : touch && answered ? 'Vastaus lukittu' : 'Kirjoita maan nimi'}</p>
+              <p className="flag-prompt">{question.kind === 'choice' ? 'Which country’s flag is this?' : touch && answered ? 'Answer locked in' : 'Type the name of the country'}</p>
             )}
           </div>
         </>
@@ -135,8 +136,8 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
 
       {question.kind === 'trueFalse' && (
         <div className="flag-options two">
-          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)} aria-keyshortcuts="1"><span>Totta</span><OptionMark state={boolState(true)} /><KeyHint k={1} /></button>
-          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)} aria-keyshortcuts="2"><span>Tarua</span><OptionMark state={boolState(false)} /><KeyHint k={2} /></button>
+          <button className={`flag-option yes ${boolState(true)}`} disabled={locked} onClick={() => onAnswer(true)} aria-keyshortcuts="1"><span>True</span><OptionMark state={boolState(true)} /><KeyHint k={1} /></button>
+          <button className={`flag-option no ${boolState(false)}`} disabled={locked} onClick={() => onAnswer(false)} aria-keyshortcuts="2"><span>False</span><OptionMark state={boolState(false)} /><KeyHint k={2} /></button>
         </div>
       )}
 
@@ -145,7 +146,7 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
           <input
             ref={input}
             className={`input ${shown ? `result-${mine?.correctness ?? 'none'}` : ''}`}
-            placeholder="Maan nimi"
+            placeholder="Name of the country"
             maxLength={NAME_MAX_LENGTH}
             inputMode={touch ? 'none' : 'text'}
             autoComplete="off"
@@ -156,12 +157,12 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
             readOnly={locked}
             aria-readonly={locked}
             onChange={(e) => setText(e.target.value)}
-            aria-label="Maan nimi"
+            aria-label="Name of the country"
           />
           {/* Pressing the button does not take the focus from the field. The button keeps its place at the
               reveal, so that the field does not change size. */}
           {!touch ? (
-            <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>
+            <button className="btn btn-primary" type="submit" disabled={locked || !text.trim()} onPointerDown={(e) => e.preventDefault()}>Answer</button>
           ) : shown ? (
             <div className="flag-keys-result"><RevealStrip reveal={shown} mine={mine} /></div>
           ) : (
@@ -182,11 +183,11 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
       ) : (
         <div className="flag-foot">
           {answered ? (
-            <p className="flag-note">Vastaus lukittu</p>
+            <p className="flag-note">Answer locked in</p>
           ) : canFifty || canLetters ? (
             <button className="btn btn-secondary btn-sm" onClick={() => onHint(canFifty ? 'fifty' : 'letters')}>
-              <Icon name="bulb" />{canFifty ? 'Poista kaksi väärää' : 'Näytä alkukirjain'}
-              <span className="hint-count">{hintsLeft}<span className="sr-only"> vinkkiä jäljellä</span></span>
+              <Icon name="bulb" />{canFifty ? 'Remove two wrong ones' : 'Show the first letter'}
+              <span className="hint-count">{hintsLeft}<span className="sr-only"> hints left</span></span>
             </button>
           ) : null}
         </div>

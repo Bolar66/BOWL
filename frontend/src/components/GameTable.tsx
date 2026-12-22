@@ -142,7 +142,7 @@ function PlayCard({ player, isRevealPhase, landed, isDraw, drawNotice, way, spot
         </div>
         <div className="play-card-face front">
           {symbol && <span className="card-emoji">{symbol.emoji}</span>}
-          <span className="card-label">{symbol?.label ?? 'Ei valintaa'}</span>
+          <span className="card-label">{symbol?.label ?? 'No pick'}</span>
         </div>
       </motion.div>
     </motion.div>
@@ -151,13 +151,13 @@ function PlayCard({ player, isRevealPhase, landed, isDraw, drawNotice, way, spot
 
 // What the cards show, in words for a screen reader
 function spokenState(player: TablePlayer, isRevealPhase: boolean) {
-  const name = player.isMe ? 'Sinä' : player.username;
-  if (player.isDnf) return `${name}: ei mukana tällä kierroksella`;
+  const name = player.isMe ? 'You' : player.username;
+  if (player.isDnf) return `${name}: not in this round`;
   if (isRevealPhase) {
     const hand = player.revealedSymbol ? SYMBOL_INFO[player.revealedSymbol]?.label : null;
-    return `${name}: ${hand ?? 'ei valintaa'}${player.isWinner ? ', voitti kierroksen' : ''}`;
+    return `${name}: ${hand ?? 'no pick'}${player.isWinner ? ', won the round' : ''}`;
   }
-  return `${name}: ${player.hasPicked ? 'valinnut' : 'miettii'}`;
+  return `${name}: ${player.hasPicked ? 'has picked' : 'thinking'}`;
 }
 
 export default function GameTable({
@@ -205,7 +205,7 @@ export default function GameTable({
             </motion.div>
           ) : drawNotice ? (
             <motion.div key="draw" className="table-word draw" initial={{ opacity: 0, scale: 1.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
-              Tasapeli
+              Draw
             </motion.div>
           ) : countdown !== null ? (
             <motion.div key="timer" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}>
@@ -248,7 +248,7 @@ export default function GameTable({
                 <Avatar player={player} size={42} />
                 <ChatBubble bubble={player.bubble} side={plate.x > w / 2 + 10 ? 'left' : 'right'} />
                 {(player.matchWins > 0 || player.leaf) && (
-                  <span className="match-wins" title={`${player.matchWins} pelivoittoa tässä huoneessa`}>
+                  <span className="match-wins" title={`Games won in this room: ${player.matchWins}`}>
                     {player.matchWins > 0 && <><Icon name="trophy" size={12} />{player.matchWins}</>}{player.leaf && '🍃'}
                   </span>
                 )}
@@ -261,7 +261,7 @@ export default function GameTable({
                       animate={{ scale: 1, rotate: 0 }}
                       exit={{ scale: 0 }}
                       transition={{ type: 'spring', stiffness: 500, damping: 18, delay: 0.15 }}
-                      title={`${player.streak} kierrosvoittoa putkeen`}
+                      title={`${player.streak} round wins in a row`}
                     >
                       <Icon name="flame" size={12} />{player.streak}
                     </motion.span>
@@ -269,12 +269,12 @@ export default function GameTable({
                 </AnimatePresence>
               </div>
               <div className="seat-tag">
-                <div className="seat-name" title={player.username}>{player.isMe ? 'Sinä' : player.username}</div>
+                <div className="seat-name" title={player.username}>{player.isMe ? 'You' : player.username}</div>
                 <div className="seat-meta">
-                  {connecting ? <span className="seat-status">Yhdistää…</span> : (
+                  {connecting ? <span className="seat-status">Connecting…</span> : (
                     <>
                       <Hearts left={player.hearts} />
-                      <span className="seat-wins" role="img" aria-label={`${player.wins}/${winsRequired} kierrosvoittoa`} title="Kierrosvoitot">
+                      <span className="seat-wins" role="img" aria-label={`${player.wins}/${winsRequired} round wins`} title="Round wins">
                         {/* The win of a deciding round goes past the target */}
                         {player.wins}{player.wins <= winsRequired && <small>/{winsRequired}</small>}
                       </span>

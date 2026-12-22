@@ -10,7 +10,7 @@ function percent(part: number, total: number) {
 type ModeView = 'all' | 'classic' | 'extended';
 type OpponentView = 'all' | 'players' | 'bots';
 
-const RANGES: [StatsRange, string][] = [['all', 'Kaikki'], ['last5', '5 peliä'], ['last20', '20 peliä'], ['30d', '30 pv']];
+const RANGES: [StatsRange, string][] = [['all', 'All'], ['last5', 'Last 5'], ['last20', 'Last 20'], ['30d', '30 days']];
 
 // Filters the statistics by the chosen game mode and type of opponent, and adds them up
 function summarize(stats: ProfileStats, view: ModeView, opponents: OpponentView) {
@@ -90,38 +90,38 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
   return (
     <div className={`stats-panel ${loading ? 'loading' : ''}`}>
       <section className="stat-grid">
-        <div className="stat"><span className="stat-num">{shown.games}</span><span className="stat-label">Pelit</span></div>
-        <div className="stat"><span className="stat-num">{shown.wins}</span><span className="stat-label">Voitot</span></div>
-        <div className="stat"><span className="stat-num">{percent(shown.wins, shown.games)}<small> %</small></span><span className="stat-label">Voitettu</span></div>
-        <div className="stat"><span className="stat-num">{shown.roundWins}</span><span className="stat-label">Kierrosvoitot</span></div>
+        <div className="stat"><span className="stat-num">{shown.games}</span><span className="stat-label">Games</span></div>
+        <div className="stat"><span className="stat-num">{shown.wins}</span><span className="stat-label">Wins</span></div>
+        <div className="stat"><span className="stat-num">{percent(shown.wins, shown.games)}<small>%</small></span><span className="stat-label">Win rate</span></div>
+        <div className="stat"><span className="stat-num">{shown.roundWins}</span><span className="stat-label">Round wins</span></div>
       </section>
 
-      <Segmented label="Aikaväli" options={RANGES} value={range} onChange={onRangeChange} />
+      <Segmented label="Period" options={RANGES} value={range} onChange={onRangeChange} />
       <Segmented
-        label="Pelimuoto"
-        options={[['all', 'Kaikki'], ['classic', MODE_LABEL.classic!, countFor('classic')], ['extended', MODE_LABEL.extended!, countFor('extended')]]}
+        label="Mode"
+        options={[['all', 'All'], ['classic', MODE_LABEL.classic!, countFor('classic')], ['extended', MODE_LABEL.extended!, countFor('extended')]]}
         value={view}
         onChange={setView}
       />
       <Segmented
-        label="Vastustajat"
-        options={[['all', 'Kaikki'], ['players', 'Pelaajat'], ['bots', 'Botit']]}
+        label="Opponents"
+        options={[['all', 'All'], ['players', 'Players'], ['bots', 'Bots']]}
         value={opponentView}
         onChange={setOpponentView}
       />
 
       <section className="card">
         <div className="section-head">
-          <h2>{own ? 'Valintasi' : 'Valinnat'}</h2>
-          {favorite && <span className="faint">Suosikki: {SYMBOL_INFO[favorite.symbol]?.emoji} {SYMBOL_INFO[favorite.symbol]?.label}</span>}
+          <h2>{own ? 'Your picks' : 'Picks'}</h2>
+          {favorite && <span className="faint">Favourite: {SYMBOL_INFO[favorite.symbol]?.emoji} {SYMBOL_INFO[favorite.symbol]?.label}</span>}
         </div>
         {totalPicks === 0 ? (
           <p className="muted empty-stats">
             {range !== 'all'
-              ? 'Tällä aikavälillä ei ole pelejä.'
+              ? 'No games in this period.'
               : view === 'extended'
-                ? (own ? 'Et ole vielä pelannut Lisko–Spockia. Kokeile sitä seuraavaksi!' : 'Ei vielä Lisko–Spock-pelejä.')
-                : (own ? 'Pelaa ensimmäinen pelisi, niin näet täällä mitä käsiä suosit.' : 'Ei vielä pelattuja pelejä.')}
+                ? (own ? 'You haven’t played Lizard–Spock yet. Try it next!' : 'No Lizard–Spock games yet.')
+                : (own ? 'Play your first game to see which hands you like the most.' : 'No games yet.')}
           </p>
         ) : (
           <ul className="pick-stats">
@@ -131,7 +131,7 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
                 <div className="pick-stats-body">
                   <div className="pick-stats-top">
                     <span>{SYMBOL_INFO[r.symbol]?.label}</span>
-                    <span className="faint">valittu {percent(r.count, totalPicks)} %, voitti {percent(r.wins, r.decided)} %</span>
+                    <span className="faint">picked {percent(r.count, totalPicks)}%, won {percent(r.wins, r.decided)}%</span>
                   </div>
                   <div className="score-bar">
                     <motion.div
@@ -148,18 +148,18 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
           </ul>
         )}
         {totalDecided > 0 && (
-          <p className="faint pick-stats-foot">{totalDecided} ratkaistua kierrosta, joista voitti {percent(totalRoundWins, totalDecided)} %</p>
+          <p className="faint pick-stats-foot">Decided rounds: {totalDecided}, won {percent(totalRoundWins, totalDecided)}%</p>
         )}
       </section>
 
       {own && opponentView !== 'bots' && (
         <section className="card">
           <div className="section-head">
-            <h2>Eniten voittoja vastaan</h2>
-            <span className="faint">kaverit</span>
+            <h2>Most wins against</h2>
+            <span className="faint">friends</span>
           </div>
           {topOpponents.length === 0 ? (
-            <p className="muted empty-stats">Pelaa kavereita vastaan, niin näet täällä ketä vastaan voitat useimmin.</p>
+            <p className="muted empty-stats">Play against friends to see who you beat the most.</p>
           ) : (
             <ol className="opponents">
               {topOpponents.map((o, i) => (
@@ -167,7 +167,7 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
                   <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                   <span className="opponent-name">{o.username}</span>
                   <span className="opponent-score">
-                    <b>{o.wins}</b> voittoa <span className="faint">/ {o.games} peliä</span>
+                    <b>{o.wins}</b> {o.wins === 1 ? 'win' : 'wins'} <span className="faint">in {o.games} {o.games === 1 ? 'game' : 'games'}</span>
                   </span>
                 </li>
               ))}
@@ -178,16 +178,16 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
 
       {recentShown.length > 0 && (
         <section className="card">
-          <div className="section-head"><h2>Viimeisimmät pelit</h2></div>
+          <div className="section-head"><h2>Latest games</h2></div>
           <ul className="recent-list">
             {recentShown.map(g => (
               <li key={g.id}>
-                <span className={`result-pill ${g.won ? 'won' : ''}`}>{g.won ? 'Voitto' : 'Häviö'}</span>
+                <span className={`result-pill ${g.won ? 'won' : ''}`}>{g.won ? 'Win' : 'Loss'}</span>
                 <span className="recent-main">
-                  {MODE_LABEL[g.mode] ?? g.mode}{g.vsBots ? ', botit' : ''}
-                  <span className="recent-detail">{g.myWins}/{g.winsRequired} kierrosta{!g.won && g.winner ? `, voittaja ${g.winner}` : ''}</span>
+                  {MODE_LABEL[g.mode] ?? g.mode}{g.vsBots ? ', bots' : ''}
+                  <span className="recent-detail">{g.myWins}/{g.winsRequired} rounds{!g.won && g.winner ? `, winner ${g.winner}` : ''}</span>
                 </span>
-                <span className="faint recent-date">{new Date(g.playedAt).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' })}</span>
+                <span className="faint recent-date">{new Date(g.playedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
               </li>
             ))}
           </ul>

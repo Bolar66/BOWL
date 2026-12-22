@@ -22,7 +22,7 @@ router.post('/subscribe', authenticateToken, async (req: AuthRequest, res: Respo
   // The address must belong to a browser vendor's push service (against SSRF, see utils/pushEndpoint.ts)
   const valid = isAllowedPushEndpoint(endpoint)
     && typeof p256dh === 'string' && p256dh.length < 200 && typeof auth === 'string' && auth.length < 100;
-  if (!valid) return res.status(400).json({ error: 'Virheellinen tilaus' });
+  if (!valid) return res.status(400).json({ error: 'Invalid subscription' });
   try {
     await pool.query(
       `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)
@@ -38,19 +38,19 @@ router.post('/subscribe', authenticateToken, async (req: AuthRequest, res: Respo
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 router.delete('/subscribe', authenticateToken, async (req: AuthRequest, res: Response) => {
   const endpoint = req.body?.endpoint;
-  if (typeof endpoint !== 'string') return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (typeof endpoint !== 'string') return res.status(400).json({ error: 'Invalid request' });
   try {
     await pool.query('DELETE FROM push_subscriptions WHERE endpoint = $1 AND user_id = $2', [endpoint, req.userId]);
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

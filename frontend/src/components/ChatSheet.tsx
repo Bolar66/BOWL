@@ -40,25 +40,25 @@ export default function ChatSheet({ open, messages, myUserId, onSend, onClose }:
     <Modal open={open} label="Chat" onBackdrop={onClose}>
       <div className="chat-head">
         <h2 className="sheet-title">Chat</h2>
-        <button className="icon-btn" onClick={onClose} aria-label="Sulje chat"><Icon name="cross" size={20} /></button>
+        <button className="icon-btn" onClick={onClose} aria-label="Close chat"><Icon name="cross" size={20} /></button>
       </div>
 
       <div className="chat-log" ref={logRef} aria-live="polite">
         {messages.length === 0 ? (
-          <p className="faint chat-empty">Ei vielä viestejä. Aloita vaikka emotella!</p>
+          <p className="faint chat-empty">No messages yet. Break the ice with an emote!</p>
         ) : messages.map(m => (
           <div key={m.id} className={`chat-line ${m.userId === myUserId ? 'mine' : ''}`}>
             <span className="chat-name" style={{ color: playerColor(m.userId) }}>
-              {m.userId === myUserId ? 'Sinä' : m.username}
+              {m.userId === myUserId ? 'You' : m.username}
             </span>
             <span className={`chat-text ${isBigEmoji(m) ? 'emote' : ''}`}>{m.text}</span>
           </div>
         ))}
       </div>
 
-      <div className="emote-grid" role="group" aria-label="Emotet">
+      <div className="emote-grid" role="group" aria-label="Emotes">
         {EMOTES.map(e => (
-          <button key={e} className="emote-btn" onClick={() => sendAndClose({ emote: e })} aria-label={`Lähetä ${e}`}>{e}</button>
+          <button key={e} className="emote-btn" onClick={() => sendAndClose({ emote: e })} aria-label={`Send ${e}`}>{e}</button>
         ))}
       </div>
       <div className="phrase-row">
@@ -70,14 +70,14 @@ export default function ChatSheet({ open, messages, myUserId, onSend, onClose }:
       <form className="chat-form" onSubmit={send}>
         <input
           className="input"
-          placeholder="Kirjoita viesti…"
+          placeholder="Write a message…"
           maxLength={CHAT_MAX_LENGTH}
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="send"
-          aria-label="Viesti"
+          aria-label="Message"
         />
-        <button className="btn btn-primary" type="submit" disabled={!text.trim()}>Lähetä</button>
+        <button className="btn btn-primary" type="submit" disabled={!text.trim()}>Send</button>
       </form>
     </Modal>
   );

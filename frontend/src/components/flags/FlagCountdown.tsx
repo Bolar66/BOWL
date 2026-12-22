@@ -17,7 +17,7 @@ export default function FlagCountdown({ startingAt, caption }: { startingAt: num
       const p = Math.min(1, Math.max(0, 1 - remaining / total));
       const eased = 1 - (1 - p) * (1 - p);
       ring.current?.setAttribute('stroke-dashoffset', (COUNTDOWN_LEN * (1 - eased)).toFixed(1));
-      setLabel(remaining > 0 ? String(Math.ceil(remaining / 1000)) : 'Nyt!');
+      setLabel(remaining > 0 ? String(Math.ceil(remaining / 1000)) : 'Go!');
       if (remaining > -1000) frame = requestAnimationFrame(tick);
     };
     tick();
@@ -37,7 +37,7 @@ export default function FlagCountdown({ startingAt, caption }: { startingAt: num
           <AnimatePresence>
             <motion.span
               key={label}
-              className={label === 'Nyt!' ? 'go' : ''}
+              className={label === 'Go!' ? 'go' : ''}
               initial={{ y: -70, scale: 1.3, opacity: 0 }}
               animate={{ y: 0, scale: 1, opacity: 1 }}
               exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.12 } }}

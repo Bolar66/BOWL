@@ -17,7 +17,7 @@ export default function PickButtons({ mode, onPick, disabled, pickedSymbol }: Pi
   useNumberKeys(symbols.map(symbol => () => onPick(symbol)), !disabled);
 
   return (
-    <div className={`picks picks-${symbols.length}`} role="group" aria-label="Valitse käsi">
+    <div className={`picks picks-${symbols.length}`} role="group" aria-label="Pick a hand">
       {symbols.map((symbol, i) => {
         const info = SYMBOL_INFO[symbol]!;
         const isPicked = pickedSymbol === symbol;

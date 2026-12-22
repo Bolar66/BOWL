@@ -84,12 +84,12 @@ function evaluate(q: Question, value: unknown): { correctness: Correctness; labe
   if (q.kind === 'choice' || q.kind === 'flagChoice') {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value >= q.options!.length) return null;
     const picked = q.options![value]!;
-    return { correctness: picked === q.code ? 'full' : 'wrong', label: countryByCode(picked).fi };
+    return { correctness: picked === q.code ? 'full' : 'wrong', label: countryByCode(picked).en };
   }
   if (q.kind === 'trueFalse') {
     if (typeof value !== 'boolean') return null;
     const truth = q.claim === q.code;
-    return { correctness: value === truth ? 'full' : 'wrong', label: value ? 'Totta' : 'Tarua' };
+    return { correctness: value === truth ? 'full' : 'wrong', label: value ? 'True' : 'False' };
   }
   if (typeof value !== 'string') return null;
   const text = value.trim().slice(0, 60);
@@ -140,7 +140,7 @@ export function revealQuestion(room: Room) {
   room.lastReveal = {
     index: room.index,
     code: q.code,
-    name: country.fi,
+    name: country.en,
     image: `/api/flags/img/${imageToken(q.code)}`,
     kind: q.kind,
     correctOption: q.options ? q.options.indexOf(q.code) : null,
@@ -171,11 +171,11 @@ function factFor(room: Room) {
   const hardest = ranked[0];
   if (!hardest) return null;
   const fallback = players.length > 1
-    ? `${hardest.country.fi}: ${hardest.correct}/${players.length} tunnisti tämän lipun.`
-    : `${hardest.country.fi} sijaitsee alueella ${hardest.country.continent}.`;
+    ? `${hardest.country.en}: ${hardest.correct}/${players.length} knew this flag.`
+    : `A flag from ${hardest.country.continent}.`;
   return {
     code: hardest.q.code,
-    name: hardest.country.fi,
+    name: hardest.country.en,
     image: `/api/flags/img/${imageToken(hardest.q.code)}`,
     text: hardest.country.fact ?? fallback,
   };
@@ -205,7 +205,7 @@ async function finishGame(room: Room) {
   const summary = room.questions.map((q, i) => ({
     index: i,
     code: q.code,
-    name: countryByCode(q.code).fi,
+    name: countryByCode(q.code).en,
     image: `/api/flags/img/${imageToken(q.code)}`,
     kind: q.kind,
     results: [...room.players.values()].map(p => ({ userId: p.userId, correctness: p.results[i]?.correctness ?? 'none', label: p.results[i]?.label ?? null })),

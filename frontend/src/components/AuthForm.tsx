@@ -14,9 +14,9 @@ interface AuthFormProps {
 }
 
 const MODE_TABS: { value: AuthMode; label: string }[] = [
-  { value: 'guest', label: 'Pelaa heti' },
-  { value: 'login', label: 'Kirjaudu' },
-  { value: 'register', label: 'Luo tunnus' },
+  { value: 'guest', label: 'Play now' },
+  { value: 'login', label: 'Log in' },
+  { value: 'register', label: 'Sign up' },
 ];
 
 // The shared base for playing as a guest, logging in and signing up
@@ -32,8 +32,8 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
   const navigate = useNavigate();
   const location = useLocation();
   // If the user opened a room link without being logged in, go back to it after the login
-  const from = (location.state as { from?: string } | null)?.from || '/pelit';
-  const comingToRoom = /^\/(room|lippu)\/./.test(from);
+  const from = (location.state as { from?: string } | null)?.from || '/games';
+  const comingToRoom = /^\/(room|flag-quiz)\/./.test(from);
 
   useEffect(() => {
     if (token) navigate(from, { replace: true });
@@ -64,16 +64,16 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
       if (mode === 'guest' || mode === 'register') markWhatsNewSeen();
       setAuth(data.token, data.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tuntematon virhe');
+      setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setLoading(false);
     }
   }
 
-  const submitLabel = mode === 'guest' ? (comingToRoom ? 'Liity peliin' : 'Pelaa')
-    : mode === 'login' ? 'Kirjaudu'
-    : mode === 'forgot' ? 'Lähetä palautuslinkki'
-    : 'Luo tunnus';
+  const submitLabel = mode === 'guest' ? (comingToRoom ? 'Join the game' : 'Play')
+    : mode === 'login' ? 'Log in'
+    : mode === 'forgot' ? 'Send a reset link'
+    : 'Sign up';
 
   return (
     <div className={`auth-page login mode-${mode}`}>
@@ -81,7 +81,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
         <BowlArt pieces="all" drop />
         <div className="wordmark">BOWL</div>
         <p className="auth-tagline">
-          {comingToRoom ? 'Sinut on kutsuttu peliin! Valitse nimimerkki niin pääset mukaan.' : 'Pelejä kavereiden kanssa, reaaliajassa.'}
+          {comingToRoom ? 'You’ve been invited to a game! Choose a nickname to join in.' : 'Games with friends, in real time.'}
         </p>
       </div>
 
@@ -89,9 +89,9 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
       <div className="card auth-card">
         {mode === 'forgot' ? (
           <div>
-            <h1 className="auth-title">Unohtuiko salasana?</h1>
+            <h1 className="auth-title">Forgot your password?</h1>
             <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-              Kirjoita nimimerkkisi tai sähköpostisi. Jos tunnukseen on liitetty sähköposti, lähetämme sinne linkin uuden salasanan asettamiseen.
+              Enter your username or email. If the account has an email address, we’ll send a link to it for setting a new password.
             </p>
           </div>
         ) : (
@@ -114,14 +114,14 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
         <form className="auth-form" onSubmit={handleSubmit}>
           <label className="field">
             <span className="field-label">
-              {mode === 'guest' ? 'Nimimerkki' : mode === 'forgot' ? 'Nimimerkki tai sähköposti' : 'Käyttäjätunnus'}
+              {mode === 'guest' ? 'Nickname' : mode === 'forgot' ? 'Username or email' : 'Username'}
             </span>
             <input
               className="input"
               autoComplete={mode === 'guest' ? 'nickname' : 'username'}
               autoCapitalize="off"
               maxLength={mode === 'forgot' ? 254 : 20}
-              placeholder={mode === 'guest' ? 'Nimi, jonka muut näkevät' : mode === 'register' ? '3–20 merkkiä' : 'nimimerkki'}
+              placeholder={mode === 'guest' ? 'The name others will see' : mode === 'register' ? '3–20 characters' : 'your username'}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -132,12 +132,12 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           </label>
           {mode === 'register' && (
             <label className="field">
-              <span className="field-label">Sähköposti <span className="faint">(valinnainen)</span></span>
+              <span className="field-label">Email <span className="faint">(optional)</span></span>
               <input
                 className="input"
                 type="email"
                 autoComplete="email"
-                placeholder="jos unohdat salasanan"
+                placeholder="in case you forget your password"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -145,12 +145,12 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
           )}
           {(mode === 'login' || mode === 'register') && (
             <label className="field">
-              <span className="field-label">Salasana</span>
+              <span className="field-label">Password</span>
               <input
                 className="input"
                 type="password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'login' ? '••••••' : 'vähintään 8 merkkiä'}
+                placeholder={mode === 'login' ? '••••••' : 'at least 8 characters'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -158,27 +158,27 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
             </label>
           )}
           {mode === 'login' && (
-            <button type="button" className="text-link" onClick={() => switchMode('forgot')}>Unohditko salasanan?</button>
+            <button type="button" className="text-link" onClick={() => switchMode('forgot')}>Forgot your password?</button>
           )}
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
           {notice && <p className="alert alert-success" role="status">{notice}</p>}
           <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? 'Hetki…' : submitLabel}
+            {loading ? 'One moment…' : submitLabel}
           </button>
         </form>
         {mode === 'forgot' ? (
-          <button type="button" className="text-link center" onClick={() => switchMode('login')}><Icon name="back" size={16} /> Takaisin kirjautumiseen</button>
+          <button type="button" className="text-link center" onClick={() => switchMode('login')}><Icon name="back" size={16} /> Back to login</button>
         ) : (
           <p className="auth-switch">
             {mode === 'guest'
-              ? 'Ei salasanaa tarvita. Tunnuksella tilastosi säilyvät myös muilla laitteilla.'
-              : 'Tunnuksella voit kirjautua millä tahansa laitteella.'}
+              ? 'No password needed. With an account your stats follow you to other devices.'
+              : 'With an account you can log in on any device.'}
           </p>
         )}
       </div>
       <p className="legal-note">
-        Jatkamalla hyväksyt, että nimimerkkisi ja pelitietosi tallennetaan pelin toimintaa varten.{' '}
-        <Link to="/tietosuoja">Tietosuojaseloste</Link> <Link to="/tietoa">Käyttöehdot</Link>
+        By continuing you accept that your name and game data are stored to run the game.{' '}
+        <Link to="/privacy">Privacy</Link> <Link to="/about">Terms</Link>
       </p>
       </div>
     </div>

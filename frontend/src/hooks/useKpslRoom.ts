@@ -46,7 +46,7 @@ export type GameOverReason = 'forfeit' | 'inactive';
 
 // How long a message about a replayed or missed round stays on the screen
 const NOTICE_MS = 4000;
-// The equal hands and "Tasapeli" are on the table only for a moment, because the round is already running again
+// The equal hands and "Draw" are on the table only for a moment, because the round is already running again
 const DRAW_NOTICE_MS = 1800;
 // The deciding round is seen first: the result dialog waits until the cards have turned and the winner has
 // been announced
@@ -232,7 +232,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('round:retry', ({ reason, results }: { reason: string; results?: RevealResult[] }) => {
       if (reason !== 'draw') return;
-      showRetryMessage('Tasapeli — uusi yritys!');
+      showRetryMessage('A draw. Try again!');
       setDrawNotice(true);
       setDrawHands(results ?? null);
       sfx.flip();
@@ -247,9 +247,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     socket.on('round:missed', ({ names, retry }: { names: string[]; retry: boolean }) => {
       const iMissed = names.includes(myName);
       const others = names.filter(n => n !== myName);
-      const who = !iMissed ? `${others.join(' ja ')} ${others.length > 1 ? 'eivät ehtineet' : 'ei ehtinyt'}`
-        : others.length ? `Sinä ja ${others.join(' ja ')} ette ehtineet` : 'Et ehtinyt';
-      showRetryMessage(`${who} valita: yksi sydän pois, ${retry ? 'kierros uusitaan' : 'käsi arvottiin'}`);
+      const who = [...(iMissed ? ['You'] : []), ...others].join(' and ');
+      showRetryMessage(`${who} ran out of time: one heart lost, ${retry ? 'the round is played again' : 'a hand was drawn'}`);
       if (iMissed) haptic([60, 40, 60]);
     });
 
@@ -320,7 +319,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('connect_error', (err: Error) => {
       // An expired or invalid login: the user is logged out, which leads to the login page
-      if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') onAuthRejected();
+      if (err.message === 'Invalid token') onAuthRejected();
     });
 
     socket.on('game:over', ({ winner, reason, finalWins, matchWins: mw }: {

@@ -17,7 +17,7 @@ const lastInviteAt = new Map<string, number>();
 
 router.use(authenticateToken);
 // Against guessing codes: searches and requests are limited
-const lookupLimit = rateLimit({ name: 'friend-lookup', windowMs: 60 * 1000, max: 20, message: 'Liikaa hakuja — odota hetki' });
+const lookupLimit = rateLimit({ name: 'friend-lookup', windowMs: 60 * 1000, max: 20, message: 'Too many searches. Wait a moment.' });
 
 interface UserRow {
   id: number;
@@ -49,9 +49,9 @@ async function loadUser(userId: number): Promise<UserRow | null> {
 // Friends are only for registered accounts: a guest account disappears with the browser data
 async function requireAccount(req: AuthRequest, res: Response): Promise<UserRow | null> {
   const me = await loadUser(req.userId!);
-  if (!me) { res.status(404).json({ error: 'Käyttäjää ei löytynyt' }); return null; }
+  if (!me) { res.status(404).json({ error: 'User not found' }); return null; }
   if (me.password_hash === GUEST_PASSWORD_MARKER) {
-    res.status(403).json({ error: 'Kaverit vaativat tunnuksen — lisää salasana profiilissa' });
+    res.status(403).json({ error: 'Friends need an account. Add a password in your profile.' });
     return null;
   }
   return me;
@@ -107,40 +107,40 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     res.json({ friends, incoming, outgoing });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // Search by friend code: shows only the username and profile picture
 router.get('/lookup/:code', lookupLimit, async (req: AuthRequest, res: Response) => {
   const code = normalizeFriendCode(req.params.code);
-  if (!code) return res.status(400).json({ error: 'Kaverikoodissa on 6 merkkiä, esim. K7M-4QX' });
+  if (!code) return res.status(400).json({ error: 'A friend code has 6 characters, such as K7M-4QX' });
   try {
     const result = await pool.query(
       'SELECT id, username, password_hash, avatar_emoji, avatar_color, avatar_image FROM users WHERE friend_code = $1',
       [code]
     );
     const row = result.rows[0];
-    if (!row || row.password_hash === GUEST_PASSWORD_MARKER) return res.status(404).json({ error: 'Koodilla ei löytynyt pelaajaa' });
+    if (!row || row.password_hash === GUEST_PASSWORD_MARKER) return res.status(404).json({ error: 'No player found with this code' });
     if (row.id === req.userId) return res.json({ user: publicUser(row), relation: 'self' });
     const friendship = await getFriendship(req.userId!, row.id);
     res.json({ user: publicUser(row), relation: relationFor(req.userId!, friendship) });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // A friend request by code. If the other person has already asked you, the request is accepted directly.
 router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) => {
   const code = normalizeFriendCode(req.body?.code);
-  if (!code) return res.status(400).json({ error: 'Virheellinen kaverikoodi' });
+  if (!code) return res.status(400).json({ error: 'Invalid friend code' });
   try {
     const me = await requireAccount(req, res);
     if (!me) return;
     const target = (await pool.query('SELECT id, password_hash FROM users WHERE friend_code = $1', [code])).rows[0];
-    if (!target || target.password_hash === GUEST_PASSWORD_MARKER) return res.status(404).json({ error: 'Koodilla ei löytynyt pelaajaa' });
-    if (target.id === me.id) return res.status(400).json({ error: 'Et voi lisätä itseäsi kaveriksi' });
+    if (!target || target.password_hash === GUEST_PASSWORD_MARKER) return res.status(404).json({ error: 'No player found with this code' });
+    if (target.id === me.id) return res.status(400).json({ error: 'You can’t add yourself as a friend' });
 
     const existing = await getFriendship(me.id, target.id);
     const relation = relationFor(me.id, existing);
@@ -155,25 +155,25 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
     await pool.query('INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2)', [me.id, target.id]);
     emitToUser(target.id, 'friends:request', { from: publicUser(me) });
     sendPush(target.id, {
-      title: 'Uusi kaveripyyntö',
-      body: `${me.username} haluaa kaveriksesi`,
-      url: '/kaverit',
+      title: 'New friend request',
+      body: `${me.username} wants to be your friend`,
+      url: '/friends',
       tag: `friend-request-${me.id}`,
     }).catch(err => logger.error({ err }, 'sending the notification failed'));
     res.json({ relation: 'outgoing' });
   } catch (err) {
     if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // a duplicate request at the same time
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 function notifyAccepted(me: UserRow, requesterId: number) {
   emitToUser(requesterId, 'friends:accepted', { by: publicUser(me) });
   sendPush(requesterId, {
-    title: 'Kaveripyyntö hyväksytty',
-    body: `${me.username} hyväksyi kaveripyyntösi`,
-    url: '/kaverit',
+    title: 'Friend request accepted',
+    body: `${me.username} accepted your friend request`,
+    url: '/friends',
     tag: `friend-accepted-${me.id}`,
   }).catch(err => logger.error({ err }, 'sending the notification failed'));
 }
@@ -181,7 +181,7 @@ function notifyAccepted(me: UserRow, requesterId: number) {
 // Accepting a received request
 router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
-  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (!otherId) return res.status(400).json({ error: 'Invalid request' });
   try {
     const me = await requireAccount(req, res);
     if (!me) return;
@@ -190,19 +190,19 @@ router.post('/requests/:userId/accept', async (req: AuthRequest, res: Response) 
         WHERE requester_id = $1 AND addressee_id = $2 AND status = 'pending' RETURNING id`,
       [otherId, me.id]
     );
-    if (result.rowCount === 0) return res.status(404).json({ error: 'Pyyntöä ei löytynyt' });
+    if (result.rowCount === 0) return res.status(404).json({ error: 'Request not found' });
     notifyAccepted(me, otherId);
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // Declining a request, cancelling your own request or removing a friend
 router.delete('/:userId', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
-  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (!otherId) return res.status(400).json({ error: 'Invalid request' });
   try {
     await pool.query(
       `DELETE FROM friendships
@@ -214,25 +214,25 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // A friend's public profile and statistics (?range=all|last5|last20|30d), visible to friends only
 router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
-  if (!otherId) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (!otherId) return res.status(400).json({ error: 'Invalid request' });
   try {
     const friendship = await getFriendship(req.userId!, otherId);
     if (relationFor(req.userId!, friendship) !== 'friends') {
-      return res.status(403).json({ error: 'Profiili näkyy vain kavereille' });
+      return res.status(403).json({ error: 'Only friends can see this profile' });
     }
     const result = await pool.query(
       'SELECT id, username, avatar_emoji, avatar_color, avatar_image, bio, banner_image, created_at FROM users WHERE id = $1',
       [otherId]
     );
     const row = result.rows[0];
-    if (!row) return res.status(404).json({ error: 'Pelaajaa ei löytynyt' });
+    if (!row) return res.status(404).json({ error: 'Player not found' });
     const range = parseRange(req.query.range);
     const [stats, headToHead, flagStats, flagHeadToHead] = await Promise.all([
       getUserStats(otherId, range, { includeOpponents: false }),
@@ -249,7 +249,7 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
     });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -257,12 +257,12 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
 router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   const roomCode = parseRoomCode(req.body?.roomCode);
-  if (!otherId || !roomCode) return res.status(400).json({ error: 'Virheellinen kutsu' });
+  if (!otherId || !roomCode) return res.status(400).json({ error: 'Invalid invite' });
   try {
     const friendship = await getFriendship(req.userId!, otherId);
-    if (relationFor(req.userId!, friendship) !== 'friends') return res.status(403).json({ error: 'Voit kutsua vain kavereita' });
+    if (relationFor(req.userId!, friendship) !== 'friends') return res.status(403).json({ error: 'You can only invite friends' });
     const game = findRoomGame(req.userId!, roomCode);
-    if (!game) return res.status(400).json({ error: 'Liity ensin huoneeseen' });
+    if (!game) return res.status(400).json({ error: 'Join the room first' });
 
     const key = `${req.userId}:${otherId}`;
     const now = Date.now();
@@ -270,18 +270,18 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
     lastInviteAt.set(key, now);
 
     const me = await loadUser(req.userId!);
-    if (!me) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
+    if (!me) return res.status(404).json({ error: 'User not found' });
     emitToUser(otherId, 'invite', { from: publicUser(me), roomCode, game: game.name, path: game.path });
     sendPush(otherId, {
-      title: 'Pelikutsu',
-      body: `${me.username} kutsuu sinut peliin: ${game.name}`,
+      title: 'Game invite',
+      body: `${me.username} invites you to play ${game.name}`,
       url: game.path,
       tag: `invite-${me.id}`,
     }).catch(err => logger.error({ err }, 'sending the notification failed'));
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

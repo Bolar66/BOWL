@@ -26,8 +26,8 @@ export function attachFlagQuiz(namespace: Namespace) {
   setNamespace(namespace);
 
   addRoomResolvers({
-    name: 'Lippuvisa',
-    path: (roomCode) => `/lippu/${roomCode}`,
+    name: 'Flag Quiz',
+    path: (roomCode) => `/flag-quiz/${roomCode}`,
     inGame: (userId) => [...rooms.values()].some(r =>
       (r.phase === 'starting' || r.phase === 'question' || r.phase === 'reveal') && !!r.players.get(userId)?.sockets.size),
     isInRoom: (userId, roomCode) => !!rooms.get(roomCode)?.players.has(userId),
@@ -56,7 +56,7 @@ export function attachFlagQuiz(namespace: Namespace) {
           await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
           logger.error({ err }, `flag quiz ${event}`);
-          socket.emit('fq:error', { message: 'Palvelinvirhe' });
+          socket.emit('fq:error', { message: 'Server error. Please try again.' });
         }
       });
     };
@@ -104,11 +104,11 @@ export function attachFlagQuiz(namespace: Namespace) {
         socket.disconnect(true);
         return;
       }
-      if (!room) { socket.emit('fq:joinRejected', { message: 'Huonetta ei löytynyt. Peli on voinut päättyä, tai palvelin päivitettiin kesken pelin.' }); return; }
+      if (!room) { socket.emit('fq:joinRejected', { message: 'Room not found. The game may have ended, or the server was updated in the middle of it.' }); return; }
       if (!existing) {
-        if (room.solo && userId !== room.hostId) { socket.emit('fq:joinRejected', { message: 'Tämä on toisen pelaajan yksinpeli' }); return; }
-        if (room.phase !== 'lobby' && room.phase !== 'over') { socket.emit('fq:joinRejected', { message: 'Peli on jo käynnissä — odota että se päättyy' }); return; }
-        if (room.players.size >= MAX_PLAYERS) { socket.emit('fq:joinRejected', { message: 'Huone on täynnä' }); return; }
+        if (room.solo && userId !== room.hostId) { socket.emit('fq:joinRejected', { message: 'This is another player’s solo game' }); return; }
+        if (room.phase !== 'lobby' && room.phase !== 'over') { socket.emit('fq:joinRejected', { message: 'The game is already running. Wait until it ends.' }); return; }
+        if (room.players.size >= MAX_PLAYERS) { socket.emit('fq:joinRejected', { message: 'The room is full' }); return; }
         clearJoinAttempt(userId, 'flags', room.code);
       }
       if (currentRoom && currentRoom !== room) leaveCurrent();

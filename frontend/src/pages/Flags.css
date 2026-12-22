@@ -382,8 +382,12 @@
 .flag-keys { display: flex; flex-direction: column; gap: 9px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .flag-keys-result { display: grid; align-content: center; padding-bottom: 32px; }
 .flag-keys-result .flag-verdict { font-size: 34px; }
-.key-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; height: var(--key-h); }
-.key-row.last { grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Every key is two columns wide, so that the second row can start half a key in and the wide keys fill the third row */
+.key-row { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); height: var(--key-h); margin: 0 -2.5px; }
+.key-row > * { grid-column: span 2; margin: 0 2.5px; }
+.key-row:nth-child(2) > :first-child { grid-column: 2 / span 2; }
+.key-row.last { grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.key-row.last > * { grid-column: auto; margin: 0; }
 .key {
   display: inline-flex;
   align-items: center;
@@ -404,7 +408,7 @@
 }
 .key:active:not(:disabled) { background: var(--chosen); color: var(--chosen-ink); transform: translateY(3px); box-shadow: none; }
 .key:disabled { opacity: 0.4; cursor: default; }
-.key.wide, .key-gap { grid-column: span 2; }
+.key-row > :is(.wide, .key-gap) { grid-column: span 3; }
 .key.wide { font-size: 16px; }
 .key.space { font-size: 15px; font-weight: 500; color: var(--text-2); }
 .flag-write.touch .btn { min-height: 0; height: calc(var(--key-h) - 3px); }

@@ -11,7 +11,7 @@ export interface ChatMessage {
 
 export const EMOTES = ['😂', '🔥', '👏', '😎', '😤', '🤯', '💀', '🙏', '😭', '🫡', '👀', '🍿'];
 
-export const QUICK_PHRASES = ['GG', 'Hyvä!', 'Revanssi!', 'Ei voi olla totta', 'Arvasin', 'Onnea!'];
+export const QUICK_PHRASES = ['GG', 'Nice!', 'Rematch!', 'No way', 'Knew it', 'Good luck!'];
 
 export const CHAT_MAX_LENGTH = 120;
 

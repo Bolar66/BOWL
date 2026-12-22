@@ -46,7 +46,7 @@ async function resizeBanner(file: File): Promise<string> {
     const url = canvas.toDataURL('image/jpeg', quality);
     if (url.length <= MAX_BANNER_LENGTH) return url;
   }
-  throw new Error('liian suuri');
+  throw new Error('too large');
 }
 
 export default function ProfileEditor({ open, profile, onClose, onSave }: ProfileEditorProps) {
@@ -92,7 +92,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setImage(await resizeImage(file));
       setError('');
     } catch {
-      setError('Kuvaa ei voitu lukea. Kokeile toista kuvaa.');
+      setError('The picture could not be read. Try another one.');
     }
   }
 
@@ -104,7 +104,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setBanner(await resizeBanner(file));
       setError('');
     } catch {
-      setError('Taustakuvaa ei voitu käyttää. Kokeile toista kuvaa.');
+      setError('The cover picture could not be used. Try another one.');
     }
   }
 
@@ -119,7 +119,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setCurrentPassword('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tallennus epäonnistui');
+      setError(err instanceof Error ? err.message : 'Saving failed');
     } finally {
       setSaving(false);
     }
@@ -128,8 +128,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const preview = { userId: profile.id, username: username || profile.username, avatarEmoji: emoji, avatarColor: color, avatarImage: image };
 
   return (
-    <Modal open={open} label="Muokkaa profiilia" onBackdrop={onClose}>
-      <h2 className="sheet-title">Muokkaa profiilia</h2>
+    <Modal open={open} label="Edit profile" onBackdrop={onClose}>
+      <h2 className="sheet-title">Edit profile</h2>
 
       <div className="editor-banner">
         <div
@@ -139,9 +139,9 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
         />
         <div className="editor-banner-actions">
           <button className="btn btn-secondary btn-sm" onClick={() => bannerInput.current?.click()}>
-            {banner ? 'Vaihda taustakuva' : 'Lisää taustakuva'}
+            {banner ? 'Change cover picture' : 'Add a cover picture'}
           </button>
-          {banner && <button className="btn btn-ghost btn-sm" onClick={() => setBanner(null)}>Poista</button>}
+          {banner && <button className="btn btn-ghost btn-sm" onClick={() => setBanner(null)}>Remove</button>}
           <input ref={bannerInput} type="file" accept="image/*" hidden onChange={handleBannerFile} />
         </div>
       </div>
@@ -150,41 +150,41 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
         <Avatar player={preview} size={88} />
         <div className="editor-photo-actions">
           <button className="btn btn-secondary btn-sm" onClick={() => fileInput.current?.click()}>
-            {image ? 'Vaihda kuva' : 'Lataa oma kuva'}
+            {image ? 'Change picture' : 'Upload a picture'}
           </button>
-          {image && <button className="btn btn-ghost btn-sm" onClick={() => setImage(null)}>Poista kuva</button>}
+          {image && <button className="btn btn-ghost btn-sm" onClick={() => setImage(null)}>Remove picture</button>}
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={handleFile} />
         </div>
       </div>
 
       <label className="field">
-        <span className="field-label">Nimimerkki</span>
+        <span className="field-label">Username</span>
         <input className="input" maxLength={20} value={username} onChange={(e) => setUsername(e.target.value)} />
       </label>
 
       <label className="field">
-        <span className="field-label">Bio <span className="faint">(näkyy kavereille, {bio.length}/{BIO_MAX})</span></span>
-        <input className="input" maxLength={BIO_MAX} placeholder="Kivi ei petä koskaan" value={bio} onChange={(e) => setBio(e.target.value)} />
+        <span className="field-label">Bio <span className="faint">(friends see this, {bio.length}/{BIO_MAX})</span></span>
+        <input className="input" maxLength={BIO_MAX} placeholder="Rock never lets you down" value={bio} onChange={(e) => setBio(e.target.value)} />
       </label>
 
       <label className="field">
-        <span className="field-label">Sähköposti <span className="faint">(salasanan palautukseen, ei näy muille)</span></span>
-        <input className="input" type="email" autoComplete="email" placeholder="nimi@esimerkki.fi" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {profile.pendingEmail && <span className="faint">Odottaa vahvistusta: {profile.pendingEmail}</span>}
-        {emailChanged && email.trim() && <span className="faint">Uusi osoite otetaan käyttöön, kun avaat siihen lähetettävän vahvistuslinkin.</span>}
+        <span className="field-label">Email <span className="faint">(for resetting your password, not shown to others)</span></span>
+        <input className="input" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        {profile.pendingEmail && <span className="faint">Waiting for confirmation: {profile.pendingEmail}</span>}
+        {emailChanged && email.trim() && <span className="faint">The new address is taken into use when you open the confirmation link we send to it.</span>}
       </label>
 
       {needsPassword && (
         <label className="field">
-          <span className="field-label">Nykyinen salasana <span className="faint">(vahvistaa sähköpostin vaihdon)</span></span>
+          <span className="field-label">Current password <span className="faint">(needed for changing the email)</span></span>
           <input className="input" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
         </label>
       )}
 
       <div className="field">
-        <span className="field-label">Emoji {image && <span className="faint">(näkyy, kun omaa kuvaa ei ole)</span>}</span>
+        <span className="field-label">Emoji {image && <span className="faint">(shown when you have no picture)</span>}</span>
         <div className="emoji-grid">
-          <button className={`emoji-opt ${emoji === null ? 'active' : ''}`} onClick={() => setEmoji(null)} aria-label="Alkukirjain">
+          <button className={`emoji-opt ${emoji === null ? 'active' : ''}`} onClick={() => setEmoji(null)} aria-label="First letter">
             {(username || profile.username).charAt(0).toUpperCase()}
           </button>
           {EMOJIS.map(e => (
@@ -196,7 +196,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       </div>
 
       <div className="field">
-        <span className="field-label">Taustaväri</span>
+        <span className="field-label">Background colour</span>
         <div className="color-row">
           {COLORS.map(c => (
             <button
@@ -204,7 +204,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
               className={`color-opt ${color === c ? 'active' : ''}`}
               style={{ background: c }}
               onClick={() => setColor(c)}
-              aria-label={`Väri ${c}`}
+              aria-label={`Colour ${c}`}
             />
           ))}
         </div>
@@ -214,9 +214,9 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
 
       <div className="sheet-actions">
         <button className="btn btn-primary btn-block" onClick={handleSave} disabled={saving}>
-          {saving ? 'Tallennetaan…' : 'Tallenna'}
+          {saving ? 'Saving…' : 'Save'}
         </button>
-        <button className="btn btn-ghost btn-block" onClick={onClose}>Peruuta</button>
+        <button className="btn btn-ghost btn-block" onClick={onClose}>Cancel</button>
       </div>
     </Modal>
   );

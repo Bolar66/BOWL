@@ -70,11 +70,11 @@ export default function WakeReaction({ onPlay }: WakeReactionProps) {
 
   const face = phase.name === 'go' ? '😳' : phase.name === 'early' ? '😠' : phase.name === 'result' ? '😵‍💫' : '😴';
   const label =
-    phase.name === 'idle' ? 'Herätä palvelin: napauta, kun se avaa silmänsä'
-    : phase.name === 'waiting' ? 'Odota…'
-    : phase.name === 'go' ? 'Nyt!'
-    : phase.name === 'early' ? 'Liian aikaisin! Napauta ja yritä uudelleen'
-    : 'Napauta ja yritä uudelleen';
+    phase.name === 'idle' ? 'Wake up the server: tap when it opens its eyes'
+    : phase.name === 'waiting' ? 'Wait…'
+    : phase.name === 'go' ? 'Go!'
+    : phase.name === 'early' ? 'Too early! Tap to try again'
+    : 'Tap to try again';
 
   return (
     <div className="wake-game">
@@ -87,16 +87,16 @@ export default function WakeReaction({ onPlay }: WakeReactionProps) {
         aria-label={label}
       >
         <span className="wake-face" aria-hidden="true">{face}</span>
-        <span className="wake-cue">{phase.name === 'go' ? 'NYT!' : phase.name === 'waiting' ? 'odota…' : phase.name === 'idle' ? 'Herätä minut' : 'Uudestaan'}</span>
+        <span className="wake-cue">{phase.name === 'go' ? 'NOW!' : phase.name === 'waiting' ? 'wait…' : phase.name === 'idle' ? 'Wake me up' : 'Again'}</span>
       </button>
       <p className="wake-result" aria-live="polite">
-        {phase.name === 'result' && <><b>{phase.ms} ms</b>{phase.record ? ' — uusi ennätys!' : ''}</>}
-        {phase.name === 'early' && 'Liian aikaisin!'}
-        {phase.name === 'idle' && 'Napauta, kun palvelin avaa silmänsä.'}
+        {phase.name === 'result' && <><b>{phase.ms} ms</b>{phase.record ? ', a new record!' : ''}</>}
+        {phase.name === 'early' && 'Too early!'}
+        {phase.name === 'idle' && 'Tap when the server opens its eyes.'}
         {(phase.name === 'waiting' || phase.name === 'go') && '\u00a0'}
       </p>
       {/* The row is always there, so that the button does not move during the game */}
-      <p className="faint wake-best">{best !== null ? `Ennätyksesi: ${best} ms` : '\u00a0'}</p>
+      <p className="faint wake-best">{best !== null ? `Your record: ${best} ms` : '\u00a0'}</p>
     </div>
   );
 }

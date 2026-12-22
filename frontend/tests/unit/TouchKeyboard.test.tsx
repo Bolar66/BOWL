@@ -7,9 +7,8 @@ const type = (keys: string) => [...keys].reduce(typeKey, '');
 
 describe('typeKey', () => {
   it('writes each word with a capital', () => {
-    expect(type('SUOMI')).toBe('Suomi');
-    expect(type('UUSI SEELANTI')).toBe('Uusi Seelanti');
-    expect(type('ÅLAND')).toBe('Åland');
+    expect(type('FINLAND')).toBe('Finland');
+    expect(type('NEW ZEALAND')).toBe('New Zealand');
   });
 
   it('does not start with a space, repeat it, or go past the longest name', () => {
@@ -29,11 +28,11 @@ describe('TouchKeyboard', () => {
 
   it('types when the finger lands, and only once per press', () => {
     const { onKey } = setup();
-    const key = screen.getByRole('button', { name: 'Ä' });
+    const key = screen.getByRole('button', { name: 'A' });
     fireEvent.pointerDown(key);
     fireEvent.pointerUp(key);
     fireEvent.click(key, { detail: 1 });
-    expect(onKey.mock.calls).toEqual([['Ä']]);
+    expect(onKey.mock.calls).toEqual([['A']]);
   });
 
   it('types with a click that has no finger (screen reader)', () => {
@@ -45,7 +44,7 @@ describe('TouchKeyboard', () => {
   it('goes on erasing while the key is held', () => {
     vi.useFakeTimers();
     const { onErase } = setup();
-    const erase = screen.getByRole('button', { name: 'Pyyhi' });
+    const erase = screen.getByRole('button', { name: 'Erase' });
     fireEvent.pointerDown(erase);
     vi.advanceTimersByTime(700);
     const held = onErase.mock.calls.length;
@@ -60,7 +59,7 @@ describe('TouchKeyboard', () => {
     const onErase = vi.fn();
     const keyboard = (disabled: boolean) => <TouchKeyboard disabled={disabled} canSubmit hintsLeft={null} onKey={() => {}} onErase={onErase} onHint={() => {}} />;
     const { rerender } = render(keyboard(false));
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Pyyhi' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Erase' }));
     rerender(keyboard(true));
     vi.advanceTimersByTime(1000);
     expect(onErase).toHaveBeenCalledTimes(1);
@@ -68,7 +67,7 @@ describe('TouchKeyboard', () => {
 
   it('offers the first letter only while there are hints', () => {
     const { onHint } = setup();
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Näytä alkukirjain, 2 vinkkiä jäljellä' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Show the first letter, hints left: 2' }));
     expect(onHint).toHaveBeenCalledOnce();
   });
 });

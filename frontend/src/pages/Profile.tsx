@@ -17,15 +17,15 @@ import './Lobby.css';
 import './Profile.css';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Automaattinen' },
-  { value: 'dark', label: 'Tumma' },
-  { value: 'light', label: 'Vaalea' },
+  { value: 'system', label: 'Automatic' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
 ];
 
 export default function Profile() {
   const { token, user, setAuth, logout } = useAuth();
   const theme = useThemePreference();
-  usePageTitle('Profiili');
+  usePageTitle('Profile');
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [flagStats, setFlagStats] = useState<FlagStatRow[] | null>(null);
@@ -51,7 +51,7 @@ export default function Profile() {
       setDeleting(false);
       if (err instanceof AuthError) { handleError(err); return; }
       // Wrong password: the dialog stays open, so that the password can be typed again
-      setDeleteError(err instanceof Error ? err.message : 'Poisto epäonnistui');
+      setDeleteError(err instanceof Error ? err.message : 'Deleting failed');
     }
   }
 
@@ -63,7 +63,7 @@ export default function Profile() {
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
-    setError(err instanceof Error ? err.message : 'Jokin meni pieleen');
+    setError(err instanceof Error ? err.message : 'Something went wrong');
   }, [logout]);
 
   useEffect(() => {
@@ -98,14 +98,14 @@ export default function Profile() {
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
+      <AppHeader left={<BackLink to="/games">Games</BackLink>} />
 
       <main className="lobby-main split">
         <div className="split-head">
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
         {profile?.pendingEmail && (
           <p className="alert alert-success" role="status">
-            Vahvistuslinkki lähetettiin osoitteeseen <b>{profile.pendingEmail}</b>. Osoite otetaan käyttöön, kun avaat linkin.
+            A confirmation link was sent to <b>{profile.pendingEmail}</b>. The address is taken into use when you open the link.
           </p>
         )}
 
@@ -113,18 +113,18 @@ export default function Profile() {
 
         <div className="split-top">
         {displayed && (
-          <ProfileHeader user={profile ?? displayed} badge={profile?.isGuest ? <span className="badge">Vieras</span> : undefined}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={!profile}>Muokkaa profiilia</button>
+          <ProfileHeader user={profile ?? displayed} badge={profile?.isGuest ? <span className="badge">Guest</span> : undefined}>
+            <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={!profile}>Edit profile</button>
           </ProfileHeader>
         )}
 
         {profile?.isGuest && (
           <section className="card guest-card">
-            <h2>Tallenna profiilisi</h2>
+            <h2>Save your profile</h2>
             <p className="muted">
-              Pelaat vieraana. Salasanalla tilastosi säilyvät, ja voit kirjautua millä tahansa laitteella.
+              You’re playing as a guest. With a password you keep your stats and can log in on any device.
             </p>
-            <button className="btn btn-primary btn-block" onClick={() => setPasswordOpen(true)}>Lisää salasana</button>
+            <button className="btn btn-primary btn-block" onClick={() => setPasswordOpen(true)}>Add a password</button>
           </section>
         )}
 
@@ -135,13 +135,13 @@ export default function Profile() {
         {stats && game === 'kpsl' && <StatsPanel stats={stats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
         {flagStats && game === 'flags' && <FlagStatsPanel stats={flagStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
 
-        {!stats && !error && <p className="muted">Ladataan…</p>}
+        {!stats && !error && <p className="muted">Loading…</p>}
         </div>
 
         <div className="split-bottom">
         <section className="card theme-card">
-          <div className="section-head"><h2>Ulkoasu</h2></div>
-          <div className="seg" role="radiogroup" aria-label="Teema">
+          <div className="section-head"><h2>Appearance</h2></div>
+          <div className="seg" role="radiogroup" aria-label="Theme">
             {THEME_OPTIONS.map(o => (
               <button
                 key={o.value}
@@ -155,22 +155,22 @@ export default function Profile() {
               </button>
             ))}
           </div>
-          <p className="faint theme-note">Automaattinen seuraa puhelimen tumma/vaalea-asetusta.</p>
+          <p className="faint theme-note">Automatic follows the dark or light setting of your device.</p>
         </section>
 
         <section className="profile-actions">
           {profile && !profile.isGuest && (
-            <button className="btn btn-secondary btn-block" onClick={() => setPasswordOpen(true)}>Vaihda salasana</button>
+            <button className="btn btn-secondary btn-block" onClick={() => setPasswordOpen(true)}>Change password</button>
           )}
           <button className="btn btn-ghost btn-block" onClick={() => (profile?.isGuest ? setConfirmLogout(true) : logout())}>
-            Kirjaudu ulos
+            Log out
           </button>
           <div className="profile-links">
             <span className="profile-links-main">
-              <Link to="/tietosuoja">Tietosuojaseloste</Link>
-              <Link to="/tietoa">Tietoa ja ehdot</Link>
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/about">About and terms</Link>
             </span>
-            <button className="link-danger" onClick={() => setConfirmDelete(true)}>Poista tili</button>
+            <button className="link-danger" onClick={() => setConfirmDelete(true)}>Delete account</button>
           </div>
         </section>
         </div>
@@ -192,31 +192,31 @@ export default function Profile() {
         />
       )}
 
-      <Modal open={confirmDelete} label="Poista tili" onBackdrop={() => !deleting && closeDelete()}>
-        <h2 className="sheet-title">Poistetaanko tili?</h2>
-        <p className="sheet-sub">Tilisi, profiilikuvasi, pelihistoriasi ja tilastosi poistetaan pysyvästi. Tätä ei voi perua.</p>
+      <Modal open={confirmDelete} label="Delete account" onBackdrop={() => !deleting && closeDelete()}>
+        <h2 className="sheet-title">Delete your account?</h2>
+        <p className="sheet-sub">Your account, profile picture, game history and stats will be deleted permanently. This can’t be undone.</p>
         {profile && !profile.isGuest && (
           <label className="field">
-            <span className="field-label">Vahvista salasanalla</span>
+            <span className="field-label">Confirm with your password</span>
             <input className="input" type="password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
           </label>
         )}
         {deleteError && <p className="alert alert-danger" role="alert">{deleteError}</p>}
         <div className="sheet-actions">
           <button className="btn btn-danger btn-block" onClick={handleDelete} disabled={deleting || (!!profile && !profile.isGuest && !deletePassword)}>
-            {deleting ? 'Poistetaan…' : 'Poista tili pysyvästi'}
+            {deleting ? 'Deleting…' : 'Delete account permanently'}
           </button>
-          <button className="btn btn-ghost btn-block" onClick={closeDelete} disabled={deleting}>Peruuta</button>
+          <button className="btn btn-ghost btn-block" onClick={closeDelete} disabled={deleting}>Cancel</button>
         </div>
       </Modal>
 
-      <Modal open={confirmLogout} label="Kirjaudu ulos" onBackdrop={() => setConfirmLogout(false)}>
-        <h2 className="sheet-title">Kirjaudutaanko ulos?</h2>
-        <p className="sheet-sub">Pelaat vieraana ilman salasanaa. Jos kirjaudut ulos, et pääse tähän profiiliin ja tilastoihin enää takaisin.</p>
+      <Modal open={confirmLogout} label="Log out" onBackdrop={() => setConfirmLogout(false)}>
+        <h2 className="sheet-title">Log out?</h2>
+        <p className="sheet-sub">You’re playing as a guest without a password. If you log out, you can’t get back to this profile and its stats.</p>
         <div className="sheet-actions">
-          <button className="btn btn-primary btn-block" onClick={() => { setConfirmLogout(false); setPasswordOpen(true); }}>Lisää ensin salasana</button>
-          <button className="btn btn-danger btn-block" onClick={logout}>Kirjaudu silti ulos</button>
-          <button className="btn btn-ghost btn-block" onClick={() => setConfirmLogout(false)}>Peruuta</button>
+          <button className="btn btn-primary btn-block" onClick={() => { setConfirmLogout(false); setPasswordOpen(true); }}>Add a password first</button>
+          <button className="btn btn-danger btn-block" onClick={logout}>Log out anyway</button>
+          <button className="btn btn-ghost btn-block" onClick={() => setConfirmLogout(false)}>Cancel</button>
         </div>
       </Modal>
     </div>
@@ -246,37 +246,37 @@ function PasswordSheet({ open, isGuest, onClose, onSubmit }: {
       await onSubmit(password, isGuest ? undefined : current);
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Jokin meni pieleen');
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Modal open={open} label="Salasana" onBackdrop={onClose}>
+    <Modal open={open} label="Password" onBackdrop={onClose}>
       {done ? (
         <>
-          <h2 className="sheet-title">{isGuest ? 'Profiili tallennettu' : 'Salasana vaihdettu'}</h2>
-          <p className="sheet-sub">{isGuest ? 'Voit nyt kirjautua nimimerkilläsi ja salasanallasi millä tahansa laitteella.' : 'Käytä uutta salasanaa seuraavalla kirjautumisella.'}</p>
-          <button className="btn btn-primary btn-block" onClick={onClose}>Selvä</button>
+          <h2 className="sheet-title">{isGuest ? 'Profile saved' : 'Password changed'}</h2>
+          <p className="sheet-sub">{isGuest ? 'You can now log in on any device with your username and password.' : 'Use the new password the next time you log in.'}</p>
+          <button className="btn btn-primary btn-block" onClick={onClose}>Got it</button>
         </>
       ) : (
         <form className="auth-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 className="sheet-title">{isGuest ? 'Lisää salasana' : 'Vaihda salasana'}</h2>
+          <h2 className="sheet-title">{isGuest ? 'Add a password' : 'Change password'}</h2>
           {!isGuest && (
             <label className="field">
-              <span className="field-label">Nykyinen salasana</span>
+              <span className="field-label">Current password</span>
               <input className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
             </label>
           )}
           <label className="field">
-            <span className="field-label">{isGuest ? 'Salasana' : 'Uusi salasana'}</span>
-            <input className="input" type="password" autoComplete="new-password" placeholder="vähintään 8 merkkiä" value={password} onChange={(e) => setPasswordValue(e.target.value)} required minLength={8} />
+            <span className="field-label">{isGuest ? 'Password' : 'New password'}</span>
+            <input className="input" type="password" autoComplete="new-password" placeholder="at least 8 characters" value={password} onChange={(e) => setPasswordValue(e.target.value)} required minLength={8} />
           </label>
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
           <div className="sheet-actions">
-            <button className="btn btn-primary btn-block" type="submit" disabled={saving}>{saving ? 'Tallennetaan…' : 'Tallenna'}</button>
-            <button className="btn btn-ghost btn-block" type="button" onClick={onClose}>Peruuta</button>
+            <button className="btn btn-primary btn-block" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+            <button className="btn btn-ghost btn-block" type="button" onClick={onClose}>Cancel</button>
           </div>
         </form>
       )}

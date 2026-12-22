@@ -10,21 +10,20 @@ export const SYMBOLS_BY_MODE: Record<Mode, string[]> = {
   extended: ['rock', 'paper', 'scissors', 'lizard', 'spock'],
 };
 
-// Who beats whom, and with which verb. "object" is the losing hand as the object of the Finnish sentence (in
-// the right case).
+// Who beats whom, and how it is said: "Paper covers rock"
 export interface Rule { from: string; to: string; verb: string; object: string; modes: Mode[] }
 
 export const RULES: Rule[] = [
-  { from: 'rock', to: 'scissors', verb: 'murskaa', object: 'sakset', modes: ['classic', 'extended'] },
-  { from: 'paper', to: 'rock', verb: 'peittää', object: 'kiven', modes: ['classic', 'extended'] },
-  { from: 'scissors', to: 'paper', verb: 'leikkaavat', object: 'paperin', modes: ['classic', 'extended'] },
-  { from: 'rock', to: 'lizard', verb: 'murskaa', object: 'liskon', modes: ['extended'] },
-  { from: 'paper', to: 'spock', verb: 'kumoaa', object: 'Spockin', modes: ['extended'] },
-  { from: 'scissors', to: 'lizard', verb: 'katkaisevat', object: 'liskon', modes: ['extended'] },
-  { from: 'lizard', to: 'spock', verb: 'myrkyttää', object: 'Spockin', modes: ['extended'] },
-  { from: 'lizard', to: 'paper', verb: 'syö', object: 'paperin', modes: ['extended'] },
-  { from: 'spock', to: 'scissors', verb: 'hajottaa', object: 'sakset', modes: ['extended'] },
-  { from: 'spock', to: 'rock', verb: 'höyrystää', object: 'kiven', modes: ['extended'] },
+  { from: 'rock', to: 'scissors', verb: 'crushes', object: 'scissors', modes: ['classic', 'extended'] },
+  { from: 'paper', to: 'rock', verb: 'covers', object: 'rock', modes: ['classic', 'extended'] },
+  { from: 'scissors', to: 'paper', verb: 'cut', object: 'paper', modes: ['classic', 'extended'] },
+  { from: 'rock', to: 'lizard', verb: 'crushes', object: 'lizard', modes: ['extended'] },
+  { from: 'paper', to: 'spock', verb: 'disproves', object: 'Spock', modes: ['extended'] },
+  { from: 'scissors', to: 'lizard', verb: 'decapitate', object: 'lizard', modes: ['extended'] },
+  { from: 'lizard', to: 'spock', verb: 'poisons', object: 'Spock', modes: ['extended'] },
+  { from: 'lizard', to: 'paper', verb: 'eats', object: 'paper', modes: ['extended'] },
+  { from: 'spock', to: 'scissors', verb: 'smashes', object: 'scissors', modes: ['extended'] },
+  { from: 'spock', to: 'rock', verb: 'vaporises', object: 'rock', modes: ['extended'] },
 ];
 
 export function rulesForMode(mode: Mode): Rule[] {

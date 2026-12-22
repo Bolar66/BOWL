@@ -95,7 +95,7 @@ export default function FlagRoom() {
   const { setHistory: setChatHistory } = chat;
   const [audioOpen, setAudioOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  usePageTitle('Lippuvisa');
+  usePageTitle('Flag Quiz');
   const myIdRef = useRef<number | undefined>(user?.id);
   // One-time flags per room: the same page can change rooms (e.g. to practice), so the code is remembered
   const soloSettingsApplied = useRef<string | null>(null);
@@ -109,7 +109,7 @@ export default function FlagRoom() {
     const s: FlagSocket = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
     s.on('connect', () => { setConnected(true); s.emit('fq:join', { roomCode }); });
     s.on('disconnect', () => setConnected(false));
-    s.on('connect_error', (err: Error) => { if (err.message === 'Virheellinen token' || err.message === 'Token puuttuu') logout(); });
+    s.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));
     s.on('fq:state', (state: RoomInfo & { question: Omit<FlagQuestion, 'receivedAt'> | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
       setRoom(state);
@@ -265,12 +265,12 @@ export default function FlagRoom() {
     if (!token) return;
     try {
       const code = await createFlagRoom(token, { solo: true, practice: codes });
-      navigate(`/lippu/${code}`);
+      navigate(`/flag-quiz/${code}`);
     } catch { /* connection error: stay on the results page */ }
   }
 
   function leave() {
-    navigate('/lippu');
+    navigate('/flag-quiz');
   }
 
   if (rejected) {
@@ -279,9 +279,9 @@ export default function FlagRoom() {
         <div className="room-center">
           <div className="card rejected">
             <BowlArt pieces="flags" />
-            <h1>Huoneeseen {roomCode} ei pääse</h1>
+            <h1>Can’t join room {roomCode}</h1>
             <p className="muted">{rejected}</p>
-            <button className="btn btn-primary btn-block" onClick={leave}>Takaisin lippuvisaan</button>
+            <button className="btn btn-primary btn-block" onClick={leave}>Back to Flag Quiz</button>
           </div>
         </div>
       </div>
@@ -293,55 +293,55 @@ export default function FlagRoom() {
 
   const total = question?.total ?? room?.settings.count ?? 0;
   const host = room?.players.find(p => p.userId === room.hostId);
-  const hostName = host?.username ?? 'pelinjohtaja';
+  const hostName = host?.username ?? 'the host';
   const asking = (phase === 'question' && !!question) || (phase === 'reveal' && !!reveal);
 
   return (
     <div className={`room-page flag-room ${asking ? 'asking' : ''} ${solo ? 'solo' : ''}`}>
       <header className="room-topbar">
         {inGame ? (
-          <button className="icon-btn" onClick={() => socket?.emit('fq:pause')} aria-label={solo ? 'Tauko' : 'Tauko kaikille'} title={solo ? 'Tauko' : 'Tauko kaikille'}><Icon name="pause" size={22} /></button>
+          <button className="icon-btn" onClick={() => socket?.emit('fq:pause')} aria-label={solo ? 'Pause' : 'Pause for everyone'} title={solo ? 'Pause' : 'Pause for everyone'}><Icon name="pause" size={22} /></button>
         ) : (
-          <button className="icon-btn" onClick={leave} aria-label="Poistu" title="Poistu"><Icon name="back" size={22} /></button>
+          <button className="icon-btn" onClick={leave} aria-label="Leave" title="Leave"><Icon name="back" size={22} /></button>
         )}
         <div className="room-topbar-center">
           {asking ? (
             <span className="topbar-score">
               <motion.b key={me?.score ?? 0} initial={{ scale: 1.3 }} animate={{ scale: 1 }} transition={{ duration: 0.35 }}>
-                {(me?.score ?? 0).toLocaleString('fi-FI')}
+                {(me?.score ?? 0).toLocaleString('en-GB')}
               </motion.b>
-              <span>pistettä</span>
+              <span>points</span>
               {streak >= 2 && <motion.span key={streak} className="topbar-streak" initial={{ scale: 0 }} animate={{ scale: 1 }}><Icon name="flame" size={16} />{streak}</motion.span>}
             </span>
           ) : (
-            <span className="topbar-round">{room?.practice ? 'Harjoitus' : 'Lippuvisa'}</span>
+            <span className="topbar-round">{room?.practice ? 'Practice' : 'Flag Quiz'}</span>
           )}
         </div>
         <RoomTools onOpenChat={solo ? undefined : chat.open} unread={chat.unread} onOpenAudio={() => setAudioOpen(true)} />
       </header>
 
       {asking && (
-        <div className="progress-dots" role="img" aria-label={`Lippu ${shownIndex + 1}/${total}`}>
+        <div className="progress-dots" role="img" aria-label={`Flag ${shownIndex + 1}/${total}`}>
           {Array.from({ length: total }, (_, i) => <i key={i} className={`${myResults[i] ?? ''} ${i === shownIndex ? 'current' : ''}`} />)}
         </div>
       )}
 
-      {!connected && <div className="conn-banner" role="status">Yhteys katkesi — yhdistetään uudelleen…</div>}
+      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
       {chat.notice && <div className="alert alert-danger room-alert" role="alert">{chat.notice}</div>}
 
       {!room ? (
-        <p className="muted center-text">Yhdistetään…</p>
+        <p className="muted center-text">Connecting…</p>
       ) : phase === 'lobby' ? (
-        room.practice ? <p className="muted center-text">Aloitetaan harjoitus…</p> : (
+        room.practice ? <p className="muted center-text">Starting practice…</p> : (
           <main className={`room-lobby ${solo ? 'solo-lobby' : ''}`}>
             {solo ? (
               <div className="solo-intro">
-                <h1 className="page-title">Yksinpeli</h1>
+                <h1 className="page-title">Play solo</h1>
                 <BowlArt pieces="flags" />
               </div>
             ) : (
               <div className="lobby-people">
-                <RoomInvite roomCode={room.roomCode} path={`/lippu/${room.roomCode}`} message="Tule pelaamaan lippuvisaa!" memberIds={memberIds} />
+                <RoomInvite roomCode={room.roomCode} path={`/flag-quiz/${room.roomCode}`} message="Come and play Flag Quiz!" memberIds={memberIds} />
                 <PlayerBowl
                   players={room.players.map(p => ({ ...p, away: !p.connected }))}
                   capacity={MAX_PLAYERS}
@@ -356,10 +356,10 @@ export default function FlagRoom() {
               <div className="lobby-cta">
                 {isHost ? (
                   <button className="btn btn-primary btn-block btn-lg" onClick={start}>
-                    {solo ? 'Aloita' : `Aloita peli (${connectedCount} ${connectedCount === 1 ? 'pelaaja' : 'pelaajaa'})`}
+                    {solo ? 'Start' : `Start the game (${connectedCount} ${connectedCount === 1 ? 'player' : 'players'})`}
                   </button>
                 ) : (
-                  <p className="waiting-host"><span className="dot-pulse" /> Odotetaan, että {hostName} aloittaa pelin</p>
+                  <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName} to start the game</p>
                 )}
               </div>
             </div>
@@ -371,8 +371,8 @@ export default function FlagRoom() {
             <FlagCountdown
               startingAt={startingAt}
               caption={room.practice
-                ? <><Icon name="book" />Harjoitus, {room.practice} lippua</>
-                : <><Icon name={LEVEL_BY_VALUE[room.settings.level].icon} />{LEVEL_BY_VALUE[room.settings.level].label}, {room.settings.count} lippua</>}
+                ? <><Icon name="book" />Practice, {room.practice} {room.practice === 1 ? 'flag' : 'flags'}</>
+                : <><Icon name={LEVEL_BY_VALUE[room.settings.level].icon} />{LEVEL_BY_VALUE[room.settings.level].label}, {room.settings.count} flags</>}
             />
           )}
 
@@ -417,13 +417,13 @@ export default function FlagRoom() {
       <PauseMenu
         visible={paused && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
-        waitingFor={room?.paused ? room.players.filter(p => p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === user?.id ? 'sinä' : p.username)) : []}
+        waitingFor={room?.paused ? room.players.filter(p => p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === user?.id ? 'you' : p.username)) : []}
         pausedByName={solo ? null : room?.paused?.byName ?? null}
         pausedByMe={!solo && room?.paused?.byName === user?.username}
         rules={<FlagRules />}
         showChat={!solo}
-        resumeNote="Aika on pysähtynyt kaikilta ja jatkuu siitä, mihin jäätiin."
-        exitText={solo ? 'Peli päättyy, eikä tulosta tallenneta.' : 'Muut jatkavat ilman sinua. Pisteesi jäävät tulokseen, ja voit palata huoneeseen samalla koodilla.'}
+        resumeNote="The clock has stopped for everyone and will go on from where it was."
+        exitText={solo ? 'The game ends, and the result is not saved.' : 'The others go on without you. Your points stay in the result, and you can come back with the same room code.'}
         onToggleReady={() => socket?.emit('fq:ready', { ready: !iAmReady })}
         onOpenAudio={() => setAudioOpen(true)}
         onOpenChat={chat.open}
@@ -432,10 +432,10 @@ export default function FlagRoom() {
         onExit={leave}
       />
 
-      <Modal open={rulesOpen} label="Säännöt" onBackdrop={() => setRulesOpen(false)}>
-        <h2 className="sheet-title">Näin pisteet lasketaan</h2>
+      <Modal open={rulesOpen} label="Rules" onBackdrop={() => setRulesOpen(false)}>
+        <h2 className="sheet-title">How scoring works</h2>
         <FlagRules />
-        <button className="btn btn-secondary btn-block" onClick={() => setRulesOpen(false)}>Sulje</button>
+        <button className="btn btn-secondary btn-block" onClick={() => setRulesOpen(false)}>Close</button>
       </Modal>
       <AudioSettingsSheet open={audioOpen} onClose={() => setAudioOpen(false)} />
       <ChatSheet open={chat.isOpen} messages={chat.messages} myUserId={user?.id} onSend={sendChat} onClose={chat.close} />

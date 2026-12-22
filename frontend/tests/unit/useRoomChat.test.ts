@@ -36,10 +36,10 @@ describe('useRoomChat', () => {
 
   it('an own message makes no sound and is not left unread', () => {
     const { socket, result } = setup();
-    socket.receive('chat:message', message({ userId: ME, username: 'Minä', text: 'GG' }));
+    socket.receive('chat:message', message({ userId: ME, username: 'Me', text: 'GG' }));
     expect(result.current.unread).toBe(0);
     expect(sfx.chat).not.toHaveBeenCalled();
-    expect(result.current.lastMessage).toEqual({ name: 'Sinä', text: 'GG' });
+    expect(result.current.lastMessage).toEqual({ name: 'You', text: 'GG' });
   });
 
   it('an emote makes a sound but is not left unread', () => {
@@ -80,7 +80,7 @@ describe('useRoomChat', () => {
   it('tells for a moment that messages are sent too fast', () => {
     const { socket, result } = setup();
     socket.receive('chat:slowdown');
-    expect(result.current.notice).toBe('Hidasta vähän — liian monta viestiä lyhyessä ajassa');
+    expect(result.current.notice).toBe('Slow down a little. Too many messages in a short time.');
     act(() => { vi.advanceTimersByTime(SLOWDOWN_NOTICE_MS); });
     expect(result.current.notice).toBe('');
   });

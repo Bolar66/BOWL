@@ -79,7 +79,7 @@ async function confirmPassword(req: AuthRequest, action: string): Promise<'ok' |
 router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const user = await loadUser(req.userId!);
-    if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
+    if (!user) return res.status(404).json({ error: 'User not found' });
     // A registered account gets a friend code the first time
     if (!user.friend_code && user.password_hash !== GUEST_PASSWORD_MARKER) {
       user.friend_code = await assignFriendCode(user.id);
@@ -92,7 +92,7 @@ router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => 
     res.json({ profile: toProfile(user), stats, flagStats });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -100,13 +100,13 @@ router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => 
 router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Response) => {
   try {
     const user = await loadUser(req.userId!);
-    if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
-    if (user.password_hash === GUEST_PASSWORD_MARKER) return res.status(403).json({ error: 'Kaverikoodi vaatii tunnuksen' });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.password_hash === GUEST_PASSWORD_MARKER) return res.status(403).json({ error: 'A friend code needs an account' });
     const friendCode = await assignFriendCode(user.id);
     res.json({ friendCode });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -124,7 +124,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       if (!checked.ok) return res.status(400).json({ error: checked.error });
       const name = checked.username;
       const taken = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND id <> $2', [name, req.userId]);
-      if (taken.rows.length > 0) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
+      if (taken.rows.length > 0) return res.status(409).json({ error: 'That name is already taken' });
       set('username', name);
     }
     if (email !== undefined) {
@@ -133,7 +133,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       const current = await loadUser(req.userId!);
       if (current && (current.email ?? null) !== checked.email) {
         const confirmed = await confirmPassword(req, 'email_change');
-        if (confirmed === 'wrong') return res.status(403).json({ error: 'Sähköpostin vaihto vaatii nykyisen salasanan', field: 'currentPassword' });
+        if (confirmed === 'wrong') return res.status(403).json({ error: 'Changing the email needs your current password', field: 'currentPassword' });
         // Removing the address takes effect at once. A new address waits for verification, and the old one
         // stays in use until then. The answer does not reveal whether the new address is already in use.
         if (checked.email === null) {
@@ -147,13 +147,13 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     }
     if (avatarEmoji !== undefined) {
       if (avatarEmoji !== null && (typeof avatarEmoji !== 'string' || avatarEmoji.length > 16)) {
-        return res.status(400).json({ error: 'Virheellinen emoji' });
+        return res.status(400).json({ error: 'Invalid emoji' });
       }
       set('avatar_emoji', avatarEmoji);
     }
     if (avatarColor !== undefined) {
       if (avatarColor !== null && !/^#[0-9a-fA-F]{6}$/.test(avatarColor)) {
-        return res.status(400).json({ error: 'Virheellinen väri' });
+        return res.status(400).json({ error: 'Invalid colour' });
       }
       set('avatar_color', avatarColor);
     }
@@ -163,24 +163,24 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
         || !IMAGE_DATA_URL.test(avatarImage)
         || avatarImage.length > MAX_IMAGE_LENGTH
       )) {
-        return res.status(400).json({ error: 'Kuva on liian suuri tai väärää muotoa' });
+        return res.status(400).json({ error: 'The picture is too large or in the wrong format' });
       }
       set('avatar_image', avatarImage);
     }
     if (bio !== undefined) {
-      if (bio !== null && typeof bio !== 'string') return res.status(400).json({ error: 'Virheellinen bio' });
+      if (bio !== null && typeof bio !== 'string') return res.status(400).json({ error: 'Invalid bio' });
       // Removes control characters and invisible characters, turns line breaks into spaces
       const clean = typeof bio === 'string'
         // eslint-disable-next-line no-control-regex -- removing control characters is the purpose of this expression
         ? bio.replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()
         : '';
-      if (clean.length > MAX_BIO_LENGTH) return res.status(400).json({ error: `Bio voi olla enintään ${MAX_BIO_LENGTH} merkkiä` });
+      if (clean.length > MAX_BIO_LENGTH) return res.status(400).json({ error: `The bio can have at most ${MAX_BIO_LENGTH} characters` });
       // A bio with nothing to see (e.g. only Hangul fillers) is the same as no bio
       set('bio', hasVisibleText(clean) ? clean : null);
     }
     if (bannerImage !== undefined) {
       if (bannerImage !== null && (typeof bannerImage !== 'string' || !IMAGE_DATA_URL.test(bannerImage) || bannerImage.length > MAX_BANNER_LENGTH)) {
-        return res.status(400).json({ error: 'Taustakuva on liian suuri tai väärää muotoa' });
+        return res.status(400).json({ error: 'The cover picture is too large or in the wrong format' });
       }
       set('banner_image', bannerImage);
     }
@@ -197,14 +197,14 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
 
     const user = await loadUser(req.userId!);
     // The account was deleted on another device at the same time
-    if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
+    if (!user) return res.status(404).json({ error: 'User not found' });
     // The username is part of the token, so a fresh token is always issued
     res.json({ profile: toProfile(user), token: signToken(user) });
   } catch (err) {
     // A change at the same time took the same name
-    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'That name is already taken' });
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -216,7 +216,7 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
 
   try {
     const user = await loadUser(req.userId!);
-    if (!user) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
+    if (!user) return res.status(404).json({ error: 'User not found' });
 
     // A guest has no password and sets the first one. Otherwise the current password is checked. (CodeQL
     // flagged this condition because user input affects it; it is the password check itself.)
@@ -225,7 +225,7 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
       const valid = typeof currentPassword === 'string' && currentPassword.length <= 200 && await verifyPassword(currentPassword, user.password_hash);
       if (!valid) {
         securityEvent('password_check_failed', { req, userId: req.userId, username: req.username, details: { action: 'password_change' } });
-        return res.status(403).json({ error: 'Nykyinen salasana on väärin', field: 'currentPassword' });
+        return res.status(403).json({ error: 'The current password is wrong', field: 'currentPassword' });
       }
     }
 
@@ -235,11 +235,11 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
     await revokeTokens(req.userId!);
     securityEvent(isGuest ? 'password_set' : 'password_changed', { req, userId: req.userId, username: req.username });
     const updated = await loadUser(req.userId!);
-    if (!updated) return res.status(404).json({ error: 'Käyttäjää ei löytynyt' });
+    if (!updated) return res.status(404).json({ error: 'User not found' });
     res.json({ profile: toProfile(updated), token: signToken(updated) });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -248,14 +248,14 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
 router.delete('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
   try {
     const confirmed = await confirmPassword(req, 'account_delete');
-    if (confirmed === 'wrong') return res.status(403).json({ error: 'Tilin poisto vaatii nykyisen salasanan', field: 'currentPassword' });
+    if (confirmed === 'wrong') return res.status(403).json({ error: 'Deleting the account needs your current password', field: 'currentPassword' });
     await pool.query('DELETE FROM users WHERE id = $1', [req.userId]);
     forgetUser(req.userId!);
     securityEvent('account_deleted', { req, userId: req.userId, username: req.username });
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

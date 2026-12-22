@@ -28,7 +28,7 @@ interface PauseMenuProps {
 
 // A pause stops the game for everyone; it goes on when each player has confirmed being ready
 export default function PauseMenu({
-  visible, iAmReady, waitingFor, pausedByName, pausedByMe = false, mode = 'classic', rules, showChat = true, exitText, resumeNote = 'Kesken jäänyt kierros alkaa alusta.', onToggleReady, onOpenAudio, onOpenChat, unread, lastMessage, onExit,
+  visible, iAmReady, waitingFor, pausedByName, pausedByMe = false, mode = 'classic', rules, showChat = true, exitText, resumeNote = 'The round that was interrupted starts again.', onToggleReady, onOpenAudio, onOpenChat, unread, lastMessage, onExit,
 }: PauseMenuProps) {
   const [view, setView] = useState<'menu' | 'rules' | 'confirm-exit'>('menu');
 
@@ -39,25 +39,25 @@ export default function PauseMenu({
     if (visible) setView('menu');
   }
 
-  const title = pausedByMe ? 'Pysäytit pelin' : pausedByName ? `${pausedByName} pysäytti pelin` : 'Peli pysäytetty';
+  const title = pausedByMe ? 'You paused the game' : pausedByName ? `${pausedByName} paused the game` : 'Game paused';
 
   return (
     <Modal open={visible} label={title}>
       {view === 'rules' && (
         <>
-          <h2 className="sheet-title">Säännöt</h2>
+          <h2 className="sheet-title">Rules</h2>
           {rules ?? <RulesList mode={mode} />}
-          <button className="btn btn-secondary btn-block" onClick={() => setView('menu')}>Takaisin</button>
+          <button className="btn btn-secondary btn-block" onClick={() => setView('menu')}>Back</button>
         </>
       )}
 
       {view === 'confirm-exit' && (
         <>
-          <h2 className="sheet-title">Poistutaanko pelistä?</h2>
-          <p className="sheet-sub">{exitText ?? 'Muut jatkavat ilman sinua. Et voi palata kesken käynnissä olevan pelin.'}</p>
+          <h2 className="sheet-title">Leave the game?</h2>
+          <p className="sheet-sub">{exitText ?? 'The others go on without you. You can’t come back while the game is running.'}</p>
           <div className="sheet-actions">
-            <button className="btn btn-danger btn-block" onClick={onExit}>Poistu pelistä</button>
-            <button className="btn btn-secondary btn-block" onClick={() => setView('menu')}>Peruuta</button>
+            <button className="btn btn-danger btn-block" onClick={onExit}>Leave the game</button>
+            <button className="btn btn-secondary btn-block" onClick={() => setView('menu')}>Cancel</button>
           </div>
         </>
       )}
@@ -66,7 +66,7 @@ export default function PauseMenu({
         <>
           <h2 className="sheet-title">{title}</h2>
           <p className="sheet-sub">
-            {iAmReady && waitingFor.length > 0 ? `Odotetaan vielä: ${waitingFor.join(', ')}. ` : ''}{resumeNote}
+            {iAmReady && waitingFor.length > 0 ? `Still waiting for ${waitingFor.join(', ')}. ` : ''}{resumeNote}
           </p>
           {/* During a pause the speech bubbles on the table are under the menu, so the latest message is
               shown here */}
@@ -77,7 +77,7 @@ export default function PauseMenu({
           )}
           <div className="sheet-actions">
             <button className={`btn btn-block btn-lg ${iAmReady ? 'btn-secondary' : 'btn-primary'}`} onClick={onToggleReady}>
-              {iAmReady ? 'En olekaan valmis' : 'Jatketaan'}
+              {iAmReady ? 'I’m not ready after all' : 'Continue'}
             </button>
             <div className="pause-tools">
               {showChat && (
@@ -85,10 +85,10 @@ export default function PauseMenu({
                   <Icon name="chat" size={24} />Chat{unread > 0 && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
                 </button>
               )}
-              <button className="btn btn-secondary" onClick={() => setView('rules')}><Icon name="book" size={24} />Säännöt</button>
-              <button className="btn btn-secondary" onClick={onOpenAudio}><Icon name="sound" size={24} />Äänet</button>
+              <button className="btn btn-secondary" onClick={() => setView('rules')}><Icon name="book" size={24} />Rules</button>
+              <button className="btn btn-secondary" onClick={onOpenAudio}><Icon name="sound" size={24} />Sound</button>
             </div>
-            <button className="btn btn-ghost btn-block" onClick={() => setView('confirm-exit')}>Poistu pelistä</button>
+            <button className="btn btn-ghost btn-block" onClick={() => setView('confirm-exit')}>Leave the game</button>
           </div>
         </>
       )}

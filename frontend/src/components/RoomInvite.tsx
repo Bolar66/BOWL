@@ -16,7 +16,7 @@ export default function RoomInvite({ roomCode, path, message, memberIds }: {
   async function share() {
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       // Cancelling the share is not an error
-      await navigator.share({ title: 'BOWL', text: `${message} Huonekoodi ${roomCode}`, url }).catch(() => {});
+      await navigator.share({ title: 'BOWL', text: `${message} Room code ${roomCode}`, url }).catch(() => {});
       return;
     }
     try {
@@ -30,15 +30,15 @@ export default function RoomInvite({ roomCode, path, message, memberIds }: {
 
   return (
     <section className="room-invite">
-      <p className="eyebrow">Huonekoodi</p>
-      <div className="code-big" role="img" aria-label={`Huonekoodi ${roomCode.split('').join(' ')}`}>
+      <p className="eyebrow">Room code</p>
+      <div className="code-big" role="img" aria-label={`Room code ${roomCode.split('').join(' ')}`}>
         {roomCode.split('').map((c, i) => <span key={i}>{c}</span>)}
       </div>
       <div className="invite-buttons">
         <button className="btn btn-secondary" onClick={share}>
-          <Icon name={copied ? 'check' : 'share'} />{copied ? 'Kopioitu' : 'Jaa linkki'}
+          <Icon name={copied ? 'check' : 'share'} />{copied ? 'Copied' : 'Share link'}
         </button>
-        <button className="btn btn-secondary" onClick={() => setInviteOpen(true)}><Icon name="friends" />Kutsu kaveri</button>
+        <button className="btn btn-secondary" onClick={() => setInviteOpen(true)}><Icon name="friends" />Invite a friend</button>
       </div>
       {showLink && <p className="share-link">{url}</p>}
       <InviteFriendsSheet open={inviteOpen} onClose={() => setInviteOpen(false)} roomCode={roomCode} memberIds={memberIds} />

@@ -9,8 +9,8 @@ function Keys({ actions, enabled = true, withInput = false, withDialog = false }
   useNumberKeys(actions, enabled);
   return (
     <>
-      {withInput && <input aria-label="Vastaus" />}
-      {withDialog && <div role="dialog" aria-modal="true" aria-label="Tauko" />}
+      {withInput && <input aria-label="Answer" />}
+      {withDialog && <div role="dialog" aria-modal="true" aria-label="Pause" />}
     </>
   );
 }
@@ -43,7 +43,7 @@ describe('useNumberKeys', () => {
   it('lets the player type numbers into a text field', async () => {
     const first = vi.fn();
     render(<Keys actions={[first]} withInput />);
-    const input = screen.getByRole('textbox', { name: 'Vastaus' });
+    const input = screen.getByRole('textbox', { name: 'Answer' });
     await userEvent.type(input, '1');
     expect(input).toHaveValue('1');
     expect(first).not.toHaveBeenCalled();

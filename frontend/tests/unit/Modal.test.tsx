@@ -14,8 +14,8 @@ function Page({ onBackdrop }: { onBackdrop?: () => void }) {
   return (
     <>
       <button onClick={() => setOpen(true)}>Avaa</button>
-      <Modal open={open} label="Asetukset" onBackdrop={onBackdrop ?? (() => setOpen(false))}>
-        <button>Ensimmäinen</button>
+      <Modal open={open} label="Settings" onBackdrop={onBackdrop ?? (() => setOpen(false))}>
+        <button>First</button>
         <button>Viimeinen</button>
       </Modal>
     </>
@@ -26,18 +26,18 @@ describe('Modal', () => {
   it('moves focus into the dialog when it opens', async () => {
     render(<Page />);
     await userEvent.click(screen.getByRole('button', { name: 'Avaa' }));
-    expect(screen.getByRole('dialog', { name: 'Asetukset' })).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toHaveFocus();
   });
 
   it('keeps Tab inside the dialog', async () => {
     render(<Page />);
     await userEvent.click(screen.getByRole('button', { name: 'Avaa' }));
     await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'Ensimmäinen' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Viimeinen' })).toHaveFocus();
     await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'Ensimmäinen' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
     await userEvent.tab({ shift: true });
     expect(screen.getByRole('button', { name: 'Viimeinen' })).toHaveFocus();
   });

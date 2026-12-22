@@ -11,7 +11,7 @@ export default function FlagPlayerChips({ players, myUserId, bubbles, results }:
 }) {
   const sorted = [...players].sort((a, b) => b.score - a.score);
   return (
-    <ul className="flag-players" aria-label="Pistetilanne">
+    <ul className="flag-players" aria-label="Scores">
       {sorted.map(p => {
         const result = results?.find(r => r.userId === p.userId);
         return (
@@ -24,7 +24,7 @@ export default function FlagPlayerChips({ players, myUserId, bubbles, results }:
               <ChatBubble bubble={bubbles[p.userId] ?? null} side="up" />
             </span>
             <span className="flag-player-text">
-              <span className="flag-player-name">{p.userId === myUserId ? 'Sinä' : p.username}</span>
+              <span className="flag-player-name">{p.userId === myUserId ? 'You' : p.username}</span>
               <span className="flag-player-score">
                 <b>{p.score}</b>
                 {result && result.points > 0 && <span className="flag-player-gain">+{result.points}</span>}

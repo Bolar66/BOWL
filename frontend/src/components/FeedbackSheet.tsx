@@ -6,9 +6,9 @@ import { sendFeedback, type FeedbackCategory } from '../api/feedback';
 
 const MAX_LENGTH = 1000;
 const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
-  { value: 'bug', label: 'Bugi' },
+  { value: 'bug', label: 'Bug' },
   { value: 'idea', label: 'Idea' },
-  { value: 'other', label: 'Muu' },
+  { value: 'other', label: 'Other' },
 ];
 
 // Feedback from testers: a type and free text. The server adds the device details automatically.
@@ -37,25 +37,25 @@ export default function FeedbackSheet({ open, onClose }: { open: boolean; onClos
       await sendFeedback(token, category, message);
       setStatus('sent');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Palautteen lähetys epäonnistui');
+      setError(err instanceof Error ? err.message : 'Sending the feedback failed');
       setStatus('idle');
     }
   }
 
   return (
-    <Modal open={open} label="Anna palautetta" onBackdrop={close}>
+    <Modal open={open} label="Give feedback" onBackdrop={close}>
       {status === 'sent' ? (
         <>
           <div className="feedback-done" aria-hidden="true"><Icon name="check" size={36} /></div>
-          <h2 className="sheet-title">Kiitos palautteesta!</h2>
-          <p className="sheet-sub">Jokainen bugi ja idea auttaa tekemään pelistä paremman.</p>
-          <button className="btn btn-primary btn-block" onClick={close}>Sulje</button>
+          <h2 className="sheet-title">Thanks for the feedback!</h2>
+          <p className="sheet-sub">Every bug and idea helps to make the game better.</p>
+          <button className="btn btn-primary btn-block" onClick={close}>Close</button>
         </>
       ) : (
         <form onSubmit={submit} className="feedback-form">
-          <h2 className="sheet-title">Anna palautetta</h2>
-          <p className="sheet-sub">Löysitkö bugin tai keksitkö jotain parannettavaa? Kerro vapaasti.</p>
-          <div className="seg" role="radiogroup" aria-label="Palautteen tyyppi">
+          <h2 className="sheet-title">Give feedback</h2>
+          <p className="sheet-sub">Found a bug or something that could be better? Tell us about it.</p>
+          <div className="seg" role="radiogroup" aria-label="Type of feedback">
             {CATEGORIES.map(c => (
               <button
                 key={c.value}
@@ -73,17 +73,17 @@ export default function FeedbackSheet({ open, onClose }: { open: boolean; onClos
             className="input feedback-text"
             rows={5}
             maxLength={MAX_LENGTH}
-            placeholder={category === 'bug' ? 'Mitä tapahtui ja mitä olit tekemässä?' : 'Kirjoita tähän…'}
+            placeholder={category === 'bug' ? 'What happened, and what were you doing?' : 'Write here…'}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            aria-label="Palaute"
+            aria-label="Feedback"
           />
           {error && <p className="alert alert-danger" role="alert">{error}</p>}
           <div className="sheet-actions">
             <button className="btn btn-primary btn-block" type="submit" disabled={!message.trim() || status === 'sending'}>
-              {status === 'sending' ? 'Lähetetään…' : 'Lähetä palaute'}
+              {status === 'sending' ? 'Sending…' : 'Send feedback'}
             </button>
-            <button className="btn btn-ghost btn-block" type="button" onClick={close}>Peruuta</button>
+            <button className="btn btn-ghost btn-block" type="button" onClick={close}>Cancel</button>
           </div>
         </form>
       )}

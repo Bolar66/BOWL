@@ -39,8 +39,8 @@ async function request<T>(token: string, path: string, method = 'GET', body?: un
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new AuthError('Kirjautuminen on vanhentunut, kirjaudu uudelleen');
-  if (!res.ok) throw new Error(data.error || 'Jokin meni pieleen');
+  if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
 

@@ -34,8 +34,8 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
   const settings = useAudioSettings();
 
   return (
-    <Modal open={open} label="Äänet" onBackdrop={onClose}>
-      <h2 className="sheet-title">Äänet</h2>
+    <Modal open={open} label="Sound" onBackdrop={onClose}>
+      <h2 className="sheet-title">Sound</h2>
 
       <button
         className={`sound-toggle ${settings.muted ? '' : 'on'}`}
@@ -43,18 +43,18 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
         aria-checked={!settings.muted}
         onClick={() => updateAudioSettings({ muted: !settings.muted })}
       >
-        <span className="sound-toggle-label"><Icon name={settings.muted ? 'soundOff' : 'sound'} size={22} />{settings.muted ? 'Äänet pois' : 'Äänet päällä'}</span>
+        <span className="sound-toggle-label"><Icon name={settings.muted ? 'soundOff' : 'sound'} size={22} />{settings.muted ? 'Sound off' : 'Sound on'}</span>
         <span className="switch"><span /></span>
       </button>
 
       <Slider
-        label="Musiikki"
+        label="Music"
         value={settings.music}
         disabled={settings.muted}
         onChange={(music) => updateAudioSettings({ music })}
       />
       <Slider
-        label="Efektit ja katsomo"
+        label="Effects and crowd"
         value={settings.sfx}
         disabled={settings.muted}
         onChange={(v) => updateAudioSettings({ sfx: v })}
@@ -63,9 +63,9 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
       />
 
       <p className="sheet-sub" style={{ marginTop: 0 }}>
-        Musiikki: “Lofi again” (omfgdude) ja “Kuia” (cinameng), CC0, OpenGameArt.org
+        Music: “Lofi again” (omfgdude) and “Kuia” (cinameng), CC0, OpenGameArt.org
       </p>
-      <button className="btn btn-primary btn-block" onClick={onClose}>Valmis</button>
+      <button className="btn btn-primary btn-block" onClick={onClose}>Done</button>
     </Modal>
   );
 }

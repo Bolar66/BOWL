@@ -9,9 +9,9 @@ import { useQuestionProgress } from './useQuestionProgress';
 // mirror = mirror image. The pixels and tiles are finished when 80 % of the time has passed. When the player
 // has answered or the time runs out, the flag returns to normal with an animation.
 const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, { icon: IconName; label: string }> = {
-  reveal: { icon: 'pixels', label: 'Pikselöity' },
-  piece: { icon: 'tiles', label: 'Laatat' },
-  mirror: { icon: 'mirror', label: 'Peilikuva' },
+  reveal: { icon: 'pixels', label: 'Pixelated' },
+  piece: { icon: 'tiles', label: 'Tiles' },
+  mirror: { icon: 'mirror', label: 'Mirrored' },
 };
 const MIRRORS = ['scaleX(-1)', 'scaleY(-1)', 'rotate(180deg)'];
 const TILE_COLS = 5;
@@ -85,7 +85,7 @@ export default function FlagImage({ src, question, done }: { src: string; questi
       <img
         ref={img}
         src={src}
-        alt="Lippu"
+        alt="Flag"
         draggable={false}
         style={display === 'mirror' ? { transform: active ? mirror : 'none' } : undefined}
         onLoad={() => { lastStep.current = -1; }}

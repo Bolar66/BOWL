@@ -24,16 +24,16 @@ router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
   try {
     const result = await pool.query('SELECT id, username, token_version FROM users WHERE id = $1', [req.userId]);
     const user = result.rows[0];
-    if (!user) return res.status(401).json({ error: 'Kirjautuminen on vanhentunut, kirjaudu uudelleen' });
+    if (!user) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
     res.json({ token: signToken(user) });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // Stops password guessing and mass account creation
-router.use(rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 30, message: 'Liikaa yrityksiä — odota hetki ja yritä uudelleen' }));
+router.use(rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 30, message: 'Too many attempts. Wait a moment and try again.' }));
 
 // Sign-up
 router.post('/register', async (req, res) => {
@@ -50,7 +50,7 @@ router.post('/register', async (req, res) => {
   try {
     const existing = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
     if (existing.rows.length > 0) {
-      return res.status(409).json({ error: 'Käyttäjätunnus on jo käytössä' });
+      return res.status(409).json({ error: 'That username is already taken' });
     }
 
     const passwordHash = await hashPassword(password);
@@ -70,9 +70,9 @@ router.post('/register', async (req, res) => {
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
     // A request at the same time took the same name (unique constraint in the database)
-    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'That name is already taken' });
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -87,7 +87,7 @@ router.post('/guest', async (req, res) => {
   try {
     const existing = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [username]);
     if (existing.rows.length > 0) {
-      return res.status(409).json({ error: 'Nimimerkki on jo käytössä — valitse toinen' });
+      return res.status(409).json({ error: 'That name is already taken. Choose another one.' });
     }
 
     const result = await pool.query(
@@ -102,9 +102,9 @@ router.post('/guest', async (req, res) => {
     res.status(201).json({ token, user: { id: user.id, username: user.username } });
   } catch (err) {
     // A request at the same time took the same name or e-mail address (unique constraint in the database)
-    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Nimimerkki tai sähköposti on jo käytössä' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'That name or email is already taken' });
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -113,14 +113,14 @@ router.post('/login', async (req, res) => {
   const { username, password } = req.body ?? {};
 
   if (typeof username !== 'string' || typeof password !== 'string' || !username || !password || username.length > 50 || password.length > 200) {
-    return res.status(400).json({ error: 'Käyttäjätunnus ja salasana vaaditaan' });
+    return res.status(400).json({ error: 'A username and a password are required' });
   }
 
   const lockedFor = loginLockedFor(username);
   if (lockedFor) {
     securityEvent('login_failed', { req, username, details: { reason: 'locked' } });
     res.setHeader('Retry-After', lockedFor);
-    return res.status(429).json({ error: 'Liian monta väärää salasanaa tälle tunnukselle — odota hetki ja yritä uudelleen' });
+    return res.status(429).json({ error: 'Too many wrong passwords for this account. Wait a moment and try again.' });
   }
 
   try {
@@ -136,7 +136,7 @@ router.post('/login', async (req, res) => {
       const known = user ? { userId: user.id as number, username: user.username as string } : {};
       securityEvent('login_failed', { req, ...known, details: { reason: user ? 'wrong_password' : 'unknown_user' } });
       if (justLocked) securityEvent('login_locked', { req, ...known });
-      return res.status(401).json({ error: 'Väärä käyttäjätunnus tai salasana' });
+      return res.status(401).json({ error: 'Wrong username or password' });
     }
     clearLoginFailures(username);
 
@@ -157,7 +157,7 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -185,8 +185,8 @@ async function sendResetLink(identifier: string, req: Request) {
   );
   await sendMail(
     user.email,
-    'BOWL — salasanan palautus',
-    `Hei ${user.username}!\n\nVoit asettaa uuden salasanan tästä linkistä (voimassa tunnin):\n${origin}/palauta?token=${token}\n\nJos et pyytänyt palautusta, voit jättää tämän viestin huomiotta.`
+    'BOWL: reset your password',
+    `Hi ${user.username}!\n\nYou can set a new password with this link (valid for one hour):\n${origin}/reset-password?token=${token}\n\nIf you did not ask for this, you can ignore this message.`
   );
 }
 
@@ -195,7 +195,7 @@ async function sendResetLink(identifier: string, req: Request) {
 // reveals whether the account exists.
 router.post('/forgot', (req, res) => {
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
-  res.json({ ok: true, message: 'Jos tunnukseen on liitetty sähköposti, lähetimme sinne palautuslinkin.' });
+  res.json({ ok: true, message: 'If the account has an email address, we sent a reset link to it.' });
   if (!identifier || identifier.length > 254) return;
   sendResetLink(identifier, req).catch(err => logger.error({ err }, 'sending the reset link failed'));
 });
@@ -205,7 +205,7 @@ router.post('/reset', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   const passwordError = validatePassword(req.body?.password);
   if (passwordError) return res.status(400).json({ error: passwordError });
-  if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'Palautuslinkki on virheellinen' });
+  if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'The reset link is not valid' });
 
   try {
     // The token is marked as used by the same query that checks it. Two requests at the same time with the
@@ -217,7 +217,7 @@ router.post('/reset', async (req, res) => {
       [hashToken(token)]
     );
     const reset = result.rows[0];
-    if (!reset) return res.status(400).json({ error: 'Palautuslinkki on vanhentunut tai jo käytetty. Pyydä uusi linkki.' });
+    if (!reset) return res.status(400).json({ error: 'The reset link has expired or has already been used. Ask for a new one.' });
 
     const passwordHash = await hashPassword(req.body.password);
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, reset.user_id]);
@@ -228,7 +228,7 @@ router.post('/reset', async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
@@ -241,11 +241,11 @@ router.post('/verify-email', async (req, res) => {
       securityEvent('email_verified', { req, userId: result.userId });
       return res.json({ ok: true, email: result.email });
     }
-    if (result.reason === 'taken') return res.status(409).json({ error: 'Osoite on jo vahvistettu toiselle tunnukselle' });
-    res.status(400).json({ error: 'Vahvistuslinkki on vanhentunut tai jo käytetty. Lisää osoite uudelleen profiilissa.' });
+    if (result.reason === 'taken') return res.status(409).json({ error: 'The address is already confirmed for another account' });
+    res.status(400).json({ error: 'The confirmation link has expired or has already been used. Add the address again in your profile.' });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

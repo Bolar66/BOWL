@@ -31,8 +31,8 @@ describe.each<GameMode>(['classic', 'extended'])('rules in %s mode', (mode) => {
 
 describe('explainWin', () => {
   it('explains the winning hand in Finnish', () => {
-    expect(explainWin('rock', ['scissors'])).toBe('Kivi murskaa sakset');
-    expect(explainWin('spock', ['rock'])).toBe('Spock höyrystää kiven');
+    expect(explainWin('rock', ['scissors'])).toBe('Rock crushes scissors');
+    expect(explainWin('spock', ['rock'])).toBe('Spock vaporises rock');
   });
 
   it('returns null without a winner or a matching rule', () => {

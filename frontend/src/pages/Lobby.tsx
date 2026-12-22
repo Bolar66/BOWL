@@ -20,11 +20,11 @@ export default function Lobby() {
   const [howTo, setHowTo] = useState(false);
   const compact = useMedia(COMPACT);
   const navigate = useNavigate();
-  usePageTitle('Kivi, paperi, sakset');
+  usePageTitle('Rock Paper Scissors');
 
   function handleError(err: unknown) {
     if (err instanceof AuthError) { logout(); return; }
-    setError(err instanceof Error ? err.message : 'Tuntematon virhe');
+    setError(err instanceof Error ? err.message : 'Unknown error');
   }
 
   // With a bot the room is ready to start at once; the bot is added in the room (see Room.tsx)
@@ -56,21 +56,21 @@ export default function Lobby() {
 
   const steps = (
     <ol className="how-to">
-      <li><span>1</span>Kaikki valitsevat käden ennen kuin aika loppuu</li>
-      <li><span>2</span>Kädet paljastetaan yhtä aikaa, ja tasapelissä uusitaan</li>
-      <li><span>3</span>Myöhästyminen vie sydämen. Ensin tavoitteeseen voittaa</li>
+      <li><span>1</span>Everyone picks a hand before time runs out</li>
+      <li><span>2</span>All hands are shown at once, and a draw is played again</li>
+      <li><span>3</span>Being too late costs a heart. First to the target wins</li>
     </ol>
   );
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<BackLink to="/pelit">Pelit</BackLink>} />
+      <AppHeader left={<BackLink to="/games">Games</BackLink>} />
 
       <main className="lobby-main game-home">
         <section className="game-intro">
-          <h1 className="page-title">Kivi, paperi, sakset</h1>
+          <h1 className="page-title">Rock Paper Scissors</h1>
           <BowlArt pieces="kpsl" />
-          {compact ? <p className="muted game-lead">2–4 pelaajaa, klassinen tai Lisko–Spock.</p> : steps}
+          {compact ? <p className="muted game-lead">2–4 players, Classic or Lizard–Spock.</p> : steps}
         </section>
 
         <div className="game-actions">
@@ -78,15 +78,15 @@ export default function Lobby() {
 
           <section className="card lobby-card">
             <div className="section-head">
-              <h2>Uusi peli</h2>
-              {compact && <button className="text-btn" onClick={() => setHowTo(true)}>Näin pelataan</button>}
+              <h2>New game</h2>
+              {compact && <button className="text-btn" onClick={() => setHowTo(true)}>How to play</button>}
             </div>
-            <p className="muted">Kaverit pääsevät huoneeseen koodilla. Yksin pelatessa vastaan tulee botti.</p>
+            <p className="muted">Friends join your room with a code. If you’re alone, play against a bot.</p>
             <button className="btn btn-primary btn-block btn-lg" onClick={() => handleCreate(false)} disabled={busy !== null}>
-              {busy === 'create' ? 'Luodaan…' : 'Luo huone'}
+              {busy === 'create' ? 'Creating…' : 'Create a room'}
             </button>
             <button className="btn btn-secondary btn-block" onClick={() => handleCreate(true)} disabled={busy !== null}>
-              {busy === 'bot' ? 'Luodaan…' : 'Pelaa bottia vastaan'}
+              {busy === 'bot' ? 'Creating…' : 'Play against a bot'}
             </button>
           </section>
 
@@ -94,11 +94,11 @@ export default function Lobby() {
         </div>
       </main>
 
-      <Modal open={howTo && compact} label="Näin pelataan" onBackdrop={() => setHowTo(false)}>
-        <h2 className="sheet-title">Näin pelataan</h2>
+      <Modal open={howTo && compact} label="How to play" onBackdrop={() => setHowTo(false)}>
+        <h2 className="sheet-title">How to play</h2>
         {steps}
         <RulesList mode="classic" />
-        <button className="btn btn-secondary btn-block" onClick={() => setHowTo(false)}>Sulje</button>
+        <button className="btn btn-secondary btn-block" onClick={() => setHowTo(false)}>Close</button>
       </Modal>
     </div>
   );

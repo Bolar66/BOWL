@@ -15,12 +15,19 @@ describe('normalizeName', () => {
     expect(normalizeName('Yhdistynyt kuningaskunta')).toBe('yhdistynytkuningaskunta');
     expect(normalizeName('Straße')).toBe('strasse');
   });
+
+  it('ignores a "the" at the start and reads "&" as "and" and "St" as "Saint"', () => {
+    expect(normalizeName('The Gambia')).toBe('gambia');
+    expect(normalizeName('Trinidad & Tobago')).toBe('trinidadandtobago');
+    expect(normalizeName('St. Lucia')).toBe('saintlucia');
+    expect(normalizeName('Estonia')).toBe('estonia');
+  });
 });
 
 describe('checkAnswer', () => {
-  it('accepts the Finnish and English names and the alternative names', () => {
-    expect(checkAnswer('fi', 'Suomi')).toBe('full');
+  it('accepts the English and Finnish names and the alternative names', () => {
     expect(checkAnswer('fi', 'finland')).toBe('full');
+    expect(checkAnswer('fi', 'Suomi')).toBe('full');
     expect(checkAnswer('se', 'Sverige')).toBe('full');
     expect(checkAnswer('us', 'USA')).toBe('full');
     expect(checkAnswer('gb', 'iso-britannia')).toBe('full');
@@ -29,16 +36,18 @@ describe('checkAnswer', () => {
   });
 
   it('gives half the points for a small typo', () => {
-    expect(checkAnswer('se', 'Ruotis')).toBe('half'); // swapping two adjacent letters = one mistake
+    expect(checkAnswer('se', 'Swedne')).toBe('half'); // swapping two adjacent letters = one mistake
+    expect(checkAnswer('fi', 'Finlnd')).toBe('half');
     expect(checkAnswer('fi', 'Suom')).toBe('half');
-    expect(checkAnswer('ci', 'Norsunluranikko')).toBe('half'); // a long name allows two
+    expect(checkAnswer('kg', 'Kirgyzstan')).toBe('half'); // a long name allows two
   });
 
   it('rejects too many mistakes, an empty answer and the name of another country', () => {
     expect(checkAnswer('fi', 'Sumoiii')).toBe('wrong');
     expect(checkAnswer('fi', '')).toBe('wrong');
     expect(checkAnswer('fi', '   ')).toBe('wrong');
-    expect(checkAnswer('fi', 'Ruotsi')).toBe('wrong');
+    expect(checkAnswer('fi', 'Sweden')).toBe('wrong');
+    expect(checkAnswer('se', 'Suomi')).toBe('wrong');
     expect(checkAnswer('ro', 'Tšad')).toBe('wrong');
   });
 
@@ -156,8 +165,8 @@ describe('generateQuestions', () => {
 
 describe('hints', () => {
   it('the letter hint shows the first letter and the length, and keeps spaces and hyphens', () => {
-    expect(letterHint('fi')).toBe('S _ _ _ _');
-    expect(letterHint('gb')).toBe(`Y${' _'.repeat(9)}   _${' _'.repeat(12)}`);
+    expect(letterHint('fi')).toBe('F _ _ _ _ _ _');
+    expect(letterHint('gb')).toBe(`U${' _'.repeat(5)}   _${' _'.repeat(6)}`);
     expect(letterHint('gw')).toContain('-'); // Guinea-Bissau
   });
 

@@ -1,7 +1,7 @@
 import Icon from '../Icon';
 import type { Correctness } from './types';
 
-const LABEL: Record<Correctness, string> = { full: 'oikein', half: 'melkein oikein', wrong: 'väärin', none: 'ei vastausta' };
+const LABEL: Record<Correctness, string> = { full: 'right', half: 'almost right', wrong: 'wrong', none: 'no answer' };
 
 // The result of one answer as a small round token
 export default function ResultIcon({ result }: { result: Correctness }) {

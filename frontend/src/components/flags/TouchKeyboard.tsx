@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import Icon from '../Icon';
 
-const ROWS = ['QWERTYUIOPÅ', 'ASDFGHJKLÖÄ', 'ZXCVBNM'];
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 // Holding the erase key goes on erasing
 const REPEAT_AFTER_MS = 400, REPEAT_EVERY_MS = 70;
 
@@ -55,19 +55,19 @@ export default function TouchKeyboard({ disabled, canSubmit, hintsLeft, onKey, o
   onHint: () => void;
 }) {
   return (
-    <div className="flag-keys" role="group" aria-label="Näppäimistö">
+    <div className="flag-keys" role="group" aria-label="Keyboard">
       {ROWS.map((row, i) => (
         <div key={row} className="key-row">
           {i === 2 && (hintsLeft !== null
-            ? <Key className="wide" label={`Näytä alkukirjain, ${hintsLeft} vinkkiä jäljellä`} disabled={disabled} onPress={onHint}><Icon name="bulb" size={18} />{hintsLeft}</Key>
+            ? <Key className="wide" label={`Show the first letter, hints left: ${hintsLeft}`} disabled={disabled} onPress={onHint}><Icon name="bulb" size={18} />{hintsLeft}</Key>
             : <span className="key-gap" />)}
           {[...row].map(key => <Key key={key} disabled={disabled} onPress={() => onKey(key)}>{key}</Key>)}
-          {i === 2 && <Key className="wide" label="Pyyhi" repeat disabled={disabled} onPress={onErase}><Icon name="erase" size={22} /></Key>}
+          {i === 2 && <Key className="wide" label="Erase" repeat disabled={disabled} onPress={onErase}><Icon name="erase" size={22} /></Key>}
         </div>
       ))}
       <div className="key-row last">
-        <Key className="space" disabled={disabled} onPress={() => onKey(' ')}>Väli</Key>
-        <button className="btn btn-primary" type="submit" disabled={!canSubmit} onPointerDown={(e) => e.preventDefault()}>Vastaa</button>
+        <Key className="space" disabled={disabled} onPress={() => onKey(' ')}>Space</Key>
+        <button className="btn btn-primary" type="submit" disabled={!canSubmit} onPointerDown={(e) => e.preventDefault()}>Answer</button>
       </div>
     </div>
   );

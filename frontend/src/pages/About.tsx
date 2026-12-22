@@ -5,56 +5,56 @@ import './Lobby.css';
 import './Profile.css';
 
 // Update when the terms of use change
-const TERMS_UPDATED = '21.12.2026';
+const TERMS_UPDATED = '21 December 2026';
 
 export default function About() {
   const navigate = useNavigate();
-  usePageTitle('Tietoa ja käyttöehdot');
+  usePageTitle('About and terms');
 
   return (
     <div className="lobby-page">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Takaisin"><Icon name="back" size={22} /></button>
+        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back"><Icon name="back" size={22} /></button>
       </header>
 
       <main className="lobby-main privacy">
-        <h1>Tietoa ja käyttöehdot</h1>
-        <p className="muted">BOWL on ilmainen harrastusprojekti: pelejä kavereiden kanssa, ei mainoksia eikä maksuja.</p>
+        <h1>About and terms</h1>
+        <p className="muted">BOWL is a free hobby project: games with friends, no ads and nothing to pay.</p>
 
         <section className="card">
-          <h2>Käyttöehdot</h2>
+          <h2>Terms</h2>
           <ul>
-            <li><b>Käyttäydy asiallisesti.</b> Nimimerkki, profiilikuva, bio ja chat-viestit eivät saa olla loukkaavia, häiritseviä tai laittomia, eikä toiseksi henkilöksi saa tekeytyä.</li>
-            <li><b>Pelaa reilusti.</b> Älä huijaa, älä käytä automaattisia työkaluja pelaamiseen äläkä yritä kuormittaa tai murtaa palvelua.</li>
-            <li><b>Ikäraja:</b> alle 13-vuotias voi käyttää palvelua vain huoltajan luvalla.</li>
-            <li><b>Ylläpitäjä voi</b> poistaa sopimatonta sisältöä ja sulkea tilin, joka rikkoo näitä ehtoja.</li>
-            <li><b>Ei takuita.</b> Palvelu tarjotaan sellaisenaan. Se voi olla välillä poissa käytöstä, muuttua tai loppua, ja tilastot voivat kadota.</li>
-            <li><b>Voit lopettaa milloin tahansa</b> poistamalla tilisi kohdasta Profiili → Poista tili.</li>
+            <li><b>Be decent.</b> Your name, profile picture, bio and chat messages must not be offensive, harassing or illegal, and you must not pretend to be someone else.</li>
+            <li><b>Play fair.</b> Don’t cheat, don’t use automated tools to play, and don’t try to overload or break into the service.</li>
+            <li><b>Age limit:</b> children under 13 may use the service only with a guardian’s permission.</li>
+            <li><b>The maintainer may</b> remove inappropriate content and close an account that breaks these terms.</li>
+            <li><b>No guarantees.</b> The service is offered as it is. It may be unavailable at times, change or end, and stats may be lost.</li>
+            <li><b>You can stop at any time</b> by deleting your account in your profile.</li>
           </ul>
           <p className="muted">
-            Henkilötietojen käsittely kerrotaan <Link to="/tietosuoja">tietosuojaselosteessa</Link>. Ehtoja päivitetty {TERMS_UPDATED}.
+            The <Link to="/privacy">privacy page</Link> tells how personal data is handled. Terms updated {TERMS_UPDATED}.
           </p>
         </section>
 
         <section className="card">
-          <h2>Tekijät ja lisenssit</h2>
+          <h2>Credits and licences</h2>
           <ul>
             <li>
-              <b>Liput:</b>{' '}
+              <b>Flags:</b>{' '}
               <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noreferrer">flag-icons</a>,
-              © 2013 Panayiotis Lipiridis, MIT-lisenssi.
+              © 2013 Panayiotis Lipiridis, MIT licence.
             </li>
             <li>
-              <b>Musiikki:</b> “Lofi again” (omfgdude) ja “Kuia” (cinameng / James Gargette), CC0,{' '}
+              <b>Music:</b> “Lofi again” (omfgdude) and “Kuia” (cinameng / James Gargette), CC0,{' '}
               <a href="https://opengameart.org" target="_blank" rel="noreferrer">OpenGameArt.org</a>.
             </li>
             <li>
-              <b>Äänitehosteet:</b> aplodit ja hurraukset, CC0,{' '}
+              <b>Sound effects:</b> applause and cheering, CC0,{' '}
               <a href="https://opengameart.org" target="_blank" rel="noreferrer">OpenGameArt.org</a>.
             </li>
-            <li><b>Fontit:</b> Inter ja Space Grotesk, SIL Open Font License.</li>
+            <li><b>Fonts:</b> Inter and Space Grotesk, SIL Open Font License.</li>
           </ul>
-          <p className="muted">Kiitos tekijöille!</p>
+          <p className="muted">Thanks to everyone who made them!</p>
         </section>
       </main>
     </div>

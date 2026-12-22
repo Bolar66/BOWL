@@ -3,9 +3,9 @@
 [![CI](https://github.com/Bolar66/BOWL/actions/workflows/ci.yml/badge.svg)](https://github.com/Bolar66/BOWL/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Bolar66/BOWL/actions/workflows/codeql.yml/badge.svg)](https://github.com/Bolar66/BOWL/actions/workflows/codeql.yml)
 
-A mobile-first web app for playing quick real-time games with friends. The UI is in Finnish.
+A mobile-first web app for playing quick real-time games with friends.
 
-**Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Pelaa heti* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
+**Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Play now* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
 
 ![Game menu, a rock-paper-scissors round with the ring timer, the winning hands on top of the pile in the middle of the bowl, and a flag quiz question with the tiles effect](docs/screenshots.png)
 
@@ -15,16 +15,17 @@ A mobile-first web app for playing quick real-time games with friends. The UI is
 
 ## Features
 
-**Rock-paper-scissors (Kivi, paperi, sakset)**
+**Rock Paper Scissors**
 - 2–4 players in a room joined with a 4-character code or an invite link; empty seats can be filled with bots
 - Classic rules or the five-hand Lizard–Spock variant, adjustable win target and turn timers
 - Everyone picks secretly and the hands are revealed at the same time; missing the timer costs a heart
 - Ready check before the game, pause menu, and reconnecting to a game in progress
 - A ring timer that shows who has already picked; the hands meet in the middle of the bowl, where the winning one lands on top
-- A deciding round when several players reach the win target in the same round
+- A tiebreaker when several players reach the win target in the same round
 
-**Flag quiz (Lippuvisa)**
+**Flag Quiz**
 - Solo or with friends, four difficulty levels from well-known flags to typing the country name
+- Typed answers count in English and in Finnish, with a small spelling mistake forgiven for half the points
 - Optional effects that make a question harder: a pixelated flag that sharpens, tiles that open across the flag, or a mirrored flag
 - Optional hints, personal records per level and length, and a practice round for missed flags
 

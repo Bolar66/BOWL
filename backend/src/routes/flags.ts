@@ -31,12 +31,12 @@ router.get('/img/:token', (req, res) => {
 router.get('/records', authenticateToken, async (req: AuthRequest, res: Response) => {
   const level = parseLevel(req.query.level);
   const count = Number(req.query.count);
-  if (!level || ![10, 15, 20].includes(count)) return res.status(400).json({ error: 'Virheellinen pyyntö' });
+  if (!level || ![10, 15, 20].includes(count)) return res.status(400).json({ error: 'Invalid request' });
   try {
     res.json({ records: await getRecords(req.userId!, level, count) });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

@@ -33,11 +33,24 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return token ? <>{children}</> : <Navigate to="/login" replace state={{ from }} />;
 }
 
+// The app was in Finnish until December 2026, and so were its addresses. Old links and bookmarks still work.
+const OLD_ADDRESSES = new Map([
+  ['pelit', 'games'], ['lobby', 'rps'], ['kpsl', 'rps'], ['lippu', 'flag-quiz'], ['kaverit', 'friends'], ['pelaaja', 'player'],
+  ['tietosuoja', 'privacy'], ['tietoa', 'about'], ['palauta', 'reset-password'], ['vahvista', 'verify-email'],
+]);
+
+function UnknownAddress() {
+  const { pathname, search } = useLocation();
+  const [first = '', ...rest] = pathname.split('/').slice(1);
+  const page = OLD_ADDRESSES.get(first);
+  return <Navigate to={page ? `/${[page, ...rest].join('/')}${search}` : '/login'} replace />;
+}
+
 function AppRoutes() {
   const location = useLocation();
   // The menus have calm music; a game room switches to the game music by itself
   useEffect(() => {
-    if (!location.pathname.startsWith('/room/') && !/^\/lippu\/./.test(location.pathname)) setMusic('menu');
+    if (!location.pathname.startsWith('/room/') && !/^\/flag-quiz\/./.test(location.pathname)) setMusic('menu');
   }, [location.pathname]);
 
   return (
@@ -47,17 +60,15 @@ function AppRoutes() {
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
         <Route
-          path="/pelit"
+          path="/games"
           element={
             <ProtectedRoute>
               <GameHub />
             </ProtectedRoute>
           }
         />
-        {/* Old links (/lobby) lead to the KPSL lobby */}
-        <Route path="/lobby" element={<Navigate to="/kpsl" replace />} />
         <Route
-          path="/kpsl"
+          path="/rps"
           element={
             <ProtectedRoute>
               <Lobby />
@@ -81,7 +92,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/lippu"
+          path="/flag-quiz"
           element={
             <ProtectedRoute>
               <FlagMenu />
@@ -89,7 +100,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/lippu/:roomCode"
+          path="/flag-quiz/:roomCode"
           element={
             <ProtectedRoute>
               <FlagRoom />
@@ -97,7 +108,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/kaverit"
+          path="/friends"
           element={
             <ProtectedRoute>
               <Friends />
@@ -105,18 +116,18 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/pelaaja/:userId"
+          path="/player/:userId"
           element={
             <ProtectedRoute>
               <PlayerProfile />
             </ProtectedRoute>
           }
         />
-        <Route path="/tietosuoja" element={<Privacy />} />
-        <Route path="/tietoa" element={<About />} />
-        <Route path="/palauta" element={<ResetPassword />} />
-        <Route path="/vahvista" element={<VerifyEmail />} />
-        <Route path="*" element={<Navigate to="/login" />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="*" element={<UnknownAddress />} />
       </Routes>
     </Suspense>
   );

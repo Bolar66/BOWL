@@ -61,7 +61,7 @@ export function attachKpsl(namespace: Namespace) {
   // The friend list shows who is playing right now, and an invite can only be sent from a room the sender is
   // in
   addRoomResolvers({
-    name: 'Kivi, paperi, sakset',
+    name: 'Rock Paper Scissors',
     path: (roomCode) => `/room/${roomCode}`,
     inGame: (userId) => [...allRooms()].some(room =>
       room.started && room.players.some(p => p.userId === userId && p.isConnected && !p.isBot)),
@@ -104,12 +104,12 @@ export function attachKpsl(namespace: Namespace) {
         } catch (err) {
           logger.error({ err, room: roomCode }, 'fetching the room from the database failed');
           clearJoinAttempt(userId, 'kpsl', roomCode); // the player did nothing wrong
-          reject('Palvelinvirhe');
+          reject('Server error. Please try again.');
           return;
         }
-        if (!game) { reject('Huonetta ei löytynyt'); return; }
+        if (!game) { reject('Room not found'); return; }
         if (!getRoom(roomCode)) {
-          if (game.status !== 'lobby') { reject('Tämä peli on jo päättynyt'); return; }
+          if (game.status !== 'lobby') { reject('This game has already ended'); return; }
           createRoom(roomCode, game.hostUserId);
         }
       }
@@ -126,7 +126,7 @@ export function attachKpsl(namespace: Namespace) {
 
       // The room may have been removed while waiting
       const room = getRoom(roomCode);
-      if (!room) { reject('Huonetta ei löytynyt'); return; }
+      if (!room) { reject('Room not found'); return; }
 
       clearJoinAttempt(userId, 'kpsl', roomCode);
       socket.join(roomCode);
@@ -180,7 +180,7 @@ export function attachKpsl(namespace: Namespace) {
       const { room, player } = me(roomCode);
       if (!room || !player?.isHost || room.started) return;
       if (room.players.length >= MAX_PLAYERS) {
-        socket.emit('error:message', { message: 'Huone on täynnä' });
+        socket.emit('error:message', { message: 'The room is full' });
         return;
       }
       addBot(room);
@@ -205,12 +205,12 @@ export function attachKpsl(namespace: Namespace) {
       const { room, player } = me(roomCode);
       if (!room) return;
       if (!player || !player.isHost) {
-        socket.emit('error:message', { message: 'Vain host voi aloittaa pelin' });
+        socket.emit('error:message', { message: 'Only the host can start the game' });
         return;
       }
       if (room.started) return;
       if (room.players.length < 2) {
-        socket.emit('error:message', { message: 'Tarvitaan vähintään 2 pelaajaa' });
+        socket.emit('error:message', { message: 'At least 2 players are needed' });
         return;
       }
 
@@ -219,12 +219,12 @@ export function attachKpsl(namespace: Namespace) {
         // In a rematch ("back to the lobby") the game row already exists, otherwise it is looked up by room
         // code
         const gameId = room.gameId ?? await getGameIdByRoomCode(roomCode);
-        if (!gameId) { socket.emit('error:message', { message: 'Huonetta ei löytynyt' }); return; }
+        if (!gameId) { socket.emit('error:message', { message: 'Room not found' }); return; }
         room.gameId = gameId;
         await markGameStarted(gameId, room.players.map(p => p.userId), settings.mode, settings.winsRequired);
       } catch (err) {
         logger.error({ err, room: roomCode }, 'starting the game failed');
-        socket.emit('error:message', { message: 'Palvelinvirhe' });
+        socket.emit('error:message', { message: 'Server error. Please try again.' });
         return;
       }
 
@@ -250,17 +250,17 @@ export function attachKpsl(namespace: Namespace) {
     onEvent(socket, 'game:replay', async ({ roomCode, autoStart, mode, winsRequired }) => {
       const { room, player } = me(roomCode);
       if (!room) {
-        socket.emit('error:message', { message: 'Huonetta ei löytynyt palvelimelta' });
+        socket.emit('error:message', { message: 'Room not found on the server' });
         return;
       }
       if (!player || !player.isHost) {
-        socket.emit('error:message', { message: 'Vain host voi aloittaa uuden pelin' });
+        socket.emit('error:message', { message: 'Only the host can start a new game' });
         return;
       }
       const finalMode = mode === 'extended' ? 'extended' : 'classic';
       const finalWins = clampWinsRequired(winsRequired);
       if (autoStart && room.players.length < 2) {
-        socket.emit('error:message', { message: 'Tarvitaan vähintään 2 pelaajaa' });
+        socket.emit('error:message', { message: 'At least 2 players are needed' });
         return;
       }
 
@@ -270,7 +270,7 @@ export function attachKpsl(namespace: Namespace) {
         if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
       } catch (err) {
         logger.error({ err }, 'creating the new game failed');
-        socket.emit('error:message', { message: 'Palvelinvirhe' });
+        socket.emit('error:message', { message: 'Server error. Please try again.' });
         return;
       }
 

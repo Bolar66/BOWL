@@ -10,19 +10,19 @@ import { getRoomJoinError } from '../games/kpsl/rooms';
 const router = Router();
 
 // Against mass creation of rooms
-const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: 'Liikaa huoneita lyhyessä ajassa — odota hetki' });
+const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: 'Too many rooms in a short time. Wait a moment.' });
 // Against guessing room codes (there are only about a million)
-const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, message: 'Liikaa liittymisyrityksiä — odota hetki' });
+const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, message: 'Too many attempts to join. Wait a moment.' });
 
 // Create a room
 router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const { mode, winsRequired } = req.body;
 
   if (!mode || !['classic', 'extended'].includes(mode)) {
-    return res.status(400).json({ error: 'Moodi vaaditaan (classic tai extended)' });
+    return res.status(400).json({ error: 'The mode is required (classic or extended)' });
   }
   if (!Number.isInteger(winsRequired) || winsRequired < 1 || winsRequired > 10) {
-    return res.status(400).json({ error: 'Voittorajan pitää olla 1–10' });
+    return res.status(400).json({ error: 'The number of wins must be 1–10' });
   }
 
   try {
@@ -50,19 +50,19 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
     res.status(201).json({ game });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 
 // Join a room
 router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const roomCode = parseRoomCode(req.params.roomCode);
-  if (!roomCode) return res.status(404).json({ error: 'Huonetta ei löytynyt' });
+  if (!roomCode) return res.status(404).json({ error: 'Room not found' });
 
   try {
     const game = await getLatestGameByRoomCode(roomCode);
     if (!game) {
-      return res.status(404).json({ error: 'Huonetta ei löytynyt' });
+      return res.status(404).json({ error: 'Room not found' });
     }
 
     // The state of a running room is in the server's memory (games/kpsl), and it decides whether joining is
@@ -72,7 +72,7 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
       return res.status(400).json({ error: joinError });
     }
     if (joinError === undefined && game.status !== 'lobby') {
-      return res.status(400).json({ error: 'Tämä peli on jo päättynyt' });
+      return res.status(400).json({ error: 'This game has already ended' });
     }
 
     await pool.query(
@@ -83,7 +83,7 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
     res.json({ gameId: game.id, roomCode });
   } catch (err) {
     req.log.error({ err }, 'server error');
-    res.status(500).json({ error: 'Palvelinvirhe' });
+    res.status(500).json({ error: 'Server error. Please try again.' });
   }
 });
 

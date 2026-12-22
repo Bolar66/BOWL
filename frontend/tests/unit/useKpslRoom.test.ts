@@ -130,9 +130,9 @@ describe('useKpslRoom', () => {
   it('tells who did not pick in time', () => {
     const { socket, result } = setup();
     socket.receive('round:missed', { names: ['Ville'], retry: true });
-    expect(result.current.retryMessage).toBe('Et ehtinyt valita: yksi sydän pois, kierros uusitaan');
+    expect(result.current.retryMessage).toBe('You ran out of time: one heart lost, the round is played again');
     socket.receive('round:missed', { names: ['Aino', 'Ville'], retry: false });
-    expect(result.current.retryMessage).toBe('Sinä ja Aino ette ehtineet valita: yksi sydän pois, käsi arvottiin');
+    expect(result.current.retryMessage).toBe('You and Aino ran out of time: one heart lost, a hand was drawn');
   });
 
   it('the game ends, and a rematch uses the same settings', () => {
@@ -167,7 +167,7 @@ describe('useKpslRoom', () => {
     socket.receive('round:retry', { reason: 'draw' });
     socket.receive('round:start', start);
     socket.receive('pick:count', { picked: 1, total: 2, pickedNames: ['Aino'] });
-    expect(result.current).toMatchObject({ drawNotice: true, retryMessage: 'Tasapeli — uusi yritys!' });
+    expect(result.current).toMatchObject({ drawNotice: true, retryMessage: 'A draw. Try again!' });
     act(() => { vi.advanceTimersByTime(2000); });
     expect(result.current.drawNotice).toBe(false);
     act(() => { vi.advanceTimersByTime(2000); });
@@ -178,7 +178,7 @@ describe('useKpslRoom', () => {
     const { socket, onAuthRejected } = setup();
     socket.receive('connect_error', new Error('websocket error'));
     expect(onAuthRejected).not.toHaveBeenCalled();
-    socket.receive('connect_error', new Error('Virheellinen token'));
+    socket.receive('connect_error', new Error('Invalid token'));
     expect(onAuthRejected).toHaveBeenCalledOnce();
   });
 

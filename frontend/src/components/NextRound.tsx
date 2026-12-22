@@ -8,5 +8,5 @@ export default function NextRound({ seconds, deciding }: { seconds: number; deci
     const id = setInterval(() => setLeft(n => Math.max(0, n - 1)), 1000);
     return () => clearInterval(id);
   }, []);
-  return <>{deciding ? 'Ratkaisukierros' : 'Seuraava kierros'} alkaa{left > 0 ? <span aria-hidden="true"> {left} s kuluttua</span> : ' nyt'}</>;
+  return <>{deciding ? 'The tiebreaker' : 'The next round'} starts{left > 0 ? <span aria-hidden="true"> in {left} s</span> : ' now'}</>;
 }

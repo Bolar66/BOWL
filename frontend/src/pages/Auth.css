@@ -51,20 +51,20 @@
 @media (hover: hover) { .text-link:hover { color: var(--text); } }
 
 /* A low phone screen: the form is more important than the picture */
-@media (max-width: 959px) and (max-height: 740px) {
+@media (max-width: 959px) and (max-height: 830px) {
   .auth-page { padding-block: 16px; gap: 16px; }
   .auth-hero .bowl-art { width: 118px; }
   .auth-hero .wordmark { font-size: 44px; margin-top: 8px; }
 }
 /* Signing up has the most fields, and a small phone the least space: the bowl moves beside the name */
-@media (max-width: 959px) and (max-height: 740px) {
+@media (max-width: 959px) and (max-height: 830px) {
   .mode-register .auth-hero { flex-direction: row; column-gap: 10px; }
   .mode-register .auth-hero .bowl-art { width: 62px; }
   .mode-register .auth-hero .wordmark { font-size: 38px; margin: 0; }
   .mode-register .auth-tagline, .mode-register .auth-switch { display: none; }
   .mode-register .auth-form { gap: 13px; }
 }
-@media (max-width: 959px) and (max-height: 650px) {
+@media (max-width: 959px) and (max-height: 700px) {
   .auth-page { padding-block: 10px; gap: 12px; }
   .auth-hero { flex-flow: row wrap; justify-content: center; column-gap: 10px; }
   .auth-hero .bowl-art { width: 62px; }

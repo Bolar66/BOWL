@@ -9,5 +9,5 @@ export async function sendFeedback(token: string, category: FeedbackCategory, me
     body: JSON.stringify({ category, message, page: window.location.pathname }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Palautteen lähetys epäonnistui');
+  if (!res.ok) throw new Error(data.error || 'Sending the feedback failed');
 }

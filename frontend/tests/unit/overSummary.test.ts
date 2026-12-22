@@ -11,23 +11,23 @@ const over = (standings: [number, string, number, number][], practice = false) =
 
 describe('overSummary', () => {
   it('a game with one player ends with the score and not with a win', () => {
-    expect(overSummary(over([[ME, 'Ville', 250, 1]]), ME)).toMatchObject({ title: '250 pistettä', winners: [], alone: true, iWon: false });
+    expect(overSummary(over([[ME, 'Ville', 250, 1]]), ME)).toMatchObject({ title: '250 points', winners: [], alone: true, iWon: false });
   });
 
   it('practice shows the score too', () => {
-    expect(overSummary(over([[ME, 'Ville', 100, 1]], true), ME)).toMatchObject({ title: '100 pistettä', alone: true });
+    expect(overSummary(over([[ME, 'Ville', 100, 1]], true), ME)).toMatchObject({ title: '100 points', alone: true });
   });
 
   it('names the winner', () => {
-    expect(overSummary(over([[ME, 'Ville', 300, 1], [2, 'Aino', 200, 2]]), ME)).toMatchObject({ title: 'Voitit!', iWon: true });
-    expect(overSummary(over([[2, 'Aino', 300, 1], [ME, 'Ville', 200, 2]]), ME)).toMatchObject({ title: 'Aino voitti', iWon: false });
+    expect(overSummary(over([[ME, 'Ville', 300, 1], [2, 'Aino', 200, 2]]), ME)).toMatchObject({ title: 'You win!', iWon: true });
+    expect(overSummary(over([[2, 'Aino', 300, 1], [ME, 'Ville', 200, 2]]), ME)).toMatchObject({ title: 'Aino wins', iWon: false });
   });
 
   it('a shared first place is not the win of one player', () => {
     const shared = over([[2, 'Aino', 300, 1], [ME, 'Ville', 300, 1], [3, 'Eero', 100, 3]]);
-    expect(overSummary(shared, ME)).toMatchObject({ title: 'Jaettu voitto', iWon: true });
+    expect(overSummary(shared, ME)).toMatchObject({ title: 'Shared win', iWon: true });
     expect(overSummary(shared, ME).winners.map(w => w.username)).toEqual(['Aino', 'Ville']);
-    expect(overSummary(shared, 3)).toMatchObject({ title: 'Aino ja Ville jakoivat voiton', iWon: false });
-    expect(overSummary(over([[2, 'Aino', 0, 1], [ME, 'Ville', 0, 1]]), ME).title).toBe('Tasapeli');
+    expect(overSummary(shared, 3)).toMatchObject({ title: 'Aino and Ville share the win', iWon: false });
+    expect(overSummary(over([[2, 'Aino', 0, 1], [ME, 'Ville', 0, 1]]), ME).title).toBe('Draw');
   });
 });

@@ -7,14 +7,14 @@ type Standing = FlagOver['standings'][number];
 export function overSummary(over: FlagOver, myUserId: number | undefined): { title: string; winners: Standing[]; alone: boolean; iWon: boolean } {
   const me = over.standings.find(s => s.userId === myUserId);
   const alone = over.practice || over.standings.length <= 1;
-  if (alone) return { title: `${(me?.score ?? 0).toLocaleString('fi-FI')} pistettä`, winners: [], alone, iWon: false };
+  if (alone) return { title: `${(me?.score ?? 0).toLocaleString('en-GB')} points`, winners: [], alone, iWon: false };
 
   // Equal points share the same place, so there can be more than one winner
   const winners = over.standings.filter(s => s.placement === 1);
   const iWon = winners.some(w => w.userId === myUserId);
   let title: string;
-  if (winners.length === 1) title = iWon ? 'Voitit!' : `${winners[0]!.username} voitti`;
-  else if (winners.length === over.standings.length) title = 'Tasapeli';
-  else title = iWon ? 'Jaettu voitto' : `${winners.map(w => w.username).join(' ja ')} jakoivat voiton`;
+  if (winners.length === 1) title = iWon ? 'You win!' : `${winners[0]!.username} wins`;
+  else if (winners.length === over.standings.length) title = 'Draw';
+  else title = iWon ? 'Shared win' : `${winners.map(w => w.username).join(' and ')} share the win`;
   return { title, winners, alone, iWon };
 }

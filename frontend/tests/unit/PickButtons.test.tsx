@@ -15,21 +15,21 @@ describe('PickButtons', () => {
   it('picks a hand by click and by number key', async () => {
     const onPick = vi.fn();
     render(<PickButtons mode="classic" onPick={onPick} disabled={false} pickedSymbol={null} />);
-    await userEvent.click(screen.getByRole('button', { name: /Paperi/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Paper/ }));
     await userEvent.keyboard('3');
     expect(onPick.mock.calls).toEqual([['paper'], ['scissors']]);
   });
 
   it('marks the chosen hand as pressed', () => {
     render(<PickButtons mode="classic" onPick={vi.fn()} disabled={false} pickedSymbol="rock" />);
-    expect(screen.getByRole('button', { name: /Kivi/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Sakset/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /Rock/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Scissors/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('ignores clicks and keys when picking is closed', async () => {
     const onPick = vi.fn();
     render(<PickButtons mode="classic" onPick={onPick} disabled pickedSymbol={null} />);
-    await userEvent.click(screen.getByRole('button', { name: /Kivi/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Rock/ }));
     await userEvent.keyboard('1');
     expect(onPick).not.toHaveBeenCalled();
   });
