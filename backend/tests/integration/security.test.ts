@@ -5,7 +5,7 @@ import { io as connect } from 'socket.io-client';
 import { startServer, tokenFor } from './helpers';
 import { countedUsage, defaultQuery, poolMock, sessions, tokenVersions } from './mocks';
 import { clearTokenCache } from '../../src/auth/tokens';
-import { clearEmailCooldowns } from '../../src/auth/emailVerification';
+import { clearMailLimits } from '../../src/auth/mailLimit';
 
 // Security tests: authentication, permissions, limits on input, and attack scenarios. The database is a
 // stand-in (mocks.ts); each test says what is in "the database".
@@ -41,7 +41,7 @@ beforeEach(() => {
   sessions.clear();
   clearTokenCache();
   mailer.sendMail.mockClear();
-  clearEmailCooldowns();
+  clearMailLimits();
   poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
     const versionLookup = /SELECT token_version FROM users/i.test(sql);
     if (!versionLookup && /FROM users WHERE id = \$1/i.test(sql) && params[0] === 7) return { rows: [user7()], rowCount: 1 };
@@ -315,7 +315,7 @@ describe('e-mail verification', () => {
   it('a free address gets a verification link, a taken one only a notice without a link', async () => {
     withTakenAddress();
     await register('vapaa@example.com', 'Uusi1');
-    clearEmailCooldowns(); // the stand-in gives both the same user id
+    clearMailLimits(); // the stand-in gives both the same user id
     await register('taken@example.com', 'Uusi2');
     await vi.waitFor(() => expect(mailer.sendMail).toHaveBeenCalledTimes(2));
     expect(mailTo('vapaa@example.com')[0]![2]).toContain(`${FRONTEND}/verify-email?token=`);
@@ -326,7 +326,7 @@ describe('e-mail verification', () => {
     withTakenAddress();
     const change = (email: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email, currentPassword: PASSWORD } });
     const free = await change('vapaa@example.com');
-    clearEmailCooldowns();
+    clearMailLimits();
     const taken = await change('taken@example.com');
     expect(free.status).toBe(200);
     expect(taken.status).toBe(200);

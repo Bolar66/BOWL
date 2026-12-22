@@ -43,6 +43,8 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Checking and consuming the token is a **single atomic `UPDATE … RETURNING`**, so two parallel requests cannot both use the same link.
 - The link origin comes from server configuration (`APP_URL` / `FRONTEND_URL`), never from the request's `Origin` or `Host` header (prevents reset-link poisoning).
 - `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
+- One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. All accounts together get at most 200 messages a day, so nobody can use up the mail service and silence the alerts.
+- A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted hourly.
 - In production, e-mail contents are never written to logs.
 
 ### Rate limiting and abuse
