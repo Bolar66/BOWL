@@ -65,11 +65,13 @@ export interface TriviaClientPayloads {
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
 export type KpslClientEvents = EventsOf<KpslClientPayloads>;
+// The answer to making a room: its code, or why it was not made
+export type RoomCreated = { roomCode: string } | { error: string };
 export type FlagClientEvents = Omit<EventsOf<FlagClientPayloads>, 'fq:create'> & {
-  'fq:create': (payload: FlagClientPayloads['fq:create'], ack: (res: { roomCode: string }) => void) => void;
+  'fq:create': (payload: FlagClientPayloads['fq:create'], ack: (res: RoomCreated) => void) => void;
 };
 export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create'> & {
-  'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: { roomCode: string }) => void) => void;
+  'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: RoomCreated) => void) => void;
   // The time on the clock of the server
   'tv:time': (ack: (now: number) => void) => void;
 };
