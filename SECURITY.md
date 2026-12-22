@@ -78,6 +78,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 
 ### Game integrity
 - Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes. The trivia show sends the clues one at a time and the solution only at the reveal; a hidden chip is told only to the player who hid it.
+- A **declined friend request** can be sent again after 30 days, and cancelling and asking again sends at most one notification a day ([`db/friendRequests.ts`](backend/src/db/friendRequests.ts)). The one who declined can ask the other at any time.
 - Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
 
 ### Logging and security events

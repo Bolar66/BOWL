@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { createRequest, pausedUntil, removeFriendship } from '../db/friendRequests';
 import { pool } from '../db/pool';
 import { GUEST_PASSWORD_MARKER } from '../auth/passwords';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
@@ -152,7 +153,15 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
       return res.json({ relation: 'friends' });
     }
 
-    await pool.query('INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2)', [me.id, target.id]);
+    const until = await pausedUntil(me.id, target.id);
+    if (until) {
+      const day = until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/Helsinki' });
+      return res.status(409).json({ error: `You asked this player not long ago. You can ask again on ${day}.` });
+    }
+    if (!(await createRequest(me.id, target.id))) {
+      emitToUser(target.id, 'friends:changed', {});
+      return res.json({ relation: 'outgoing' });
+    }
     emitToUser(target.id, 'friends:request', { from: publicUser(me) });
     sendPush(target.id, {
       title: 'New friend request',
@@ -204,12 +213,7 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   if (!otherId) return res.status(400).json({ error: 'Invalid request' });
   try {
-    await pool.query(
-      `DELETE FROM friendships
-        WHERE LEAST(requester_id, addressee_id) = LEAST($1::int, $2::int)
-          AND GREATEST(requester_id, addressee_id) = GREATEST($1::int, $2::int)`,
-      [req.userId, otherId]
-    );
+    await removeFriendship(req.userId!, otherId);
     emitToUser(otherId, 'friends:changed', {});
     res.json({ ok: true });
   } catch (err) {
