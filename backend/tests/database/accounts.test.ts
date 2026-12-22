@@ -4,11 +4,12 @@ import { purgeExpiredVerifications } from '../../src/auth/emailVerification';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from '../../src/auth/guests';
 import { purgeExpiredResets } from '../../src/auth/passwordReset';
 import { purgeExpiredSessions } from '../../src/auth/tokens';
+import { purgeOldRequests } from '../../src/db/friendRequests';
 import { pool } from '../../src/db/pool';
 import { clearTrouble, countTrouble } from '../../src/monitoring/alerts';
 import { cleanFault, purgeOldFaults, saveFault } from '../../src/monitoring/clientFaults';
 import { purgeOldSecurityEvents } from '../../src/security/events';
-import { api, guest, member, newName, ok, useRealServer } from './helpers';
+import { api, guest, member, newName, ok, open, useRealServer } from './helpers';
 
 const mailer = vi.hoisted(() => ({
   sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}), mailAvailable: () => true, checkMail: async () => {},
@@ -29,6 +30,42 @@ describe('accounts in a real database', () => {
     expect(seen).toMatchObject({ headToHead: { games: 0, myWins: 0, theirWins: 0 }, flagHeadToHead: { games: 0 }, stats: { games: [] } });
     await ok(`/friends/${friend.id}`, { method: 'DELETE', token: me.token });
     expect((await ok('/friends', { token: me.token })).friends).toEqual([]);
+  });
+
+  it('a declined friend request cannot be sent again at once, and cancelling one does not send new notifications', async () => {
+    const [me, other] = [await member(), await member()];
+    const codeOf = async (account: typeof me) => (await ok('/profile/me', { token: account.token })).profile.friendCode as string;
+    const [myCode, otherCode] = [await codeOf(me), await codeOf(other)];
+    const ask = (from: typeof me, code: string) => api('/friends/requests', { method: 'POST', token: from.token, body: { code } });
+    const phone = await open(other, '/presence');
+    const told = vi.fn();
+    phone.on('friends:request', told);
+
+    // Asking and cancelling again and again: the other player is told once
+    for (let i = 0; i < 3; i++) {
+      expect((await ask(me, otherCode)).data.relation).toBe('outgoing');
+      expect((await ok('/friends', { token: other.token })).incoming).toHaveLength(1);
+      await ok(`/friends/${other.id}`, { method: 'DELETE', token: me.token });
+    }
+    expect((await ask(me, otherCode)).status).toBe(200);
+    await ok(`/friends/${me.id}`, { method: 'DELETE', token: other.token });
+
+    const again = await ask(me, otherCode);
+    expect([again.status, again.data.error]).toEqual([409, expect.stringMatching(/^You asked this player not long ago\. You can ask again on \d+ [A-Z][a-z]+\.$/)]);
+    expect(told).toHaveBeenCalledTimes(1);
+
+    // The one who declined may change their mind
+    expect((await ask(other, myCode)).data.relation).toBe('outgoing');
+    expect((await ask(me, otherCode)).data.relation).toBe('friends');
+    await ok(`/friends/${other.id}`, { method: 'DELETE', token: me.token });
+
+    // After 30 days asking is possible again, and the row is not kept
+    await pool.query("UPDATE friend_requests SET told_at = now() - interval '31 days', declined_at = now() - interval '31 days' WHERE requester_id = $1", [me.id]);
+    expect((await ask(me, otherCode)).data.relation).toBe('outgoing');
+    await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(2));
+    await pool.query("UPDATE friend_requests SET told_at = now() - interval '31 days' WHERE requester_id = $1", [me.id]);
+    await purgeOldRequests();
+    expect((await pool.query('SELECT 1 FROM friend_requests WHERE requester_id = $1', [me.id])).rowCount).toBe(0);
   });
 
   it('an address is confirmed, and the password is reset with it', async () => {
@@ -112,6 +149,6 @@ describe('the upkeep in a real database', () => {
   });
 
   it('every hourly clean-up runs', async () => {
-    await Promise.all([purgeExpiredSessions(), purgeExpiredVerifications(), purgeExpiredResets(), purgeOldSecurityEvents(), purgeOldFaults()]);
+    await Promise.all([purgeExpiredSessions(), purgeExpiredVerifications(), purgeExpiredResets(), purgeOldSecurityEvents(), purgeOldFaults(), purgeOldRequests()]);
   });
 });
