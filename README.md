@@ -136,7 +136,7 @@ backend/
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     games/trivia/  trivia show: question bank, kinds of tasks, pots, chips, turns, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
-    monitoring/    faults in the browsers of the players
+    monitoring/    faults in the browsers of the players, alerts to the maintainer
     security/      security event log
     usage/         anonymous daily totals and the stats command
     realtime/      Socket.IO server, message schemas, presence, room chat
@@ -187,6 +187,7 @@ npm run dev          # http://localhost:5173
 | `BREVO_API_KEY`, `MAIL_FROM` | Email over HTTPS with [Brevo](https://www.brevo.com), for production: Render blocks the SMTP ports on free services. `MAIL_FROM` is a sender confirmed in Brevo |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Email with any SMTP server instead. Without either, emails are printed to the console in development, and in production the app says that it can't send email |
 | `FEEDBACK_EMAIL` | Where player feedback is sent |
+| `ALERT_EMAIL` | Where alerts about unusual activity are sent (defaults to `FEEDBACK_EMAIL`) |
 | `STATS_DATABASE_URL` | Optional, only for `npm run stats`: the database to read the usage totals from, if not `DATABASE_URL` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push keys (`npx web-push generate-vapid-keys`) |
 

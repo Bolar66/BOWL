@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { z } from 'zod';
 import { pool } from '../db/pool';
 import { TokenBucket } from '../realtime/tokenBucket';
+import { countTrouble } from './alerts';
 import { FAULT_KINDS, type FaultReport } from '../../../shared/faults';
 
 // Faults in the browsers of the players. Without these a fault is noticed only if somebody tells about it.
@@ -82,13 +83,15 @@ export async function saveFault(fault: Fault): Promise<void> {
   const { kind, message, places, page, device, version } = fault;
   // The release is not part of the fingerprint, but the file names change with it when the code changes
   const fingerprint = createHash('sha256').update([kind, message, places, page, device].join('\n')).digest('hex');
-  await pool.query(
+  const saved = await pool.query<{ is_new: boolean }>(
     `INSERT INTO client_faults (fingerprint, kind, message, places, page, device, version)
      SELECT $1::varchar, $2, $3, $4, $5, $6, $7
       WHERE (SELECT COUNT(*) FROM client_faults) < $8 OR EXISTS (SELECT 1 FROM client_faults WHERE fingerprint = $1::varchar)
-     ON CONFLICT (fingerprint) DO UPDATE SET count = client_faults.count + 1, last_seen = now(), version = EXCLUDED.version`,
+     ON CONFLICT (fingerprint) DO UPDATE SET count = client_faults.count + 1, last_seen = now(), version = EXCLUDED.version
+     RETURNING count = 1 AS is_new`,
     [fingerprint, kind, message, places, page, device, version, MAX_ROWS]
   );
+  if (kind === 'error' && saved.rows[0]?.is_new) countTrouble('browser_error');
 }
 
 export const FAULT_DAYS = 30;

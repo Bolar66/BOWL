@@ -8,8 +8,9 @@ import { purgeExpiredSessions } from './auth/tokens';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from './auth/guests';
 import { purgeOldSecurityEvents } from './security/events';
 import { purgeOldFaults } from './monitoring/clientFaults';
+import { countTrouble } from './monitoring/alerts';
 import { checkMail, mailAvailable } from './utils/mailer';
-import { logger } from './utils/logger';
+import { logger, watchErrors } from './utils/logger';
 
 // Start-up: checks the environment, runs HTTP and Socket.IO on the same port, shuts down cleanly. Parts of
 // the app: app.ts (REST and frontend), realtime/ (connections), games/ (the games).
@@ -18,6 +19,8 @@ if (!process.env.JWT_SECRET || !process.env.DATABASE_URL) {
   logger.error('JWT_SECRET and DATABASE_URL must be set as environment variables');
   process.exit(1);
 }
+
+watchErrors(() => countTrouble('server_error'));
 
 const httpServer = createServer(app);
 const io = createSocketServer(httpServer);

@@ -93,6 +93,11 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 ### Usage totals
 - The server counts started and finished games and new accounts as one number per day ([`usage/counters.ts`](backend/src/usage/counters.ts)). The table has no column for a user, room, IP address or device, and no API returns it. `npm run stats` reads it in a read-only transaction.
 
+### Alerts
+- The maintainer gets an e-mail when something happens clearly more often than in normal play ([`monitoring/alerts.ts`](backend/src/monitoring/alerts.ts)). Within 15 minutes the limits are 30 failed logins, 3 locked accounts, 10 wrong passwords from someone who is logged in, 40 new accounts, 10 hits of a rate limit, 5 errors on the server, or 5 new kinds of errors in browsers.
+- One message is sent about security and one about errors in 6 hours at the most. The time of the last one is in the database, so a restart does not reset it.
+- The message has only numbers, no usernames or addresses. It needs `ALERT_EMAIL` (or `FEEDBACK_EMAIL`) and working e-mail settings; without them the alert is only in the log.
+
 ### Faults in browsers
 - An unexpected error in a player's browser is counted on the server ([`monitoring/clientFaults.ts`](backend/src/monitoring/clientFaults.ts)): the message, the file and the position, the page and a rough kind of the device. There is no column for a user, room or IP address.
 - The endpoint works without a login, so its input is not trusted. The server removes quoted values, addresses, e-mail addresses and longer numbers from the message, and codes from the address of the page.
@@ -107,6 +112,21 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Workflows run with read-only permissions, and checkout does not persist credentials.
 - Secrets live only in Render's environment and the local `backend/.env`, which is git-ignored. Tests never read it.
 
+## When an alert arrives
+
+1. **See what is going on.** In Render's log of the service `kpsl-peli`, search for `security event` or `"level":"error"`. The numbers of the last day are in the database:
+
+   ```sql
+   SELECT event, count(*), count(DISTINCT ip_hash) AS addresses, count(DISTINCT username) AS names
+     FROM security_events WHERE created_at > now() - interval '1 day' GROUP BY event ORDER BY 2 DESC;
+   ```
+
+2. **Failed logins or locked accounts:** the server already slows the guessing down, and an account is locked for a while after 10 wrong passwords. If one account is the target, tell its owner to change the password.
+3. **Wrong passwords from someone who is logged in:** a login may have been stolen. `DELETE FROM sessions WHERE user_id = …` ends every login of that account.
+4. **New accounts or rate limits:** if the game still works for others, nothing has to be done. If it does not, suspend the service on Render until the traffic ends.
+5. **Errors:** `npm run stats` lists the errors in browsers. If they began with a release, go back to the previous one on Render (Deploys → Rollback).
+6. **If a secret may have leaked,** change it on Render. A new `JWT_SECRET` ends every login, and guests lose their accounts.
+
 ## Known limitations
 
 These were considered and accepted for a hobby project of this size:
@@ -118,7 +138,7 @@ These were considered and accepted for a hobby project of this size:
 - **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. Here the frontend and the API are different `onrender.com` subdomains, which is on the Public Suffix List, so browsers treat them as separate sites and Safari would block the cookie. CSP, limited lifetimes and logins that the server can end were chosen instead.
 - **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
 - **No multi-factor authentication.**
-- **No alerting.** Security events are recorded but nothing notifies the maintainer automatically; they are reviewed from the `security_events` table or Render's log view.
+- **One alert in 6 hours.** The next alert about the same subject waits for 6 hours, so someone who first causes a harmless one gets that time without a new message. The event log still records everything.
 - **Quiz randomness.** The flags, the wrong options and their order are drawn with `crypto.randomInt`. The question type, the visual effect and whether the claim in a true-or-false question is true still use `Math.random()`. In theory, observing many questions could let someone predict these, but not which flag comes next. The trivia show draws everything with `crypto.randomInt`.
 - **Two trivia contests trust the browser.** In the opening contest the balls to count are sent to the browser, and the reaction time to the green light is measured there, because the network delay would otherwise decide the winner. Cheating wins only the first turn and one chip.
 - **The trivia questions are public.** The repository contains the question bank with its answers, so a player who prepares can know them all.
