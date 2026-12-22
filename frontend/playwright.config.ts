@@ -25,5 +25,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // The engine of Safari: every browser of an iPhone uses it
+    { name: 'iphone', use: { ...devices['iPhone 14'], channel: undefined } },
   ],
 })

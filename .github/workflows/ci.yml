@@ -126,7 +126,7 @@ jobs:
         run: |
           npm ci
           npx vite build
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           nohup npx vite preview --port 4173 --strictPort > ../frontend.log 2>&1 &
       - name: Wait for servers
         run: |
