@@ -31,6 +31,18 @@ export interface FlagStatRow {
   bestSolo: number | null;
 }
 
+export interface TriviaStatRow {
+  // The number of questions of the solo games in this row; null for the games with friends
+  soloCount: number | null;
+  games: number;
+  wins: number;
+  correct: number;
+  questions: number;
+  answered: number;
+  answerMs: number;
+  best: number;
+}
+
 export interface SymbolStat {
   symbol: string;
   count: number;
@@ -90,7 +102,7 @@ async function request<T>(token: string, path: string, method = 'GET', body?: un
 }
 
 export function getMyProfile(token: string, range: StatsRange = 'all') {
-  return request<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[] }>(token, `/me?range=${range}`);
+  return request<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[]; triviaStats: TriviaStatRow[] }>(token, `/me?range=${range}`);
 }
 
 export function regenerateFriendCode(token: string) {

@@ -8,7 +8,7 @@ import { normalizeFriendCode } from '../utils/friendCode';
 import { parseRoomCode, parseUserId } from '../utils/validation';
 import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
 import { sendPush } from '../utils/push';
-import { getFlagHeadToHead, getFlagStats, getHeadToHead, getUserStats, parseRange } from '../db/statsQueries';
+import { getFlagStats, getHeadToHead, getQuizHeadToHead, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
 import { isUniqueViolation } from '../utils/errors';
 import { logger } from '../utils/logger';
 
@@ -238,11 +238,13 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
     const row = result.rows[0];
     if (!row) return res.status(404).json({ error: 'Player not found' });
     const range = parseRange(req.query.range);
-    const [stats, headToHead, flagStats, flagHeadToHead] = await Promise.all([
+    const [stats, headToHead, flagStats, flagHeadToHead, triviaStats, triviaHeadToHead] = await Promise.all([
       getUserStats(otherId, range, { includeOpponents: false }),
       getHeadToHead(req.userId!, otherId),
       getFlagStats(otherId, range),
-      getFlagHeadToHead(req.userId!, otherId),
+      getQuizHeadToHead('flag', req.userId!, otherId),
+      getTriviaStats(otherId, range),
+      getQuizHeadToHead('trivia', req.userId!, otherId),
     ]);
     res.json({
       profile: { ...publicUser(row), bio: row.bio, bannerImage: row.banner_image, createdAt: row.created_at, presence: getPresence(otherId) },
@@ -250,6 +252,8 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
       headToHead,
       flagStats,
       flagHeadToHead,
+      triviaStats,
+      triviaHeadToHead,
     });
   } catch (err) {
     req.log.error({ err }, 'server error');

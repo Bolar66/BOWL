@@ -27,7 +27,7 @@ describe('accounts in a real database', () => {
     await ok(`/friends/requests/${me.id}/accept`, { method: 'POST', token: friend.token });
     expect((await ok('/friends', { token: me.token })).friends).toEqual([expect.objectContaining({ username: friend.name })]);
     const seen = await ok(`/friends/${friend.id}/profile?range=30d`, { token: me.token });
-    expect(seen).toMatchObject({ headToHead: { games: 0, myWins: 0, theirWins: 0 }, flagHeadToHead: { games: 0 }, stats: { games: [] } });
+    expect(seen).toMatchObject({ headToHead: { games: 0, myWins: 0, theirWins: 0 }, flagHeadToHead: { games: 0 }, triviaHeadToHead: { games: 0 }, triviaStats: [], stats: { games: [] } });
     await ok(`/friends/${friend.id}`, { method: 'DELETE', token: me.token });
     expect((await ok('/friends', { token: me.token })).friends).toEqual([]);
   });

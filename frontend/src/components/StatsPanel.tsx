@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import type { ProfileStats, StatsRange } from '../api/profile';
+import { percent } from '../constants/stats';
 import { MODE_LABEL, SYMBOL_INFO, SYMBOLS_BY_MODE } from '../constants/symbols';
-
-function percent(part: number, total: number) {
-  return total > 0 ? Math.round((part / total) * 100) : 0;
-}
 
 type ModeView = 'all' | 'classic' | 'extended';
 type OpponentView = 'all' | 'players' | 'bots';

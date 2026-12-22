@@ -52,6 +52,19 @@ describe('the trivia show in a real database', () => {
       expect.objectContaining({ solo: true, question_count: 10, winner_user_id: null, correct: 10, placement: 1, score: first.standings[0].score }),
     ]);
     expect(await gamesOf(friend)).toEqual([expect.objectContaining({ correct: 0, answered: 0, placement: 2, score: 0 })]);
+    // The same results in the profile, and in the comparison of friends
+    for (const range of ['all', 'last5', 'last20', '30d']) {
+      const { triviaStats } = await ok(`/profile/me?range=${range}`, { token: host.token });
+      expect(triviaStats).toHaveLength(2);
+      expect(triviaStats).toEqual(expect.arrayContaining([
+        { soloCount: null, games: 1, wins: 1, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: expect.any(Number) },
+        { soloCount: 10, games: 1, wins: 0, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: first.standings[0].score },
+      ]));
+    }
+    await pool.query("INSERT INTO friendships (requester_id, addressee_id, status) VALUES ($1, $2, 'accepted')", [host.id, friend.id]);
+    expect(await ok(`/friends/${friend.id}/profile`, { token: host.token })).toMatchObject({
+      triviaHeadToHead: { games: 1, myWins: 1, theirWins: 0 }, triviaStats: [{ soloCount: null, games: 1, wins: 0, correct: 0, answered: 0, best: 0 }],
+    });
     expect((await ok('/trivia/records?count=10', { token: host.token })).records[0]).toMatchObject({ userId: host.id, best: first.standings[0].score, isMe: true });
     // Nobody got the same question twice, although there were two games
     const seen = await pool.query('SELECT COUNT(*)::int AS questions, SUM(times)::int AS times FROM trivia_seen WHERE user_id = $1', [host.id]);

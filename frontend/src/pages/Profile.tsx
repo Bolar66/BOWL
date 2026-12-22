@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AuthError } from '../api/games';
-import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FlagStatRow, type Profile as ProfileData, type ProfileStats, type StatsRange } from '../api/profile';
+import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FlagStatRow, type Profile as ProfileData, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
@@ -10,6 +10,7 @@ import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
+import TriviaStatsPanel from '../components/TriviaStatsPanel';
 import Modal from '../components/Modal';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { setThemePreference, useThemePreference, type ThemePreference } from '../constants/theme';
@@ -29,6 +30,7 @@ export default function Profile() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [flagStats, setFlagStats] = useState<FlagStatRow[] | null>(null);
+  const [triviaStats, setTriviaStats] = useState<TriviaStatRow[] | null>(null);
   const [game, setGame] = useState<StatsGame>('kpsl');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -70,7 +72,7 @@ export default function Profile() {
     if (!token) return;
     let cancelled = false;
     getMyProfile(token, range)
-      .then(data => { if (!cancelled) { setProfile(data.profile); setStats(data.stats); setFlagStats(data.flagStats); } })
+      .then(data => { if (!cancelled) { setProfile(data.profile); setStats(data.stats); setFlagStats(data.flagStats); setTriviaStats(data.triviaStats); } })
       .catch(handleError)
       .finally(() => { if (!cancelled) setLoadingStats(false); });
     return () => { cancelled = true; };
@@ -134,6 +136,7 @@ export default function Profile() {
         {stats && <GameSwitch value={game} onChange={setGame} />}
         {stats && game === 'kpsl' && <StatsPanel stats={stats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
         {flagStats && game === 'flags' && <FlagStatsPanel stats={flagStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
+        {triviaStats && game === 'trivia' && <TriviaStatsPanel stats={triviaStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
 
         {!stats && !error && <p className="muted">Loading…</p>}
         </div>
