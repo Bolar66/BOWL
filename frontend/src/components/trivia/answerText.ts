@@ -5,7 +5,7 @@ import type { AnsweredQuestion } from './types';
 // The name of a source: the article of Wikipedia, or the site
 export function sourceName(address: string): string {
   const { hostname, pathname } = new URL(address);
-  if (hostname.endsWith('wikipedia.org') && pathname.startsWith('/wiki/')) return `${decodeURIComponent(pathname.slice(6)).replaceAll('_', ' ')} (Wikipedia)`;
+  if (hostname === 'en.wikipedia.org' && pathname.startsWith('/wiki/')) return `${decodeURIComponent(pathname.slice(6)).replaceAll('_', ' ')} (Wikipedia)`;
   return hostname.replace(/^www\./, '');
 }
 

@@ -38,6 +38,7 @@ describe('texts of the trivia show', () => {
     expect(sourceName('https://en.wikipedia.org/wiki/Water_polo')).toBe('Water polo (Wikipedia)');
     expect(sourceName('https://en.wikipedia.org/wiki/P%C3%A4ij%C3%A4nne')).toBe('Päijänne (Wikipedia)');
     expect(sourceName('https://www.nasa.gov/moon')).toBe('nasa.gov');
+    expect(sourceName('https://notwikipedia.org/wiki/Moon')).toBe('notwikipedia.org');
   });
 
   it('finds the recording of a question from its text', () => {
