@@ -10,6 +10,8 @@ export const PANEL = '#12150D';
 export const ROW = '#23291C';
 
 export const random = (min: number, max: number) => min + Math.random() * (max - min);
+export const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
+export const shuffle = <T,>(list: readonly T[]) => list.map(value => ({ value, key: Math.random() })).sort((a, b) => a.key - b.key).map(x => x.value);
 // Moves a value towards another, equally fast on every device
 export const toward = (now: number, goal: number, rate: number, dt: number) => now + (goal - now) * (1 - Math.exp(-rate * dt));
 
