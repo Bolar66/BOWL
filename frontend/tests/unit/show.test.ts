@@ -164,14 +164,14 @@ describe('the show', () => {
     expect(sound.said).toEqual(['win-other']);
   });
 
-  it('every event of the game can be played without an error', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // The events of a game in order, except the start, the topics, the question and the answer, which the other tests play
+  function allEvents(): [ShowEvent, Partial<TriviaView>][] {
     const opening = (kind: 'guess' | 'buzzer' | 'luck', order: boolean) => ({
       kind, balls: 12, green: false, answered: [], introMs: 5_000, lookMs: 3_000, timeMs: 9_000, remainingMs: 14_000, clock: clock(5_000, 9_000),
       order: order ? [{ userId: AINO, value: kind === 'luck' ? null : 11 }, { userId: VILLE, value: kind === 'buzzer' ? -1 : null }] : null,
     });
     const chips = { index: 1, total: 10, topics: ['world' as const, 'food' as const], pots: POTS, secret: true, hid: [], done: [], timeMs: 9_000, remainingMs: 9_000, clock: clock(0, 9_000) };
-    const events: [ShowEvent, Partial<TriviaView>][] = [
+    return [
       ...(['guess', 'buzzer', 'luck'] as const).flatMap((kind): [ShowEvent, Partial<TriviaView>][] => [
         [{ type: 'opening' }, { phase: 'opening', opening: opening(kind, false) }], [{ type: 'green' }, { phase: 'opening', opening: opening(kind, false) }],
         [{ type: 'openingAnswered', userId: AINO }, { phase: 'opening' }], [{ type: 'order' }, { phase: 'order', opening: opening(kind, true) }],
@@ -185,13 +185,34 @@ describe('the show', () => {
       [{ type: 'clue' }, { phase: 'question', question: { ...QUESTION, kind: 'clues', clues: ['one', 'two'], clock: clock(0, 9_000) } }],
       [{ type: 'answered', userId: VILLE }, { phase: 'question' }], [{ type: 'people' }, {}], [{ type: 'lobby' }, {}],
     ];
-    for (const [event, change] of events) { tell(event, viewOf(change)); await pass(event.type === 'order' ? 9_000 : 2_500); }
+  }
+
+  it('every event of the game can be played without an error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [event, change] of allEvents()) { tell(event, viewOf(change)); await pass(event.type === 'order' ? 9_000 : 2_500); }
     for (const phase of ['lobby', 'starting', 'question', 'reveal'] as const) {
       tell({ type: 'sync' }, viewOf({ phase, starting: null, question: { ...QUESTION, clock: clock(0, 5_000) }, reveal: { ...REVEAL, startedAt: performance.now() } }));
       await pass(3_000);
     }
     expect(error.mock.calls).toEqual([]);
     error.mockRestore();
+  });
+
+  // The browser counts an uncaught rejection as a fault (monitoring/faults.ts)
+  it('a scene may be cut at any moment', async () => {
+    const uncaught = vi.fn();
+    process.on('unhandledRejection', uncaught);
+    for (const after of [0, 200, 500, 900, 1_500]) {
+      for (const [event, change] of allEvents()) { tell(event, viewOf(change)); await pass(after); }
+      tell({ type: 'question' }, viewOf({ phase: 'question', question: { ...QUESTION, clock: clock(2_000, 15_000) } }));
+      await pass(after);
+      tell({ type: 'reveal' }, viewOf({ phase: 'reveal', reveal: { ...REVEAL, startedAt: performance.now() } }));
+      await pass(after);
+    }
+    tell({ type: 'lobby' }, viewOf());
+    await pass(3_000);
+    expect(uncaught.mock.calls).toEqual([]);
+    process.off('unhandledRejection', uncaught);
   });
 });
 

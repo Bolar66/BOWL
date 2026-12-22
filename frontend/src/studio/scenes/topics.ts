@@ -50,6 +50,8 @@ export function topicsScenes(crew: Crew) {
       setMood('show');
       cast.rest();
       const out = ballsOut(s, topics, pots);
+      // The host talks at the same time. If the scene is cut then, nobody is waiting for the balls yet.
+      aside(out);
       const last = earned.find(e => e.reason === 'last');
       const mine = earned.find(e => e.userId === myId);
       if (explain === 'rules') {
