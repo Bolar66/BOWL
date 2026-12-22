@@ -224,6 +224,15 @@ router.post('/reset', async (req, res) => {
   if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'The reset link is not valid' });
 
   try {
+    // The username is not a good password here either. The link still works after a refused password.
+    const owner = await pool.query<{ username: string }>(
+      `SELECT u.username FROM password_resets r JOIN users u ON u.id = r.user_id
+        WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now()`,
+      [hashToken(token)]
+    );
+    const ownError = owner.rows[0] && validatePassword(req.body.password, owner.rows[0].username);
+    if (ownError) return res.status(400).json({ error: ownError });
+
     // The token is marked as used by the same query that checks it. Two requests at the same time with the
     // same link cannot both succeed (race condition).
     const result = await pool.query(

@@ -255,6 +255,18 @@ describe('against account takeover', () => {
     }
   });
 
+  it('the new password may not be the username, and the link is not used up by trying', async () => {
+    const used = vi.fn();
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
+      if (/^\s*SELECT u.username FROM password_resets/i.test(sql)) return { rows: [{ username: 'VillePelaaja' }], rowCount: 1 };
+      if (/UPDATE password_resets/i.test(sql)) used();
+      return defaultQuery(sql, params);
+    });
+    const res = await api('/api/auth/reset', { method: 'POST', json: { token: 'a'.repeat(64), password: 'villepelaaja1' } });
+    expect(res.status).toBe(400);
+    expect(used).not.toHaveBeenCalled();
+  });
+
   it('a reset link works only once and logs out all devices', async () => {
     let used = false;
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {

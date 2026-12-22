@@ -4,7 +4,7 @@ import { clientIp } from '../web/clientIp';
 import { securityEvent } from '../security/events';
 
 // Rate limiting. The implementation is the widely used express-rate-limit library (no home-made security
-// code); only the shared settings and the Finnish messages are here. The counters are in memory: enough for
+// code); only the shared settings and the messages are here. The counters are in memory: enough for
 // one server process, and they reset on start.
 
 export { clientIp } from '../web/clientIp';

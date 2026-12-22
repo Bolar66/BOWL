@@ -46,7 +46,10 @@ describe('accounts in a real database', () => {
 
     await ok('/auth/forgot', { method: 'POST', body: { identifier: account.name } });
     const password = randomBytes(12).toString('hex');
-    const reset = { method: 'POST', body: { token: await linkIn('/reset-password'), password } };
+    const token = await linkIn('/reset-password');
+    // The own username is refused, and the link still works after that
+    expect((await api('/auth/reset', { method: 'POST', body: { token, password: account.name } })).status).toBe(400);
+    const reset = { method: 'POST', body: { token, password } };
     await ok('/auth/reset', reset);
     expect((await api('/auth/reset', reset)).status).toBe(400);
     // Every device was logged out, and only the new password works
