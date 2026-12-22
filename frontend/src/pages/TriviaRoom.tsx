@@ -5,12 +5,12 @@ import AudioSettingsSheet from '../components/AudioSettings';
 import BowlArt from '../components/BowlArt';
 import ChatSheet from '../components/ChatSheet';
 import Icon from '../components/Icon';
-import Modal from '../components/Modal';
 import PauseMenu from '../components/PauseMenu';
 import PlayerBowl from '../components/PlayerBowl';
 import RoomInvite from '../components/RoomInvite';
 import RoomTools from '../components/RoomTools';
 import OnAir from '../components/trivia/OnAir';
+import TriviaGuide from '../components/trivia/TriviaGuide';
 import TriviaOverView from '../components/trivia/TriviaOverView';
 import TriviaRules from '../components/trivia/TriviaRules';
 import TriviaSettingsPanel from '../components/trivia/TriviaSettingsPanel';
@@ -18,6 +18,7 @@ import TriviaStage, { type Desk } from '../components/trivia/TriviaStage';
 import { setMusicMuffled } from '../constants/audioEngine';
 import { setMusic } from '../constants/music';
 import { SHOW_NAME } from '../constants/trivia';
+import { hasSeenTriviaGuide, markTriviaGuideSeen } from '../constants/triviaGuide';
 import { useAuth } from '../context/AuthContext';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useRoomChat } from '../hooks/useRoomChat';
@@ -40,7 +41,8 @@ export default function TriviaRoom() {
   const chat = useRoomChat(socket, user?.id);
   const { setHistory } = chat;
   const [audioOpen, setAudioOpen] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(false);
+  // The guide opens by itself in the first lobby, and closes if the game starts meanwhile
+  const [guideOpen, setGuideOpen] = useState(() => !hasSeenTriviaGuide());
   const [flat, setFlat] = useState(false);
   const [desk, setDesk] = useState<Desk>({ open: false, covered: 0 });
   const catchRef = useRef<((topic: Topic) => void) | null>(null);
@@ -138,7 +140,7 @@ export default function TriviaRoom() {
           <div className="lobby-setup">
             <TriviaSettingsPanel
               settings={room.settings} players={present} editable={isHost} hostName={hostName}
-              onChange={(settings: TriviaSettings) => socket?.emit('tv:settings', { settings })} onRules={() => setRulesOpen(true)}
+              onChange={(settings: TriviaSettings) => socket?.emit('tv:settings', { settings })} onRules={() => setGuideOpen(true)}
             />
             <div className="lobby-cta">
               {isHost ? (
@@ -176,11 +178,7 @@ export default function TriviaRoom() {
         onExit={leave}
       />
 
-      <Modal open={rulesOpen} label="How the show works" onBackdrop={() => setRulesOpen(false)}>
-        <h2 className="sheet-title">How the show works</h2>
-        <TriviaRules solo={solo} />
-        <button className="btn btn-secondary btn-block" onClick={() => setRulesOpen(false)}>Close</button>
-      </Modal>
+      <TriviaGuide open={guideOpen && phase === 'lobby'} solo={solo} onClose={() => { markTriviaGuideSeen(); setGuideOpen(false); }} />
       <AudioSettingsSheet open={audioOpen} onClose={() => setAudioOpen(false)} host />
       <ChatSheet open={chat.isOpen} messages={chat.messages} myUserId={user?.id} onSend={message => socket?.emit('chat:send', message)} onClose={chat.close} />
     </div>

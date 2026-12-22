@@ -228,6 +228,12 @@
 .trivia-solo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; text-align: center; }
 .trivia-solo .bowl-art { width: min(230px, 30dvh); --bowl: var(--rim); }
 .trivia-solo p { margin: 0; max-width: 34ch; }
+/* A low phone: the lobby fits without scrolling */
+@media (max-height: 700px) and (max-width: 700px) {
+  .trivia-solo .bowl-art { width: 23dvh; }
+  .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
+}
+@media (max-height: 600px) and (max-width: 700px) { .room-lobby .sound-tip { display: none; } }
 .trivia-room .solo-lobby .lobby-setup { flex: none; }
 .sound-tip { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
 
@@ -245,3 +251,49 @@
 .trivia-fact { margin-top: 4px !important; }
 .trivia-sources { color: var(--text-2); }
 .trivia-sources a { color: inherit; display: inline-block; padding: 6px 0; }
+
+/* ---------- The guide in the lobby ----------
+   The big screen of the studio, with the same dark colours in both themes */
+.trivia-guide { display: flex; flex-direction: column; gap: 16px; }
+.guide-page { display: flex; flex-direction: column; gap: 16px; text-align: center; touch-action: pan-y; }
+.guide-page .sheet-title { margin: 0 0 6px; }
+.guide-page p { margin: 0; }
+.guide-page > div:last-child { min-height: 142px; }
+.guide-page > div:last-child p { color: var(--text-2); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.guide-screen { aspect-ratio: 340 / 200; border-radius: 18px; overflow: hidden; background: #0F120B; color: #F3F5EA; box-shadow: 0 0 0 5px #2B3024, 0 0 0 6px #4B5241; margin: 6px; display: grid; user-select: none; -webkit-user-select: none; }
+.guide-picture { display: block; width: 100%; height: 100%; }
+.guide-picture text { font-family: var(--font-display); font-weight: 700; text-anchor: middle; }
+.guide-number { font-size: 16px; }
+.guide-number.small { font-size: 14px; }
+.guide-name { font-size: 11px; }
+.guide-sign { font-size: 29px; letter-spacing: -0.02em; }
+.guide-heading { font-size: 17px; }
+.guide-picture text.guide-heading { text-anchor: start; }
+.guide-picture text.guide-heading.end { text-anchor: end; }
+.guide-ball { animation: guide-drop 0.55s calc(0.12s + var(--i) * 0.09s) cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+@keyframes guide-drop { from { transform: translateY(-90px); opacity: 0; } }
+
+.guide-kinds { list-style: none; margin: 0; padding: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.guide-kinds li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; border-radius: 12px; background: #1B1F15; line-height: 1.15; }
+.guide-kinds svg { height: 26px; margin-bottom: 3px; }
+.guide-kinds b { font: 700 13px/1.15 var(--font-display); }
+.guide-kinds span { font-size: 11.5px; color: #B4B9A7; }
+
+.guide-rows { list-style: none; margin: 0; padding: 8px 14px; display: grid; align-content: space-evenly; text-align: left; }
+.guide-rows li { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 12px; }
+.guide-rows p { font-size: 14px; line-height: 1.25; color: #B4B9A7; }
+.guide-rows b { color: #F3F5EA; }
+.guide-rows.big { padding: 20px; }
+.guide-rows.big p { font-size: 17px; }
+.guide-chips { display: flex; justify-content: center; }
+.guide-chip { --a: #D4FF3A; --b: #12150C; position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: repeating-conic-gradient(var(--a) 0 22deg, var(--b) 22deg 45deg); font: 700 14px var(--font-display); color: #12150C; }
+.guide-chip::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--a); }
+.guide-chip span { position: relative; }
+.guide-chip.secret { --a: #F3F5EA; --b: #59604C; }
+.guide-chips.stack .guide-chip + .guide-chip { margin-left: -10px; }
+.guide-chips.stack .guide-chip { box-shadow: 0 0 0 2px #0F120B; }
+.guide-streak { display: flex; gap: 5px; justify-content: center; }
+.guide-streak span { width: 12px; height: 12px; border-radius: 50%; background: #3A4130; }
+.guide-streak span.on { background: #D4FF3A; }
+@media (max-height: 700px) { .guide-page > div:last-child p { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .guide-ball { animation: none; } }

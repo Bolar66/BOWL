@@ -1,4 +1,4 @@
-import { TOPICS, type PotOutcome, type Topic } from '../../../../shared/trivia';
+import { POT_STEP, TOPICS, type PotOutcome, type Topic } from '../../../../shared/trivia';
 import type { Result } from './kinds';
 
 // Trivia quiz: the pots, as pure functions. Every topic has a pot that starts empty and grows while nobody chooses the
@@ -7,7 +7,6 @@ import type { Result } from './kinds';
 
 export type Pots = Record<Topic, number>;
 
-export const POT_STEP = 20;
 // The pots do not grow above this by themselves, but chips can still raise them
 export const POT_MAX = 200;
 // An answer is good when it gives at least this much without the bonus of the closest guess. A guess on the measuring

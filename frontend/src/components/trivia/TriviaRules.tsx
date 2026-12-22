@@ -1,4 +1,4 @@
-// The rules of the trivia show, for the lobby and the pause menu
+// The rules of the trivia show in short for the pause menu. The guide in the lobby tells them with pictures.
 export default function TriviaRules({ solo }: { solo: boolean }) {
   return (
     <ul className="flag-rules">
