@@ -58,11 +58,12 @@ function signToken(user: TokenUser, sessionId: number, expiresAtS: number): stri
   );
 }
 
-// A new login. Returns its first token.
+// A new login. Returns its first token. Logging in and renewing also tell that the account is in use (auth/guests.ts).
 export async function startSession(user: TokenUser): Promise<string> {
   const expiresAtS = expiry(user, nowS());
   const result = await pool.query(
-    'INSERT INTO sessions (user_id, expires_at) VALUES ($1, $2) RETURNING id',
+    `WITH seen AS (UPDATE users SET last_active_at = now() WHERE id = $1)
+     INSERT INTO sessions (user_id, expires_at) VALUES ($1, $2) RETURNING id`,
     [user.id, new Date(expiresAtS * 1000)]
   );
   return signToken(user, result.rows[0].id, expiresAtS);
@@ -75,7 +76,11 @@ export async function renewSession(user: TokenUser, sessionId: number | null): P
   if (!found.rows[0]) return null;
   const expiresAtS = expiry(user, Math.floor(new Date(found.rows[0].started_at).getTime() / 1000));
   if (expiresAtS <= nowS()) return null;
-  await pool.query('UPDATE sessions SET expires_at = $1 WHERE id = $2', [new Date(expiresAtS * 1000), sessionId]);
+  await pool.query(
+    `WITH seen AS (UPDATE users SET last_active_at = now() WHERE id = $1)
+     UPDATE sessions SET expires_at = $2 WHERE id = $3`,
+    [user.id, new Date(expiresAtS * 1000), sessionId]
+  );
   return signToken(user, sessionId, expiresAtS);
 }
 

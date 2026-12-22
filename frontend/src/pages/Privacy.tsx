@@ -49,7 +49,7 @@ export default function Privacy() {
 
         <section className="card">
           <h2>Your rights</h2>
-          <p className="muted">You can change your username and profile picture in your profile. You can also permanently delete your account and everything connected to it there, with <b>Delete account</b>. In other privacy matters, contact the maintainer.</p>
+          <p className="muted">You can change your username and profile picture in your profile. You can also permanently delete your account and everything connected to it there, with <b>Delete account</b>. A guest account without a password is deleted by itself when it has not been used for 90 days. In other privacy matters, contact the maintainer.</p>
           <p className="muted">Maintainer: {CONTACT}</p>
         </section>
       </main>

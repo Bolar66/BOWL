@@ -109,7 +109,7 @@ export function isLive(room: KpslRoom): boolean {
   return rooms.get(room.code) === room;
 }
 
-export function createRoom(code: string, creatorId: number): KpslRoom {
+export function createRoom(code: string, creatorId?: number): KpslRoom {
   const room: KpslRoom = {
     code, creatorId, players: [], started: false,
     picks: {}, wins: {}, hearts: {}, dnf: new Set(), symbolStats: {}, roundPaused: false, spedUp: false,

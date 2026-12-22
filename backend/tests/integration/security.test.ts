@@ -416,6 +416,14 @@ describe('security event log', () => {
     expect(countedUsage()).toEqual(['account_guest', 'account_registered']);
   });
 
+  it('guest accounts are deleted after 90 days without use, accounts with a password never', async () => {
+    const { purgeUnusedGuests } = await import('../../src/auth/guests');
+    await purgeUnusedGuests();
+    const call = poolMock.query.mock.calls.find(([sql]) => /DELETE FROM users/i.test(sql as string));
+    expect(call?.[0]).toContain('password_hash = $1 AND last_active_at < now()');
+    expect(call?.[1]).toEqual(['guest', 90, 500]);
+  });
+
   it('old events are deleted after 90 days', async () => {
     const { purgeOldSecurityEvents } = await import('../../src/security/events');
     await purgeOldSecurityEvents();
