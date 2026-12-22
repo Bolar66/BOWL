@@ -1,6 +1,8 @@
 import type { Namespace } from 'socket.io';
 import { pool } from '../../db/pool';
 import { generateRoomCode } from '../../utils/roomCode';
+import { keepRooms } from '../savedRooms';
+import { clock } from './clock';
 import type { TriviaPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
 import {
@@ -274,8 +276,24 @@ export function publicQuestion(room: Room) {
   };
 }
 
+// Over a restart of the server
+keepRooms('trivia', {
+  version: 1,
+  freeze: () => {
+    const frozen = [...rooms.values()].filter(room => connectedPlayers(room).length > 0).map(room => ({ code: room.code, state: clock.freeze(room) }));
+    rooms.clear();
+    return frozen;
+  },
+  revive: (room: Room) => {
+    room.emptySince = Date.now();
+    rooms.set(room.code, room);
+    clock.wait(room);
+  },
+});
+
 export function ensureHost(room: Room) {
-  if (room.players.get(room.hostId)?.sockets.size) return;
+  // After a restart the host is still expected back
+  if (room.players.get(room.hostId)?.sockets.size || room.expected?.has(room.hostId)) return;
   const next = connectedPlayers(room)[0];
   if (next) room.hostId = next.userId;
 }

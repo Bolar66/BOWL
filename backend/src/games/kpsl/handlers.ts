@@ -8,6 +8,7 @@ import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
 import { logger } from '../../utils/logger';
+import { findSavedRoom } from '../savedRooms';
 import { kpslSchemas, parsePayload } from '../../realtime/schemas';
 import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
@@ -96,6 +97,7 @@ export function attachKpsl(namespace: Namespace) {
         return;
       }
 
+      if (!getRoom(roomCode)) await findSavedRoom('kpsl', roomCode);
       // The room is not in memory: check in the database that it exists and has not been played yet
       if (!getRoom(roomCode)) {
         let game;
@@ -152,7 +154,7 @@ export function attachKpsl(namespace: Namespace) {
           players.forEach(p => (p.isHost = false));
           existing.isHost = true;
           existing.wasHost = false;
-        }
+        } else if (!players.some(p => p.isHost)) existing.isHost = true; // after a restart, until the host is back
       } else {
         // The creator of the room is always the host; otherwise the host is whoever got there first
         const isCreator = userId === room.creatorId;

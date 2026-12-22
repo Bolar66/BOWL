@@ -2,6 +2,8 @@ import { randomBytes } from 'crypto';
 import type { Namespace } from 'socket.io';
 import { pool } from '../../db/pool';
 import { generateRoomCode } from '../../utils/roomCode';
+import { keepRooms } from '../savedRooms';
+import { clock } from './clock';
 import type { FlagPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
 import { connectedPlayers, type RoomWithClock } from '../clock';
@@ -208,8 +210,29 @@ export function destroyRoom(room: Room) {
   rooms.delete(room.code);
 }
 
+// Over a restart of the server. The addresses of the flags in the present question work also after it.
+keepRooms('flags', {
+  version: 1,
+  freeze: () => {
+    const frozen = [...rooms.values()].filter(room => connectedPlayers(room).length > 0).map(room => {
+      const state = clock.freeze(room);
+      const text = JSON.stringify([room.images, room.lastReveal, room.lastOver]);
+      return { code: room.code, state: { room: state, images: new Map([...imageTokens].filter(([token]) => text.includes(token))) } };
+    });
+    rooms.clear();
+    return frozen;
+  },
+  revive: ({ room, images }: { room: Room; images: typeof imageTokens }) => {
+    for (const [token, entry] of images) imageTokens.set(token, entry);
+    room.emptySince = Date.now();
+    rooms.set(room.code, room);
+    clock.wait(room);
+  },
+});
+
 export function ensureHost(room: Room) {
-  if (room.players.get(room.hostId)?.sockets.size) return;
+  // After a restart the host is still expected back
+  if (room.players.get(room.hostId)?.sockets.size || room.expected?.has(room.hostId)) return;
   const next = connectedPlayers(room)[0];
   if (next) room.hostId = next.userId;
 }

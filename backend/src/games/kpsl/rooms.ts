@@ -120,6 +120,15 @@ export function createRoom(code: string, creatorId?: number): KpslRoom {
   return room;
 }
 
+// A room that the previous server saved
+export function addRoom(state: Omit<KpslRoom, 'timers'>): KpslRoom {
+  const room: KpslRoom = { ...state, timers: { disconnect: {}, pauseGrace: {}, botPicks: [] } };
+  rooms.set(room.code, room);
+  // A bot that is added later must not get the number of a bot that is already here
+  nextBotUserId = Math.min(nextBotUserId, ...room.players.map(p => p.userId - 1));
+  return room;
+}
+
 export function clearBotPicks(room: KpslRoom) {
   room.timers.botPicks.forEach(t => clearTimeout(t));
   room.timers.botPicks = [];

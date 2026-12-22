@@ -12,6 +12,7 @@ import {
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';
+import { findSavedRoom } from '../savedRooms';
 import { clock } from './clock';
 import { backToLobby, startGame, submitAnswer } from './game';
 import { logger } from '../../utils/logger';
@@ -98,6 +99,7 @@ export function attachFlagQuiz(namespace: Namespace) {
 
     on('fq:join', async ({ roomCode }) => {
       const code = parseRoomCode(roomCode);
+      if (code && !rooms.has(code)) await findSavedRoom('flags', code);
       const room = code ? rooms.get(code) : undefined;
       const existing = room?.players.get(userId);
       // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come
@@ -140,6 +142,7 @@ export function attachFlagQuiz(namespace: Namespace) {
         chat: room.chat,
       });
       socket.to(room.code).emit('fq:room', roomInfo(room));
+      clock.arrived(room, userId);
     });
 
     on('fq:leave', () => leaveCurrent());

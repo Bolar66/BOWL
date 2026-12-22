@@ -2,8 +2,9 @@ import { finalizeGame, saveRound } from '../../db/gameQueries';
 import { STARTING_HEARTS, determineWinners, getRandomSymbol, leadersAtTarget, symbolsFor, type LobbySettings } from './rules';
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
+import { keepRooms } from '../savedRooms';
 import {
-  addMatchWin, anyPlayerWaiting, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
+  addMatchWin, addRoom, allRooms, anyPlayerWaiting, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
   heartsSnapshot, isLive, matchWinsSnapshot, readyNames, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
@@ -481,6 +482,9 @@ export function checkResumeAfterPlayerReady(room: KpslRoom) {
   if (room.pendingNextRound !== undefined) {
     const next = room.pendingNextRound;
     delete room.pendingNextRound;
+    // The server stopped between the last round and the end of the game
+    const winner = soleLeader(room);
+    if (winner) { void finishGame(room, winner, room.players); return; }
     room.timers.nextRound = setTimeout(() => startRound(room, next), 1000);
   }
 }
@@ -507,6 +511,35 @@ export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
 
   emitToRoom(room, 'room:players', { players: room.players });
 }
+
+// Over a restart of the server every player is like one whose connection dropped: the round starts again when they are back,
+// and a player who does not come back is turned into a bot. The chat is not saved.
+keepRooms('kpsl', {
+  version: 1,
+  freeze: () => {
+    const frozen = [...allRooms()].filter(hasConnectedPlayers).map(room => {
+      if (room.started && !room.awaitingReady) {
+        if (room.currentRound && room.currentRound !== -1) room.roundPaused = true;
+        else room.pendingNextRound = (room.lastCompletedRound || 0) + 1;
+      }
+      cleanupRoom(room);
+      const players = room.players.map(p => ({ ...p, socketId: '', isConnected: false, isHost: false, wasHost: p.isHost || p.wasHost }));
+      return { code: room.code, state: { ...room, timers: undefined, players, chat: [] } };
+    });
+    return frozen;
+  },
+  revive: (state: Omit<KpslRoom, 'timers'>) => {
+    const room = addRoom(state);
+    for (const p of room.players) {
+      if (p.isBot) continue;
+      room.timers.disconnect[p.userId] = setTimeout(() => {
+        if (p.isConnected) return;
+        if (room.started) convertToBot(room, p.userId);
+        else { removePlayerFromRoom(room, p.userId); broadcastPauseState(room); }
+      }, RECONNECT_GRACE_MS);
+    }
+  },
+});
 
 // Anyone can pause the game; it goes on when everyone has confirmed being ready. A round paused midway starts
 // over after the pause (the picks are not revealed).
