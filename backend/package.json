@@ -54,7 +54,7 @@
     "node-pg-migrate": "^9.0.1",
     "socket.io-client": "^4.8.4",
     "tsx": "^4.23.16",
-    "typescript": "~6.0.2",
+    "typescript": "~7.1.2",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
