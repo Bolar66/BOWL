@@ -1,9 +1,10 @@
 import { TOPICS, type Topic } from '../../../../shared/trivia';
+import { connectedPlayers } from '../clock';
 import type { EarnedChip } from './chips';
-import { schedule } from './clock';
+import { clock } from './clock';
 import { addToPot } from './pots';
 import { pickOne, secureRandom } from './random';
-import { broadcastRoom, connectedPlayers, handOf, playerEmit, publicChips, roomEmit, type Explanation, type Player, type Room } from './rooms';
+import { broadcastRoom, handOf, playerEmit, publicChips, roomEmit, type Explanation, type Player, type Room } from './rooms';
 import { TIMING } from './timing';
 
 // Trivia quiz: the break before a topic is chosen. The players drop the chips they have earned where everyone sees, and
@@ -17,18 +18,19 @@ function hasMoves(room: Room, player: Player) {
 }
 const everyoneReady = (room: Room) => !connectedPlayers(room).some(p => hasMoves(room, p));
 
-export function startChips(room: Room, { earned, secret, explain }: { earned: readonly EarnedChip[]; secret: boolean; explain: Explanation }, next: () => void) {
+// After the break the topics rise from the bowl
+export function startChips(room: Room, { earned, secret, explain }: { earned: readonly EarnedChip[]; secret: boolean; explain: Explanation }) {
   const here = new Set(connectedPlayers(room).map(p => p.userId));
   const mine = earned.filter(c => here.has(c.userId));
   const timeMs = mine.length > 0 ? TIMING.earnedChips : TIMING.secretChips;
-  room.chips = { explain, earned: mine, secret, hid: new Set(), done: new Set(), timeMs, next };
-  if (everyoneReady(room)) { room.chips = null; next(); return; }
+  room.chips = { explain, earned: mine, secret, hid: new Set(), done: new Set(), timeMs };
+  if (everyoneReady(room)) { room.chips = null; clock.go(room, 'openTopics'); return; }
   room.phase = 'chips';
   const introMs = explain === 'rules' ? TIMING.rules : explain === 'secret' ? TIMING.secretRules : 0;
   room.startedAt = Date.now() + introMs;
   broadcastRoom(room);
   roomEmit(room, 'tv:chips', publicChips(room));
-  schedule(room, () => endChips(room), introMs + timeMs + TIMING.grace);
+  clock.schedule(room, 'endChips', introMs + timeMs + TIMING.grace);
 }
 
 function dropEarned(room: Room, chip: EarnedChip, topic: Topic) {
@@ -48,7 +50,7 @@ function hurry(room: Room) {
   const timeMs = Math.max(TIMING.secretChips, elapsed + TIMING.lastSecrets);
   if (timeMs >= chips.timeMs) return;
   chips.timeMs = timeMs;
-  schedule(room, () => endChips(room), timeMs - elapsed + TIMING.grace);
+  clock.schedule(room, 'endChips', timeMs - elapsed + TIMING.grace);
 }
 
 export function dropChip(room: Room, userId: number, { topic, value, secret }: { topic: Topic; value: number; secret: boolean }) {
@@ -83,14 +85,14 @@ export function chipsDone(room: Room, userId: number) {
 export function endChipsIfReady(room: Room) {
   if (room.phase !== 'chips' || room.paused || connectedPlayers(room).length === 0 || !everyoneReady(room)) return;
   // The explanation of the host is heard to the end
-  schedule(room, () => endChips(room), Math.max(TIMING.allAnswered, room.startedAt - Date.now()));
+  clock.schedule(room, 'endChips', Math.max(TIMING.allAnswered, room.startedAt - Date.now()));
 }
 
 // The host throws the chips that were left in the hands to random pots
-function endChips(room: Room) {
+export function endChips(room: Room) {
   const { chips } = room;
   if (room.phase !== 'chips' || !chips) return;
   for (const chip of chips.earned) dropEarned(room, chip, pickOne(TOPICS, secureRandom));
   room.chips = null;
-  chips.next();
+  clock.go(room, 'openTopics');
 }

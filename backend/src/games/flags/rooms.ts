@@ -4,6 +4,7 @@ import { pool } from '../../db/pool';
 import { generateRoomCode } from '../../utils/roomCode';
 import type { FlagPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
+import { connectedPlayers, type RoomWithClock } from '../clock';
 import { DEFAULT_EXTRAS, DEFAULT_HINTS, countryByCode, type Correctness, type Question, type QuizLevel } from './quiz';
 import { COUNTRIES } from './countries';
 import {
@@ -48,8 +49,10 @@ export interface Player {
 }
 
 export type Phase = 'lobby' | 'starting' | 'question' | 'reveal' | 'over';
+// What can be waited for
+export type Step = 'nextQuestion' | 'revealQuestion';
 
-export interface Room {
+export interface Room extends RoomWithClock<Step> {
   code: string;
   hostId: number;
   solo: boolean;
@@ -62,14 +65,10 @@ export interface Room {
   // Random tokens for the flag images: the image address does not reveal the country
   images: { flag?: string; options?: string[] };
   answers: Map<number, Answer>;
-  timer?: NodeJS.Timeout;
   chat: ChatMessage[];
   lastReveal: unknown;
   lastOver: unknown;
   emptySince: number | null;
-  // The next timed step; a pause stops it and resumes with the time that was left
-  scheduled: { fn: () => void; dueAt: number } | null;
-  paused: { byName: string; ready: Set<number>; at: number; remainingMs: number } | null;
   // Practice: only the given flags are played and the result is not saved
   practice: string[] | null;
   // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
@@ -147,9 +146,7 @@ export function sanitizeSettings(input: unknown, current: Settings): Settings {
   };
 }
 
-export function connectedPlayers(room: Room) {
-  return [...room.players.values()].filter(p => p.sockets.size > 0);
-}
+export const isRunning = (room: Room) => room.phase === 'starting' || room.phase === 'question' || room.phase === 'reveal';
 
 export function publicPlayers(room: Room) {
   return [...room.players.values()].map(p => ({

@@ -7,45 +7,26 @@ import {
 } from './quiz';
 import {
   FIRST_QUESTION_DELAY_MS, MAX_STREAK_BONUS, REVEAL_MS, SOLO_REVEAL_MS, STREAK_STEP,
-  broadcastRoom, connectedPlayers, imageToken, publicQuestion, roomEmit, type Answer, type Room,
+  broadcastRoom, imageToken, isRunning, publicQuestion, roomEmit, type Answer, type Room,
 } from './rooms';
+import { connectedPlayers } from '../clock';
+import { clock } from './clock';
 
 // Flag quiz: the course of a game. Start → question → answers → reveal → … → results.
 
-// Timed steps go through this function, so that a pause can stop and resume them
-export function schedule(room: Room, fn: () => void, ms: number) {
-  clearTimeout(room.timer);
-  room.scheduled = { fn, dueAt: Date.now() + ms };
-  room.timer = setTimeout(() => { room.scheduled = null; fn(); }, ms);
-}
-
-export function pauseGame(room: Room, byName: string) {
-  if (room.paused || !['starting', 'question', 'reveal'].includes(room.phase)) return;
-  clearTimeout(room.timer);
-  const remainingMs = room.scheduled ? Math.max(0, room.scheduled.dueAt - Date.now()) : 0;
-  room.paused = { byName, ready: new Set(), at: Date.now(), remainingMs };
-  broadcastRoom(room);
-}
-
-function resumeGame(room: Room) {
-  const paused = room.paused;
-  if (!paused) return;
-  room.paused = null;
-  // The question's clock moves forward by the length of the pause, so no answer time is lost
-  room.questionStartedAt += Date.now() - paused.at;
-  const next = room.scheduled;
-  if (next) schedule(room, next.fn, paused.remainingMs);
-  broadcastRoom(room);
-  if (room.phase === 'question') roomEmit(room, 'fq:resumed', { question: publicQuestion(room) });
-}
-
-export function checkAllReady(room: Room) {
-  if (room.paused && connectedPlayers(room).every(p => room.paused!.ready.has(p.userId))) resumeGame(room);
-}
+clock.define({
+  steps: { nextQuestion, revealQuestion },
+  isRunning,
+  paused: broadcastRoom,
+  shift: (room, pausedMs) => { room.questionStartedAt += pausedMs; },
+  resumed: (room) => {
+    broadcastRoom(room);
+    if (room.phase === 'question') roomEmit(room, 'fq:resumed', { question: publicQuestion(room) });
+  },
+});
 
 export function startGame(room: Room) {
-  clearTimeout(room.timer);
-  room.paused = null;
+  clock.stop(room);
   room.questions = generateQuestions(room.settings.level, room.settings.count, room.settings.extras, room.settings, room.practice ?? undefined);
   room.index = -1;
   room.lastReveal = null;
@@ -60,13 +41,13 @@ export function startGame(room: Room) {
   room.phase = 'starting'; // a short moment to get ready before the first flag
   broadcastRoom(room);
   roomEmit(room, 'fq:starting', { inMs: FIRST_QUESTION_DELAY_MS, hintsLeft: room.settings.hints });
-  schedule(room, () => nextQuestion(room), FIRST_QUESTION_DELAY_MS);
+  clock.schedule(room, 'nextQuestion', FIRST_QUESTION_DELAY_MS);
 }
 
 function nextQuestion(room: Room) {
   room.index += 1;
   const q = room.questions[room.index];
-  if (!q) { finishGame(room); return; }
+  if (!q) { void finishGame(room); return; }
   room.phase = 'question';
   room.answers = new Map();
   room.images = {
@@ -77,7 +58,7 @@ function nextQuestion(room: Room) {
   for (const p of room.players.values()) p.usedHints = new Set();
   broadcastRoom(room);
   roomEmit(room, 'fq:question', publicQuestion(room));
-  schedule(room, () => revealQuestion(room), q.timeMs + 300);
+  clock.schedule(room, 'revealQuestion', q.timeMs + 300);
 }
 
 function evaluate(q: Question, value: unknown): { correctness: Correctness; label: string } | null {
@@ -111,13 +92,12 @@ export function submitAnswer(room: Room, userId: number, index: number, value: u
   roomEmit(room, 'fq:answered', { userId, elapsedMs });
   // Everyone present has answered: reveal at once
   if (connectedPlayers(room).every(p => room.answers.has(p.userId))) {
-    schedule(room, () => revealQuestion(room), room.solo ? 150 : 600);
+    clock.schedule(room, 'revealQuestion', room.solo ? 150 : 600);
   }
 }
 
-export function revealQuestion(room: Room) {
+function revealQuestion(room: Room) {
   if (room.phase !== 'question') return;
-  clearTimeout(room.timer);
   const q = room.questions[room.index]!;
   for (const p of room.players.values()) {
     const a = room.answers.get(p.userId) ?? null;
@@ -157,7 +137,7 @@ export function revealQuestion(room: Room) {
   };
   broadcastRoom(room);
   roomEmit(room, 'fq:reveal', room.lastReveal);
-  schedule(room, () => nextQuestion(room), room.solo ? SOLO_REVEAL_MS : REVEAL_MS);
+  clock.schedule(room, 'nextQuestion', room.solo ? SOLO_REVEAL_MS : REVEAL_MS);
 }
 
 function factFor(room: Room) {
@@ -182,9 +162,7 @@ function factFor(room: Room) {
 }
 
 async function finishGame(room: Room) {
-  clearTimeout(room.timer);
-  room.scheduled = null;
-  room.paused = null;
+  clock.stop(room);
   room.phase = 'over';
   // The timer can run the questions out after everyone has left; that is not a finished game
   if (connectedPlayers(room).length > 0) countUsage(`flags_finished_${room.playKind ?? 'solo'}`);
@@ -262,9 +240,7 @@ async function saveGame(room: Room, standings: { userId: number; placement: numb
 }
 
 export function backToLobby(room: Room) {
-  clearTimeout(room.timer);
-  room.scheduled = null;
-  room.paused = null;
+  clock.stop(room);
   room.practice = null;
   room.phase = 'lobby';
   for (const p of [...room.players.values()]) if (p.sockets.size === 0) room.players.delete(p.userId);
