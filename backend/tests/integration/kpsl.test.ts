@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Socket } from 'socket.io-client';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, waitFor } from './helpers';
 import { countedUsage, gameQueriesMock, lobbyGames, poolMock } from './mocks';
+import { GRACE } from '../../src/games/kpsl/rounds';
 
 // The database is replaced: the game logic really runs over socket connections
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
@@ -40,12 +41,18 @@ const FAST = { mode: 'classic', winsRequired: 1, speed: 'fast', roundGap: 2, fir
 
 // The host starts, everyone confirms being ready, and the start of the first round is awaited
 async function startGame(roomCode: string, sockets: Socket[], settings: Record<string, unknown> = FAST) {
+  const round = waitFor(sockets[0]!, 'round:start');
+  await getEveryoneReady(roomCode, sockets, settings);
+  return round;
+}
+// Only until everyone is ready: the first round starts 0.8 seconds later
+async function getEveryoneReady(roomCode: string, sockets: Socket[], settings: Record<string, unknown> = FAST) {
   const ready = waitFor(sockets[0]!, 'ready:check');
   sockets[0]!.emit('game:start', { roomCode, ...settings });
   expect((await ready).reason).toBe('game-start');
-  const round = waitFor(sockets[0]!, 'round:start');
+  const allReady = waitFor(sockets[0]!, 'ready:allReady');
   for (const s of sockets) s.emit('ready:submit', { roomCode });
-  return round;
+  await allReady;
 }
 
 describe('KPSL: joining a room', () => {
@@ -330,6 +337,92 @@ describe('KPSL: pause, coming back and chat', () => {
     b.emit('ready:submit', { roomCode });
     await allReady;
     expect((await resumed).roundNumber).toBe(1);
+  });
+
+  it('a player who leaves just before the first round ends the game for good', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a, b] = sockets as [Socket, Socket];
+    await getEveryoneReady(roomCode, sockets);
+    const over = waitFor(a, 'game:over');
+    b.emit('room:leave', { roomCode });
+    expect(await over).toMatchObject({ winner: 'Ville', reason: 'forfeit' });
+    await expectNoEvent(a, 'round:start', 1_200);
+  });
+
+  it('a pause just before the first round keeps the round from starting', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a] = sockets as [Socket];
+    await getEveryoneReady(roomCode, sockets);
+    const check = waitFor(a, 'ready:check');
+    a.emit('game:pauseToggle', { roomCode });
+    expect((await check).reason).toBe('manual-pause');
+    await expectNoEvent(a, 'round:start', 1_200);
+    const resumed = waitFor(a, 'round:start');
+    for (const s of sockets) s.emit('ready:submit', { roomCode });
+    expect((await resumed).roundNumber).toBe(1);
+  });
+
+  it('a pause while the round is being saved holds, and the next round starts only once', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a, b] = sockets as [Socket, Socket];
+    await startGame(roomCode, sockets, { ...FAST, winsRequired: 3 });
+    let saved = () => {};
+    gameQueriesMock.saveRound.mockImplementationOnce(() => new Promise<void>(done => { saved = done; }));
+    const reveal = waitFor(a, 'round:reveal');
+    a.emit('pick:submit', { roomCode, symbol: 'rock' });
+    b.emit('pick:submit', { roomCode, symbol: 'scissors' });
+    await reveal;
+    const check = waitFor(a, 'ready:check');
+    a.emit('game:pauseToggle', { roomCode });
+    await check;
+    saved();
+    // The next round would come after two seconds
+    await expectNoEvent(a, 'round:start', 2_300);
+    const resumed = waitFor(a, 'round:start');
+    for (const s of sockets) s.emit('ready:submit', { roomCode });
+    expect((await resumed).roundNumber).toBe(2);
+    await expectNoEvent(a, 'round:start', 2_300);
+  });
+
+  it('the next round waits for a player whose connection dropped between the rounds', async () => {
+    const { pauseMs } = GRACE;
+    GRACE.pauseMs = 200;
+    try {
+      const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+      const [a, b] = sockets as [Socket, Socket];
+      await startGame(roomCode, sockets, { ...FAST, winsRequired: 3 });
+      const reveal = waitFor(a, 'round:reveal');
+      a.emit('pick:submit', { roomCode, symbol: 'rock' });
+      b.emit('pick:submit', { roomCode, symbol: 'scissors' });
+      await reveal;
+      const paused = waitFor(a, 'game:pause');
+      b.disconnect();
+      expect(await paused).toEqual({ paused: true, waitingFor: ['Matti'] });
+      await expectNoEvent(a, 'round:start', 2_300);
+      const resumed = waitFor(a, 'round:start');
+      (await connectAs(url, 2, 'Matti')).emit('room:join', { roomCode });
+      expect((await resumed).roundNumber).toBe(2);
+    } finally { GRACE.pauseMs = pauseMs; }
+  });
+
+  it('a new game can be started only after the end of the present one', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a, b] = sockets as [Socket, Socket];
+    poolMock.query.mockClear();
+    await startGame(roomCode, sockets);
+    const noReset = expectNoEvent(b, 'game:reset', 300);
+    a.emit('game:replay', { roomCode, autoStart: false });
+    await noReset;
+    const over = waitFor(a, 'game:over');
+    a.emit('pick:submit', { roomCode, symbol: 'rock' });
+    b.emit('pick:submit', { roomCode, symbol: 'scissors' });
+    await over;
+    // Two taps on "Play again" start one game, and it is counted as well
+    const check = waitFor(b, 'ready:check');
+    for (let i = 0; i < 2; i++) a.emit('game:replay', { roomCode, autoStart: true, mode: 'classic', winsRequired: 1 });
+    expect((await check).reason).toBe('game-start');
+    await expectNoEvent(b, 'ready:check', 200);
+    expect(countedUsage()).toEqual(['kpsl_started_friends', 'kpsl_finished_friends', 'kpsl_started_friends']);
   });
 
   it('a page reload during a round restores the state and the own pick', async () => {
