@@ -9,6 +9,7 @@ import { getFriends, type FriendUser } from '../api/friends';
 import Avatar from '../components/Avatar';
 import { sfx } from '../constants/sound';
 import { syncPushSubscription } from '../constants/push';
+import { isRoomPath } from '../constants/roomPath';
 import Icon from '../components/Icon';
 
 type Toast =
@@ -85,7 +86,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
   // An invite to the room the user is already in is not shown. A friend request is not shown on the friends
   // page, because it is in the list there (and would otherwise stay on the screen after it was accepted).
-  const inRoom = /^\/(room|flag-quiz)\/./.test(location.pathname);
+  const inRoom = isRoomPath(location.pathname);
   const visible = toasts.filter(t =>
     !(t.kind === 'invite' && location.pathname === t.path) &&
     !(t.kind === 'request' && location.pathname === '/friends')

@@ -1,0 +1,180 @@
+import type { AvatarData } from '../Avatar';
+import type { ChatMessage } from '../../constants/chat';
+import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, QuestionKind, Stick, Topic, TriviaSettings } from '../../../../shared/trivia';
+
+// What the server sends in the trivia quiz (backend/src/games/trivia/rooms.ts and game.ts)
+
+export type TriviaPhase = 'lobby' | 'starting' | 'opening' | 'order' | 'chips' | 'topic' | 'question' | 'reveal' | 'over';
+export type Pots = Record<Topic, number>;
+
+export interface TriviaPlayer extends AvatarData {
+  connected: boolean;
+  score: number;
+  streak: number;
+  boost: number;
+  // How many secret chips are left
+  secrets: number;
+  answered: boolean;
+}
+
+export interface TriviaRoomInfo {
+  roomCode: string;
+  hostId: number;
+  solo: boolean;
+  phase: TriviaPhase;
+  settings: TriviaSettings;
+  players: TriviaPlayer[];
+  paused: { byName: string; ready: number[]; total: number } | null;
+}
+
+export interface Timed { timeMs: number; remainingMs: number }
+
+export interface TriviaOpening {
+  kind: OpeningKind;
+  balls: number | null;
+  green: boolean;
+  answered: number[];
+  // The starter first
+  order: { userId: number; value: number | null }[] | null;
+  introMs: number;
+  lookMs: number | null;
+  timeMs: number | null;
+  remainingMs: number | null;
+}
+
+export interface TriviaChips extends Timed {
+  index: number;
+  total: number;
+  topics: Topic[];
+  pots: Pots;
+  explain: 'rules' | 'secret' | null;
+  earned: { userId: number; value: number; reason: ChipReason }[];
+  secret: boolean;
+  hid: number[];
+  done: number[];
+}
+
+export interface TriviaOffer extends Timed {
+  index: number;
+  total: number;
+  topics: Topic[];
+  pots: Pots;
+  chooserId: number;
+  picked: Topic | null;
+}
+
+export interface TriviaQuestion extends Timed {
+  index: number;
+  total: number;
+  topic: Topic;
+  kind: QuestionKind;
+  text: string;
+  options: string[] | null;
+  stick: Stick | null;
+  ends: [string, string] | null;
+  clues: string[] | null;
+  pot: number;
+  chooserId: number | null;
+}
+
+export interface TriviaResult {
+  userId: number;
+  value: AnswerValue | null;
+  points: number;
+  bonus: number;
+  correct: boolean;
+  closest: boolean;
+  // The share of the pot
+  pot: number;
+}
+
+export interface AnsweredQuestion {
+  index: number;
+  topic: Topic;
+  kind: QuestionKind;
+  text: string;
+  options: string[] | null;
+  stick: Stick | null;
+  ends: [string, string] | null;
+  clues: string[] | null;
+  solution: AnswerValue;
+  values: { numbers: number[]; format: NumberFormat } | null;
+  fact: string | null;
+  sources: string[];
+  pot: { size: number; chooserId: number | null; outcome: 'won' | 'stolen' | 'kept' | 'lost'; secrets: { userId: number; value: number }[] };
+  results: TriviaResult[];
+}
+
+export interface TriviaReveal extends AnsweredQuestion {
+  boosts: { userId: number; value: number }[];
+  alone: boolean;
+  last: boolean;
+  nextInMs: number;
+}
+
+export interface TriviaStanding extends AvatarData {
+  score: number;
+  correct: number;
+  closest: number;
+  placement: number;
+  bestTopic: Topic | null;
+}
+
+export interface TriviaOver {
+  standings: TriviaStanding[];
+  summary: AnsweredQuestion[];
+  count: number;
+  newRecord: boolean;
+  previousBest: number | null;
+}
+
+// The player's own secret chips: what is left, and where the others are hidden
+export interface TriviaHand { secrets: number[]; hidden: { topic: Topic; value: number }[] }
+
+export interface TriviaSnapshot extends TriviaRoomInfo {
+  opening: TriviaOpening | null;
+  chips: TriviaChips | null;
+  offer: TriviaOffer | null;
+  question: TriviaQuestion | null;
+  reveal: TriviaReveal | null;
+  over: TriviaOver | null;
+  myAnswer: AnswerValue | null;
+  hand: TriviaHand;
+  chat: ChatMessage[];
+}
+
+// ---------- The game as the page and the studio see it ----------
+// When a step opens for answers and when it ends, on the clock of this device (performance.now)
+export interface Clock { opensAt: number; endsAt: number; timeMs: number }
+
+// The points that the top bar and the boards show. At a reveal they follow the show and not the message of the server.
+export type Shown = Record<number, { score: number; streak: number; boost: number }>;
+
+export interface TriviaView {
+  room: TriviaRoomInfo;
+  phase: TriviaPhase;
+  // How long the opening of the show lasts, and whether it is the first game of the room
+  starting: { inMs: number; first: boolean } | null;
+  opening: (TriviaOpening & { clock: Clock }) | null;
+  chips: (TriviaChips & { clock: Clock }) | null;
+  offer: (TriviaOffer & { clock: Clock }) | null;
+  question: (TriviaQuestion & { clock: Clock }) | null;
+  // The reveal and when it came
+  reveal: (TriviaReveal & { startedAt: number }) | null;
+  over: TriviaOver | null;
+  hand: TriviaHand;
+  // The player's own answer, and who has answered the question or the contest
+  myAnswer: AnswerValue | null;
+  answered: number[];
+  shown: Shown;
+}
+
+// What happened. The studio plays its show from these; "sync" means that the state came at once, after joining in the
+// middle of a game, a lost connection or a pause.
+export type ShowEvent =
+  | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
+  | { type: 'openingAnswered' | 'answered' | 'chipHidden'; userId: number }
+  | { type: 'chipDropped'; userId: number; topic: Topic; value: number; pots: Pots }
+  | { type: 'topicPicked'; topic: Topic; byUserId: number | null; boost: number; pot: number };
+
+export type ShowListener = (event: ShowEvent, view: TriviaView) => void;

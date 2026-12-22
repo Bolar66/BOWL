@@ -7,10 +7,12 @@ import { logger } from '../utils/logger';
 // friends = at least two people, bots = one person against bots, solo = alone, practice = repeating missed flags
 export type KpslPlayKind = 'friends' | 'bots';
 export type FlagPlayKind = 'friends' | 'solo' | 'practice';
+export type TriviaPlayKind = 'friends' | 'solo';
 
 export type UsageMetric =
   | `kpsl_${'started' | 'finished'}_${KpslPlayKind}`
   | `flags_${'started' | 'finished'}_${FlagPlayKind}`
+  | `trivia_${'started' | 'finished'}_${TriviaPlayKind}`
   | 'account_guest'
   | 'account_registered';
 

@@ -10,7 +10,7 @@ export const MAX_WRONG_CODES = 15;
 export const JOIN_WINDOW_MS = 10 * 60 * 1000;
 export const TOO_MANY_CODES_MESSAGE = 'Too many wrong room codes. Wait 10 minutes and try again.';
 
-type Game = 'kpsl' | 'flags';
+type Game = 'kpsl' | 'flags' | 'trivia';
 
 const attempts = new Map<number, { codes: Set<string>; resetAt: number; logged: boolean }>();
 

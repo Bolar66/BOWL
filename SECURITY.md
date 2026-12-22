@@ -71,7 +71,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - The one-time login handoff from the old address passes the token in a URL fragment, which is never sent to servers. It is accepted only when the referrer is the old origin, and it is removed from the address bar immediately.
 
 ### Game integrity
-- Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes.
+- Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes. The trivia show sends the clues one at a time and the solution only at the reveal; a hidden chip is told only to the player who hid it.
 - Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
 
 ### Logging and security events
@@ -111,4 +111,6 @@ These were considered and accepted for a hobby project of this size:
 - **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
 - **No multi-factor authentication.**
 - **No alerting.** Security events are recorded but nothing notifies the maintainer automatically; they are reviewed from the `security_events` table or Render's log view.
-- **Quiz randomness.** The flags, the wrong options and their order are drawn with `crypto.randomInt`. The question type, the visual effect and whether the claim in a true-or-false question is true still use `Math.random()`. In theory, observing many questions could let someone predict these, but not which flag comes next.
+- **Quiz randomness.** The flags, the wrong options and their order are drawn with `crypto.randomInt`. The question type, the visual effect and whether the claim in a true-or-false question is true still use `Math.random()`. In theory, observing many questions could let someone predict these, but not which flag comes next. The trivia show draws everything with `crypto.randomInt`.
+- **Two trivia contests trust the browser.** In the opening contest the balls to count are sent to the browser, and the reaction time to the green light is measured there, because the network delay would otherwise decide the winner. Cheating wins only the first turn and one chip.
+- **The trivia questions are public.** The repository contains the question bank with its answers, so a player who prepares can know them all.

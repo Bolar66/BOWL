@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flagSchemas, kpslSchemas, parsePayload } from '../../src/realtime/schemas';
+import { flagSchemas, kpslSchemas, parsePayload, triviaSchemas } from '../../src/realtime/schemas';
 import { beats, RULES, SETTING_LIMITS, SYMBOLS_BY_MODE } from '../../../shared/kpsl';
 import { sanitizeSettings } from '../../src/games/kpsl/rules';
 
@@ -61,6 +61,27 @@ describe('flag quiz messages', () => {
   it('the ready message is read as before (only false takes readiness back)', () => {
     expect(parsePayload(flagSchemas['fq:ready'], { ready: false })).toEqual({ ready: false });
     expect(parsePayload(flagSchemas['fq:ready'], {})).toEqual({ ready: true });
+  });
+});
+
+describe('trivia quiz messages', () => {
+  it('an answer is a number, a list of options or true or false, and a topic one of the seven', () => {
+    for (const value of [1992, [3, 0, 1, 2], true]) expect(parsePayload(triviaSchemas['tv:answer'], { index: 0, value })).toEqual({ index: 0, value });
+    for (const value of ['1992', null, NaN, Infinity, { $gt: 0 }, ['0'], [0.5], Array(7).fill(0)]) {
+      expect(parsePayload(triviaSchemas['tv:answer'], { index: 0, value })).toBeNull();
+    }
+    expect(parsePayload(triviaSchemas['tv:pickTopic'], { topic: 'history' })).toEqual({ topic: 'history' });
+    expect(parsePayload(triviaSchemas['tv:pickTopic'], { topic: '__proto__' })).toBeNull();
+    expect(parsePayload(triviaSchemas['tv:pickTopic'], { topic: 'food', boost: true })).toEqual({ topic: 'food', boost: true });
+  });
+
+  it('chips and the answers of the opening contest are whole numbers', () => {
+    expect(parsePayload(triviaSchemas['tv:chip'], { topic: 'food', value: 40, secret: true })).toEqual({ topic: 'food', value: 40, secret: true });
+    for (const chip of [{ topic: 'food', value: 40 }, { topic: 'food', value: '40', secret: true }, { topic: 'x', value: 40, secret: false }, { topic: 'food', value: 0.5, secret: false }]) {
+      expect(parsePayload(triviaSchemas['tv:chip'], chip)).toBeNull();
+    }
+    expect(parsePayload(triviaSchemas['tv:openingAnswer'], { value: -1 })).toEqual({ value: -1 });
+    for (const value of [-2, 60_001, 1.5, NaN, '5']) expect(parsePayload(triviaSchemas['tv:openingAnswer'], { value })).toBeNull();
   });
 });
 

@@ -28,5 +28,10 @@
 .art-die-body { fill: var(--surface-3); }
 .art-die circle { fill: var(--text); }
 .art-ball { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; background: var(--accent); box-shadow: inset 0 -2cqw 0 var(--accent-edge); }
+/* The topics of the trivia show */
+.art-topic { display: block; width: 33cqw; height: 33cqw; filter: drop-shadow(0 1.5cqw 0 rgba(20, 23, 15, 0.4)); }
+.art-topic circle { fill: #FBFCF6; stroke: rgba(20, 23, 15, 0.22); stroke-width: 1; }
+.art-topic.lime circle { fill: #D4FF3A; }
+.art-topic path { fill: none; stroke: #12150C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .art-ring { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; border: 5cqw solid var(--accent); }
 

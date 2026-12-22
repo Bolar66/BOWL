@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
+import { isRoomPath } from './constants/roomPath';
 
 // Pages are loaded only when they are opened: the first load has only the shell of the app and the page being
 // opened, and e.g. the game rooms with their animations are fetched when a game is entered.
@@ -22,6 +23,8 @@ const Friends = lazy(() => import('./pages/Friends'));
 const PlayerProfile = lazy(() => import('./pages/PlayerProfile'));
 const FlagMenu = lazy(() => import('./pages/FlagMenu'));
 const FlagRoom = lazy(() => import('./pages/FlagRoom'));
+const TriviaMenu = lazy(() => import('./pages/TriviaMenu'));
+const TriviaRoom = lazy(() => import('./pages/TriviaRoom'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -50,7 +53,7 @@ function AppRoutes() {
   const location = useLocation();
   // The menus have calm music; a game room switches to the game music by itself
   useEffect(() => {
-    if (!location.pathname.startsWith('/room/') && !/^\/flag-quiz\/./.test(location.pathname)) setMusic('menu');
+    if (!isRoomPath(location.pathname)) setMusic('menu');
   }, [location.pathname]);
 
   return (
@@ -104,6 +107,22 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <FlagRoom />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trivia"
+          element={
+            <ProtectedRoute>
+              <TriviaMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trivia/:roomCode"
+          element={
+            <ProtectedRoute>
+              <TriviaRoom />
             </ProtectedRoute>
           }
         />

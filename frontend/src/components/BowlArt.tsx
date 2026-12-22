@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import Avatar, { type AvatarData } from './Avatar';
+import type { Topic } from '../../../shared/trivia';
 import { SYMBOL_INFO } from '../constants/symbols';
+import { TOPIC_INFO } from '../constants/trivia';
 import './BowlArt.css';
 
 // Pictures made of the logo's own idea: a bowl, and the pieces of a game sticking out of it. Every game has a
@@ -29,7 +31,12 @@ const die = (
 const ball = <span className="art-ball" />;
 const ring = <span className="art-ring" />;
 
-const PIECES: Record<'kpsl' | 'flags' | 'all', Piece[]> = {
+// The balls that the host of the trivia show juggles
+const topicBall = (topic: Topic, lime = false) => (
+  <svg className={`art-topic ${lime ? 'lime' : ''}`} viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" /><path transform="translate(9 9) scale(1.25)" d={TOPIC_INFO[topic].path} /></svg>
+);
+
+const PIECES: Record<'kpsl' | 'flags' | 'trivia' | 'all', Piece[]> = {
   kpsl: [
     { x: -25, y: 7, rotate: -14, body: hand('rock') },
     { x: 25, y: 7, rotate: 14, body: hand('scissors') },
@@ -40,6 +47,13 @@ const PIECES: Record<'kpsl' | 'flags' | 'all', Piece[]> = {
     { x: 25, y: 10, rotate: 15, body: localFlag('br') },
     { x: -11, y: 19, rotate: -6, body: localFlag('fi') },
     { x: 13, y: 12, rotate: 6, body: localFlag('ke') },
+  ],
+  trivia: [
+    { x: -28, y: 5, rotate: -12, body: topicBall('world') },
+    { x: 28, y: 5, rotate: 12, body: topicBall('science') },
+    { x: -14, y: 25, rotate: -6, body: topicBall('history') },
+    { x: 15, y: 27, rotate: 8, body: topicBall('culture', true) },
+    { x: 0, y: 3, rotate: 4, body: topicBall('food') },
   ],
   all: [
     { x: -27, y: 15, rotate: -16, body: localFlag('fi') },

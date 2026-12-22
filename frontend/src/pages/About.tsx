@@ -52,6 +52,16 @@ export default function About() {
               <b>Sound effects:</b> applause and cheering, CC0,{' '}
               <a href="https://opengameart.org" target="_blank" rel="noreferrer">OpenGameArt.org</a>.
             </li>
+            <li>
+              <b>3D graphics:</b>{' '}
+              <a href="https://threejs.org" target="_blank" rel="noreferrer">three.js</a>, © 2010–2026 three.js authors, MIT licence.
+            </li>
+            <li>
+              <b>Voice of the trivia host:</b> made with AI from a written description, not a copy of a real person’s voice. Models: VoxCPM2 and Chatterbox Turbo.
+            </li>
+            <li>
+              <b>Trivia questions:</b> written for BOWL with the help of AI and checked against the sources that are shown after a game, mostly Wikipedia.
+            </li>
             <li><b>Fonts:</b> Inter and Space Grotesk, SIL Open Font License.</li>
           </ul>
           <p className="muted">Thanks to everyone who made them!</p>

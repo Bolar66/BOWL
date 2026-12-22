@@ -4,12 +4,14 @@ import { authenticateSocket, type AuthedSocket } from './socketAuth';
 import { attachPresence, userConnected, userDisconnected } from './presence';
 import { attachFlagQuiz } from '../games/flags/handlers';
 import { attachKpsl } from '../games/kpsl/handlers';
+import { attachTrivia } from '../games/trivia/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
 import { onTokensRevoked } from '../auth/tokens';
 
 // Real-time connections. Every namespace requires a login (JWT):
 // /          rock-paper-scissors
 // /flags     flag quiz
+// /trivia    trivia quiz
 // /presence  app-wide presence and notices (invites, friend requests)
 export function createSocketServer(httpServer: HttpServer): Server {
   // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
@@ -40,6 +42,10 @@ export function createSocketServer(httpServer: HttpServer): Server {
   const flagsNs = io.of('/flags');
   flagsNs.use(authenticateSocket);
   attachFlagQuiz(flagsNs);
+
+  const triviaNs = io.of('/trivia');
+  triviaNs.use(authenticateSocket);
+  attachTrivia(triviaNs);
 
   attachKpsl(io.of('/'));
   return io;
