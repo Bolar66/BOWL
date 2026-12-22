@@ -1,8 +1,7 @@
 import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
-import { generateRoomCode } from '../utils/roomCode';
-import { getLatestGameByRoomCode } from '../db/gameQueries';
+import { createGameRow, getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
 import { parseRoomCode } from '../utils/validation';
 import { getRoomJoinError } from '../games/kpsl/rooms';
@@ -28,28 +27,9 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
   if (!allowRoomCreation(req.userId!)) return res.status(429).json({ error: TOO_MANY_ROOMS_MESSAGE });
 
   try {
-    let roomCode = generateRoomCode();
-    // Makes sure the code is not in use already
-    let exists = await pool.query('SELECT id FROM games WHERE room_code = $1 AND status != $2', [roomCode, 'finished']);
-    while (exists.rows.length > 0) {
-      roomCode = generateRoomCode();
-      exists = await pool.query('SELECT id FROM games WHERE room_code = $1 AND status != $2', [roomCode, 'finished']);
-    }
-
-    const result = await pool.query(
-      `INSERT INTO games (room_code, mode, wins_required, host_user_id, status)
-       VALUES ($1, $2, $3, $4, 'lobby') RETURNING id, room_code, mode, wins_required, status`,
-      [roomCode, mode, winsRequired, req.userId]
-    );
-    const game = result.rows[0];
-
     // The host joins as a player automatically
-    await pool.query(
-      'INSERT INTO game_players (game_id, user_id) VALUES ($1, $2)',
-      [game.id, req.userId]
-    );
-
-    res.status(201).json({ game });
+    const { id, roomCode } = await createGameRow(mode, winsRequired, req.userId!, [req.userId!]);
+    res.status(201).json({ game: { id, room_code: roomCode, mode, wins_required: winsRequired, status: 'lobby' } });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });

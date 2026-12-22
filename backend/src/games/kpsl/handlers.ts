@@ -276,7 +276,7 @@ export function attachKpsl(namespace: Namespace) {
       }
 
       try {
-        const gameId = await createGameRow(finalMode, finalWins, player.userId, room.players.map(p => p.userId));
+        const { id: gameId } = await createGameRow(finalMode, finalWins, player.userId, room.players.map(p => p.userId));
         room.gameId = gameId;
         if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
       } catch (err) {

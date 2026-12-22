@@ -67,16 +67,18 @@ export interface SavedPlayer {
   placement: number;
 }
 
-// One statement, so that a game is never saved without its players
+// One statement, so that a game is never saved without its players. Somebody may have deleted the account during the game.
 export async function saveGame(game: { roomCode: string; solo: boolean; count: number; winnerId: number | null }, players: SavedPlayer[]) {
   const column = (key: keyof SavedPlayer) => players.map(p => p[key]);
   await pool.query(
     `WITH game AS (
        INSERT INTO trivia_games (room_code, question_count, solo, winner_user_id)
-       VALUES ($1, $2, $3, $4) RETURNING id
+       VALUES ($1, $2, $3, (SELECT id FROM users WHERE id = $4)) RETURNING id
      )
      INSERT INTO trivia_game_players (game_id, user_id, score, correct, closest, answered, answer_ms, placement)
-     SELECT game.id, p.* FROM game, unnest($5::int[], $6::int[], $7::int[], $8::int[], $9::int[], $10::bigint[], $11::int[]) AS p`,
+     SELECT game.id, p.* FROM game, unnest($5::int[], $6::int[], $7::int[], $8::int[], $9::int[], $10::bigint[], $11::int[])
+         AS p (user_id, score, correct, closest, answered, answer_ms, placement)
+      WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id)`,
     [
       game.roomCode, game.count, game.solo, game.winnerId,
       column('userId'), column('score'), column('correct'), column('closest'), column('answered'), column('answerMs'), column('placement'),

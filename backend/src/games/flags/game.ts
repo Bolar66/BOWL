@@ -11,6 +11,7 @@ import {
 } from './rooms';
 import { connectedPlayers } from '../clock';
 import { clock } from './clock';
+import { saveGame } from './records';
 
 // Flag quiz: the course of a game. Start → question → answers → reveal → … → results.
 
@@ -218,26 +219,20 @@ async function finishGame(room: Room) {
   broadcastRoom(room);
   roomEmit(room, 'fq:over', room.lastOver);
   // Practice games are not saved to the statistics or records
-  if (!room.practice) saveGame(room, standings).catch(err => logger.error({ err }, 'saving the flag quiz failed'));
+  if (!room.practice) saveResults(room, standings).catch(err => logger.error({ err }, 'saving the flag quiz failed'));
 }
 
-async function saveGame(room: Room, standings: { userId: number; placement: number }[]) {
+async function saveResults(room: Room, standings: { userId: number; placement: number }[]) {
   const players = [...room.players.values()];
   if (players.length === 0) return;
   const winner = standings.length > 1 && standings[0]!.placement === 1 && standings[1]!.placement !== 1 ? standings[0]!.userId : null;
-  const game = await pool.query(
-    'INSERT INTO flag_games (room_code, level, question_count, solo, winner_user_id) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-    [room.code, room.settings.level, room.settings.count, room.solo, room.solo ? null : winner]
+  await saveGame(
+    { roomCode: room.code, level: room.settings.level, count: room.settings.count, solo: room.solo, winnerId: room.solo ? null : winner },
+    players.map(p => ({
+      userId: p.userId, score: p.score, correct: p.correct, half: p.half, answered: p.answered, answerMs: p.answerMs,
+      placement: standings.find(s => s.userId === p.userId)?.placement ?? players.length,
+    })),
   );
-  const gameId = game.rows[0].id;
-  for (const p of players) {
-    const placement = standings.find(s => s.userId === p.userId)?.placement ?? players.length;
-    await pool.query(
-      `INSERT INTO flag_game_players (game_id, user_id, score, correct, half, answered, answer_ms, placement)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [gameId, p.userId, p.score, p.correct, p.half, p.answered, p.answerMs, placement]
-    );
-  }
 }
 
 export function backToLobby(room: Room) {

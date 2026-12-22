@@ -12,7 +12,7 @@ export const gameQueriesMock = {
   markGameStarted: vi.fn(async (_gameId: number, _players: number[], _mode: string, _wins: number) => {}),
   saveRound: vi.fn(async () => {}),
   finalizeGame: vi.fn(async () => {}),
-  createGameRow: vi.fn(async () => 999),
+  createGameRow: vi.fn(async () => ({ id: 999, roomCode: 'NEXT' })),
   getUserAvatar: vi.fn(async () => ({ avatarEmoji: null, avatarColor: null, avatarImage: null })),
 };
 

@@ -30,3 +30,33 @@ export async function getRecords(userId: number, level: QuizLevel, count: number
 export function parseLevel(value: unknown): QuizLevel | null {
   return isQuizLevel(value) ? value : null;
 }
+
+export interface SavedPlayer {
+  userId: number;
+  score: number;
+  correct: number;
+  half: number;
+  answered: number;
+  answerMs: number;
+  placement: number;
+}
+
+// One statement, so that a game is never saved without its players. Somebody may have deleted the account during the game,
+// which must not keep the others' results from being saved.
+export async function saveGame(game: { roomCode: string; level: string; count: number; solo: boolean; winnerId: number | null }, players: SavedPlayer[]) {
+  const column = (key: keyof SavedPlayer) => players.map(p => p[key]);
+  await pool.query(
+    `WITH game AS (
+       INSERT INTO flag_games (room_code, level, question_count, solo, winner_user_id)
+       VALUES ($1, $2, $3, $4, (SELECT id FROM users WHERE id = $5)) RETURNING id
+     )
+     INSERT INTO flag_game_players (game_id, user_id, score, correct, half, answered, answer_ms, placement)
+     SELECT game.id, p.* FROM game, unnest($6::int[], $7::int[], $8::int[], $9::int[], $10::int[], $11::bigint[], $12::int[])
+         AS p (user_id, score, correct, half, answered, answer_ms, placement)
+      WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id)`,
+    [
+      game.roomCode, game.level, game.count, game.solo, game.winnerId,
+      column('userId'), column('score'), column('correct'), column('half'), column('answered'), column('answerMs'), column('placement'),
+    ]
+  );
+}
