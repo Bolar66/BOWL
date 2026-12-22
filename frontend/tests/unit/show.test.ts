@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnswerValue, QuestionKind } from '../../../shared/trivia';
+import type { Pots, ShowEvent, TriviaQuestion, TriviaReveal, TriviaResult, TriviaView } from '../../src/components/trivia/types';
+import { stepsOf } from '../../src/components/trivia/revealTiming';
+import { answerScreen, questionScreen, verdict } from '../../src/studio/answers';
+import { LINES } from '../../src/studio/lines';
+import { createShow } from '../../src/studio/show';
+import type { Person } from '../../src/studio/screen';
+import { fakeStudio } from './fakeStudio';
+
+// What the host said, and the mood of the music
+const sound = vi.hoisted(() => ({ said: [] as string[], mood: null as string | null }));
+vi.mock('../../src/studio/sound', () => ({
+  speak: async (file: string) => { sound.said.push(file); return 800; },
+  stopSpeaking: () => {}, loadLine: async () => {}, loadLines: async () => {},
+  setMood: (mood: string | null) => { sound.mood = mood; },
+  studioFx: new Proxy({}, { get: () => () => {} }),
+}));
+
+const VILLE = 1;
+const AINO = 2;
+const player = (userId: number, username: string) => ({ userId, username, connected: true, score: 0, streak: 0, boost: 0, secrets: 3, answered: false });
+const POTS: Pots = { finland: 40, world: 60, history: 0, science: 100, culture: 20, sport: 80, food: 0 };
+
+function viewOf(change: Partial<TriviaView> = {}, players = [player(VILLE, 'Ville'), player(AINO, 'Aino')]): TriviaView {
+  return {
+    room: { roomCode: 'ABCD', hostId: VILLE, solo: players.length === 1, phase: 'lobby', settings: { count: 10 }, players, paused: null },
+    phase: 'lobby', starting: null, opening: null, chips: null, offer: null, question: null, reveal: null, over: null,
+    hand: { secrets: [20, 40, 60], hidden: [] }, myAnswer: null, answered: [],
+    shown: Object.fromEntries(players.map(p => [p.userId, { score: p.score, streak: 0, boost: 0 }])), ...change,
+  };
+}
+const clock = (inMs: number, timeMs: number) => ({ opensAt: performance.now() + inMs, endsAt: performance.now() + inMs + timeMs, timeMs });
+
+const QUESTION: TriviaQuestion = {
+  index: 0, total: 10, topic: 'world', kind: 'choice', first: true, text: 'A question', options: ['a', 'b', 'c', 'd'], stick: null, ends: null, clues: null,
+  pot: 60, chooserId: VILLE, timeMs: 15_000, remainingMs: 17_000,
+};
+const result = (userId: number, value: AnswerValue | null, points: number, more: Partial<TriviaResult> = {}): TriviaResult =>
+  ({ userId, value, points, bonus: 0, correct: points > 0, closest: false, pot: 0, ...more });
+const REVEAL: TriviaReveal = {
+  index: 0, topic: 'world', kind: 'choice', text: 'A question', options: ['a', 'b', 'c', 'd'], stick: null, ends: null, clues: null, solution: 1, values: null,
+  fact: null, sources: [], pot: { size: 60, chooserId: VILLE, outcome: 'stolen', secrets: [] }, boosts: [], alone: false, last: false, nextInMs: 9_000, elapsedMs: 0,
+  results: [result(VILLE, 0, 0), result(AINO, 1, 140, { pot: 60 })],
+};
+
+let fake: ReturnType<typeof fakeStudio>;
+let bubble: HTMLElement;
+let show: ReturnType<typeof createShow>;
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const tell = (event: ShowEvent, view: TriviaView, late = 0) => show.listener(event, view, late);
+const lastTitle = () => fake.titles().at(-1);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  sound.said.length = 0;
+  fake = fakeStudio();
+  bubble = document.createElement('div');
+  show = createShow(fake.studio, bubble, VILLE);
+  tell({ type: 'sync' }, viewOf());
+});
+afterEach(() => { show.stop(); vi.useRealTimers(); });
+
+describe('the show', () => {
+  it('starts with a welcome, and does not play the same start twice', async () => {
+    const starting = { inMs: 9_000, first: true };
+    const view = viewOf({ phase: 'starting', starting });
+    tell({ type: 'starting' }, view);
+    expect(fake.cue.tense).toBe(true);
+    await pass(9_000);
+    expect(sound.said).toEqual(['welcome']);
+    // The connection was lost for a moment
+    tell({ type: 'sync' }, view);
+    await pass(9_000);
+    expect(sound.said).toEqual(['welcome']);
+    expect(lastTitle()).toBe('Brain Bowl');
+  });
+
+  it('the player who chooses may tap a ball, and the others see who is choosing', async () => {
+    const caught: string[] = [];
+    show.onCatch = topic => { caught.push(topic); };
+    const offer = { index: 0, total: 10, topics: ['world', 'history', 'sport'] as const, pots: POTS, chooserId: VILLE, picked: null, timeMs: 20_000, remainingMs: 20_000, clock: clock(0, 20_000) };
+    tell({ type: 'topics' }, viewOf({ phase: 'topic', offer: { ...offer, topics: [...offer.topics] } }));
+    await pass(3_000);
+    expect([...fake.up]).toEqual(['world', 'history', 'sport']);
+    expect(fake.topics.sport!.pot).toBe(80);
+    expect(sound.said).toEqual(['my-turn-1']);
+    fake.topics.world!.group.position.set(300, 0, 0);
+    fake.topics.sport!.group.position.set(600, 0, 0);
+    fake.studio.onGrab!(310, 5);
+    fake.studio.onGrab!(450, 5);
+    expect(caught).toEqual(['world']);
+
+    tell({ type: 'topics' }, viewOf({ phase: 'topic', offer: { ...offer, topics: [...offer.topics], index: 1, chooserId: AINO } }));
+    expect(fake.studio.onGrab).toBeNull();
+    await pass(1_500);
+    expect(bubble.textContent).toContain('Aino');
+    expect(fake.cue.lit?.who.username).toBe('Aino');
+  });
+
+  it('reads the question, opens the answers on time and hurries at the end', async () => {
+    tell({ type: 'question' }, viewOf({ phase: 'question', question: { ...QUESTION, clock: clock(2_000, 10_000) } }));
+    expect(lastTitle()).toBe('A question');
+    await pass(1_900);
+    expect([fake.cue.view, fake.cue.answering]).toEqual(['screen', false]);
+    await pass(200);
+    expect([fake.cue.view, fake.cue.answering, sound.mood]).toEqual(['studio', true, 'think']);
+    await pass(7_000);
+    expect(sound.mood).toBe('hurry');
+  });
+
+  it('a stolen pot: the points, the pot and the new leader come in this order', async () => {
+    const steps = stepsOf(REVEAL);
+    tell({ type: 'reveal' }, viewOf({ phase: 'reveal', reveal: { ...REVEAL, startedAt: performance.now() } }));
+    await pass(steps.answer - 50);
+    expect(fake.screens.some(s => s.right)).toBe(false);
+    await pass(100);
+    expect(fake.screens.at(-1)).toMatchObject({ right: [1], picks: [[expect.objectContaining({ username: 'Ville' })], [expect.objectContaining({ username: 'Aino' })], [], []] });
+    await pass(steps.prize! - steps.answer - 100);
+    expect(lastTitle()).toBe('Pot 60');
+    await pass(100);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Stolen!', sub: '+60', win: false });
+    await pass(steps.end - steps.prize!);
+    expect(fake.crowned.at(-1)).toMatchObject({ username: 'Aino', score: 200 });
+    expect(sound.said).toEqual([expect.stringMatching(/^wrong-/), 'pot-stolen', 'lead-new']);
+  });
+
+  it('a device that got the message late shows the answer at the same moment as the others', async () => {
+    const startedAt = performance.now() - 1_000;
+    tell({ type: 'reveal' }, viewOf({ phase: 'reveal', reveal: { ...REVEAL, startedAt } }), 1_000);
+    await pass(stepsOf(REVEAL).answer - 1_000 + 20);
+    expect(fake.screens.at(-1)!.right).toEqual([1]);
+  });
+
+  it('secret chips are found in the pot before it is given', async () => {
+    const pot = { size: 60, chooserId: VILLE, outcome: 'won' as const, secrets: [{ userId: AINO, value: 40 }, { userId: VILLE, value: 20 }] };
+    const reveal = { ...REVEAL, pot, results: [result(VILLE, 1, 100, { pot: 120 }), result(AINO, 0, 0)] };
+    tell({ type: 'reveal' }, viewOf({ phase: 'reveal', reveal: { ...reveal, startedAt: performance.now() } }));
+    await pass(stepsOf(reveal).prize! + 500);
+    expect(fake.titles().slice(-4)).toEqual(['Pot 60', 'Pot 100', 'Pot 120', 'The pot is yours!']);
+    expect(fake.screens.filter(s => s.sub?.includes('secret')).map(s => s.sub)).toEqual(['Aino’s secret +40', 'Your secret +20']);
+  });
+
+  it('a pause stops the host, and the game goes on from the state', async () => {
+    const view = viewOf({ phase: 'question', question: { ...QUESTION, clock: clock(3_000, 10_000) } });
+    tell({ type: 'question' }, view);
+    await pass(600);
+    tell({ type: 'paused' }, { ...view, room: { ...view.room, paused: { byName: 'Aino', ready: [], total: 2 } } });
+    const said = sound.said.length;
+    await pass(20_000);
+    expect(sound.said).toHaveLength(said);
+    expect([fake.cue.answering, sound.mood]).toEqual([false, null]);
+    tell({ type: 'sync' }, { ...view, question: { ...QUESTION, clock: clock(-100, 8_000) } });
+    await pass(100);
+    expect([lastTitle(), fake.cue.answering]).toEqual(['A question', true]);
+  });
+
+  it('ends with the winner', async () => {
+    const standing = (userId: number, username: string, score: number, placement: number) => ({ userId, username, score, placement, correct: 5, closest: 0, bestTopic: null });
+    const over = { standings: [standing(AINO, 'Aino', 900, 1), standing(VILLE, 'Ville', 700, 2)], summary: [], count: 10, newRecord: false, previousBest: null };
+    tell({ type: 'over' }, viewOf({ phase: 'over', over }));
+    await pass(3_000);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Aino wins!', sub: '900 points' });
+    expect(sound.said).toEqual(['win-other']);
+  });
+
+  it('every event of the game can be played without an error', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const opening = (kind: 'guess' | 'buzzer' | 'luck', order: boolean) => ({
+      kind, balls: 12, green: false, answered: [], introMs: 5_000, lookMs: 3_000, timeMs: 9_000, remainingMs: 14_000, clock: clock(5_000, 9_000),
+      order: order ? [{ userId: AINO, value: kind === 'luck' ? null : 11 }, { userId: VILLE, value: kind === 'buzzer' ? -1 : null }] : null,
+    });
+    const chips = { index: 1, total: 10, topics: ['world' as const, 'food' as const], pots: POTS, secret: true, hid: [], done: [], timeMs: 9_000, remainingMs: 9_000, clock: clock(0, 9_000) };
+    const events: [ShowEvent, Partial<TriviaView>][] = [
+      ...(['guess', 'buzzer', 'luck'] as const).flatMap((kind): [ShowEvent, Partial<TriviaView>][] => [
+        [{ type: 'opening' }, { phase: 'opening', opening: opening(kind, false) }], [{ type: 'green' }, { phase: 'opening', opening: opening(kind, false) }],
+        [{ type: 'openingAnswered', userId: AINO }, { phase: 'opening' }], [{ type: 'order' }, { phase: 'order', opening: opening(kind, true) }],
+      ]),
+      ...(['rules', 'secret', null] as const).map((explain): [ShowEvent, Partial<TriviaView>] =>
+        [{ type: 'chips' }, { phase: 'chips', chips: { ...chips, explain, earned: [{ userId: AINO, value: 60, reason: 'last' }] } }]),
+      [{ type: 'chipDropped', userId: AINO, topic: 'world', value: 60, pots: POTS }, { phase: 'chips' }],
+      [{ type: 'chipHidden', userId: AINO }, { phase: 'chips' }], [{ type: 'chipsDone', userId: AINO }, { phase: 'chips' }],
+      [{ type: 'topicPicked', topic: 'world', byUserId: AINO, boost: 60, pot: 120 }, { phase: 'topic', offer: { ...chips, chooserId: AINO, picked: 'world' } }],
+      [{ type: 'topicPicked', topic: 'food', byUserId: null, boost: 0, pot: 0 }, { phase: 'topic', offer: { ...chips, chooserId: AINO, picked: 'food' } }],
+      [{ type: 'clue' }, { phase: 'question', question: { ...QUESTION, kind: 'clues', clues: ['one', 'two'], clock: clock(0, 9_000) } }],
+      [{ type: 'answered', userId: VILLE }, { phase: 'question' }], [{ type: 'people' }, {}], [{ type: 'lobby' }, {}],
+    ];
+    for (const [event, change] of events) { tell(event, viewOf(change)); await pass(event.type === 'order' ? 9_000 : 2_500); }
+    for (const phase of ['lobby', 'starting', 'question', 'reveal'] as const) {
+      tell({ type: 'sync' }, viewOf({ phase, starting: null, question: { ...QUESTION, clock: clock(0, 5_000) }, reveal: { ...REVEAL, startedAt: performance.now() } }));
+      await pass(3_000);
+    }
+    expect(error.mock.calls).toEqual([]);
+    error.mockRestore();
+  });
+});
+
+describe('the answer in the words of the show', () => {
+  const people = [{ userId: VILLE, username: 'Ville' }, { userId: AINO, username: 'Aino' }] as Person[];
+  const names = (picks?: { username: string }[][]) => picks?.map(list => list.map(p => p.username));
+  const of = (kind: QuestionKind, more: Partial<TriviaReveal>): TriviaReveal => ({ ...REVEAL, kind, ...more });
+
+  it('the question does not show the answer', () => {
+    expect(questionScreen(QUESTION)).toEqual({ title: 'A question', options: ['a', 'b', 'c', 'd'] });
+    expect(questionScreen({ ...QUESTION, kind: 'trueFalse', options: null })).toEqual({ title: 'A question', options: ['True', 'False'] });
+    expect(questionScreen({ ...QUESTION, kind: 'clues', clues: ['one'] })).toEqual({ title: 'A question', clues: ['one'] });
+  });
+
+  it('every kind of question shows the right answer and who chose what', () => {
+    expect(names(answerScreen(of('trueFalse', { solution: false, results: [result(VILLE, true, 0), result(AINO, false, 100)] }), people).picks)).toEqual([['Ville'], ['Aino']]);
+    expect(answerScreen(of('trueFalse', { solution: false }), people).right).toEqual([1]);
+    const several = answerScreen(of('pick', { solution: [0, 2], results: [result(VILLE, [0, 1], 0), result(AINO, null, 0)] }), people);
+    expect([several.right, names(several.picks)]).toEqual([[0, 2], [['Ville'], ['Ville'], [], []]]);
+    expect(answerScreen(of('number', { solution: 50, results: [result(VILLE, 40, 60), result(AINO, null, 0)] }), people))
+      .toMatchObject({ answer: 50, guesses: [{ who: { username: 'Ville' }, value: 40 }] });
+    expect(answerScreen(of('order', { solution: [2, 0, 1, 3], values: { numbers: [1, 2, 3, 4], format: {} } }), people).ranked?.map(r => r.name)).toEqual(['c', 'a', 'b', 'd']);
+    // Nobody to compare with
+    expect(names(answerScreen(REVEAL, people.slice(0, 1)).picks)).toEqual([[], [], [], []]);
+  });
+
+  it.each<[string, Partial<TriviaReveal>, RegExp]>([
+    ['a right answer', { results: [result(VILLE, 1, 140), result(AINO, 0, 0)] }, /^right-/],
+    ['a wrong answer', {}, /^wrong-/],
+    ['no answer', { results: [result(VILLE, null, 0), result(AINO, 1, 100)] }, /^time-up$/],
+    ['nobody knew', { results: [result(VILLE, 0, 0), result(AINO, 0, 0)] }, /^nobody-knew$/],
+    ['joined in the middle of the question', { results: [result(AINO, 1, 100)] }, /^time-up$/],
+    ['everybody knew', { results: [result(VILLE, 1, 100), result(AINO, 1, 100), result(3, 1, 100)] }, /^everybody-knew$/],
+    ['an exact number', { kind: 'number', solution: 50, results: [result(VILLE, 50, 150), result(AINO, 1, 0)] }, /^exact$/],
+    ['the closest number', { kind: 'number', solution: 50, results: [result(VILLE, 45, 90, { correct: false, closest: true }), result(AINO, 1, 0)] }, /^near$/],
+    ['a part of the list', { kind: 'pick', solution: [0, 1], results: [result(VILLE, [0], 50, { correct: false }), result(AINO, null, 0)] }, /^partly$/],
+  ])('the host has a line for: %s', (_name, change, line) => {
+    const [said, text] = verdict({ ...REVEAL, ...change }, VILLE, false);
+    expect(said).toMatch(line);
+    expect(text.startsWith(LINES[said])).toBe(true);
+  });
+
+  it('a wrong answer tells the right one', () => {
+    expect(verdict(REVEAL, VILLE, false)[1]).toMatch(/The right answer is b\.$/);
+  });
+});

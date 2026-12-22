@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { Contestant } from './contestants';
 
-// What the show wants the studio to do right now. The show (show.ts) changes these, and every part of the studio reads
+// What the show wants the studio to do right now. The show (show.ts and scenes/) changes these, and every part of the studio reads
 // them once in a picture.
 
 export type View = 'studio' | 'desk' | 'screen' | 'board' | 'host' | 'peek' | 'juggle' | 'player';
