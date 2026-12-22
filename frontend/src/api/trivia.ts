@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import type { TriviaClientEvents, UntypedEvents } from '../../../shared/socketEvents';
+import type { TriviaClientEvents, RoomCreated, UntypedEvents } from '../../../shared/socketEvents';
 import { API_URL, SERVER_URL } from '../config';
 import { AuthError } from './games';
 import type { AvatarData } from '../components/Avatar';
@@ -25,10 +25,10 @@ export function createTriviaRoom(token: string, solo: boolean): Promise<string> 
     const fail = (err: Error) => { socket.disconnect(); reject(err); };
     socket.on('connect_error', fail);
     socket.on('connect', () => {
-      socket.timeout(8000).emit('tv:create', { solo }, (err: Error | null, res: { roomCode: string }) => {
+      socket.timeout(8000).emit('tv:create', { solo }, (err: Error | null, res?: RoomCreated) => {
         socket.disconnect();
-        if (err || !res?.roomCode) reject(new Error('Creating the room failed'));
-        else resolve(res.roomCode);
+        if (!err && res && 'roomCode' in res) resolve(res.roomCode);
+        else reject(new Error(res && 'error' in res ? res.error : 'Creating the room failed'));
       });
     });
   });

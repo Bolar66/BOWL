@@ -3,6 +3,7 @@ import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
 import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
+import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../../realtime/createGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
@@ -85,6 +86,7 @@ export function attachFlagQuiz(namespace: Namespace) {
     };
 
     on('fq:create', async ({ solo, level, practice }, ack) => {
+      if (!allowRoomCreation(userId)) { ack?.({ error: TOO_MANY_ROOMS_MESSAGE }); return; }
       // Practice on missed flags: only known flags, no duplicates
       const codes = Array.isArray(practice)
         ? [...new Set(practice.filter((c: unknown) => typeof c === 'string' && VALID_CODES.has(c)))].slice(0, MAX_PRACTICE) as string[]

@@ -3,6 +3,7 @@ import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
 import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
+import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../../realtime/createGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { triviaSchemas } from '../../realtime/schemas';
@@ -81,6 +82,7 @@ export function attachTrivia(namespace: Namespace) {
     };
 
     on('tv:create', ({ solo }, ack) => {
+      if (!allowRoomCreation(userId)) { ack?.({ error: TOO_MANY_ROOMS_MESSAGE }); return; }
       ack?.({ roomCode: createRoom(userId, !!solo).code });
     });
 

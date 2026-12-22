@@ -3,8 +3,8 @@ import type { Socket } from 'socket.io-client';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, waitFor } from './helpers';
 import { gameQueriesMock, lobbyGames } from './mocks';
 
-// Guessing room codes over the socket connections of both games. Every test uses its own users, because the
-// limit is counted per user.
+// Guessing room codes and making rooms without end over the socket connections. Every test uses its own users, because the
+// limits are counted per user.
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
 
@@ -109,6 +109,27 @@ describe.each(['flags', 'kpsl'] as const)('guessing room codes: %s', (game) => {
     expect(await tryJoin(guesser, game, wrongCode(LIMIT))).toMatch(TOO_MANY);
     expect(host.connected).toBe(true);
     expect(await tryJoin(await connectTo(game, base + 30), game, roomCode)).toBe('joined');
+  });
+});
+
+describe('making rooms', () => {
+  const makeRooms = (socket: Socket, event: 'fq:create' | 'tv:create', count: number) =>
+    Promise.all(Array.from({ length: count }, () => socket.emitWithAck(event, { solo: true })));
+
+  it('stops at 30 rooms for one player, all games and connections together', async () => {
+    const answers = [
+      ...await makeRooms(await connectTo('flags', 400), 'fq:create', 15),
+      ...await makeRooms(await connectAs(url, 400, 'Pelaaja400', '/trivia'), 'tv:create', 15),
+    ];
+    expect(answers.every(a => /^[A-Z0-9]{4}$/.test(a.roomCode))).toBe(true);
+
+    const tooMany = { error: expect.stringMatching(/^Too many rooms/) };
+    expect(await makeRooms(await connectTo('flags', 400), 'fq:create', 1)).toEqual([tooMany]);
+    expect(await makeRooms(await connectAs(url, 400, 'Pelaaja400', '/trivia'), 'tv:create', 1)).toEqual([tooMany]);
+
+    // Other players are not affected
+    const [other] = await makeRooms(await connectTo('flags', 401), 'fq:create', 1);
+    expect(other.roomCode).toMatch(/^[A-Z0-9]{4}$/);
   });
 });
 

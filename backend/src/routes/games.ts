@@ -6,11 +6,12 @@ import { getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
 import { parseRoomCode } from '../utils/validation';
 import { getRoomJoinError } from '../games/kpsl/rooms';
+import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../realtime/createGuard';
 
 const router = Router();
 
-// Against mass creation of rooms
-const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: 'Too many rooms in a short time. Wait a moment.' });
+// Against mass creation of rooms: per IP address here, and per user in realtime/createGuard.ts
+const createLimit = rateLimit({ name: 'room-create', windowMs: 10 * 60 * 1000, max: 30, message: TOO_MANY_ROOMS_MESSAGE });
 // Against guessing room codes (there are only about a million)
 const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, message: 'Too many attempts to join. Wait a moment.' });
 
@@ -24,6 +25,7 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
   if (!Number.isInteger(winsRequired) || winsRequired < 1 || winsRequired > 10) {
     return res.status(400).json({ error: 'The number of wins must be 1–10' });
   }
+  if (!allowRoomCreation(req.userId!)) return res.status(429).json({ error: TOO_MANY_ROOMS_MESSAGE });
 
   try {
     let roomCode = generateRoomCode();
