@@ -3,6 +3,7 @@ import type { Socket } from 'socket.io-client';
 import { solutionOf } from '../../src/games/trivia/kinds';
 import { rooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
+import { voiceOf } from '../../../shared/speech';
 import { SECRET_CHIPS, TOPICS, type AnswerValue, type OpeningKind, type QuestionKind } from '../../../shared/trivia';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, tokenFor, waitFor } from './helpers';
 import { countedUsage, defaultQuery, poolMock } from './mocks';
@@ -25,9 +26,9 @@ beforeEach(() => {
   // Short waits, but the players still have their full time to choose and answer. The contest and the chips pass by
   // quickly unless a test is about them.
   Object.assign(TIMING, structuredClone(REAL_TIMING), {
-    start: 30, again: 30, soloStart: 30, picked: 10, readingPace: 0, allAnswered: 10, revealPace: 0.005, grace: 40,
+    start: 30, again: 30, soloStart: 30, picked: 10, raised: 10, readingPace: 0, allAnswered: 10, revealPace: 0.005, grace: 40,
     openingIntro: { guess: 0, buzzer: 0, luck: 0 }, order: { guess: 10, buzzer: 10, luck: 10 }, rules: 0, secretRules: 0,
-    look: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20, secretChips: 20, chipsLeast: 0,
+    look: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20, secretChips: 20, lastSecrets: 20,
   });
 });
 afterEach(() => closeAllSockets());
@@ -128,7 +129,7 @@ describe('trivia quiz: a whole game', () => {
     // Every kind of question was played, and none of them carries the answer in any field
     expect(new Set(questions.map(q => q.kind)).size).toBe(6);
     for (const q of questions) {
-      expect(Object.keys(q).sort()).toEqual(['chooserId', 'clues', 'ends', 'first', 'index', 'kind', 'options', 'pot', 'remainingMs', 'stick', 'text', 'timeMs', 'topic', 'total']);
+      expect(Object.keys(q).sort()).toEqual(['at', 'chooserId', 'clues', 'ends', 'first', 'index', 'kind', 'options', 'pot', 'remainingMs', 'stick', 'text', 'timeMs', 'topic', 'total']);
       if (q.kind === 'clues') expect(q.clues).toEqual(['Vaikea vihje']);
     }
 
@@ -210,8 +211,12 @@ describe('trivia quiz: choosing the topic', () => {
 
     const picked = waitFor(other, 'tv:topicPicked');
     chooser.emit('tv:pickTopic', { topic: offer.topics[2] });
-    expect(await picked).toEqual({ index: 0, topic: offer.topics[2], byUserId: offer.chooserId, boost: 0, pot: offer.pots[offer.topics[2]] });
-    expect((await waitFor(other, 'tv:question')).topic).toBe(offer.topics[2]);
+    const { voice, ...told } = await picked;
+    expect(told).toMatchObject({ index: 0, topic: offer.topics[2], byUserId: offer.chooserId, boost: 0, pot: offer.pots[offer.topics[2]] });
+    const question = await waitFor(other, 'tv:question');
+    expect(question.topic).toBe(offer.topics[2]);
+    // The recording of the question can be loaded beforehand
+    expect(voice).toBe(voiceOf(question.text));
 
     // The same topic rests on the next round
     const next = waitFor(host, 'tv:topics');
@@ -262,7 +267,7 @@ describe('trivia quiz: who starts', () => {
     const [mark, order, chips] = [waitFor(guest, 'tv:openingAnswered'), waitFor(guest, 'tv:order'), waitFor(guest, 'tv:chips')];
     host.emit('tv:openingAnswer', { value: opening.balls + 6 });
     host.emit('tv:openingAnswer', { value: opening.balls }); // the first guess counts
-    expect(await mark).toEqual({ userId: 1 });
+    expect(await mark).toMatchObject({ userId: 1 });
     expect((await join(guest, roomCode)).opening).toMatchObject({ kind: 'guess', answered: [1], order: null });
     guest.emit('tv:openingAnswer', { value: 41 }); // not on the stick
     guest.emit('tv:openingAnswer', { value: opening.balls - 2 });
@@ -330,11 +335,31 @@ describe('trivia quiz: chips', () => {
     await quiet;
     const dropped = waitFor(guest, 'tv:chipDropped');
     host.emit('tv:chip', { topic: 'food', value: 20, secret: false });
-    expect(await dropped).toEqual({ userId: 1, topic: 'food', value: 20, pots: { ...chips.pots, food: chips.pots.food + 20 } });
+    expect(await dropped).toMatchObject({ userId: 1, topic: 'food', value: 20, pots: { ...chips.pots, food: chips.pots.food + 20 } });
     // The game goes on when nobody has anything to add
     const topics = waitFor(guest, 'tv:topics');
     for (const s of [host, guest]) s.emit('tv:chipsDone');
     expect((await topics).pots.food).toBe(chips.pots.food + 20);
+  });
+
+  it('the break gets shorter when the last earned chip has been dropped', async () => {
+    const { host, guest, chips } = await firstBreak([true, false]);
+    expect(chips.timeMs).toBe(5_000);
+    Object.assign(TIMING, { secretChips: 50, lastSecrets: 150 });
+    const [dropped, topics] = [waitFor(guest, 'tv:chipDropped'), waitFor(guest, 'tv:topics', () => true, 1_500)];
+    host.emit('tv:chip', { topic: 'food', value: 20, secret: false });
+    const { timeMs, remainingMs } = await dropped;
+    expect(timeMs).toBeLessThan(1_500);
+    expect(remainingMs).toBeLessThanOrEqual(150);
+    // Nobody hides a chip, and the topics still come soon
+    await topics;
+  });
+
+  it('everyone is told who has nothing to add', async () => {
+    const { host, guest } = await firstBreak([true, false]);
+    const told = waitFor(host, 'tv:chipsDone');
+    guest.emit('tv:chipsDone');
+    expect(await told).toMatchObject({ userId: 2 });
   });
 
   it('others are told only who hid a secret chip, until somebody wins the pot', async () => {
@@ -348,7 +373,8 @@ describe('trivia quiz: chips', () => {
     const topic = TOPICS.find(t => t !== previous)!;
     guest.emit('tv:chip', { topic, value: 60, secret: true });
     guest.emit('tv:chip', { topic, value: 40, secret: true }); // only one in a break
-    expect(await told).toEqual({ userId: 2 });
+    // Nothing else is told, only when it happened
+    expect(await told).toEqual({ userId: 2, at: expect.any(Number) });
     expect(await hand).toEqual({ secrets: [20, 40], hidden: [{ topic, value: 60 }] });
 
     // Also a player who opens the page again sees only the own chips, and how many the others have left
@@ -424,7 +450,7 @@ describe('trivia quiz: answering', () => {
     const mark = waitFor(guest, 'tv:answered');
     host.emit('tv:answer', { index: 0, value: wrong });
     host.emit('tv:answer', { index: 0, value: right });
-    expect(Object.keys(await mark).sort()).toEqual(['elapsedMs', 'userId']);
+    expect(Object.keys(await mark).sort()).toEqual(['at', 'elapsedMs', 'userId']);
 
     // The player's own answer comes back when the page is opened again; the others get nothing of it
     expect((await join(host, roomCode)).myAnswer).toEqual(wrong);
@@ -548,6 +574,35 @@ describe('trivia quiz: rooms', () => {
     guest.emit('tv:start', {});
     await sleep(200);
     expect(await join(guest, roomCode)).toMatchObject({ phase: 'lobby', settings: { count: 20 } });
+  });
+
+  it('tells its time, and every message tells when it was sent', async () => {
+    const { host, guest } = await twoPlayers();
+    const before = Date.now();
+    const now: number = await host.emitWithAck('tv:time');
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Date.now());
+    const [first, second] = [waitFor(host, 'tv:starting'), waitFor(guest, 'tv:starting')];
+    host.emit('tv:start', {});
+    // Every device gets the same moment, so they can show the same thing at the same time
+    expect((await first).at).toBe((await second).at);
+    expect((await first).at).toBeGreaterThanOrEqual(now);
+  });
+
+  it('one who comes back during an answer sees how far the show has got', async () => {
+    TIMING.revealPace = 1;
+    const { host, guest, roomCode } = await twoPlayers();
+    for (const [i, s] of [host, guest].entries()) {
+      s.on('tv:topics', d => s.emit('tv:pickTopic', { topic: d.topics[0] }));
+      s.on('tv:question', q => s.emit('tv:answer', { index: q.index, value: (i ? rightAnswer : wrongAnswer)(roomCode, q.index) }));
+    }
+    const reveal = waitFor(guest, 'tv:reveal');
+    host.emit('tv:start', {});
+    expect((await reveal).elapsedMs).toBeLessThan(50);
+    await sleep(120);
+    const state = await join(guest, roomCode);
+    expect(state.reveal.elapsedMs).toBeGreaterThanOrEqual(110);
+    expect(state.reveal.elapsedMs).toBeLessThan(1_000);
   });
 
   it('a player who comes back during the game keeps the score', async () => {

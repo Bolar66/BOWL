@@ -57,6 +57,7 @@ export default function FlatShow({ view, myId, peeking }: { view: TriviaView; my
       <div className="flat-show">
         <h2>{reveal.text}</h2>
         <p className="flat-answer">{answerText(reveal, reveal.solution)}</p>
+        {reveal.fact && <p className="tv-flat-fact">{reveal.fact}</p>}
         <ul className="flat-list">{reveal.results.map(r => (
           <li key={r.userId}><span>{nameOf(r.userId)}: {answerText(reveal, r.value)}</span><b>+{r.points}</b></li>
         ))}</ul>

@@ -44,7 +44,7 @@ export default function TriviaRoom() {
   // The guide opens by itself in the first lobby, and closes if the game starts meanwhile
   const [guideOpen, setGuideOpen] = useState(() => !hasSeenTriviaGuide());
   const [flat, setFlat] = useState(false);
-  const [desk, setDesk] = useState<Desk>({ open: false, covered: 0 });
+  const [desk, setDesk] = useState<Desk>({ open: false, covered: 0, left: 0 });
   const catchRef = useRef<((topic: Topic) => void) | null>(null);
   usePageTitle(SHOW_NAME);
 
@@ -79,7 +79,7 @@ export default function TriviaRoom() {
     return () => setMusicMuffled(false);
   }, [paused]);
 
-  const changeDesk = useCallback((next: Desk) => setDesk(old => (old.open === next.open && old.covered === next.covered ? old : next)), []);
+  const changeDesk = useCallback((next: Desk) => setDesk(old => (old.open === next.open && old.covered === next.covered && old.left === next.left ? old : next)), []);
   const memberIds = useMemo(() => room?.players.map(p => p.userId) ?? [], [room?.players]);
   const leave = () => navigate('/trivia');
 

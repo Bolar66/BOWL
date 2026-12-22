@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react';
+import { vi } from 'vitest';
 
 // The listeners have different message types; never accepts them all
 type Listener = (payload: never) => void;
@@ -8,6 +9,9 @@ type Listener = (payload: never) => void;
 export class FakeSocket {
   connected = true;
   sent: { event: string; payload: unknown }[] = [];
+  // How a question to the server is answered. By default it stays silent.
+  onAsk: (event: string, answer: (err: Error | null, reply?: unknown) => void) => void = () => {};
+  io = { engine: { close: vi.fn() } };
   private listeners = new Map<string, Set<Listener>>();
 
   on = (event: string, listener: Listener) => {
@@ -25,6 +29,8 @@ export class FakeSocket {
     this.sent.push({ event, payload });
     return this;
   };
+
+  timeout = () => ({ emit: (event: string, answer: (err: Error | null, reply?: unknown) => void) => { this.onAsk(event, answer); } });
 
   receive(event: string, payload?: unknown) {
     act(() => { this.listeners.get(event)?.forEach(listener => listener(payload as never)); });

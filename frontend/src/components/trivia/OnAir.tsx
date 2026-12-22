@@ -6,14 +6,18 @@ import { ordinal } from '../../constants/trivia';
 import { useMedia } from '../../hooks/useMedia';
 import type { TriviaSocket } from '../../hooks/useTriviaRoom';
 import { QuestionAnswer, StickAnswer } from './answers';
+import AnswerCard from './AnswerCard';
 import { answerText } from './answerText';
+import { awaited } from './awaited';
 import Buzzer from './Buzzer';
 import ClockBar from './ClockBar';
 import FlatShow from './FlatShow';
+import { stepsOf } from './revealTiming';
 import Strip from './Strip';
 import { ChipHand, TopicChoice } from './TopicPanel';
 import type { Desk } from './TriviaStage';
 import type { TriviaView } from './types';
+import Waiting from './Waiting';
 
 // How long the locked answer is seen before the player looks up again
 const LOCKED_MS = 800;
@@ -81,27 +85,47 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
   const canHide = !!chips?.secret && !chips.hid.includes(myId) && hand.secrets.length > 0;
   const rulesOver = useReached(chips?.clock.opensAt ?? null, paused);
   const dropping = !!chips && rulesOver && !paused && !chips.done.includes(myId) && (myEarned || canHide);
-  const choosing = !!offer && !offer.picked && offer.chooserId === myId && !paused;
+  // The choice is seen at once, before the server has told about it to everyone
+  const [chosenAt, setChosenAt] = useState<number | null>(null);
+  const choosing = !!offer && !offer.picked && offer.chooserId === myId && chosenAt !== offer.clock.endsAt && !paused;
 
-  const pickTopic = useCallback((topic: Topic, boost: boolean) => socket?.emit('tv:pickTopic', { topic, boost }), [socket]);
+  const offerEnds = offer?.clock.endsAt ?? null;
+  const pickTopic = useCallback((topic: Topic, boost: boolean) => {
+    socket?.emit('tv:pickTopic', { topic, boost });
+    setChosenAt(offerEnds);
+  }, [socket, offerEnds]);
   const dropChip = (topic: Topic, value: number, secret: boolean) => socket?.emit('tv:chip', { topic, value, secret });
   const setCatch = useCallback((handler: ((topic: Topic) => void) | null) => { catchRef.current = handler; }, [catchRef]);
   const [chipsLeft, setChipsLeft] = useState<number | null>(null);
   const showHand = dropping && chipsLeft !== chips.index;
 
+  // ---------- Whom the others wait for, and the explanation of the answer ----------
+  const waitedFor = awaited(view);
+  const waitClock = offer?.clock ?? chips?.clock ?? question?.clock ?? contest?.clock;
+  const waiting = waitClock && !paused && !deskUp && !waitedFor.includes(myId) && waitedFor.length > 0 && (offer || (chips ? rulesOver : isOpen))
+    ? { clock: waitClock, players: room.players.filter(p => waitedFor.includes(p.userId)) } : null;
+  const explained = useReached(reveal?.fact ? reveal.startedAt + stepsOf(reveal).fact : null, paused) && !paused && !flat;
+
   // ---------- How much of the picture is covered ----------
   const deskRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const panel = showHand || choosing;
+  const noted = !!waiting;
   useLayoutEffect(() => {
-    const el = deskUp ? deskRef.current : panel ? panelRef.current : null;
-    const measure = () => onDesk({ open: deskUp, covered: !el ? 0 : deskUp && low ? 62 : el.offsetHeight + 8 });
+    const el = deskUp ? deskRef.current : panel ? panelRef.current : explained ? cardRef.current : noted ? noteRef.current : null;
+    const measure = () => {
+      // On a wide screen the card lies in the left corner
+      const beside = el && el === cardRef.current && window.innerWidth > window.innerHeight;
+      onDesk({ open: deskUp, covered: !el || beside ? 0 : deskUp && low ? 62 : el.offsetHeight + 8, left: beside ? el.offsetLeft + el.offsetWidth : 0 });
+    };
     measure();
     if (!el) return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [deskUp, panel, low, onDesk]);
+  }, [deskUp, panel, explained, noted, low, onDesk]);
 
   // ---------- The top bar ----------
   const step = question ?? chips ?? offer;
@@ -180,10 +204,13 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
         </div>
       )}
 
+      {waiting && !panel && <Waiting ref={noteRef} players={waiting.players} choosing={!!offer} clock={waiting.clock} paused={paused} />}
+      {explained && <AnswerCard ref={cardRef} question={reveal!} />}
+
       {/* The big screen is a picture, so its result is told in words, too */}
       <p className="sr-only" aria-live="polite">
         {question && !isOpen ? question.text : ''}
-        {reveal && myResult ? `The right answer: ${answerText(reveal, reveal.solution)}. You get ${myResult.points} points${myResult.pot ? ` and ${myResult.pot} from the pot` : ''}.` : ''}
+        {reveal && myResult ? `The right answer: ${answerText(reveal, reveal.solution)}. You get ${myResult.points} points${myResult.pot ? ` and ${myResult.pot} from the pot` : ''}. ${reveal.fact ?? ''}` : ''}
       </p>
     </div>
   );

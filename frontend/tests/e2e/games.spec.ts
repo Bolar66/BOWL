@@ -69,5 +69,7 @@ test('picks a topic and answers in the trivia show', async ({ page, guest }) => 
 
   // The desk goes down, and the next topic can be picked after the right answer has been shown
   await expect(desk).toBeHidden({ timeout: 10_000 });
+  // The host explains the right answer on a card (the plain version of the show has it on the page)
+  await expect(page.locator('.tv-card p, .tv-flat-fact')).toHaveText(/\S.{30,}/, { timeout: 15_000 });
   await expect(page.getByText('2/10')).toBeVisible({ timeout: 40_000 });
 });

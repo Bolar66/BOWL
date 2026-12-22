@@ -60,6 +60,8 @@ export const BOOSTS: Readonly<Record<number, number>> = { 3: 60, 5: 100 };
 export interface RevealSteps {
   // The right answer appears. Before it come the drums, and the guesses drop on the measuring stick.
   answer: number;
+  // The explanation of the answer comes on the page, and stays there to the end
+  fact: number;
   // The view turns from the big screen to the players
   players: number;
   // Someone gets a boost from a streak
@@ -84,28 +86,38 @@ export const SECRET_CHIP_MS = 1_500;
 export const VERDICT_MS = 600;
 const VERDICTS = ['right-1', 'right-2', 'right-3', 'partly', 'near', 'exact', 'wrong-1', 'wrong-2', 'time-up', 'nobody-knew', 'everybody-knew'] as const;
 
-export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boosts }: {
-  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; outcome: PotOutcome; secrets: number; boosts: number;
+// How long a text of this many letters takes to read
+const readingOf = (letters: number) => (letters > 0 ? 1_500 + letters * 50 : 0);
+
+export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boosts, fact: letters = 0 }: {
+  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; outcome: PotOutcome; secrets: number; boosts: number; fact?: number;
 }): RevealSteps {
   const answer = (alone ? 1_400 : 1_900) + (kind === 'number' ? 1_600 : 0);
+  const fact = answer + 800;
   // A list of things takes longer to read than one answer
   const reading = (alone ? 2_800 : 3_400) + (kind === 'order' || kind === 'pick' ? 1_200 : 0);
-  const players = answer + reading;
-  let time = Math.max(players + (alone ? 1_200 : 1_800), answer + VERDICT_MS + saidOne(...VERDICTS));
-  const next = (wanted: boolean, ms: number) => {
-    if (!wanted) return null;
+  const seen = Math.max(answer + reading + (alone ? 1_200 : 1_800), answer + VERDICT_MS + saidOne(...VERDICTS));
+  // An empty pot is not worth a show
+  const played = potSize > 0 || secrets > 0;
+  const prizeLines = outcome === 'won' ? saidOne('pot-mine', 'pot-theirs') : outcome === 'stolen' ? saidOne('pot-i-steal', 'pot-stolen') : said(potLine(outcome, last));
+  const lengths = {
+    boost: boosts > 0 ? saidOne('streak-3', 'streak-5', 'streak-other') + 400 : 0,
+    pot: played ? potSuspenseMs(alone) + (secrets > 0 ? SECRETS_FOUND_MS + secrets * SECRET_CHIP_MS : 0) : 0,
+    prize: played ? Math.max(alone ? 3_000 : 3_600, prizeLines + 500) : 0,
+    standings: alone || last ? 0 : 4_800,
+  };
+  // The explanation is read while the show goes on. If the show is too short for it, the answer stays longer.
+  const shown = seen + Object.values(lengths).reduce((sum, ms) => sum + ms, 0) - fact;
+  const extra = Math.max(0, readingOf(letters) - shown);
+  let time = seen + extra;
+  const next = (ms: number) => {
+    if (ms === 0) return null;
     const start = time;
     time += ms;
     return start;
   };
-  const boost = next(boosts > 0, saidOne('streak-3', 'streak-5', 'streak-other') + 400);
-  // An empty pot is not worth a show
-  const played = potSize > 0 || secrets > 0;
-  const pot = next(played, potSuspenseMs(alone) + (secrets > 0 ? SECRETS_FOUND_MS + secrets * SECRET_CHIP_MS : 0));
-  const prizeLines = outcome === 'won' ? saidOne('pot-mine', 'pot-theirs') : outcome === 'stolen' ? saidOne('pot-i-steal', 'pot-stolen') : said(potLine(outcome, last));
-  const prize = next(played, Math.max(alone ? 3_000 : 3_600, prizeLines + 500));
-  const standings = next(!alone && !last, 4_800);
-  return { answer, players, boost, pot, prize, standings, end: time };
+  const [boost, pot, prize, standings] = [next(lengths.boost), next(lengths.pot), next(lengths.prize), next(lengths.standings)];
+  return { answer, fact, players: answer + reading + extra, boost, pot, prize, standings, end: time };
 }
 
 // What the host says when nobody gets the pot

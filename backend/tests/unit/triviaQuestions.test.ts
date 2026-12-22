@@ -40,6 +40,11 @@ describe('the questions of the trivia quiz', () => {
     expect(failing(ALL, q => q.sources.length === 0 || !q.sources.every(isWebPage))).toEqual([]);
   });
 
+  it('every answer is explained in a sentence or two', () => {
+    expect(failing(ALL, q => !q.fact || q.fact.length < 40 || !fit([q.fact], 170) || !/^[“\p{Lu}].*[.!?]”?$/u.test(q.fact))).toEqual([]);
+    expect(areDifferent(ALL.map(q => q.fact!))).toBe(true);
+  });
+
   it('a choice has four different options that fit in the buttons', () => {
     const options = (q: { answer: string; wrong: string[] }) => [q.answer, ...q.wrong];
     expect(failing(ofKind('choice', 'clues'), q => options(q).length !== 4 || !areDifferent(options(q)) || !fit(options(q), 34))).toEqual([]);

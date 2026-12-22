@@ -35,7 +35,20 @@ function dropEarned(room: Room, chip: EarnedChip, topic: Topic) {
   const chips = room.chips!;
   chips.earned = chips.earned.filter(c => c !== chip);
   room.pots = addToPot(room.pots, topic, chip.value);
-  roomEmit(room, 'tv:chipDropped', { userId: chip.userId, topic, value: chip.value, pots: room.pots });
+  hurry(room);
+  const { timeMs, remainingMs } = publicChips(room)!;
+  roomEmit(room, 'tv:chipDropped', { userId: chip.userId, topic, value: chip.value, pots: room.pots, timeMs, remainingMs });
+}
+
+// When the earned chips are in their pots, the rest of their time is not waited for
+function hurry(room: Room) {
+  const chips = room.chips!;
+  if (chips.earned.length > 0) return;
+  const elapsed = Date.now() - room.startedAt;
+  const timeMs = Math.max(TIMING.secretChips, elapsed + TIMING.lastSecrets);
+  if (timeMs >= chips.timeMs) return;
+  chips.timeMs = timeMs;
+  schedule(room, () => endChips(room), timeMs - elapsed + TIMING.grace);
 }
 
 export function dropChip(room: Room, userId: number, { topic, value, secret }: { topic: Topic; value: number; secret: boolean }) {
@@ -63,14 +76,14 @@ export function chipsDone(room: Room, userId: number) {
   const { chips } = room;
   if (room.phase !== 'chips' || room.paused || !chips || chips.earned.some(c => c.userId === userId)) return;
   chips.done.add(userId);
+  roomEmit(room, 'tv:chipsDone', { userId });
   endChipsIfReady(room);
 }
 
 export function endChipsIfReady(room: Room) {
   if (room.phase !== 'chips' || room.paused || connectedPlayers(room).length === 0 || !everyoneReady(room)) return;
-  // The host still finishes the explanation, or what they say about this break
-  const spokenAt = room.startedAt + (room.chips?.explain ? 0 : TIMING.chipsLeast);
-  schedule(room, () => endChips(room), Math.max(TIMING.allAnswered, spokenAt - Date.now()));
+  // The explanation of the host is heard to the end
+  schedule(room, () => endChips(room), Math.max(TIMING.allAnswered, room.startedAt - Date.now()));
 }
 
 // The host throws the chips that were left in the hands to random pots

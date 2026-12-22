@@ -219,7 +219,8 @@ export const studioFx = {
 // only read from the bubble.
 const clips = new Map<string, Promise<ArrayBuffer | null>>();
 // On a slow connection the show goes on without the voice
-const LATE_MS = 1200;
+const LATE_MS = 800;
+const AT_ONCE = 4;
 
 export function loadLine(file: string): Promise<ArrayBuffer | null> {
   let clip = clips.get(file);
@@ -233,9 +234,11 @@ export function loadLine(file: string): Promise<ArrayBuffer | null> {
   return clip;
 }
 
-// Loads lines one after another, so that they do not slow the game itself down
+// Loads a few lines at a time, so that they do not slow the game itself down
 export async function loadLines(files: readonly string[]) {
-  for (const file of files) await loadLine(file);
+  const left = [...files];
+  const loadNext = async () => { for (let file = left.shift(); file; file = left.shift()) await loadLine(file); };
+  await Promise.all(Array.from({ length: AT_ONCE }, loadNext));
 }
 
 let speaking: AudioBufferSourceNode | null = null;

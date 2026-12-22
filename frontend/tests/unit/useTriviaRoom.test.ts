@@ -17,7 +17,7 @@ const question = {
 };
 const reveal = {
   index: 0, topic: 'world', kind: 'choice', text: 'A question', options: ['a', 'b', 'c', 'd'], stick: null, ends: null, clues: null, solution: 1, values: null, fact: null, sources: [],
-  pot: { size: 60, chooserId: 1, outcome: 'stolen', secrets: [] }, boosts: [], alone: false, last: false, nextInMs: 9000,
+  pot: { size: 60, chooserId: 1, outcome: 'stolen', secrets: [] }, boosts: [], alone: false, last: false, nextInMs: 9000, elapsedMs: 0,
   results: [
     { userId: 1, value: 0, points: 0, bonus: 0, correct: false, closest: false, pot: 0 },
     { userId: 2, value: 1, points: 140, bonus: 0, correct: true, closest: false, pot: 60 },
@@ -83,6 +83,87 @@ describe('useTriviaRoom', () => {
     expect(seen).toEqual(['sync']);
     socket.receive('tv:question', question);
     expect(seen).toContain('question');
+  });
+
+  // The clock of the server is a minute ahead of the device, and its answers take 40 ms there and 40 ms back
+  const AHEAD_MS = 60_000;
+  function setupWithClock() {
+    socket.onAsk = (_event, answer) => {
+      setTimeout(() => { const now = performance.now() + AHEAD_MS; setTimeout(() => answer(null, now), 40); }, 40);
+    };
+    const result = setup();
+    act(() => { vi.advanceTimersByTime(3000); });
+    return result;
+  }
+
+  it('shows a step a moment after it was sent, however long it was on the way', () => {
+    const result = setupWithClock();
+    const now = performance.now();
+    socket.receive('tv:question', { ...question, at: now + AHEAD_MS - 100 });
+    expect(result.current.view?.question).toBeNull();
+    act(() => { vi.advanceTimersByTime(150); });
+    // The clock counts from the moment when the question was sent
+    expect(result.current.view?.question?.clock.opensAt).toBeCloseTo(now - 100 + 2000, -1);
+  });
+
+  it('a message that was held up is shown at once, and the show hears how late it is', () => {
+    const result = setupWithClock();
+    const heard: [string, number][] = [];
+    act(() => { result.current.subscribe((event, _view, late) => { heard.push([event.type, late]); }); });
+    const now = performance.now();
+    socket.receive('tv:question', { ...question, at: now + AHEAD_MS - 3000 });
+    expect(result.current.view?.question?.clock.endsAt).toBeCloseTo(now - 3000 + 17_000, -1);
+    expect(heard.at(-1)![0]).toBe('question');
+    expect(heard.at(-1)![1]).toBeCloseTo(2750, -1);
+  });
+
+  it('news waits for a step that was sent before it', () => {
+    const result = setupWithClock();
+    const now = performance.now() + AHEAD_MS;
+    socket.receive('tv:question', { ...question, at: now });
+    socket.receive('tv:answered', { userId: 2, at: now + 10 });
+    expect(result.current.view?.answered).toEqual([]);
+    act(() => { vi.advanceTimersByTime(260); });
+    expect(result.current.view?.answered).toEqual([2]);
+  });
+
+  it('a connection that has gone silent is made again', () => {
+    socket.onAsk = (_event, answer) => { setTimeout(() => answer(new Error('operation has timed out')), 6000); };
+    setup();
+    act(() => { vi.advanceTimersByTime(5900); });
+    expect(socket.io.engine.close).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(socket.io.engine.close).toHaveBeenCalled();
+  });
+
+  it('asks for the present state after a while in the background', () => {
+    setup();
+    const joins = () => socket.sent.filter(m => m.event === 'tv:join').length;
+    const hide = (hidden: boolean) => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
+    expect(joins()).toBe(1);
+    hide(true);
+    vi.advanceTimersByTime(300);
+    hide(false);
+    expect(joins()).toBe(1);
+    hide(true);
+    vi.advanceTimersByTime(5000);
+    hide(false);
+    expect(joins()).toBe(2);
+    vi.restoreAllMocks();
+  });
+
+  it('knows who has put all their chips', () => {
+    const result = setup();
+    socket.receive('tv:chips', { earned: [{ userId: 1, value: 20 }], secret: true, done: [], hid: [], pots: {}, timeMs: 15_000, remainingMs: 15_000 });
+    socket.receive('tv:chipsDone', { userId: 2 });
+    expect(result.current.view?.chips?.done).toEqual([2]);
+    socket.receive('tv:chipDropped', { userId: 1, topic: 'food', value: 20, pots: { food: 40 }, timeMs: 9000, remainingMs: 5000 });
+    expect(result.current.view?.chips).toMatchObject({ earned: [], pots: { food: 40 } });
+    // The break got shorter
+    expect(result.current.view!.chips!.clock.endsAt).toBeCloseTo(performance.now() + 5000, -1);
   });
 
   it('tells why a room cannot be joined', () => {

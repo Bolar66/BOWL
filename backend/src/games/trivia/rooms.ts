@@ -120,16 +120,18 @@ export interface Room {
   hidden: SecretChip[];
   earned: EarnedChip[];
   chips: ChipBreak | null;
+  // The question that has been drawn for the chosen topic
+  next: TriviaQuestion | null;
   rounds: Round[];
-  // When the choosing of the topic or the question started
+  // When the present step started
   startedAt: number;
   // Questions asked in this room, also in the earlier games, and how familiar the questions are to the players
   used: Set<string>;
   seen: Map<string, Seen>;
   timer?: NodeJS.Timeout;
   chat: ChatMessage[];
-  lastReveal: unknown;
-  lastOver: unknown;
+  lastReveal: object | null;
+  lastOver: object | null;
   emptySince: number | null;
   // The next timed step; a pause stops it and resumes with the time that was left
   scheduled: { fn: () => void; dueAt: number } | null;
@@ -147,8 +149,9 @@ export function setNamespace(namespace: Namespace) {
   ns = namespace;
 }
 
-export function roomEmit(room: Room, event: string, data?: unknown) {
-  ns?.to(room.code).emit(event, data);
+// Every message tells when it was sent. A device that gets it late can catch up with the others.
+export function roomEmit(room: Room, event: string, data?: object | null) {
+  ns?.to(room.code).emit(event, { ...data, at: Date.now() });
 }
 
 // Only to one player, on all of their devices
@@ -291,7 +294,7 @@ export function createRoom(hostId: number, solo: boolean): Room {
   while (rooms.has(code)) code = generateRoomCode();
   const room: Room = {
     code, hostId, solo, settings: { count: TRIVIA_COUNTS[0]! }, phase: 'lobby', players: new Map(), games: 0, plan: [], index: -1,
-    opening: null, openingsLeft: [], order: [], turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [], chips: null, rounds: [], startedAt: 0, used: new Set(), seen: new Map(), chat: [], lastReveal: null, lastOver: null,
+    opening: null, openingsLeft: [], order: [], turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [], chips: null, next: null, rounds: [], startedAt: 0, used: new Set(), seen: new Map(), chat: [], lastReveal: null, lastOver: null,
     emptySince: Date.now(), scheduled: null, paused: null,
   };
   rooms.set(code, room);

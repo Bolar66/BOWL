@@ -7,7 +7,7 @@ interface Base {
   topic: Topic;
   text: string;
   sources: string[];
-  // One sentence that is shown with the correct answer
+  // A sentence or two about why the answer is right
   fact?: string;
 }
 

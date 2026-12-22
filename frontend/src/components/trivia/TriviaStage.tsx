@@ -3,8 +3,9 @@ import type { Topic } from '../../../../shared/trivia';
 import type { Stage } from '../../studio/stage';
 import type { ShowListener } from './types';
 
-// The panel at the bottom of the picture: is the player looking down at it, and how many pixels does it cover
-export interface Desk { open: boolean; covered: number }
+// The panel over the picture: is the player looking down at it, and how many pixels does it cover at the bottom, or from the
+// left edge when a card lies in the corner of a wide screen
+export interface Desk { open: boolean; covered: number; left: number }
 
 // The 3D studio behind the panels. It is loaded here when a room is opened, so the rest of the app does not carry it, and
 // it is ready before the game starts. On a device that cannot show it, the page is told and shows the game without it.
@@ -43,7 +44,7 @@ export default function TriviaStage({ myId, active, subscribe, desk, catchRef, o
   }, [myId, subscribe, catchRef]);
 
   useEffect(() => { stage?.setActive(active); }, [stage, active]);
-  useEffect(() => { stage?.setDesk(desk.open, desk.covered); }, [stage, desk.open, desk.covered]);
+  useEffect(() => { stage?.setDesk(desk); }, [stage, desk]);
 
   return (
     <div className={`tv-studio ${active ? '' : 'resting'}`} ref={container}>

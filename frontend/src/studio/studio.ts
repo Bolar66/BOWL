@@ -66,6 +66,8 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   let back = 0;
   // How many pixels a panel covers at the bottom, and whether it is at the side (a low screen)
   let covered = 0;
+  // How far a card in the left corner reaches from the edge (a wide screen)
+  let left = 0;
 
   // Phones differ a lot: the picture gets a little coarser if the device cannot keep up
   let sharpness = Math.min(window.devicePixelRatio, 2);
@@ -133,6 +135,10 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   let turn = 0;
   let turnGoal = 0;
   let zoom = 0;
+  // How many pixels the whole picture is moved, so that a card does not cover the host: up on a phone, and to the right
+  // on a wide screen
+  let lift = 0;
+  let shift = 0;
 
   function lookAtDesk(z: number) {
     // The host stays in the middle of the free space, whatever the size of the answer panel
@@ -156,7 +162,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     const size = boards.height * DROPPED_SCALE;
     const middle = 3 + size / 2;
     const up = reach / camera.aspect;
-    const distance = Math.max(1.88 / reach, size / 1.5 / up);
+    const distance = Math.max(1.88 / reach, size / (1.5 - (2 * covered) / height) / up);
     eyeGoal.set(0, middle, -3.6 + distance);
     aimGoal.set(0, middle + (size / up / distance > 1.2 ? 0.07 * up * distance : -0.35), -3.6);
   }
@@ -165,7 +171,12 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     const z = 7.4 + back;
     const { view, focus } = cue;
     if (view === 'desk') lookAtDesk(z);
-    else if (view === 'screen') { eyeGoal.set(0, 3.6, SCREEN.z + (wide ? 10.5 : 4.15 / reach)); aimGoal.set(0, wide ? 5.1 : 4.9, -6); }
+    else if (view === 'screen') {
+      // On a phone the host is seen between the screen and a card
+      const card = !wide && covered > 90;
+      eyeGoal.set(0, 3.6, SCREEN.z + (wide ? 10.5 : (card ? 4.9 : 4.15) / reach));
+      aimGoal.set(0, wide ? 5.1 : 4.9, -6);
+    }
     else if (view === 'board') lookAtBoard();
     else if (view === 'host') { eyeGoal.set(0.4, 2.7, wide ? 2.6 : 3.7); aimGoal.set(0, wide ? 2 : 1.8, -1.4); }
     else if (view === 'peek') { const d = Math.max(3.3, 1.3 / reach); eyeGoal.set(0, 2.15 + 0.76 * d, -0.7 + 0.65 * d); aimGoal.set(0, 2.05, -0.75); }
@@ -199,7 +210,20 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     zoom = toward(zoom, cue.tense && !calm ? 0.13 : 0, cue.tense ? 1.1 : 7, dt);
     cue.kick = toward(cue.kick, 0, 6, dt);
     camera.fov = baseFov * (1 - zoom - (calm ? 0 : cue.kick));
+    camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
+    makeRoom(dt);
+  }
+
+  // The leaderboard above the big screen still stays below the top bar
+  function makeRoom(dt: number) {
+    const roof = ((1 - point.set(0, SCREEN.y + 3.5, SCREEN.z).project(camera).y) / 2) * height + lift;
+    const room = cue.view === 'board' ? covered : roof - 62;
+    const goal = wide || cue.view === 'desk' ? 0 : clamp(covered / 2, 0, Math.max(0, room));
+    lift = calm ? goal : toward(lift, goal, 5, dt);
+    shift = calm ? left * 0.2 : toward(shift, left * 0.2, 5, dt);
+    if (lift < 0.5 && shift < 0.5) camera.clearViewOffset();
+    else camera.setViewOffset(width, height, -shift, lift, width, height);
   }
 
   // On a phone the tall leaderboard comes down on its cables
@@ -217,25 +241,26 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   }
 
   // ---------- The speech bubble ----------
-  // It hangs below the host, or at the bottom when the host is not in the picture. When the big screen fills the picture,
-  // the host is low and the bubble is between the two. It is above the host also when a tall answer panel would push it
-  // over the face.
+  // It hangs below the host, or at the bottom when the host is not in the picture (also while the camera is still on its
+  // way). When the big screen fills the picture, the host is low and the bubble is between the two. It is above the host also
+  // when a tall answer panel would push it over the face.
   const said = { x: 0, y: 0, fresh: true, above: false };
   const point = new THREE.Vector3();
   function moveBubble(dt: number) {
-    const free = cue.view === 'player' || cue.view === 'board';
+    const onScreen = (up: number) => ((1 - point.set(0, HOST_PLACE.y + up, -0.7).project(camera).y) / 2) * height;
+    const chin = onScreen(0.02) + 10;
+    const free = cue.view === 'player' || cue.view === 'board' || point.z > 1 || Math.abs(point.x) > 1;
     bubble.classList.toggle('free', free);
     // On a low screen the answer panel is on the right, so the bubble has only the left side
     const beside = low && cue.view === 'desk';
     bubble.classList.toggle('beside', beside);
+    bubble.style.maxWidth = left ? `${Math.min(560, width - left - 24)}px` : '';
     const [w, h] = [bubble.offsetWidth, bubble.offsetHeight];
     const lowest = height - h - (covered && !low ? covered + 14 : low ? covered + 10 : 18);
-    const onScreen = (up: number) => ((1 - point.set(0, HOST_PLACE.y + up, -0.7).project(camera).y) / 2) * height;
-    const chin = onScreen(0.02) + 10;
     const above = !free && (cue.view === 'screen' || chin > lowest + (said.above ? 20 : 45));
     said.above = above;
     bubble.classList.toggle('above', above);
-    const x = clamp((free ? width : (point.x + 1) * width) / 2 - w / 2, 10, Math.max(10, (beside ? width - Math.min(560, width * 0.62) - 12 : width) - w - 10));
+    const x = clamp((free ? width : (point.x + 1) * width) / 2 - w / 2, left ? left + 12 : 10, Math.max(10, (beside ? width - Math.min(560, width * 0.62) - 12 : width) - w - 10));
     const y = free ? lowest - (cue.view === 'board' && !wide ? 0 : height * 0.06) : Math.max(low ? 10 : 62, above ? onScreen(1.62) - h - 12 : Math.min(lowest, chin));
     const k = said.fresh ? 1 : 1 - Math.exp(-dt * 12);
     said.fresh = false;
@@ -306,7 +331,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     // The boards change their size with the number of players
     placeBoards,
     // The answers and the choices are in a panel over the picture
-    setCovered(px: number) { covered = px; },
+    setCovered(bottom: number, side: number) { covered = bottom; left = side; },
     freshBubble() { said.fresh = true; },
     set onGrab(grab: ((x: number, y: number) => void) | null) { onGrab = grab; },
     // Where something is on the page, in pixels
