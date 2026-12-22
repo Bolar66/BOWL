@@ -7,6 +7,7 @@ import { attachKpsl } from '../games/kpsl/handlers';
 import { attachTrivia } from '../games/trivia/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
 import { onTokensRevoked } from '../auth/tokens';
+import { limitConnections } from './connectionLimit';
 
 // Real-time connections. Every namespace requires a login (JWT):
 // /          rock-paper-scissors
@@ -48,5 +49,6 @@ export function createSocketServer(httpServer: HttpServer): Server {
   attachTrivia(triviaNs);
 
   attachKpsl(io.of('/'));
+  for (const ns of [io.of('/'), flagsNs, triviaNs, presenceNs]) limitConnections(ns);
   return io;
 }
