@@ -109,7 +109,16 @@ jobs:
           npm ci
           npm run build
           npm run migrate:up
+          # Every migration can be undone and run again
+          npx node-pg-migrate down 99 --no-lock
+          npm run migrate:up
           nohup npm start > ../backend.log 2>&1 &
+      # In the other backend tests the database is replaced. These find the mistakes in the queries.
+      - name: Play whole games against a real database
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+        run: npm run test:database
       - name: Frontend
         working-directory: frontend
         env:

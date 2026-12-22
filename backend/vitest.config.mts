@@ -2,13 +2,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.ts'],
+    // The tests in tests/database need a real database and have settings of their own (vitest.database.config.mts)
+    include: ['tests/{unit,integration}/**/*.test.ts'],
     environment: 'node',
-    // Integraatiotestit pelaavat oikeassa ajassa (kierrokset ja paljastukset kestävät sekunteja)
+    // The integration tests play in real time (rounds and reveals take seconds)
     testTimeout: 30_000,
     hookTimeout: 15_000,
     setupFiles: ['tests/setup.ts'],
-    // Palvelimen lokit näytetään vain epäonnistuneista testeistä
+    // The logs of the server are shown only for tests that failed
     silent: 'passed-only',
   },
 });

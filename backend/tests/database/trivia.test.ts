@@ -1,0 +1,60 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { pool } from '../../src/db/pool';
+import { solutionOf } from '../../src/games/trivia/kinds';
+import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
+import { TIMING } from '../../src/games/trivia/timing';
+import { waitFor } from '../integration/helpers';
+import { enter, guest, member, ok, open, useRealServer, type Account } from './helpers';
+
+useRealServer();
+beforeAll(() => {
+  Object.assign(TIMING, {
+    start: 30, again: 30, soloStart: 30, picked: 10, raised: 10, readingPace: 0, allAnswered: 10, revealPace: 0.005, grace: 40,
+    openingIntro: { guess: 0, buzzer: 0, luck: 0 }, order: { guess: 10, buzzer: 10, luck: 10 }, rules: 0, secretRules: 0,
+    look: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20, secretChips: 20, lastSecrets: 20,
+  });
+});
+
+describe('the trivia show in a real database', () => {
+  it('a game between friends and one alone are stored, and the questions are remembered', async () => {
+    const [host, friend] = [await member(), await guest()];
+
+    async function play(accounts: Account[], solo: boolean) {
+      const players = await Promise.all(accounts.map(a => open(a, '/trivia')));
+      const { roomCode } = await players[0]!.emitWithAck('tv:create', { solo });
+      for (const socket of players) await enter(socket, 'tv', roomCode);
+      const over = waitFor(players[0]!, 'tv:over', () => true, 40_000);
+      players.forEach((socket, i) => {
+        socket.on('tv:topics', (offer: { topics: string[] }) => socket.emit('tv:pickTopic', { topic: offer.topics[0] }));
+        socket.on('tv:question', ({ index }: { index: number }) => {
+          const { question, options } = triviaRooms.get(roomCode)!.rounds[index]!;
+          // The first player knows everything. The other one does not answer, so the time runs out in the server.
+          if (i === 0) socket.emit('tv:answer', { index, value: solutionOf(question, options) });
+        });
+      });
+      for (const kind of Object.keys(TIMING.answer) as (keyof typeof TIMING.answer)[]) TIMING.answer[kind] = 150;
+      players[0]!.emit('tv:start', { settings: { count: 10 } });
+      const result = await over;
+      players.forEach(s => s.disconnect());
+      return result;
+    }
+
+    await play([host, friend], false);
+    const first = await play([host], true);
+    expect(first.newRecord).toBe(true);
+    const gamesOf = async (who: Account) => (await pool.query(
+      `SELECT g.solo, g.question_count, g.winner_user_id, p.correct, p.answered, p.placement, p.score
+         FROM trivia_game_players p JOIN trivia_games g ON g.id = p.game_id WHERE p.user_id = $1 ORDER BY g.id`, [who.id]
+    )).rows;
+    await vi.waitFor(async () => expect(await gamesOf(host)).toHaveLength(2), { timeout: 5_000, interval: 200 });
+    expect(await gamesOf(host)).toEqual([
+      expect.objectContaining({ solo: false, question_count: 10, winner_user_id: host.id, correct: 10, answered: 10, placement: 1 }),
+      expect.objectContaining({ solo: true, question_count: 10, winner_user_id: null, correct: 10, placement: 1, score: first.standings[0].score }),
+    ]);
+    expect(await gamesOf(friend)).toEqual([expect.objectContaining({ correct: 0, answered: 0, placement: 2, score: 0 })]);
+    expect((await ok('/trivia/records?count=10', { token: host.token })).records[0]).toMatchObject({ userId: host.id, best: first.standings[0].score, isMe: true });
+    // Nobody got the same question twice, although there were two games
+    const seen = await pool.query('SELECT COUNT(*)::int AS questions, SUM(times)::int AS times FROM trivia_seen WHERE user_id = $1', [host.id]);
+    expect(seen.rows[0]).toEqual({ questions: 20, times: 20 });
+  });
+});
