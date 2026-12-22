@@ -5,6 +5,7 @@ import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
 import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
+import { tellTime } from '../../realtime/serverTime';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { MAX_PLAYERS, STARTING_HEARTS, clampWinsRequired, sanitizeSettings } from './rules';
 import { logger } from '../../utils/logger';
@@ -82,6 +83,8 @@ export function attachKpsl(namespace: Namespace) {
       const room = isInRoom(roomCode) ? getRoom(roomCode) : undefined;
       return { room, player: room?.players.find(p => p.socketId === socket.id) };
     };
+
+    tellTime(socket, 'room:time', new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND));
 
     onEvent(socket, 'room:join', async ({ roomCode }) => {
       const reject = (message: string) => {
@@ -167,7 +170,7 @@ export function attachKpsl(namespace: Namespace) {
       }
 
       emitToRoom(room, 'room:players', { players: room.players });
-      socket.emit('room:state', roomStateFor(room, userId));
+      socket.emit('room:state', { ...roomStateFor(room, userId), at: Date.now() });
       if (wasWaiting) checkResumeAfterPlayerReady(room);
     });
 

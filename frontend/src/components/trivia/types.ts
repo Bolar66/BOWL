@@ -148,7 +148,6 @@ export interface TriviaSnapshot extends TriviaRoomInfo {
 }
 
 // The time on the clock of the server when a message was sent
-export interface Sent { at?: number }
 
 // ---------- The game as the page and the studio see it ----------
 // When a step opens for answers and when it ends, on the clock of this device (performance.now)

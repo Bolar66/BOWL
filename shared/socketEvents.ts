@@ -64,16 +64,19 @@ export interface TriviaClientPayloads {
 // Socket.IO event maps (socket.emit checks the name and content of a message against these)
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
-export type KpslClientEvents = EventsOf<KpslClientPayloads>;
+// The time on the clock of the server, asked for during a game
+type AskTime = (ack: (now: number) => void) => void;
+
+export type KpslClientEvents = EventsOf<KpslClientPayloads> & { 'room:time': AskTime };
 // The answer to making a room: its code, or why it was not made
 export type RoomCreated = { roomCode: string } | { error: string };
 export type FlagClientEvents = Omit<EventsOf<FlagClientPayloads>, 'fq:create'> & {
   'fq:create': (payload: FlagClientPayloads['fq:create'], ack: (res: RoomCreated) => void) => void;
+  'fq:time': AskTime;
 };
 export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create'> & {
   'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: RoomCreated) => void) => void;
-  // The time on the clock of the server
-  'tv:time': (ack: (now: number) => void) => void;
+  'tv:time': AskTime;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default

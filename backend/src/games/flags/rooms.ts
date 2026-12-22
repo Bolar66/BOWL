@@ -68,8 +68,8 @@ export interface Room extends RoomWithClock<Step> {
   images: { flag?: string; options?: string[] };
   answers: Map<number, Answer>;
   chat: ChatMessage[];
-  lastReveal: unknown;
-  lastOver: unknown;
+  lastReveal: object | null;
+  lastOver: object | null;
   emptySince: number | null;
   // Practice: only the given flags are played and the result is not saved
   practice: string[] | null;
@@ -95,8 +95,9 @@ export function setNamespace(namespace: Namespace) {
   ns = namespace;
 }
 
-export function roomEmit(room: Room, event: string, data?: unknown) {
-  ns?.to(room.code).emit(event, data);
+// Every message has the time when it was sent, so that the browser knows if it was held up on the way
+export function roomEmit(room: Room, event: string, data?: object | null) {
+  ns?.to(room.code).emit(event, { ...data, at: Date.now() });
 }
 
 // ---------- Flag images ----------
