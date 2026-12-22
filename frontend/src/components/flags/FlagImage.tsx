@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import Icon, { type IconName } from '../Icon';
+import { PIXEL_STEPS } from './pixelSteps';
 import type { FlagQuestion } from './types';
 import { useQuestionProgress } from './useQuestionProgress';
 
@@ -13,7 +14,6 @@ const EFFECT_BADGE: Record<Exclude<FlagQuestion['display'], 'normal'>, { icon: I
   mirror: { icon: 'mirror', label: 'Peilikuva' },
 };
 const MIRRORS = ['scaleX(-1)', 'scaleY(-1)', 'rotate(180deg)'];
-const PIXEL_STEPS = [4, 6, 8, 11, 15, 20, 28, 40];
 const TILE_COLS = 5;
 const TILE_ROWS = 4;
 const TILES_OPEN_AT_START = 2;
@@ -48,10 +48,8 @@ export default function FlagImage({ src, question, done }: { src: string; questi
       // pixelated)
       const step = Math.min(PIXEL_STEPS.length - 1, Math.floor(ease * PIXEL_STEPS.length));
       if (step !== lastStep.current && img.current.complete) {
-        const cols = PIXEL_STEPS[step]!;
         const c = canvas.current;
-        c.width = cols;
-        c.height = Math.round(cols * 0.75);
+        [c.width, c.height] = PIXEL_STEPS[step]!;
         try {
           c.getContext('2d')?.drawImage(img.current, 0, 0, c.width, c.height);
           lastStep.current = step;
