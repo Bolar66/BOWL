@@ -9,6 +9,7 @@ import Icon, { type IconName } from '../components/Icon';
 import InstallHint from '../components/InstallHint';
 import WhatsNew from '../components/WhatsNew';
 import { hasUnseenWhatsNew } from '../constants/whatsNew';
+import { SHOW_NAME } from '../constants/trivia';
 import { usePageTitle } from '../hooks/usePageTitle';
 import MovedGuide from '../components/MovedGuide';
 import { shouldShowMovedGuide } from '../constants/movedGuide';
@@ -16,7 +17,6 @@ import './Lobby.css';
 
 // Coming games are shown locked in the menu, so that players see what is on the way
 const COMING_SOON: { icon: IconName; title: string }[] = [
-  { icon: 'quiz', title: 'Trivia' },
   { icon: 'dice', title: 'Dice games' },
 ];
 
@@ -56,6 +56,14 @@ export default function GameHub() {
               <span className="poster-sub">Four levels, alone or with friends</span>
             </span>
             <BowlArt pieces="flags" />
+          </Link>
+
+          <Link to="/trivia" className="poster poster-trivia">
+            <span className="poster-text">
+              <b className="poster-title">{SHOW_NAME}</b>
+              <span className="poster-sub">Trivia in a TV studio, 1–6 players</span>
+            </span>
+            <BowlArt pieces="trivia" />
           </Link>
         </div>
 

@@ -40,3 +40,28 @@ test('answers a question in the solo flag quiz', async ({ page, guest }) => {
 
   await expect(page.locator('.flag-verdict')).toBeVisible({ timeout: 20_000 });
 });
+
+test('picks a topic and answers in the trivia show', async ({ page, guest }) => {
+  test.setTimeout(90_000);
+  expect(guest).toMatch(/^E2E/);
+  await page.goto('/trivia');
+  await page.getByRole('button', { name: /Play solo/ }).click();
+  await expect(page).toHaveURL(/\/trivia\/[A-Z0-9]{4}$/);
+  await page.getByRole('button', { name: 'Start the show' }).click();
+
+  await page.locator('.tv-topic').first().click({ timeout: 30_000 });
+
+  // The desk rises when the host has read the question. Any kind of question may come.
+  const desk = page.locator('.tv-desk.up');
+  await expect(desk).toBeVisible({ timeout: 30_000 });
+  const lock = desk.getByRole('button', { name: 'Lock it in' });
+  const options = desk.locator('.tv-opt');
+  if (await lock.isVisible()) {
+    for (const option of await options.all()) if (await option.getAttribute('aria-pressed') === 'false') await option.click();
+    await lock.click();
+  } else await options.first().click();
+
+  // The desk goes down, and the next topic can be picked after the right answer has been shown
+  await expect(desk).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText('2/10')).toBeVisible({ timeout: 40_000 });
+});

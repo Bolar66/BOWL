@@ -29,6 +29,14 @@ A mobile-first web app for playing quick real-time games with friends.
 - Optional effects that make a question harder: a pixelated flag that sharpens, tiles that open across the flag, or a mirrored flag
 - Optional hints, personal records per level and length, and a practice round for missed flags
 
+**Brain Bowl (trivia)**
+- A quiz show in a 3D TV studio (three.js): each player stands behind a podium, and the host is a bowl that juggles the topics, speaks and reacts to the answers
+- Solo with records, or 2–6 players in a room; everyone picks a topic equally often
+- 700 questions in seven topics, each stored with its sources, and six kinds of tasks: four options, a measuring stick, put in order, pick the right ones, clues, and true or false
+- Every topic has a pot that grows until somebody picks it. The picker wins it with a good answer; otherwise those who knew steal it
+- The server remembers which questions each player has had, and gives a room the ones its players have seen least
+- The studio loads only when a game room is opened, lowers its picture quality on a slow device, and has a plain version for devices without WebGL
+
 **Social**
 - Accounts or instant guest play (a guest can later add a password and keep their stats)
 - Friends via friend codes, online status, game invites, public profiles with statistics
@@ -54,9 +62,9 @@ flowchart LR
     subgraph Render
         Static["Static site<br/>bowl-weur.onrender.com<br/>CDN, CSP headers"]
         subgraph API["Node.js server · kpsl-peli.onrender.com"]
-            REST["Express REST API<br/>/api/auth, /profile, /friends,<br/>/games, /flags, /push, /feedback"]
-            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/flags · /presence"]
-            Games["Game modules<br/>games/kpsl · games/flags<br/>rooms in memory"]
+            REST["Express REST API<br/>/api/auth, /profile, /friends,<br/>/games, /flags, /trivia,<br/>/push, /feedback"]
+            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/flags · /trivia · /presence"]
+            Games["Game modules<br/>games/kpsl · games/flags<br/>games/trivia · rooms in memory"]
         end
     end
 
@@ -109,7 +117,7 @@ The threat model, all protections and the known limitations are in [SECURITY.md]
 
 | Part | Technologies |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, React Router, Framer Motion, Socket.IO client, service worker |
+| Frontend | React 19, TypeScript, Vite, React Router, Framer Motion, three.js, Socket.IO client, service worker |
 | Backend | Node.js, TypeScript, Express 5, Socket.IO, zod, `pg`, `node-pg-migrate`, `jsonwebtoken`, bcrypt, `express-rate-limit`, pino, web-push, Nodemailer |
 | Database | PostgreSQL on Neon (separate branches for production and development) |
 | Testing and CI | Vitest, Testing Library, Playwright, GitHub Actions, CodeQL, Dependabot |
@@ -125,6 +133,7 @@ backend/
     db/            connection pool and queries
     games/kpsl/    rock-paper-scissors: rules, rounds, rooms, socket handlers
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
+    games/trivia/  trivia show: question bank, kinds of tasks, pots, chips, turns, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
     security/      security event log
     usage/         anonymous daily totals and the stats command
@@ -134,8 +143,9 @@ backend/
     web/           handoff page on the API's old address, paths
   tests/           unit and integration tests
 frontend/
-  public/          service worker, manifest, flag images
+  public/          service worker, manifest, flag images, music, the voice of the trivia host
   src/             pages, components, hooks, contexts
+  src/studio/      the 3D studio of the trivia show: host, podiums, screens, camera and sounds
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
 shared/            game rules, setting limits and socket message types used by both
@@ -183,19 +193,19 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 ## Tests
 
-**Backend:** 194 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
+**Backend:** 290 Vitest tests that need no database or secrets. Database calls are mocked, and the integration tests start the real Express and Socket.IO server on a random port and play through it with real socket clients.
 
-- **Unit:** game rules for both games, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
-- **Integration:** full rock-paper-scissors and flag quiz games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
+- **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources for each), the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, usage report
+- **Integration:** full rock-paper-scissors, flag quiz and trivia games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
-**Frontend:** 139 Vitest and Testing Library tests in jsdom
+**Frontend:** 162 Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the seats around the table for 2 to 4 players, the pile of hands after a round, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
-- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over) and the chat shared by both games, tested with a fake socket and no UI
+- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room and the chat shared by all games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot and answers a solo flag quiz question, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in a real browser, in desktop and mobile viewports. A guest plays a round of rock-paper-scissors against a bot answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests

@@ -3,6 +3,7 @@ import BowlArt from './BowlArt';
 import Icon from './Icon';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { login, playAsGuest, register, requestPasswordReset } from '../api/auth';
+import { isRoomPath } from '../constants/roomPath';
 import { markWhatsNewSeen } from '../constants/whatsNew';
 import { useAuth } from '../context/AuthContext';
 import '../pages/Auth.css';
@@ -33,7 +34,7 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
   const location = useLocation();
   // If the user opened a room link without being logged in, go back to it after the login
   const from = (location.state as { from?: string } | null)?.from || '/games';
-  const comingToRoom = /^\/(room|flag-quiz)\/./.test(from);
+  const comingToRoom = isRoomPath(from);
 
   useEffect(() => {
     if (token) navigate(from, { replace: true });

@@ -18,6 +18,13 @@ const GAMES: { title: string; kinds: { label: string; started: UsageMetric; fini
       { label: 'practice', started: 'flags_started_practice', finished: 'flags_finished_practice' },
     ],
   },
+  {
+    title: 'Trivia quiz',
+    kinds: [
+      { label: 'with friends', started: 'trivia_started_friends', finished: 'trivia_finished_friends' },
+      { label: 'solo', started: 'trivia_started_solo', finished: 'trivia_finished_solo' },
+    ],
+  },
 ];
 
 const percent = (part: number, whole: number) => (whole === 0 ? '-' : `${Math.round((part / whole) * 100)} %`);

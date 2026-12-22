@@ -45,9 +45,10 @@ export default defineConfig(({ mode }) => ({
       output: {
         // Libraries (React, framer-motion, Socket.IO…) go into a file of their own: they rarely change, so
         // the browser keeps them in the cache from one release to the next and fetches only the changed app
-        // code.
+        // code. The 3D library is as big as all the others together and only the trivia show needs it, so it is
+        // loaded with the studio.
         codeSplitting: {
-          groups: [{ name: 'vendor', test: /node_modules/ }],
+          groups: [{ name: 'vendor', test: /node_modules[\\/](?!three[\\/])/ }],
         },
       },
     },

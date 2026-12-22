@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
-import type { FlagClientPayloads, KpslClientPayloads } from '../../../shared/socketEvents';
+import { TOPICS } from '../../../shared/trivia';
+import type { FlagClientPayloads, KpslClientPayloads, TriviaClientPayloads } from '../../../shared/socketEvents';
 
 // Schemas for socket messages: every message from the browser is checked with these before its handler runs.
 // A message of the wrong shape (e.g. a symbol as a number, or a missing room code) is dropped completely, so
@@ -84,6 +85,26 @@ export const flagSchemas = {
   'fq:hint': z.object({ index: z.number().int(), type: z.enum(['letters', 'fifty']) }),
   'chat:send': z.object(chat),
 } satisfies { [E in keyof FlagClientPayloads]: z.ZodType<FlagClientPayloads[E]> };
+
+const triviaSettings = z.object({ count: optional(z.number()) });
+
+export const triviaSchemas = {
+  'tv:create': z.object({ solo: optional(z.boolean()) }),
+  'tv:join': z.object({ roomCode }),
+  'tv:leave': noPayload,
+  'tv:settings': z.object({ settings: triviaSettings.catch({}) }),
+  'tv:start': z.object({ settings: optional(triviaSettings) }),
+  'tv:openingAnswer': z.object({ value: z.number().int().min(-1).max(60_000) }),
+  'tv:chip': z.object({ topic: z.enum(TOPICS), value: z.number().int(), secret: z.boolean() }),
+  'tv:chipsDone': noPayload,
+  'tv:pickTopic': z.object({ topic: z.enum(TOPICS), boost: optional(z.boolean()) }),
+  // The form of the answer depends on the question, and is checked against it in games/trivia/kinds.ts
+  'tv:answer': z.object({ index: z.number().int(), value: z.union([z.number(), z.boolean(), z.array(z.number().int()).max(6)]) }),
+  'tv:pause': noPayload,
+  'tv:ready': z.object({ ready: z.boolean() }),
+  'tv:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof TriviaClientPayloads]: z.ZodType<TriviaClientPayloads[E]> };
 
 // The shared check: returns the checked data or null (the message is dropped)
 export function parsePayload<S extends z.ZodType>(schema: S, payload: unknown): z.output<S> | null {

@@ -4,21 +4,40 @@ import Modal from './Modal';
 import BowlArt from './BowlArt';
 import { BowlMark } from './BowlLogo';
 import Icon, { type IconName } from './Icon';
+import { SHOW_NAME } from '../constants/trivia';
 import { markWhatsNewSeen } from '../constants/whatsNew';
 
 const token = (icon: IconName) => <span className="token-art"><Icon name={icon} size={42} /></span>;
 
 const SLIDES = [
   {
+    art: <BowlArt pieces="trivia" />,
+    title: `New game: ${SHOW_NAME}`,
+    text: 'A trivia show in a 3D TV studio, for 1–6 players. The host is a bowl, everyone has a podium, and there are 700 questions about seven topics.',
+    tip: 'Turn the sound on: the host speaks, and the audience cheers for you.',
+  },
+  {
+    art: token('trophy'),
+    title: 'Win pots and steal them',
+    text: 'Every topic has a pot that grows until somebody picks it. Pick one and answer well, and it’s yours. If you miss, the others steal it. Right answers in a row and secret chips make the pots even bigger.',
+    tip: 'Everyone picks equally often, and a small contest at the start decides who goes first.',
+  },
+  {
+    art: token('globe'),
+    title: 'BOWL speaks English',
+    text: 'The whole app is now in English, so that all your friends can join in.',
+    tip: 'In the Flag Quiz you can still type the names of the countries in Finnish, too.',
+  },
+  {
     art: <BowlArt pieces="flags" />,
-    title: 'New game: Flag Quiz',
+    title: 'Flag Quiz',
     text: 'Recognise the flags of the world on four levels: Tourist, Backpacker, Globetrotter and Lottery. Play alone and set records, or challenge your friends in the same room.',
     tip: 'When you type an answer, both English and Finnish names count, and a small spelling mistake still gives half the points.',
   },
   {
     art: <BowlMark size={104} />,
-    title: 'New name: BOWL',
-    text: 'KPSL is now BOWL, a bowlful of games with friends. All the games are in the game menu, and trivia and dice games are on their way.',
+    title: 'KPSL is now BOWL',
+    text: 'A bowlful of games with friends. All the games are in the game menu, and dice games are on their way.',
     tip: 'On an iPhone: remove the old icon and add BOWL to the home screen again to get the new logo.',
   },
   {
@@ -42,7 +61,7 @@ const SLIDES = [
   {
     art: token('theme'),
     title: 'Light theme and chat',
-    text: 'The game now follows the dark or light mode of your phone. You can also choose the theme yourself in your profile, under Appearance.',
+    text: 'The app follows the dark or light mode of your phone. You can also choose the theme yourself in your profile, under Appearance.',
     tip: 'During a game the speech bubble button sends emotes and messages, which appear in bubbles next to the players.',
   },
 ];

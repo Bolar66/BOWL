@@ -1,5 +1,6 @@
 import type { LobbySettings, Mode } from './kpsl';
 import type { QuizLevel, QuizSettings } from './flags';
+import type { AnswerValue, Topic, TriviaSettings } from './trivia';
 
 // The socket messages that the browser sends to the server, and their content. The frontend sends messages
 // with these types (the compiler checks the name and the fields), and the server checks every incoming
@@ -41,12 +42,34 @@ export interface FlagClientPayloads {
   'chat:send': ChatInput;
 }
 
+// Trivia quiz (the /trivia namespace). A connection belongs to one room, as in the flag quiz.
+export interface TriviaClientPayloads {
+  'tv:create': { solo?: boolean };
+  'tv:join': { roomCode: string };
+  'tv:leave': undefined;
+  'tv:settings': { settings: Partial<TriviaSettings> };
+  'tv:start': { settings?: Partial<TriviaSettings> };
+  // The opening contest: the guessed number of balls, or the milliseconds from green to the press (-1 = too early)
+  'tv:openingAnswer': { value: number };
+  'tv:chip': { topic: Topic; value: number; secret: boolean };
+  'tv:chipsDone': undefined;
+  'tv:pickTopic': { topic: Topic; boost?: boolean };
+  'tv:answer': { index: number; value: AnswerValue };
+  'tv:pause': undefined;
+  'tv:ready': { ready: boolean };
+  'tv:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
 // Socket.IO event maps (socket.emit checks the name and content of a message against these)
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
 export type KpslClientEvents = EventsOf<KpslClientPayloads>;
 export type FlagClientEvents = Omit<EventsOf<FlagClientPayloads>, 'fq:create'> & {
   'fq:create': (payload: FlagClientPayloads['fq:create'], ack: (res: { roomCode: string }) => void) => void;
+};
+export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create'> & {
+  'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: { roomCode: string }) => void) => void;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default

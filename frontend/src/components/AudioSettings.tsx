@@ -29,8 +29,8 @@ function Slider({ label, value, onChange, onRelease, disabled }: {
   );
 }
 
-// Volume control: mute everything, music and effects separately
-export default function AudioSettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+// Volume control: mute everything, music and effects separately. Only the trivia show has a host who speaks.
+export default function AudioSettingsSheet({ open, onClose, host = false }: { open: boolean; onClose: () => void; host?: boolean }) {
   const settings = useAudioSettings();
 
   return (
@@ -61,9 +61,17 @@ export default function AudioSettingsSheet({ open, onClose }: { open: boolean; o
         // An example to hear after the change
         onRelease={() => sfx.pick()}
       />
+      {host && (
+        <Slider
+          label="Voice of the host"
+          value={settings.voice}
+          disabled={settings.muted}
+          onChange={(voice) => updateAudioSettings({ voice })}
+        />
+      )}
 
       <p className="sheet-sub" style={{ marginTop: 0 }}>
-        Music: “Lofi again” (omfgdude) and “Kuia” (cinameng), CC0, OpenGameArt.org
+        {host ? 'The voice of the host is made with AI.' : 'Music: “Lofi again” (omfgdude) and “Kuia” (cinameng), CC0, OpenGameArt.org'}
       </p>
       <button className="btn btn-primary btn-block" onClick={onClose}>Done</button>
     </Modal>

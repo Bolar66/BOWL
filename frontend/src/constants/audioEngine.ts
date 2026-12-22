@@ -5,10 +5,11 @@ export interface AudioSettings {
   muted: boolean;
   music: number; // 0–1
   sfx: number; // 0–1
+  voice: number; // 0–1, the host of the trivia show
 }
 
 const SETTINGS_KEY = 'kpsl-audio';
-const DEFAULTS: AudioSettings = { muted: false, music: 0.6, sfx: 0.9 };
+const DEFAULTS: AudioSettings = { muted: false, music: 0.6, sfx: 0.9, voice: 1 };
 
 function readSettings(): AudioSettings {
   try {
@@ -46,7 +47,8 @@ export function updateAudioSettings(change: Partial<AudioSettings>) {
 
 // ---------- Audio graph ----------
 // music → ducking (duck) → pause filter → music volume ┐
-// effects → effects volume ────────────────────────────┴→ main volume → speakers
+// effects → effects volume ────────────────────────────┤
+// voice of the trivia host → voice volume ─────────────┴→ main volume → speakers
 let ctx: AudioContext | null = null;
 let master: GainNode;
 let musicBus: GainNode;
@@ -54,6 +56,7 @@ let duckGain: GainNode;
 let pauseFilter: BiquadFilterNode;
 let pauseGain: GainNode;
 let sfxBus: GainNode;
+let voiceBus: GainNode;
 // Whether the page was in the background (e.g. the user left Safari): the sound is then rebuilt
 let wasHidden = false;
 const recreateListeners = new Set<() => void>();
@@ -71,6 +74,7 @@ function applyVolumes() {
   // Music is background: even the full value leaves room for the effects and the crowd
   musicBus.gain.setTargetAtTime(curve(settings.music) * 0.55, t, 0.05);
   sfxBus.gain.setTargetAtTime(curve(settings.sfx), t, 0.05);
+  voiceBus.gain.setTargetAtTime(curve(settings.voice), t, 0.05);
 }
 
 function buildGraph() {
@@ -86,6 +90,8 @@ function buildGraph() {
   duckGain.connect(pauseFilter).connect(pauseGain).connect(musicBus).connect(master);
   sfxBus = ctx.createGain();
   sfxBus.connect(master);
+  voiceBus = ctx.createGain();
+  voiceBus.connect(master);
   applyVolumes();
 }
 
@@ -167,6 +173,12 @@ export function sfxOutput(): AudioNode | null {
 // The target of the music sources
 export function musicOutput(): AudioNode | null {
   return getAudioContext() ? duckGain : null;
+}
+
+// All three channels for the trivia studio, which makes its music and effects itself (studio/sound.ts)
+export function studioOutputs(): { a: AudioContext; music: AudioNode; sfx: AudioNode; voice: AudioNode } | null {
+  const a = getAudioContext();
+  return a && { a, music: duckGain, sfx: sfxBus, voice: voiceBus };
 }
 
 // The music ducks for a moment (e.g. the reveal and applause), then returns softly
