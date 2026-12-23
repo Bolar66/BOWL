@@ -228,6 +228,8 @@ router.post('/reset', async (req, res) => {
     if (!reset) return usedUp();
     // A reset often means that someone else got into the account: all devices are logged out
     await revokeTokens(reset.user_id);
+    // Many wrong passwords often come before a reset, and a lock from them must not refuse the new one
+    clearLoginFailures(owner.rows[0].username);
     securityEvent('password_reset_completed', { req, userId: reset.user_id });
     res.json({ ok: true });
   } catch (err) {
