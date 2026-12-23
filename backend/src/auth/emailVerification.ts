@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import type { Request } from 'express';
 import { pool } from '../db/pool';
 import { sendMail } from '../utils/mailer';
 import { isUniqueViolation } from '../utils/errors';
@@ -24,8 +25,8 @@ const send = (to: string, subject: string, text: string) => {
 // Creates a pending verification and sends the message in the background. When the function returns, the
 // profile already shows "waiting for verification"; how long the sending takes, or whether it fails, does not
 // show in the response.
-export async function requestEmailVerification(userId: number, username: string, email: string): Promise<void> {
-  if (!allowAccountMail('verify', userId)) return;
+export async function requestEmailVerification(userId: number, username: string, email: string, req: Request): Promise<void> {
+  if (!allowAccountMail({ kind: 'verify', userId, to: email, req })) return;
   const origin = appLinkOrigin();
   if (!origin) {
     logger.error('verification link not sent: APP_URL or FRONTEND_URL is missing');

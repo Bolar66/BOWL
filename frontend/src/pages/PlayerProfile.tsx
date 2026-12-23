@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
-import { AuthError } from '../api/games';
+import { AuthError } from '../api/request';
 import { getFriendProfile, removeFriend, type HeadToHead, type PublicProfile } from '../api/friends';
 import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from '../api/profile';
 import FlagStatsPanel from '../components/FlagStatsPanel';

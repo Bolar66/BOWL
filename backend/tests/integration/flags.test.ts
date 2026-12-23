@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { Socket } from 'socket.io-client';
 import type { Question } from '../../src/games/flags/quiz';
 import { countryByCode } from '../../src/games/flags/quiz';
+import { clock } from '../../src/games/flags/clock';
+import { rooms } from '../../src/games/flags/rooms';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
 import { countedUsage, generatedQuestions, poolMock } from './mocks';
 
@@ -192,6 +194,38 @@ describe('flag quiz: course of a game', () => {
     expect(state.myAnswered).toBe(false);
   });
 
+  // The end of a solo game without a single right answer
+  async function lastFlagOf(host: Socket) {
+    const room = rooms.get(await createRoom(host, { solo: true, level: 'tourist' }))!;
+    host.emit('fq:start', { settings: { count: 10 } });
+    await waitFor(host, 'fq:question');
+    room.index = room.questions.length - 1;
+    return room;
+  }
+  const saved = () => poolMock.query.mock.calls.filter(([sql]) => /INSERT INTO flag_games/.test(sql)).length;
+
+  it('no points is not a record, although it is the first game', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const room = await lastFlagOf(host);
+    const before = saved();
+    const over = waitFor(host, 'fq:over');
+    clock.schedule(room, 'nextQuestion', 0);
+    expect(await over).toMatchObject({ newRecord: false, previousBest: null });
+    await vi.waitFor(() => expect(saved()).toBe(before + 1));
+  });
+
+  it('a game that the player has left is not saved', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const room = await lastFlagOf(host);
+    const before = saved();
+    host.disconnect();
+    await vi.waitFor(() => expect(room.emptySince).toBeTruthy());
+    clock.schedule(room, 'nextQuestion', 0);
+    await vi.waitFor(() => expect(room.lastOver).toBeTruthy());
+    await sleep(50);
+    expect(saved()).toBe(before);
+  });
+
   it('flag images are fetched with a token, and an unknown token gives 404', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     await createRoom(host, { level: 'tourist', practice: ['fi'] });
@@ -201,6 +235,8 @@ describe('flag quiz: course of a game', () => {
     const ok = await fetch(`${url}${image}`);
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toContain('image/svg+xml');
+    // The picture does not name the country either
+    expect(await ok.text()).not.toContain('flag-icons');
     expect((await fetch(`${url}/api/flags/img/abcdef`)).status).toBe(404);
   });
 });

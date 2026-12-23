@@ -167,7 +167,8 @@ async function finishGame(room: Room) {
   clock.stop(room);
   room.phase = 'over';
   // The timer can run the questions out after everyone has left; that is not a finished game
-  if (connectedPlayers(room).length > 0) countUsage(`flags_finished_${room.playKind ?? 'solo'}`);
+  const abandoned = connectedPlayers(room).length === 0;
+  if (!abandoned) countUsage(`flags_finished_${room.playKind ?? 'solo'}`);
   const standings = [...room.players.values()]
     .sort((a, b) => b.score - a.score || b.correct - a.correct || a.answerMs - b.answerMs)
     .map((p, i, arr) => ({
@@ -191,8 +192,9 @@ async function finishGame(room: Room) {
     results: [...room.players.values()].map(p => ({ userId: p.userId, correctness: p.results[i]?.correctness ?? 'none', label: p.results[i]?.label ?? null })),
   }));
 
-  // Solo record: compared with the previous best before saving
+  // Solo record: compared with the previous best before saving. Without the answer nothing is called a record.
   let previousBest: number | null = null;
+  let newRecord = false;
   const top = standings[0];
   if (room.solo && top && !room.practice) {
     try {
@@ -202,6 +204,7 @@ async function finishGame(room: Room) {
         [top.userId, room.settings.level, room.settings.count]
       );
       previousBest = best.rows[0]?.best ?? null;
+      newRecord = top.score > (previousBest ?? 0);
     } catch (err) { logger.error({ err }, 'fetching the record failed'); }
   }
 
@@ -212,14 +215,14 @@ async function finishGame(room: Room) {
     level: room.settings.level,
     levelLabel: LEVEL_LABEL[room.settings.level],
     count: room.settings.count,
-    newRecord: room.solo && top && !room.practice ? previousBest === null || top.score > previousBest : false,
+    newRecord,
     previousBest,
     practice: !!room.practice,
   };
   broadcastRoom(room);
   roomEmit(room, 'fq:over', room.lastOver);
   // Practice games are not saved to the statistics or records
-  if (!room.practice) saveResults(room, standings).catch(err => logger.error({ err }, 'saving the flag quiz failed'));
+  if (!room.practice && !abandoned) saveResults(room, standings).catch(err => logger.error({ err }, 'saving the flag quiz failed'));
 }
 
 async function saveResults(room: Room, standings: { userId: number; placement: number }[]) {

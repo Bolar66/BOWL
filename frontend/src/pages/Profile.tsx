@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { AuthError } from '../api/games';
+import { AuthError } from '../api/request';
 import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FlagStatRow, type Profile as ProfileData, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';

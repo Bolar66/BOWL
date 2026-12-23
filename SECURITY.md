@@ -36,14 +36,14 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - A new e-mail address is not attached to the account until the owner opens a **verification link** ([`auth/emailVerification.ts`](backend/src/auth/emailVerification.ts)). Until then the old address stays in use, and password reset only ever goes to a verified address.
 - Registration and the profile never reveal whether an address already belongs to another account: the response and the "waiting for verification" state look the same. If the address is taken, its owner gets a notice instead, and no link is sent to anyone.
 - Verification tokens work like reset tokens: 256-bit random, stored as a SHA-256 hash, valid for 24 hours, consumed by a single atomic `DELETE … RETURNING`. Unverified addresses are deleted after they expire.
-- One user can trigger at most one e-mail per minute, so the feature cannot be used to flood someone else's inbox.
+- One user can trigger at most one e-mail per minute, and one address gets at most five confirmation messages a day from all accounts together, so the feature cannot be used to flood someone else's inbox.
 
 ### Password reset
 - Reset tokens are 256-bit random values. Only their SHA-256 hash is stored, they expire in one hour, and they are single-use.
 - Checking and consuming the token is a **single atomic `UPDATE … RETURNING`**, so two parallel requests cannot both use the same link.
 - The link origin comes from server configuration (`APP_URL` / `FRONTEND_URL`), never from the request's `Origin` or `Host` header (prevents reset-link poisoning).
 - `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
-- One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. All accounts together get at most 200 messages a day, so nobody can use up the mail service and silence the alerts.
+- One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. One IP address (or IPv6 network) can cause at most 20 messages a day, and all accounts together at most 200, so nobody can use up the mail service and silence the alerts.
 - A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted.
 - In production, e-mail contents are never written to logs.
 
@@ -78,7 +78,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - The one-time login handoff from the old address passes the token in a URL fragment, which is never sent to servers. It is accepted only when the referrer is the old origin, and it is removed from the address bar immediately.
 
 ### Game integrity
-- Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes. The trivia show sends the clues one at a time and the solution only at the reveal; a hidden chip is told only to the player who hid it.
+- Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes, and the names that tell the country are taken out of the image files ([`games/flags/image.ts`](backend/src/games/flags/image.ts)). The trivia show sends the clues one at a time and the solution only at the reveal; a hidden chip is told only to the player who hid it.
 - A **declined friend request** can be sent again after 30 days, and cancelling and asking again sends at most one notification a day ([`db/friendRequests.ts`](backend/src/db/friendRequests.ts)). The one who declined can ask the other at any time.
 - Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
 
@@ -136,7 +136,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 
 These were considered and accepted for a hobby project of this size:
 
-- **Flag image size side channel.** The image URL hides the country, but the file size can still identify the flag: only 18 of 235 sizes repeat. A determined cheater could map sizes to countries from browser network tools. Hiding this completely would mean padding every image to the largest flag (~180 KB), which costs far more bandwidth than the threat justifies.
+- **Flag image size side channel.** The URL and the contents of an image do not name the country, but the file size can still identify the flag: only 18 of 235 sizes repeat. A determined cheater could map sizes to countries from browser network tools. Hiding this completely would mean padding every image to the largest flag (~180 KB), which costs far more bandwidth than the threat justifies.
 - **Look-alike names.** Mixed-script names are blocked, but a name written entirely in Cyrillic can still resemble a Latin one (e.g. `Васе`). A few Latin letters outside the blocked phonetic ranges also resemble others: the dotless `ı` (U+0131) is allowed because it is a normal Turkish letter, and the click letter `ǀ` (U+01C0) looks like `l`.
 - **Some real letters are not accepted in usernames.** The blocked phonetic ranges contain letters of a few living languages, such as the Azerbaijani `ə` and the Hausa `ɓ`.
 - **Room codes can still be guessed slowly.** The limit is per user, and one IP address can create up to 30 guest accounts in 15 minutes. The REST route for joining a rock-paper-scissors room has its own limit of 30 requests per minute per IP address. A correct guess only lets someone into a room that is open to new players.

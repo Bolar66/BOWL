@@ -200,7 +200,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
     }
 
     if (newEmail) {
-      await requestEmailVerification(req.userId!, req.username!, newEmail);
+      await requestEmailVerification(req.userId!, req.username!, newEmail, req);
       securityEvent('email_change_requested', { req, userId: req.userId, username: req.username });
     }
 

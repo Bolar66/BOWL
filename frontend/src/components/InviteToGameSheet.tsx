@@ -4,9 +4,9 @@ import Modal from './Modal';
 import BowlArt from './BowlArt';
 import type { StatsGame } from './GameSwitch';
 import { useAuth } from '../context/AuthContext';
-import { AuthError, createGame } from '../api/games';
-import { createFlagRoom } from '../api/flags';
-import { createTriviaRoom } from '../api/trivia';
+import { createGame } from '../api/games';
+import { createQuizRoom } from '../api/quizRooms';
+import { AuthError } from '../api/request';
 import { SHOW_NAME } from '../constants/trivia';
 import { withInvite } from '../hooks/useInviteOnArrival';
 import { MAX_PLAYERS as KPSL_MAX } from '../../../shared/kpsl';
@@ -18,8 +18,8 @@ import './InviteToGameSheet.css';
 // open makes a new room and gives its address
 const GAMES: { game: StatsGame; name: string; players: string; open: (token: string) => Promise<string> }[] = [
   { game: 'kpsl', name: 'Rock Paper Scissors', players: `2–${KPSL_MAX} players`, open: async token => `/room/${(await createGame(token, 'classic', 3)).room_code}` },
-  { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createFlagRoom(token, { solo: false })}` },
-  { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createTriviaRoom(token, false)}` },
+  { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createQuizRoom('flags', token, { solo: false })}` },
+  { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createQuizRoom('trivia', token, { solo: false })}` },
 ];
 
 // "Invite to a game" in the friend list and in a friend's profile: the game is picked here, and the friend is invited when
