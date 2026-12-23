@@ -45,6 +45,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
 - One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. One IP address (or IPv6 network) can cause at most 20 messages a day, and all accounts together at most 200, so nobody can use up the mail service and silence the alerts.
 - A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted.
+- Changing or resetting the password also ends every link that was sent before it: the reset links and the confirmation link of a new address. Somebody who knew the old password cannot move the account to an address of their own afterwards. Confirming or removing an address ends the reset links that went to the old one.
 - In production, e-mail contents are never written to logs.
 
 ### Rate limiting and abuse
