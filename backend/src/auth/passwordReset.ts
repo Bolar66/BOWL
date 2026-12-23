@@ -6,7 +6,7 @@ import { logger } from '../utils/logger';
 import { sendMail } from '../utils/mailer';
 import { appLinkOrigin } from '../web/frontendOrigin';
 import { hashToken } from './emailVerification';
-import { allowAccountMail } from './mailLimit';
+import { refuseAccountMail } from './mailLimit';
 
 const RESET_TTL_MS = 60 * 60 * 1000;
 
@@ -17,7 +17,7 @@ export async function sendResetLink(identifier: string, req: Request) {
     [identifier]
   );
   const user = result.rows[0];
-  if (!user || !allowAccountMail({ kind: 'reset', userId: user.id, to: user.email, req })) return;
+  if (!user || refuseAccountMail({ kind: 'reset', userId: user.id, to: user.email, req })) return;
   securityEvent('password_reset_requested', { req, userId: user.id, username: user.username });
   const origin = appLinkOrigin();
   if (!origin) {

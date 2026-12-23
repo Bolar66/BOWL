@@ -54,7 +54,9 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const [emoji, setEmoji] = useState<string | null>(profile.avatarEmoji);
   const [color, setColor] = useState<string | null>(profile.avatarColor);
   const [image, setImage] = useState<string | null>(profile.avatarImage);
-  const [email, setEmail] = useState(profile.email ?? '');
+  // An address that waits for confirmation is shown too, so that a mistake in it can be corrected
+  const knownEmail = profile.pendingEmail ?? profile.email ?? '';
+  const [email, setEmail] = useState(knownEmail);
   const [bio, setBio] = useState(profile.bio ?? '');
   const [banner, setBanner] = useState<string | null>(profile.bannerImage);
   const [error, setError] = useState('');
@@ -62,8 +64,10 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const [currentPassword, setCurrentPassword] = useState('');
   // Changing the e-mail address needs the current password, so that a login alone is not enough to take over
   // the account
-  const emailChanged = email.trim().toLowerCase() !== (profile.email ?? '');
-  const needsPassword = emailChanged && !profile.isGuest;
+  const newEmail = email.trim().toLowerCase();
+  const emailChanged = newEmail !== knownEmail;
+  // Going back to the address in use needs nothing
+  const needsPassword = emailChanged && newEmail !== (profile.email ?? '') && !profile.isGuest;
   const fileInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -76,7 +80,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setEmoji(profile.avatarEmoji);
       setColor(profile.avatarColor);
       setImage(profile.avatarImage);
-      setEmail(profile.email ?? '');
+      setEmail(knownEmail);
       setBio(profile.bio ?? '');
       setBanner(profile.bannerImage);
       setCurrentPassword('');
@@ -113,8 +117,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
     setError('');
     try {
       await onSave({
-        username: username.trim(), avatarEmoji: emoji, avatarColor: color, avatarImage: image, email: email.trim() || null,
-        bio: bio.trim() || null, bannerImage: banner, ...(needsPassword ? { currentPassword } : {}),
+        username: username.trim(), avatarEmoji: emoji, avatarColor: color, avatarImage: image,
+        bio: bio.trim() || null, bannerImage: banner, ...(emailChanged ? { email: newEmail || null } : {}), ...(needsPassword ? { currentPassword } : {}),
       });
       setCurrentPassword('');
       onClose();
@@ -170,8 +174,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       <label className="field">
         <span className="field-label">Email <span className="faint">(for resetting your password, not shown to others)</span></span>
         <input className="input" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        {profile.pendingEmail && <span className="faint">Waiting for confirmation: {profile.pendingEmail}</span>}
-        {emailChanged && email.trim() && <span className="faint">The new address is taken into use when you open the confirmation link we send to it.</span>}
+        {profile.pendingEmail && !emailChanged && <span className="faint">Waiting for you to open the confirmation link.{profile.email && ` Until then ${profile.email} stays in use.`}</span>}
+        {emailChanged && newEmail && newEmail !== profile.email && <span className="faint">The new address is taken into use when you open the confirmation link we send to it.</span>}
       </label>
 
       {needsPassword && (

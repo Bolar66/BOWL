@@ -7,6 +7,7 @@ import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
+import PendingEmail from '../components/PendingEmail';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
@@ -105,12 +106,6 @@ export default function Profile() {
       <main className="lobby-main split">
         <div className="split-head">
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
-        {profile?.pendingEmail && (
-          <p className="alert alert-success" role="status">
-            A confirmation link was sent to <b>{profile.pendingEmail}</b>. The address is taken into use when you open the link.
-          </p>
-        )}
-
         </div>
 
         <div className="split-top">
@@ -128,6 +123,10 @@ export default function Profile() {
             </p>
             <button className="btn btn-primary btn-block" onClick={() => setPasswordOpen(true)}>Add a password</button>
           </section>
+        )}
+
+        {profile?.pendingEmail && (
+          <PendingEmail key={profile.pendingEmail} email={profile.pendingEmail} token={token!} onChange={() => setEditing(true)} onLogout={logout} />
         )}
 
         </div>

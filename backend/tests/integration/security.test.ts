@@ -293,7 +293,7 @@ describe('e-mail verification', () => {
     if (/FROM users WHERE LOWER\(email\) = \$1/i.test(sql)) {
       return params[0] === 'taken@example.com' ? { rows: [{ id: 99 }], rowCount: 1 } : { rows: [], rowCount: 0 };
     }
-    if (!/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE id = \$1/i.test(sql) && params[0] === 7) return { rows: [user7()], rowCount: 1 };
+    if (!/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE id = \$1/i.test(sql) && [7, 8].includes(params[0] as number)) return { rows: [{ ...user7(), id: params[0] }], rowCount: 1 };
     return defaultQuery(sql, params);
   });
   const register = (email: string, username: string) =>
@@ -353,12 +353,50 @@ describe('e-mail verification', () => {
     expect(updates.map(([, params]) => params)).toEqual([['vapaa@example.com', 7]]);
   });
 
-  it('one user can send only one message a minute (against filling an inbox)', async () => {
+  it('the same address gets only one message a minute (against filling an inbox), and the player is told', async () => {
     withTakenAddress();
-    const change = (email: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { email, currentPassword: PASSWORD } });
-    for (const email of ['a@example.com', 'b@example.com', 'c@example.com']) expect((await change(email)).status).toBe(200);
-    await vi.waitFor(() => expect(mailer.sendMail).toHaveBeenCalled());
-    expect(mailer.sendMail).toHaveBeenCalledTimes(1);
+    const change = (email: string, username = 'Ville') => api('/api/profile/me', { method: 'PATCH', token: tokenFor(8, 'Ville'), json: { email, username, currentPassword: PASSWORD } });
+    expect((await change('a@example.com')).status).toBe(200);
+    const again = await change('a@example.com', 'Toinen');
+    expect(again.status).toBe(429);
+    expect(((await again.json()) as { error: string }).error).toContain('Wait a minute');
+    // Nothing else in the form is saved either
+    expect(poolMock.query.mock.calls.filter(([sql, params]) => /UPDATE users SET/i.test(sql as string) && (params as unknown[]).includes('Toinen'))).toEqual([]);
+    await vi.waitFor(() => expect(mailTo('a@example.com')).toHaveLength(1));
+  });
+
+  it('a mistyped address can be corrected at once, and the link to the wrong one stops working', async () => {
+    withTakenAddress();
+    const change = (email: string) => api('/api/profile/me', { method: 'PATCH', token: tokenFor(8, 'Ville'), json: { email, currentPassword: PASSWORD } });
+    expect((await change('ville@uusi.con')).status).toBe(200);
+    expect((await change('ville@uusi.com')).status).toBe(200);
+    await vi.waitFor(() => expect(mailTo('ville@uusi.com')).toHaveLength(1));
+    expect(mailTo('ville@uusi.com')[0]![2]).toContain('/verify-email?token=');
+    const deleted = poolMock.query.mock.calls.filter(([sql]) => /DELETE FROM email_verifications WHERE user_id = \$1 AND email <> \$2/i.test(sql as string));
+    expect(deleted.at(-1)![1]).toEqual([8, 'ville@uusi.com']);
+  });
+
+  it('the link can be sent again without the password, but only to the address that is waiting', async () => {
+    let waiting: string | null = null;
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
+      /AS pending_email/i.test(sql) ? { rows: [{ ...user7(), id: 8, pending_email: waiting }], rowCount: 1 } : defaultQuery(sql, params));
+    const again = () => api('/api/profile/email/resend', { method: 'POST', token: tokenFor(8, 'Ville'), json: { email: 'other@example.com' } });
+    expect((await again()).status).toBe(409);
+    waiting = 'ville@example.com';
+    expect((await again()).status).toBe(200);
+    expect((await again()).status).toBe(429);
+    await vi.waitFor(() => expect(mailer.sendMail.mock.calls.map(([to]) => to)).toEqual(['ville@example.com']));
+  });
+
+  it('nobody can sign up with an address that has already had its messages, but the account can be made without it', async () => {
+    withTakenAddress();
+    const register = (username: string, email?: string) => api('/api/auth/register', { method: 'POST', json: { username, password: 'pitka-salasana', email } });
+    expect((await register('Uusi1', 'sama@example.com')).status).toBe(201);
+    const second = await register('Uusi2', 'sama@example.com');
+    expect(second.status).toBe(429);
+    expect(((await second.json()) as { error: string }).error).toContain('Leave the email empty');
+    expect((await register('Uusi2')).status).toBe(201);
+    await vi.waitFor(() => expect(mailTo('sama@example.com')).toHaveLength(1));
   });
 
   it('an invalid verification link is rejected without a database query', async () => {

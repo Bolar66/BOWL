@@ -105,6 +105,11 @@ export function updateMyProfile(token: string, changes: ProfileChanges) {
   return call<{ profile: Profile; token: string }>(token, '/me', 'PATCH', changes);
 }
 
+// The confirmation link once more, to the address that is waiting for it
+export function resendVerification(token: string) {
+  return call<{ ok: true }>(token, '/email/resend', 'POST');
+}
+
 // Deleting the account needs the current password (except for guests)
 export function deleteMyAccount(token: string, currentPassword?: string) {
   return call<{ ok: true }>(token, '/me', 'DELETE', { currentPassword });

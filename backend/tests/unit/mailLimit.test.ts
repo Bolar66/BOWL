@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { allowAccountMail, clearMailLimits, MAIL_PAUSE_MS, MAILS_PER_DAY, MAILS_PER_DAY_FROM_ONE_PLACE, MAILS_PER_DAY_IN_ALL } from '../../src/auth/mailLimit';
+import { clearMailLimits, MAIL_PAUSE_MS, MAILS_PER_DAY, MAILS_PER_DAY_FROM_ONE_PLACE, MAILS_PER_DAY_IN_ALL, refuseAccountMail } from '../../src/auth/mailLimit';
 import { securityEvent } from '../../src/security/events';
 
 vi.mock('../../src/security/events', () => ({ securityEvent: vi.fn() }));
@@ -9,7 +9,7 @@ const nextMinute = () => vi.advanceTimersByTime(MAIL_PAUSE_MS);
 const from = (ip: string) => ({ ip, get: () => undefined }) as unknown as Request;
 // Everybody has an address and a place of their own unless the test says otherwise
 const ask = (userId: number, { kind = 'reset' as 'reset' | 'verify', to = `${userId}@example.com`, ip = `10.0.${userId >> 8}.${userId & 255}` } = {}) =>
-  allowAccountMail({ kind, userId, to, req: from(ip) });
+  refuseAccountMail({ kind, userId, to, req: from(ip) }) === null;
 const loggedLimit = () => vi.mocked(securityEvent).mock.calls.map(([event, info]) => [event, info?.details?.limit]);
 
 beforeEach(() => { vi.useFakeTimers(); clearMailLimits(); vi.mocked(securityEvent).mockClear(); });
@@ -25,11 +25,18 @@ describe('messages to an account', () => {
     expect(ask(1)).toBe(true);
   });
 
+  it('a mistyped address can be corrected at once, but not many times', () => {
+    const tries = Array.from({ length: MAILS_PER_DAY + 1 }, (_, i) => refuseAccountMail({ kind: 'verify', userId: 1, to: `try${i}@example.com`, req: from('10.0.0.1') }));
+    expect(tries).toEqual([...Array<null>(MAILS_PER_DAY).fill(null), 'full']);
+    expect(loggedLimit()).toEqual([['rate_limited', 'account-mail']]);
+    expect(refuseAccountMail({ kind: 'verify', userId: 1, to: 'try0@example.com', req: from('10.0.0.1') })).toBe('wait');
+  });
+
   it('only a few a day, and the limit is in the security log', () => {
     for (let i = 0; i < MAILS_PER_DAY; i++) { expect(ask(1)).toBe(true); nextMinute(); }
     expect(ask(1)).toBe(false);
     expect(ask(1)).toBe(false);
-    expect(loggedLimit()).toEqual([['rate_limited', 'account-mail']]);
+    expect(loggedLimit()).toEqual([['rate_limited', 'address-mail']]);
     vi.advanceTimersByTime(24 * 60 * 60 * 1000);
     expect(ask(1)).toBe(true);
   });
