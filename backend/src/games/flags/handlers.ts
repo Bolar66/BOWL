@@ -29,6 +29,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       score: 0, correct: 0, half: 0, answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set(), streak: 0,
     }),
     stateFor: (room, player) => ({
+      startsInMs: room.phase === 'starting' ? clock.nextInMs(room) : null,
       question: room.phase === 'question' ? publicQuestion(room) : null,
       myAnswered: room.answers.has(player.userId),
       hintsLeft: player.hintsLeft,

@@ -89,10 +89,11 @@ export function useFlagRoom(roomCode: string | undefined) {
     s.on('connect', () => { setConnected(true); joinRoom(); });
     s.on('disconnect', () => setConnected(false));
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));
-    s.on('fq:state', (state: RoomInfo & Sent & { question: SentQuestion | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
+    s.on('fq:state', (state: RoomInfo & Sent & { startsInMs: number | null; question: SentQuestion | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
       setRoom(state);
       setQuestion(state.question ? { ...state.question, receivedAt: sentAt(state) } : null);
-      if (state.phase !== 'starting') setStartingAt(null);
+      setNow(Date.now());
+      setStartingAt(state.startsInMs == null ? null : sentAt(state) + state.startsInMs);
       setHintsLeft(state.hintsLeft);
       setReveal(state.reveal);
       setOver(state.over);

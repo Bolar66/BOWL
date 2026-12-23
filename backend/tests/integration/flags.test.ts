@@ -76,6 +76,26 @@ describe('flag quiz: rooms', () => {
     expect((await rejected).message).toMatch(/^Room not found/);
   });
 
+  it('a player who comes back during the countdown learns when the first flag comes', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const roomCode = await createRoom(host, { solo: true, level: 'tourist' });
+    expect(await join(host, roomCode)).toMatchObject({ phase: 'lobby', startsInMs: null });
+    const starting = waitFor(host, 'fq:starting');
+    host.emit('fq:start', {});
+    const { inMs } = await starting;
+    await sleep(100);
+    const again = await connectAs(url, 1, 'Ville', NS);
+    const { phase, startsInMs } = await join(again, roomCode);
+    expect(phase).toBe('starting');
+    expect(startsInMs).toBeGreaterThan(0);
+    expect(startsInMs).toBeLessThan(inMs - 50);
+    // Also when the clock is stopped
+    const paused = waitFor(host, 'fq:room');
+    host.emit('fq:pause');
+    await paused;
+    expect((await join(again, roomCode)).startsInMs).toBeGreaterThan(0);
+  });
+
   it('only the host can change settings, and invalid values are rejected', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);
     const roomCode = await createRoom(host, { level: 'backpacker' });
