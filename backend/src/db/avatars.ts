@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { logger } from '../utils/logger';
 import { pool } from './pool';
 
 // The profile picture of a player in the rooms of all the games. An own picture is about 12 kB, so the messages of a
@@ -19,15 +20,20 @@ const fingerprint = (image: string) => createHash('sha256').update(image).digest
 
 export const picturePath = (userId: number, image: string) => `/api/pictures/${userId}/${fingerprint(image)}`;
 
-// Fetched when a player joins a room
-export async function getAvatar(userId: number): Promise<Avatar> {
-  const { rows: [row] } = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);
-  if (!row) return NO_AVATAR;
-  return {
-    avatarEmoji: row.avatar_emoji ?? null,
-    avatarColor: row.avatar_color ?? null,
-    avatarImage: row.avatar_image ? picturePath(userId, row.avatar_image) : null,
-  };
+// Fetched when a player joins a room. null = the database did not answer: the game goes on without the picture.
+export async function getAvatar(userId: number): Promise<Avatar | null> {
+  try {
+    const { rows: [row] } = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);
+    if (!row) return NO_AVATAR;
+    return {
+      avatarEmoji: row.avatar_emoji ?? null,
+      avatarColor: row.avatar_color ?? null,
+      avatarImage: row.avatar_image ? picturePath(userId, row.avatar_image) : null,
+    };
+  } catch (err) {
+    logger.error({ err }, 'fetching the profile picture failed');
+    return null;
+  }
 }
 
 // The picture behind an address. null = it has been changed or removed, or the account has been deleted.

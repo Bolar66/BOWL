@@ -102,6 +102,8 @@ export function attachKpsl(namespace: Namespace) {
       }
 
       if (!getRoom(roomCode)) await findSavedRoom('kpsl', roomCode);
+      // Nobody is let in on a connection that closed while the database was asked
+      if (!socket.connected) return;
       // The room is not in memory: check in the database that it exists and has not been played yet
       if (!getRoom(roomCode)) {
         let game;
@@ -113,6 +115,7 @@ export function attachKpsl(namespace: Namespace) {
           reject('Server error. Please try again.');
           return;
         }
+        if (!socket.connected) return;
         if (!game) { reject('Room not found'); return; }
         if (!getRoom(roomCode)) {
           if (game.status !== 'lobby') { reject('This game has already ended'); return; }
@@ -124,21 +127,17 @@ export function attachKpsl(namespace: Namespace) {
       const joinError = getRoomJoinError(roomCode, userId);
       if (joinError) { reject(joinError); return; }
 
-      let avatar = NO_AVATAR;
-      try {
-        avatar = await getAvatar(userId);
-      } catch (err) {
-        logger.error({ err }, 'fetching the profile picture failed');
-      }
-
-      // The room may have been removed while waiting
-      const room = getRoom(roomCode);
-      if (!room) { reject('Room not found'); return; }
-
+      const room = getRoom(roomCode)!;
       clearJoinAttempt(userId, 'kpsl', roomCode);
       socket.join(roomCode);
+      // The seat is taken before the database is asked for the picture: two players cannot take the last one, and a
+      // connection that closes meanwhile frees it like any other
       const players = room.players;
       const existing = players.find(p => p.userId === userId);
+      const player = existing ?? {
+        socketId: socket.id, userId, username: socket.username!,
+        isHost: false, wasHost: false, isConnected: true, isBot: false, ...NO_AVATAR,
+      };
       let wasWaiting = false;
 
       if (existing) {
@@ -146,7 +145,7 @@ export function attachKpsl(namespace: Namespace) {
         wasWaiting = !existing.isConnected;
         existing.socketId = socket.id;
         existing.isConnected = true;
-        Object.assign(existing, avatar, { username: socket.username! });
+        existing.username = socket.username!;
         existing.isBot = false;
 
         clearTimeout(room.timers.disconnect[userId]);
@@ -163,13 +162,13 @@ export function attachKpsl(namespace: Namespace) {
         // The creator of the room is always the host; otherwise the host is whoever got there first
         const isCreator = userId === room.creatorId;
         if (isCreator) players.forEach(p => (p.isHost = false));
-        const isHost = isCreator || !players.some(p => p.isHost);
-        players.push({
-          socketId: socket.id, userId, username: socket.username!,
-          isHost, wasHost: false, isConnected: true, isBot: false, ...avatar,
-        });
+        player.isHost = isCreator || !players.some(p => p.isHost);
+        players.push(player);
       }
 
+      Object.assign(player, await getAvatar(userId));
+      // The player may have left while the picture was fetched
+      if (!socket.connected || getRoom(roomCode) !== room || !room.players.includes(player)) return;
       broadcastPlayers(room);
       socket.emit('room:state', { ...roomStateFor(room, userId), at: Date.now() });
       if (wasWaiting) checkResumeAfterPlayerReady(room);
