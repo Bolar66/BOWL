@@ -130,29 +130,31 @@ router.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'A username and a password are required' });
   }
 
-  const lockedFor = loginLockedFor(username);
-  if (lockedFor) {
-    securityEvent('login_failed', { req, username, details: { reason: 'locked' } });
-    res.setHeader('Retry-After', lockedFor);
-    return res.status(429).json({ error: 'Too many wrong passwords for this account. Wait a moment and try again.' });
-  }
-
   try {
-    const result = await pool.query('SELECT id, username, password_hash, token_version, avatar_emoji, avatar_color, avatar_image FROM users WHERE username = $1', [username]);
+    // Capital letters do not matter: no two accounts have names that differ only by them (users_username_lower_unique)
+    const result = await pool.query('SELECT id, username, password_hash, token_version, avatar_emoji, avatar_color, avatar_image FROM users WHERE LOWER(username) = LOWER($1)', [username]);
     const user = result.rows[0];
+    // The username is logged only if the account exists: a mistyped name may be a password entered by accident, and that
+    // must not end up in the log
+    const known = user ? { userId: user.id as number, username: user.username as string } : {};
+    // Wrong passwords are counted for the account and not for the way its name was typed
+    const account: string = user?.username ?? username;
+    const lockedFor = loginLockedFor(account);
+    if (lockedFor) {
+      securityEvent('login_failed', { req, ...known, details: { reason: 'locked' } });
+      res.setHeader('Retry-After', lockedFor);
+      return res.status(429).json({ error: 'Too many wrong passwords for this account. Wait a moment and try again.' });
+    }
     // The check is always done (even when the account does not exist), so the response time does not reveal
     // whether it exists. A guest account has no password, so it never matches.
     const validPassword = await verifyPassword(password, user?.password_hash);
     if (!user || !validPassword) {
-      const justLocked = recordLoginFailure(username);
-      // The username is logged as typed only if the account exists: a mistyped name may be a password entered
-      // by accident, and that must not end up in the log
-      const known = user ? { userId: user.id as number, username: user.username as string } : {};
+      const justLocked = recordLoginFailure(account);
       securityEvent('login_failed', { req, ...known, details: { reason: user ? 'wrong_password' : 'unknown_user' } });
       if (justLocked) securityEvent('login_locked', { req, ...known });
       return res.status(401).json({ error: 'Wrong username or password' });
     }
-    clearLoginFailures(username);
+    clearLoginFailures(account);
 
     if (needsRehash(user.password_hash)) {
       hashPassword(password)

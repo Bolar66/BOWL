@@ -98,6 +98,19 @@ describe('accounts in a real database', () => {
     await ok('/auth/login', { method: 'POST', body: { username: account.name, password } });
   });
 
+  it('capital letters in the username do not matter when logging in', async () => {
+    const account = await member();
+    expect(account.name).not.toBe(account.name.toLowerCase());
+    for (const username of [account.name, account.name.toLowerCase(), account.name.toUpperCase()]) {
+      const { user } = await ok('/auth/login', { method: 'POST', body: { username, password: account.password } });
+      expect(user).toMatchObject({ id: account.id, username: account.name });
+    }
+    // They still matter in the password
+    expect((await api('/auth/login', { method: 'POST', body: { username: account.name, password: account.password.toUpperCase() } })).status).toBe(401);
+    // Nobody else can have the same name in other letters
+    expect((await api('/auth/guest', { method: 'POST', body: { username: account.name.toLowerCase() } })).status).toBe(409);
+  });
+
   it('a login is renewed and ended, and a guest becomes a member', async () => {
     const visitor = await guest();
     const renewed = (await ok('/auth/refresh', { method: 'POST', token: visitor.token })).token as string;
