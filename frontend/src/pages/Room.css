@@ -153,7 +153,7 @@
   .room-invite .eyebrow { display: none; }
   .code-big span { height: 46px; font-size: 26px; border-radius: 13px; }
   .invite-buttons .btn { min-height: 44px; }
-  .player-bowl { width: min(100%, calc(100dvh - 252px)); margin-inline: auto; }
+  .player-bowl { width: min(100%, calc(100dvh - 292px)); margin-inline: auto; }
   .flag-room .player-bowl { width: min(100%, calc(100dvh - 312px)); }
   .lobby-cta { padding-top: 4px; }
 }
@@ -466,7 +466,7 @@
 .check-token { position: absolute; right: -4px; bottom: -2px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 3px var(--surface); }
 .check-token .icon { stroke-width: 3; }
 
-.hearts-explainer { display: flex; align-items: center; gap: 14px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+.hearts-explainer { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); }
 
 .trophy { align-self: center; cursor: default; user-select: none; -webkit-user-select: none; }
 .trophy .bowl-art { width: 210px; --bowl: var(--rim); margin-bottom: 4px; }

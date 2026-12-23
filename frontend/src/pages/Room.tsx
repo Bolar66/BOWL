@@ -100,7 +100,8 @@ export default function Room() {
       {room.inGame && <KpslGameView room={room} myUserId={user?.id} />}
 
       <ReadyCheckModal
-        visible={room.readyCheckActive && !isManualPause}
+        // A game against bots starts at once: everyone is ready already when the check comes
+        visible={room.readyCheckActive && !isManualPause && room.readyNames.length < room.readyTotal}
         reason={room.readyReason}
         readyNames={room.readyNames}
         players={players}

@@ -3,6 +3,7 @@ import { MODE_LABEL } from '../constants/symbols';
 import { MAX_PLAYERS, SETTING_LIMITS, type LobbySettings } from '../../../shared/kpsl';
 import type { AvatarData } from './Avatar';
 import type { BubbleData } from './ChatBubble';
+import Hearts from './Hearts';
 import Icon from './Icon';
 import Modal from './Modal';
 import PlayerBowl from './PlayerBowl';
@@ -184,6 +185,11 @@ export default function RoomLobby({
             </button>
           </section>
         )}
+
+        <p className="hearts-explainer">
+          <Hearts left={3} size={18} />
+          <span>Being late costs a heart. With none left, it costs the round.</span>
+        </p>
 
         <div className="lobby-cta">
           {isHost ? (
