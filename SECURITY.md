@@ -36,14 +36,14 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - A new e-mail address is not attached to the account until the owner opens a **verification link** ([`auth/emailVerification.ts`](backend/src/auth/emailVerification.ts)). Until then the old address stays in use, and password reset only ever goes to a verified address.
 - Registration and the profile never reveal whether an address already belongs to another account: the response and the "waiting for verification" state look the same. If the address is taken, its owner gets a notice instead, and no link is sent to anyone.
 - Verification tokens work like reset tokens: 256-bit random, stored as a SHA-256 hash, valid for 24 hours, consumed by a single atomic `DELETE … RETURNING`. Unverified addresses are purged hourly after they expire.
-- One user can trigger at most one e-mail per minute, so the feature cannot be used to flood someone else's inbox.
+- One user can trigger at most one e-mail per minute, and one address gets at most five confirmation messages a day from all accounts together, so the feature cannot be used to flood someone else's inbox.
 
 ### Password reset
 - Reset tokens are 256-bit random values. Only their SHA-256 hash is stored, they expire in one hour, and they are single-use.
 - Checking and consuming the token is a **single atomic `UPDATE … RETURNING`**, so two parallel requests cannot both use the same link.
 - The link origin comes from server configuration (`APP_URL` / `FRONTEND_URL`), never from the request's `Origin` or `Host` header (prevents reset-link poisoning).
 - `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
-- One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. All accounts together get at most 200 messages a day, so nobody can use up the mail service and silence the alerts.
+- One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. One IP address (or IPv6 network) can cause at most 20 messages a day, and all accounts together at most 200, so nobody can use up the mail service and silence the alerts.
 - A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted hourly.
 - In production, e-mail contents are never written to logs.
 
