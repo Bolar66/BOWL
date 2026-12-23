@@ -474,7 +474,7 @@
 .trophy.lit { font-size: 110px; line-height: 1.4; animation: flame 0.35s ease-in-out infinite alternate; }
 @keyframes flame { to { transform: scale(1.08) rotate(-3deg); } }
 
-.alone-note { width: 100%; margin: 0 0 4px; text-align: center; font-size: 15px; color: var(--text-2); }
+.alone-note { width: 100%; margin: 0 0 4px; text-align: center; text-wrap: balance; font-size: 15px; color: var(--text-2); }
 .result-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .result-list li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 2px; }
 .result-list li + li { border-top: 1px solid var(--border); }
@@ -496,6 +496,17 @@
   .trophy .bowl-art { width: 92px; }
   .trophy ~ .sheet-actions { flex-direction: row; flex-wrap: wrap; }
   .trophy ~ .sheet-actions .btn:not(.btn-lg) { flex: 1; padding: 0 8px; font-size: 15px; }
+}
+/* A phone on its side: the winner on the left, the result and the buttons on the right */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sheet:has(> .trophy) { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: 6px 28px; max-width: 700px; padding: 16px 24px; }
+  .sheet > .trophy { grid-area: 1 / 1; align-self: end; }
+  .sheet > .trophy .bowl-art { width: min(150px, 34dvh); }
+  .trophy ~ .sheet-title { grid-area: 2 / 1; }
+  .trophy ~ .sheet-sub { grid-area: 3 / 1; margin: 0; }
+  .trophy ~ .result-list { grid-area: 1 / 2 / 3 / 3; align-self: end; }
+  .trophy ~ .result-list li { min-height: 38px; padding: 2px; }
+  .trophy ~ .sheet-actions { grid-area: 3 / 2 / 5 / 3; }
 }
 
 .pause-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
