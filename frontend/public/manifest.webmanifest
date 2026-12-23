@@ -1,7 +1,7 @@
 {
   "name": "BOWL: games with friends",
   "short_name": "BOWL",
-  "description": "Games with friends in real time: Rock Paper Scissors, a flag quiz and more on the way.",
+  "description": "Games with friends in real time: Rock Paper Scissors, a flag quiz and the trivia show Brain Bowl.",
   "lang": "en",
   "start_url": "/",
   "display": "standalone",

@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
 import { AuthError, createGame } from '../api/games';
 import { getFriendProfile, removeFriend, type HeadToHead, type PublicProfile } from '../api/friends';
-import type { FlagStatRow, ProfileStats, StatsRange } from '../api/profile';
+import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from '../api/profile';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import AppHeader from '../components/AppHeader';
@@ -13,6 +13,7 @@ import BackLink from '../components/BackLink';
 import Modal from '../components/Modal';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
+import TriviaStatsPanel from '../components/TriviaStatsPanel';
 import { usePageTitle } from '../hooks/usePageTitle';
 import './Lobby.css';
 import './Profile.css';
@@ -32,6 +33,8 @@ export default function PlayerProfile() {
   const [headToHead, setHeadToHead] = useState<HeadToHead | null>(null);
   const [flagStats, setFlagStats] = useState<FlagStatRow[] | null>(null);
   const [flagHeadToHead, setFlagHeadToHead] = useState<HeadToHead | null>(null);
+  const [triviaStats, setTriviaStats] = useState<TriviaStatRow[] | null>(null);
+  const [triviaHeadToHead, setTriviaHeadToHead] = useState<HeadToHead | null>(null);
   const [game, setGame] = useState<StatsGame>('kpsl');
   const [range, setRange] = useState<StatsRange>('all');
   const [loading, setLoading] = useState(false);
@@ -49,13 +52,22 @@ export default function PlayerProfile() {
     if (!token || !Number.isInteger(id)) return;
     let cancelled = false;
     getFriendProfile(token, id, range)
-      .then(d => { if (!cancelled) { setProfile(d.profile); setStats(d.stats); setHeadToHead(d.headToHead); setFlagStats(d.flagStats); setFlagHeadToHead(d.flagHeadToHead); } })
+      .then(d => {
+        if (cancelled) return;
+        setProfile(d.profile);
+        setStats(d.stats);
+        setHeadToHead(d.headToHead);
+        setFlagStats(d.flagStats);
+        setFlagHeadToHead(d.flagHeadToHead);
+        setTriviaStats(d.triviaStats);
+        setTriviaHeadToHead(d.triviaHeadToHead);
+      })
       .catch(handleError)
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [token, id, range, handleError]);
 
-  const h2h = game === 'kpsl' ? headToHead : flagHeadToHead;
+  const h2h = { kpsl: headToHead, flags: flagHeadToHead, trivia: triviaHeadToHead }[game];
 
   async function invite() {
     setBusy(true);
@@ -137,6 +149,16 @@ export default function PlayerProfile() {
             {flagStats && game === 'flags' && (
               <FlagStatsPanel
                 stats={flagStats}
+                range={range}
+                onRangeChange={(next) => { setLoading(true); setRange(next); }}
+                own={false}
+                loading={loading}
+              />
+            )}
+
+            {triviaStats && game === 'trivia' && (
+              <TriviaStatsPanel
+                stats={triviaStats}
                 range={range}
                 onRangeChange={(next) => { setLoading(true); setRange(next); }}
                 own={false}
