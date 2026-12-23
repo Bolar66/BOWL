@@ -212,8 +212,8 @@ router.delete('/:userId', async (req: AuthRequest, res: Response) => {
   const otherId = parseUserId(req.params.userId);
   if (!otherId) return res.status(400).json({ error: 'Invalid request' });
   try {
-    await removeFriendship(req.userId!, otherId);
-    emitToUser(otherId, 'friends:changed', {});
+    // A stranger is not told: otherwise anyone could make the apps of all users fetch their friends again and again
+    if (await removeFriendship(req.userId!, otherId)) emitToUser(otherId, 'friends:changed', {});
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, 'server error');

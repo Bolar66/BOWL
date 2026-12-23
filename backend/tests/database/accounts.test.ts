@@ -67,6 +67,22 @@ describe('accounts in a real database', () => {
     await vi.waitFor(() => expect(invites).toEqual([flagInvite, triviaInvite, triviaInvite]));
   });
 
+  it('the other player is told about a removed friend, but a stranger is not disturbed', async () => {
+    const [me, other] = [await member(), await member()];
+    const phone = await open(other, '/presence');
+    const changed = vi.fn();
+    phone.on('friends:changed', changed);
+    const remove = () => ok(`/friends/${other.id}`, { method: 'DELETE', token: me.token });
+
+    await remove();
+    const { friendCode } = (await ok('/profile/me', { token: other.token })).profile;
+    await ok('/friends/requests', { method: 'POST', token: me.token, body: { code: friendCode } });
+    expect(changed).not.toHaveBeenCalled();
+    await remove();
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+    expect((await ok('/friends', { token: other.token })).incoming).toEqual([]);
+  });
+
   it('a declined friend request cannot be sent again at once, and cancelling one does not send new notifications', async () => {
     const [me, other] = [await member(), await member()];
     const codeOf = async (account: typeof me) => (await ok('/profile/me', { token: account.token })).profile.friendCode as string;

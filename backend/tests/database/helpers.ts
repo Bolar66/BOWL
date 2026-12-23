@@ -34,10 +34,14 @@ export function useRealServer() {
 
 export interface Account { id: number; name: string; token: string; password: string }
 
+// The tests make more accounts than one address may, so every request without a login comes from an address of its own
+let strangers = 0;
+const nextAddress = () => `203.0.113.${strangers++ % 250}`;
+
 export async function api(path: string, { token, method = 'GET', body }: { token?: string; method?: string; body?: unknown } = {}) {
   const res = await fetch(`${url}/api${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : { 'X-Forwarded-For': nextAddress() }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const text = await res.text();

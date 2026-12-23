@@ -28,19 +28,24 @@ export async function createRequest(requesterId: number, addresseeId: number): P
   return rowCount === 1;
 }
 
-// Declining a request, cancelling an own request or removing a friend. Only a declined request is remembered.
-export async function removeFriendship(userId: number, otherId: number): Promise<void> {
-  await pool.query(
+// Declining a request, cancelling an own request or removing a friend. Only a declined request is remembered. Returns whether
+// there was something to remove.
+export async function removeFriendship(userId: number, otherId: number): Promise<boolean> {
+  const { rowCount } = await pool.query(
     `WITH gone AS (
        DELETE FROM friendships
         WHERE LEAST(requester_id, addressee_id) = LEAST($1::int, $2::int)
           AND GREATEST(requester_id, addressee_id) = GREATEST($1::int, $2::int)
-       RETURNING requester_id, addressee_id, status)
-     INSERT INTO friend_requests (requester_id, addressee_id, declined_at)
-     SELECT requester_id, addressee_id, now() FROM gone WHERE status = 'pending' AND addressee_id = $1
-     ON CONFLICT (requester_id, addressee_id) DO UPDATE SET declined_at = now()`,
+       RETURNING requester_id, addressee_id, status
+     ), declined AS (
+       INSERT INTO friend_requests (requester_id, addressee_id, declined_at)
+       SELECT requester_id, addressee_id, now() FROM gone WHERE status = 'pending' AND addressee_id = $1
+       ON CONFLICT (requester_id, addressee_id) DO UPDATE SET declined_at = now()
+     )
+     SELECT 1 FROM gone`,
     [userId, otherId]
   );
+  return rowCount === 1;
 }
 
 export async function purgeOldRequests(): Promise<void> {
