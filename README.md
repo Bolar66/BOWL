@@ -86,7 +86,7 @@ flowchart LR
 Key decisions:
 
 - **The server is the referee.** Game state, timers, picks and quiz answers live on the server. A client only sends its own choice; other players' hands and the correct flag are sent only at the reveal, so they can't be read from the browser.
-- **One module per game.** `backend/src/games/<game>/` holds the rules (pure functions, unit-tested), room state and Socket.IO handlers. Each game has its own namespace, so adding a game doesn't touch the others.
+- **One module per game.** `backend/src/games/<game>/` holds the rules (pure functions, unit-tested), room state and Socket.IO handlers. Each game has its own namespace, so adding a game doesn't touch the others. The two quizzes share what they do the same way: rooms and connections (`games/quizConnection.ts`) and the clock with its pause (`games/clock.ts`).
 - **Rules and message types live in one place.** `shared/` holds the rule table, setting limits, quiz levels and the types of every socket message. The server decides rounds and the UI explains them from the same table, and the compiler checks both the frontend's messages and the server's zod schemas against the same types. `shared/` has no dependencies and is compiled into both apps.
 - **Frontend and API are separate services.** The frontend is a static site on a CDN, so it loads instantly even while the free-tier API is still waking up. The API's own origin only serves the API and a one-time page that moved existing players to the new address.
 - **Pages load on demand.** Every page is a lazy route and libraries are in their own chunk. The first load dropped from 207 kB to 156 kB (gzip), game rooms load only when entered, and after a release browsers re-download only the ~22 kB app entry.
