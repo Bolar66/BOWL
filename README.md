@@ -235,13 +235,13 @@ CodeQL scans the same changes, and the whole code weekly. All three CI jobs must
 - **bowl** — the frontend as a static site with security headers (CSP, HSTS, `X-Frame-Options`)
 - **kpsl-peli** — the API and Socket.IO server; database migrations run before each start
 
-Pushing to `main` deploys both.
+Both are deployed after a change to `main`, when the checks of the merged version have passed there. If the next change comes before that, only the latest version is tested and deployed.
 
 ## How work is organised
 
 - **Backlog:** [GitHub issues](https://github.com/Bolar66/BOWL/issues), each with a type, a priority and a size. The next goal is a [milestone](https://github.com/Bolar66/BOWL/milestones), now [A game night that just works](https://github.com/Bolar66/BOWL/milestone/2): the game stays in step on real phones, a release does not cut it, and an error leaves a trace.
 - **One issue, one branch, one pull request.** The [template](.github/pull_request_template.md) carries the Definition of Done: tests, a browser check, server-side validation, no secrets and updated documentation.
-- **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed at once.
+- **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed as soon as the same checks have passed there.
 - **Decisions** that are expensive to change are written down in [docs/adr](docs/adr/README.md).
 - **Measuring:** `cd backend && npm run stats` shows which games are played, with whom and how many are played to the end, and what has broken in browsers (`npm run stats -- 7` for the last week).
 
