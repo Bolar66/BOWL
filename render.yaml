@@ -3,6 +3,7 @@
 #            shows at once)
 # kpsl-peli  the backend: REST API and Socket.IO (the free service falls asleep and wakes up in about a
 #            minute). The old address redirects page requests to the frontend and moves the login along once.
+# Both are published only after the checks of the merged version have passed on main (autoDeployTrigger).
 # To use: Render → New → Blueprint → choose this repo. DATABASE_URL is asked for when the services are
 # created.
 services:
@@ -12,6 +13,7 @@ services:
     plan: free
     region: frankfurt
     branch: main
+    autoDeployTrigger: checksPass
     buildCommand: >-
       npm ci --prefix backend --include=dev &&
       npm run build --prefix backend
@@ -58,6 +60,7 @@ services:
     name: bowl
     runtime: static
     branch: main
+    autoDeployTrigger: checksPass
     buildCommand: npm ci --prefix frontend --include=dev && npm run build --prefix frontend
     staticPublishPath: frontend/dist
     pullRequestPreviewsEnabled: false
