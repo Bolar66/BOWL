@@ -35,7 +35,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 ### E-mail verification
 - A new e-mail address is not attached to the account until the owner opens a **verification link** ([`auth/emailVerification.ts`](backend/src/auth/emailVerification.ts)). Until then the old address stays in use, and password reset only ever goes to a verified address.
 - Registration and the profile never reveal whether an address already belongs to another account: the response and the "waiting for verification" state look the same. If the address is taken, its owner gets a notice instead, and no link is sent to anyone.
-- Verification tokens work like reset tokens: 256-bit random, stored as a SHA-256 hash, valid for 24 hours, consumed by a single atomic `DELETE … RETURNING`. Unverified addresses are purged hourly after they expire.
+- Verification tokens work like reset tokens: 256-bit random, stored as a SHA-256 hash, valid for 24 hours, consumed by a single atomic `DELETE … RETURNING`. Unverified addresses are deleted after they expire.
 - One user can trigger at most one e-mail per minute, so the feature cannot be used to flood someone else's inbox.
 
 ### Password reset
@@ -44,7 +44,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - The link origin comes from server configuration (`APP_URL` / `FRONTEND_URL`), never from the request's `Origin` or `Host` header (prevents reset-link poisoning).
 - `/forgot` responds before looking anything up, so neither the response nor its timing reveals whether an account or e-mail exists.
 - One account gets at most one reset link a minute and five a day, whoever asks for them ([`auth/mailLimit.ts`](backend/src/auth/mailLimit.ts)). The same limits apply to confirmation links. All accounts together get at most 200 messages a day, so nobody can use up the mail service and silence the alerts.
-- A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted hourly.
+- A new request does not cancel the links sent before, so nobody can cancel another person's link. Using one of them ends them all, and expired ones are deleted.
 - In production, e-mail contents are never written to logs.
 
 ### Rate limiting and abuse
@@ -92,7 +92,7 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
   - rate limit hits, with the name of the limit
 - The client IP is stored only as an **HMAC-SHA-256 hash** with a key derived from the server secret (HKDF). Attempts from one address can be linked, but the address cannot be read or brute-forced from the table.
 - A failed login for a username that does not exist is stored without the typed name, because users sometimes type their password into the username field.
-- Events are kept for **90 days** and then deleted by an hourly job. They have no foreign key to the user, so the trail survives account deletion for that time.
+- Events are kept for **90 days** and then deleted. They have no foreign key to the user, so the trail survives account deletion for that time.
 - Writes to the table are capped (token bucket, burst of 120 and 2 per second), so an attack cannot fill the database. Events over the cap still go to the log, marked `notStored`.
 
 ### Usage totals
@@ -141,6 +141,7 @@ These were considered and accepted for a hobby project of this size:
 - **Some real letters are not accepted in usernames.** The blocked phonetic ranges contain letters of a few living languages, such as the Azerbaijani `ə` and the Hausa `ɓ`.
 - **Room codes can still be guessed slowly.** The limit is per user, and one IP address can create up to 30 guest accounts in 15 minutes. The REST route for joining a rock-paper-scissors room has its own limit of 30 requests per minute per IP address. A correct guess only lets someone into a room that is open to new players.
 - **Token in `localStorage`.** An `HttpOnly` cookie would hide the token from JavaScript but would require CSRF protection and same-site hosting. Here the frontend and the API are different `onrender.com` subdomains, which is on the Public Suffix List, so browsers treat them as separate sites and Safari would block the cookie. CSP, limited lifetimes and logins that the server can end were chosen instead.
+- **Old data waits for the server to wake up.** Expired data is deleted six minutes after the server starts and then every hour ([`db/cleanup.ts`](backend/src/db/cleanup.ts)). The free server sleeps when nobody plays, so the deletion can wait for the next visitor. An expired link or login does not work in the meantime.
 - **In-memory rate limits.** Counters reset when the server restarts and are not shared between instances. This is enough for a single Render instance.
 - **No multi-factor authentication.**
 - **One alert in 6 hours.** The next alert about the same subject waits for 6 hours, so someone who first causes a harmless one gets that time without a new message. The event log still records everything.
