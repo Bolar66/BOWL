@@ -18,6 +18,11 @@ const router = Router();
 const SAME_ROOM_PAUSE_MS = 15_000;
 const OTHER_ROOM_PAUSE_MS = 3_000;
 const lastInvite = new Map<string, { roomCode: string; at: number }>();
+// An invite is remembered only as long as it can stop the next one
+function forgetOldInvites(now: number) {
+  if (lastInvite.size < 1_000) return;
+  for (const [key, invite] of lastInvite) if (invite.at <= now - SAME_ROOM_PAUSE_MS) lastInvite.delete(key);
+}
 
 router.use(authenticateToken);
 // Against guessing codes: searches and requests are limited
@@ -278,8 +283,10 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
     const key = `${req.userId}:${otherId}`;
     const last = lastInvite.get(key);
     const pause = last?.roomCode === roomCode ? SAME_ROOM_PAUSE_MS : OTHER_ROOM_PAUSE_MS;
-    if (last && last.at > Date.now() - pause) return res.json({ ok: true, throttled: true });
-    lastInvite.set(key, { roomCode, at: Date.now() });
+    const now = Date.now();
+    if (last && last.at > now - pause) return res.json({ ok: true, throttled: true });
+    forgetOldInvites(now);
+    lastInvite.set(key, { roomCode, at: now });
 
     const me = await loadUser(req.userId!);
     if (!me) return res.status(404).json({ error: 'User not found' });
