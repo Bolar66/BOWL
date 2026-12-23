@@ -182,9 +182,19 @@ export function getRoomJoinError(roomCode: string, userId: number): string | nul
 const BOT_NAMES = ['Robo-Ron', 'Bit-Betty', 'Sue-3000', 'Turbo-Ted'];
 let nextBotUserId = -1;
 
+function freeBotName(room: KpslRoom): string {
+  const taken = new Set(room.players.map(p => p.username));
+  return BOT_NAMES.find(n => !taken.has(n)) ?? `Bot ${room.players.length + 1}`;
+}
+
+// The hearts, wins and picks on the screen are found by name. If a person with the name of a bot joins, the bot gets another.
+export function renameBotLike(room: KpslRoom, person: RoomPlayer) {
+  const bot = room.players.find(p => p !== person && p.isBot && p.username === person.username);
+  if (bot) bot.username = freeBotName(room);
+}
+
 export function addBot(room: KpslRoom): RoomPlayer {
-  const takenNames = new Set(room.players.map(p => p.username));
-  const name = BOT_NAMES.find(n => !takenNames.has(n)) ?? `Bot ${room.players.length + 1}`;
+  const name = freeBotName(room);
   // Bots are not "connected", so the room is cleaned up when the last person leaves
   const bot: RoomPlayer = {
     sockets: new Set(), userId: nextBotUserId--, username: name,
