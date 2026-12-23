@@ -243,6 +243,15 @@ describe('against account takeover', () => {
     expect(known).toEqual(unknown);
   });
 
+  it('a name with a character that the database does not accept is not a fault of the server', async () => {
+    const [login, forgot] = await Promise.all([
+      api('/api/auth/login', { method: 'POST', json: { username: 'Vil\0le', password: PASSWORD } }),
+      api('/api/auth/forgot', { method: 'POST', json: { identifier: 'Vil\0le' } }),
+    ]);
+    expect([login.status, forgot.status]).toEqual([400, 200]);
+    expect(poolMock.query.mock.calls.filter(([, params]) => JSON.stringify(params ?? []).includes('\\u0000'))).toEqual([]);
+  });
+
   it('says so when the server cannot send e-mail, in the same way for every name', async () => {
     mailer.mailAvailable.mockReturnValue(false);
     try {
