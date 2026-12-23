@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
-import { AuthError } from '../api/games';
+import { AuthError } from '../api/request';
 import { getMyProfile, regenerateFriendCode, type Profile } from '../api/profile';
 import {
   acceptFriendRequest, formatFriendCode, getFriends, lookupFriendCode, removeFriend, sendFriendRequest,

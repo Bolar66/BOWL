@@ -1,6 +1,5 @@
-import { API_URL } from '../config';
-import { AuthError } from './games';
 import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from './profile';
+import { request } from './request';
 
 export interface FriendUser {
   id: number;
@@ -32,48 +31,39 @@ export interface HeadToHead {
   theirWins: number;
 }
 
-async function request<T>(token: string, path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}/friends${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
-  return data;
-}
+const call = <T>(token: string, path: string, method: 'GET' | 'POST' | 'DELETE' = 'GET', body?: unknown) =>
+  request<T>(`/friends${path}`, { token, method, body });
 
 export function getFriends(token: string) {
-  return request<FriendLists>(token, '');
+  return call<FriendLists>(token, '');
 }
 
 export function lookupFriendCode(token: string, code: string) {
-  return request<{ user: FriendUser; relation: Relation }>(token, `/lookup/${encodeURIComponent(code)}`);
+  return call<{ user: FriendUser; relation: Relation }>(token, `/lookup/${encodeURIComponent(code)}`);
 }
 
 export function sendFriendRequest(token: string, code: string) {
-  return request<{ relation: Relation }>(token, '/requests', 'POST', { code });
+  return call<{ relation: Relation }>(token, '/requests', 'POST', { code });
 }
 
 export function acceptFriendRequest(token: string, userId: number) {
-  return request<{ ok: true }>(token, `/requests/${userId}/accept`, 'POST');
+  return call<{ ok: true }>(token, `/requests/${userId}/accept`, 'POST');
 }
 
 // Declines a request, cancels an own request or removes a friend
 export function removeFriend(token: string, userId: number) {
-  return request<{ ok: true }>(token, `/${userId}`, 'DELETE');
+  return call<{ ok: true }>(token, `/${userId}`, 'DELETE');
 }
 
 export function getFriendProfile(token: string, userId: number, range: StatsRange) {
-  return request<{
+  return call<{
     profile: PublicProfile; stats: ProfileStats; headToHead: HeadToHead;
     flagStats: FlagStatRow[]; flagHeadToHead: HeadToHead; triviaStats: TriviaStatRow[]; triviaHeadToHead: HeadToHead;
   }>(token, `/${userId}/profile?range=${range}`);
 }
 
 export function inviteFriend(token: string, userId: number, roomCode: string) {
-  return request<{ ok: true; throttled?: boolean }>(token, `/${userId}/invite`, 'POST', { roomCode });
+  return call<{ ok: true; throttled?: boolean }>(token, `/${userId}/invite`, 'POST', { roomCode });
 }
 
 // A friend code is shown as K7M-4QX

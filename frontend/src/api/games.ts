@@ -1,7 +1,4 @@
-import { API_URL } from '../config';
-
-// The login has expired or is invalid; the caller should log the user out
-export class AuthError extends Error {}
+import { request } from './request';
 
 export interface Game {
   id: number;
@@ -12,40 +9,10 @@ export interface Game {
 }
 
 export async function createGame(token: string, mode: string, winsRequired: number): Promise<Game> {
-  const res = await fetch(`${API_URL}/games`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ mode, winsRequired }),
-  });
-
-  const data = await res.json();
-  if (res.status === 401 || res.status === 403) {
-    throw new AuthError('Your login has expired. Please log in again.');
-  }
-  if (!res.ok) {
-    throw new Error(data.error || 'Creating the room failed');
-  }
+  const data = await request<{ game: Game }>('/games', { method: 'POST', token, body: { mode, winsRequired }, failed: 'Creating the room failed' });
   return data.game;
 }
 
-export async function joinGame(token: string, roomCode: string): Promise<{ gameId: number; roomCode: string }> {
-  const res = await fetch(`${API_URL}/games/${roomCode}/join`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  const data = await res.json();
-  if (res.status === 401 || res.status === 403) {
-    throw new AuthError('Your login has expired. Please log in again.');
-  }
-  if (!res.ok) {
-    throw new Error(data.error || 'Joining the room failed');
-  }
-  return data;
+export function joinGame(token: string, roomCode: string) {
+  return request<{ gameId: number; roomCode: string }>(`/games/${roomCode}/join`, { method: 'POST', token, failed: 'Joining the room failed' });
 }

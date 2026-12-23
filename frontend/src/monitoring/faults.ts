@@ -1,5 +1,5 @@
 import type { FaultKind, FaultReport } from '../../../shared/faults';
-import { AuthError } from '../api/games';
+import { AuthError } from '../api/request';
 import { API_URL } from '../config';
 
 // The commit that the page was built from (vite.config.ts)
