@@ -11,7 +11,7 @@ export const gameQueriesMock = {
   getLatestGameByRoomCode: vi.fn(async (roomCode: string) => lobbyGames.get(roomCode) ?? null),
   markGameStarted: vi.fn(async (_gameId: number, _players: number[], _mode: string, _wins: number) => {}),
   saveRound: vi.fn(async () => {}),
-  finalizeGame: vi.fn(async () => {}),
+  finalizeGame: vi.fn(async (_gameId: number, ..._result: unknown[]) => {}),
   createGameRow: vi.fn(async () => ({ id: 999, roomCode: 'NEXT' })),
 };
 

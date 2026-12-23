@@ -296,16 +296,18 @@ export function attachKpsl(namespace: Namespace) {
         return;
       }
 
+      let gameId: number;
       try {
-        const { id: gameId } = await createGameRow(finalMode, finalWins, player.userId, peopleIn(room));
-        room.gameId = gameId;
+        ({ id: gameId } = await createGameRow(finalMode, finalWins, player.userId, peopleIn(room)));
         if (autoStart) await markGameStarted(gameId, peopleIn(room), finalMode, finalWins);
       } catch (err) {
         logger.error({ err }, 'creating the new game failed');
         socket.emit('error:message', { message: 'Server error. Please try again.' });
         return;
       }
+      // After two taps the first one may have led to a game that is on already: its result belongs to its own row
       if (room.started || getRoom(roomCode) !== room) return;
+      room.gameId = gameId;
 
       if (autoStart) {
         const { speed, roundGapSeconds: roundGap, firstRoundSeconds, laterRoundSeconds } = room;
