@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { readStored, writeStored } from './authStorage';
+import { changeLogin, keepLoginInTab, readStored, storeLogin } from './authStorage';
 import { getMyProfile } from '../api/profile';
 import { endLogin, refreshToken } from '../api/auth';
 import { AuthError } from '../api/request';
@@ -30,7 +30,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => readStored('token'));
+  const [token, setToken] = useState<string | null>(() => { keepLoginInTab(); return readStored('token'); });
   const [user, setUser] = useState<User | null>(() => {
     const stored = readStored('user');
     try {
@@ -43,8 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function setAuth(newToken: string, newUser: User) {
     setToken(newToken);
     setUser(newUser);
-    writeStored('token', newToken);
-    writeStored('user', JSON.stringify(newUser));
+    storeLogin(newToken, newUser);
   }
 
   // A login moved from the old address comes without the profile picture (it does not fit in the address), so
@@ -60,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!stored || !profile.avatarImage) return;
       const next: User = { ...JSON.parse(stored), avatarImage: profile.avatarImage };
       setUser(next);
-      writeStored('user', JSON.stringify(next));
+      changeLogin({ token, user: next });
     }).catch(() => { /* the picture is updated later in the profile */ });
   }, [token]);
 
@@ -68,8 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
-    writeStored('token', null);
-    writeStored('user', null);
+    changeLogin(null);
   }, []);
 
   function signOut() {
@@ -89,9 +87,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshToken(token)
         .then(next => {
           if (cancelled) return;
+          // The name in the token is the one that the games know the player by
+          const renamed = (user: User): User => ({ ...user, username: next.username ?? user.username });
+          const stored = readStored('user');
           // Sockets read the token from storage when they connect, so open games go on
-          writeStored('token', next);
-          setToken(next);
+          if (stored) changeLogin({ token: next.token, user: renamed(JSON.parse(stored)) });
+          setToken(next.token);
+          setUser(current => current && renamed(current));
         })
         .catch(err => { if (!cancelled && err instanceof AuthError) logout(); })
         .finally(() => { inFlight = false; });

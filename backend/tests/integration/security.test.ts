@@ -93,7 +93,9 @@ describe('login tokens (JWT)', () => {
   it('a token is valid for 7 days, and one from the time before the logins were stored becomes a login', async () => {
     const res = await api('/api/auth/refresh', { method: 'POST', token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(200);
-    const { token } = await res.json() as { token: string };
+    const { token, username } = await res.json() as { token: string; username: string };
+    // The name may have been changed on another device
+    expect(username).toBe('Ville');
     const claims = jwt.decode(token) as { iat: number; exp: number; userId: number; sid: number };
     expect(sessions.get(claims.sid)?.userId).toBe(7);
     expect(claims.userId).toBe(7);

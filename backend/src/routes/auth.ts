@@ -25,7 +25,7 @@ router.post('/refresh', authenticateToken, async (req: AuthRequest, res) => {
     const user = result.rows[0];
     const token = user && await renewSession({ ...user, isGuest: user.password_hash === GUEST_PASSWORD_MARKER }, req.sessionId ?? null);
     if (!token) return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
-    res.json({ token });
+    res.json({ token, username: user.username });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });
