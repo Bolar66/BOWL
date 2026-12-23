@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TRIVIA_COUNTS } from '../../../shared/trivia';
-import { AuthError } from '../api/games';
-import { createTriviaRoom, getTriviaRecords, type TriviaRecord } from '../api/trivia';
+import { AuthError } from '../api/request';
+import type { SoloRecord } from '../api/flags';
+import { createQuizRoom } from '../api/quizRooms';
+import { getTriviaRecords } from '../api/trivia';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BackLink from '../components/BackLink';
@@ -29,7 +31,7 @@ export default function TriviaMenu() {
   const [recordsOpen, setRecordsOpen] = useState(false);
   const compact = useMedia(COMPACT_OR_LOW);
   const [count, setCount] = useState(TRIVIA_COUNTS[0]!);
-  const [records, setRecords] = useState<{ count: number; list: TriviaRecord[] | null } | null>(null);
+  const [records, setRecords] = useState<{ count: number; list: SoloRecord[] | null } | null>(null);
   usePageTitle(SHOW_NAME);
 
   const handleError = useCallback((err: unknown) => {
@@ -61,7 +63,7 @@ export default function TriviaMenu() {
     setBusy(solo ? 'solo' : 'room');
     setError('');
     try {
-      navigate(`/trivia/${await createTriviaRoom(token, solo)}`);
+      navigate(`/trivia/${await createQuizRoom('trivia', token, { solo })}`);
     } catch (err) {
       handleError(err);
       setBusy(null);

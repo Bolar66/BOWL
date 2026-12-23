@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { AuthError, createGame, joinGame } from '../api/games';
+import { createGame, joinGame } from '../api/games';
+import { AuthError } from '../api/request';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import BowlArt from '../components/BowlArt';

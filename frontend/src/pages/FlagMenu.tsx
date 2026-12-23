@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { AuthError } from '../api/games';
-import { createFlagRoom, getFlagRecords, type FlagRecord } from '../api/flags';
+import { AuthError } from '../api/request';
+import { getFlagRecords, type SoloRecord } from '../api/flags';
+import { createQuizRoom } from '../api/quizRooms';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BackLink from '../components/BackLink';
@@ -28,7 +29,7 @@ export default function FlagMenu() {
   const compact = useMedia(COMPACT_OR_LOW);
   const [level, setLevel] = useState<QuizLevel>('tourist');
   const [count, setCount] = useState(10);
-  const [records, setRecords] = useState<{ key: string; list: FlagRecord[] | null } | null>(null);
+  const [records, setRecords] = useState<{ key: string; list: SoloRecord[] | null } | null>(null);
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof AuthError) { logout(); return; }
@@ -62,7 +63,7 @@ export default function FlagMenu() {
     setBusy(solo ? 'solo' : 'room');
     setError('');
     try {
-      const code = await createFlagRoom(token, { solo });
+      const code = await createQuizRoom('flags', token, { solo });
       navigate(`/flag-quiz/${code}`);
     } catch (err) {
       handleError(err);

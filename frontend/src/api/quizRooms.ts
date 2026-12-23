@@ -1,0 +1,33 @@
+import { io } from 'socket.io-client';
+import type { FlagClientPayloads, RoomCreated, TriviaClientPayloads } from '../../../shared/socketEvents';
+import { SERVER_URL } from '../config';
+import { AuthError, NO_ANSWER, NO_CONNECTION } from './request';
+
+// The quiz games make their rooms over the socket connection
+const EVENTS = { flags: 'fq:create', trivia: 'tv:create' } as const;
+interface Options { flags: FlagClientPayloads['fq:create']; trivia: TriviaClientPayloads['tv:create'] }
+const PATIENCE_MS = 8_000;
+
+// Creates a room on the server and returns its code
+export function createQuizRoom<Game extends keyof Options>(game: Game, token: string, options: Options[Game]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = io(`${SERVER_URL}/${game}`, { auth: { token } });
+    const end = (finish: () => void) => { clearTimeout(timer); socket.disconnect(); finish(); };
+    const fail = (err: Error) => end(() => reject(err));
+    // A connection that has died without the browser noticing gives no error
+    const timer = setTimeout(() => fail(new Error(NO_CONNECTION)), PATIENCE_MS);
+    socket.on('connect_error', err => {
+      // active = the connection itself failed. Otherwise the server answered and refused.
+      if (socket.active) fail(new Error(NO_CONNECTION));
+      else fail(err.message === 'Invalid token' ? new AuthError('Your login has expired. Please log in again.') : err);
+    });
+    socket.on('connect', () => {
+      clearTimeout(timer);
+      socket.timeout(PATIENCE_MS).emit(EVENTS[game], options, (err: Error | null, res?: RoomCreated) => {
+        if (err || !res) fail(new Error(NO_ANSWER));
+        else if ('error' in res) fail(new Error(res.error));
+        else end(() => resolve(res.roomCode));
+      });
+    });
+  });
+}

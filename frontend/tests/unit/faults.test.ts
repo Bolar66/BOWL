@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthError } from '../../src/api/games';
+import { AuthError } from '../../src/api/request';
 import { forgetTold, reportError, reportFault, watchFaults } from '../../src/monitoring/faults';
 
 const post = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 204 }));

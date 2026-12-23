@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { readStored, writeStored } from './authStorage';
 import { getMyProfile } from '../api/profile';
 import { endLogin, refreshToken } from '../api/auth';
-import { AuthError } from '../api/games';
+import { AuthError } from '../api/request';
 import { shouldRenew } from './tokenAge';
 import { HANDOFF_SYNC_KEY } from '../constants/handoff';
 

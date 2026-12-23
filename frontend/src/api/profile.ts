@@ -1,5 +1,4 @@
-import { API_URL } from '../config';
-import { AuthError } from './games';
+import { request } from './request';
 
 export interface Profile {
   id: number;
@@ -87,26 +86,15 @@ export interface ProfileStats {
   opponents: OpponentRow[];
 }
 
-async function request<T>(token: string, path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}/profile${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await res.json();
-  // 401 = the login is no longer valid (expired, revoked, or the account was deleted). 403 = not allowed to
-  // do this (e.g. a wrong current password), in which case the server's message is shown.
-  if (res.status === 401) throw new AuthError('Your login has expired. Please log in again.');
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
-  return data;
-}
+const call = <T>(token: string, path: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE' = 'GET', body?: unknown) =>
+  request<T>(`/profile${path}`, { token, method, body });
 
 export function getMyProfile(token: string, range: StatsRange = 'all') {
-  return request<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[]; triviaStats: TriviaStatRow[] }>(token, `/me?range=${range}`);
+  return call<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[]; triviaStats: TriviaStatRow[] }>(token, `/me?range=${range}`);
 }
 
 export function regenerateFriendCode(token: string) {
-  return request<{ friendCode: string }>(token, '/friend-code', 'POST');
+  return call<{ friendCode: string }>(token, '/friend-code', 'POST');
 }
 
 export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>
@@ -114,15 +102,15 @@ export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 
 
 // Changing the e-mail address needs the current password (except for guests)
 export function updateMyProfile(token: string, changes: ProfileChanges) {
-  return request<{ profile: Profile; token: string }>(token, '/me', 'PATCH', changes);
+  return call<{ profile: Profile; token: string }>(token, '/me', 'PATCH', changes);
 }
 
 // Deleting the account needs the current password (except for guests)
 export function deleteMyAccount(token: string, currentPassword?: string) {
-  return request<{ ok: true }>(token, '/me', 'DELETE', { currentPassword });
+  return call<{ ok: true }>(token, '/me', 'DELETE', { currentPassword });
 }
 
 // Changing the password logs out the other devices; this device gets a new token
 export function setPassword(token: string, password: string, currentPassword?: string) {
-  return request<{ profile: Profile; token: string }>(token, '/password', 'POST', { password, currentPassword });
+  return call<{ profile: Profile; token: string }>(token, '/password', 'POST', { password, currentPassword });
 }

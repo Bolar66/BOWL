@@ -1,4 +1,4 @@
-import { API_URL } from '../config';
+import { request } from '../api/request';
 import { isIos, isStandalone } from './install';
 
 // Push notifications: the browser subscribes through the service worker, and the subscription is stored on
@@ -20,12 +20,7 @@ function urlBase64ToUint8Array(base64: string) {
 }
 
 async function saveSubscription(token: string, subscription: PushSubscription) {
-  const res = await fetch(`${API_URL}/push/subscribe`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ subscription: subscription.toJSON() }),
-  });
-  if (!res.ok) throw new Error('Saving the notification settings failed');
+  await request('/push/subscribe', { method: 'POST', token, body: { subscription: subscription.toJSON() }, failed: 'Saving the notification settings failed' });
 }
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
@@ -44,11 +39,11 @@ export async function enablePush(token: string): Promise<void> {
 // Creates the subscription (or gets the existing one) and stores it on the server. Needs a permission that
 // has been given.
 async function subscribe(token: string): Promise<void> {
-  const keyRes = await fetch(`${API_URL}/push/key`).then(r => r.json());
-  if (!keyRes.publicKey) throw new Error('Notifications are not available on the server yet');
+  const { publicKey } = await request<{ publicKey: string | null }>('/push/key');
+  if (!publicKey) throw new Error('Notifications are not available on the server yet');
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription()
-    ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey) });
+    ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
   await saveSubscription(token, subscription);
 }
 
@@ -56,11 +51,7 @@ export async function disablePush(token: string): Promise<void> {
   setPushOptOut(true);
   const subscription = await currentSubscription();
   if (!subscription) return;
-  await fetch(`${API_URL}/push/subscribe`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ endpoint: subscription.endpoint }),
-  }).catch(() => {});
+  await request('/push/subscribe', { method: 'DELETE', token, body: { endpoint: subscription.endpoint } }).catch(() => {});
   await subscription.unsubscribe();
 }
 
