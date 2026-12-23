@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RETURN, createClock, type RoomWithClock } from '../../src/games/clock';
+import { GO_ON } from '../../src/games/goOn';
 import { pack, unpack } from '../../src/games/savedRooms';
 
 type Step = 'first' | 'second';
@@ -142,6 +143,45 @@ describe('the clock of a room', () => {
     room.players.get(1)!.sockets.add('new');
     ready(room, 1);
     expect(room.paused).toBeNull();
+  });
+
+  it('one who does not answer is left behind after a while, and waited for again only after doing something', () => {
+    const room = roomOf(true, true, true);
+    clock.schedule(room, 'second', 1000);
+    clock.pause(room, 'Ville');
+    clock.setReady(room, 1, true);
+    // One of three is not enough to decide for the others
+    expect(clock.pauseInfo(room)).toMatchObject({ ready: [1], goOnInMs: null });
+    vi.advanceTimersByTime(10_000);
+    clock.setReady(room, 2, true);
+    expect(clock.pauseInfo(room)?.goOnInMs).toBe(GO_ON.afterMs);
+    // Pressing again does not start the wait again
+    vi.advanceTimersByTime(20_000);
+    clock.setReady(room, 1, true);
+    expect(clock.pauseInfo(room)?.goOnInMs).toBe(GO_ON.afterMs - 20_000);
+    clock.goOnWithout(room, 1);
+    expect(room.paused).not.toBeNull();
+    vi.advanceTimersByTime(10_000);
+    clock.goOnWithout(room, 3); // not ready, so may not decide
+    expect(room.paused).not.toBeNull();
+    clock.goOnWithout(room, 1);
+    expect([room.paused, [...room.away!]]).toEqual([null, [3]]);
+    vi.advanceTimersByTime(1000);
+    expect(told.at(-1)).toBe('second');
+
+    // The next pause does not wait for the same player...
+    clock.pause(room, 'Matti');
+    clock.setReady(room, 1, true);
+    clock.setReady(room, 2, true);
+    expect(room.paused).toBeNull();
+    // ...until the player is back
+    room.away!.delete(3);
+    clock.pause(room, 'Aino');
+    clock.setReady(room, 1, true);
+    clock.setReady(room, 2, true);
+    expect(room.paused).not.toBeNull();
+    clock.stop(room);
+    expect(room.away).toBeUndefined();
   });
 
   it('stopping forgets the step and the pause, and a game that is not running cannot be paused', () => {

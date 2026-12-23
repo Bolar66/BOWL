@@ -57,6 +57,8 @@ export function attachTrivia(namespace: Namespace) {
           logger.debug({ event, userId }, 'invalid socket message dropped');
           return;
         }
+        // The device joins again by itself, but everything else is done by the player
+        if (event !== 'tv:join') currentRoom?.away?.delete(userId);
         try {
           await handler(result.data as TriviaClientPayloads[E], typeof ack === 'function' ? ack : undefined);
         } catch (err) {
@@ -186,12 +188,11 @@ export function attachTrivia(namespace: Namespace) {
     });
 
     on('tv:ready', ({ ready }) => {
-      const room = currentRoom;
-      if (!room?.paused || !room.players.has(userId)) return;
-      if (ready) room.paused.ready.add(userId);
-      else room.paused.ready.delete(userId);
-      broadcastRoom(room);
-      clock.checkAllReady(room);
+      if (currentRoom) clock.setReady(currentRoom, userId, ready);
+    });
+
+    on('tv:goOn', () => {
+      if (currentRoom) clock.goOnWithout(currentRoom, userId);
     });
 
     on('tv:toLobby', () => {

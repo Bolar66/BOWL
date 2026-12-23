@@ -109,6 +109,7 @@ export default function Room() {
         winsRequired={winsRequired}
         decider={room.nextDecider}
         onReady={room.submitReady}
+        onGoOn={room.canGoOn ? room.goOnWithout : undefined}
         onExit={exit}
       />
 
@@ -121,6 +122,7 @@ export default function Room() {
         pausedByMe={room.pausedByName !== null && room.pausedByName === room.myName}
         mode={mode}
         onToggleReady={room.toggleReady}
+        onGoOn={room.canGoOn ? room.goOnWithout : undefined}
         onOpenAudio={() => setAudioOpen(true)}
         onOpenChat={chat.open}
         unread={chat.unread}

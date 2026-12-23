@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger';
+import { goOnInMs, leftBehind } from './goOn';
 
 // The clock and the pause of a room, shared by the flag quiz and the trivia show.
 //
@@ -7,8 +8,9 @@ import { logger } from '../utils/logger';
 
 export interface Pause {
   byName: string;
-  // Who is ready to go on
+  // Who is ready to go on, and when the last one of them said so
   ready: Set<number>;
+  readyAt?: number;
   at: number;
   // What was left of the wait for the next step
   remainingMs: number;
@@ -23,6 +25,8 @@ export interface RoomWithClock<Step extends string> {
   paused: Pause | null;
   // After a restart: the players who were here before it and have not come back yet
   expected?: Set<number>;
+  // The players without whom the others have gone on (games/goOn.ts). They are not waited for in a pause.
+  away?: Set<number>;
 }
 
 // How long the others are waited for after a restart, and the moment to find one's place when everyone is back
@@ -74,6 +78,9 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
     course!.resumed(room);
   }
 
+  const waiting = (room: Room, { ready, readyAt }: Pause) =>
+    ({ waitedFor: connectedPlayers(room).map(p => p.userId).filter(id => !room.away?.has(id)), ready, readyAt });
+
   // After a restart: everyone is back, or the rest are not waited for
   function goOn(room: Room) {
     delete room.expected;
@@ -93,6 +100,7 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       room.scheduled = null;
       room.paused = null;
       delete room.expected;
+      delete room.away;
     },
 
     // Anyone can stop the game
@@ -100,11 +108,40 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       if (room.paused || !course!.isRunning(room)) return;
       clearTimeout(room.timer);
       const remainingMs = room.scheduled ? Math.max(0, room.scheduled.dueAt - Date.now()) : 0;
-      room.paused = { byName, ready: new Set(), at: Date.now(), remainingMs };
+      room.paused = { byName, ready: new Set(room.away), at: Date.now(), remainingMs };
       course!.paused(room);
     },
 
     checkAllReady,
+
+    // A player is ready to go on after a pause, or not after all
+    setReady(room: Room, userId: number, ready: boolean) {
+      const { paused } = room;
+      if (!paused || !room.players.has(userId)) return;
+      if (!ready) paused.ready.delete(userId);
+      else if (!paused.ready.has(userId)) {
+        paused.ready.add(userId);
+        paused.readyAt = Date.now();
+      }
+      course!.paused(room);
+      checkAllReady(room);
+    },
+
+    // The players who are ready go on without the rest
+    goOnWithout(room: Room, userId: number) {
+      if (!room.paused) return;
+      const missing = leftBehind(waiting(room, room.paused), userId);
+      if (missing.length === 0) return;
+      room.away = new Set([...(room.away ?? []), ...missing]);
+      for (const id of missing) room.paused.ready.add(id);
+      checkAllReady(room);
+    },
+
+    // The pause as the players see it
+    pauseInfo(room: Room) {
+      const { paused } = room;
+      return paused && { byName: paused.byName, ready: [...paused.ready], total: connectedPlayers(room).length, goOnInMs: goOnInMs(waiting(room, paused)) };
+    },
 
     // The server stops: the state of the room for the next one (games/savedRooms.ts). The chat is not saved.
     freeze(room: Room): object {

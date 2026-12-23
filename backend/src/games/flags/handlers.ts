@@ -57,6 +57,8 @@ export function attachFlagQuiz(namespace: Namespace) {
           return;
         }
         const payload = result.data as FlagClientPayloads[E];
+        // The device joins again by itself, but everything else is done by the player
+        if (event !== 'fq:join') currentRoom?.away?.delete(userId);
         try {
           await handler(payload, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
@@ -178,12 +180,11 @@ export function attachFlagQuiz(namespace: Namespace) {
     });
 
     on('fq:ready', ({ ready }) => {
-      const room = currentRoom;
-      if (!room?.paused || !room.players.has(userId)) return;
-      if (ready === false) room.paused.ready.delete(userId);
-      else room.paused.ready.add(userId);
-      broadcastRoom(room);
-      clock.checkAllReady(room);
+      if (currentRoom) clock.setReady(currentRoom, userId, ready);
+    });
+
+    on('fq:goOn', () => {
+      if (currentRoom) clock.goOnWithout(currentRoom, userId);
     });
 
     on('fq:toLobby', () => {

@@ -201,7 +201,7 @@ export function roomInfo(room: Room) {
       secrets: p.secrets.length,
       answered: room.phase === 'question' && !!currentRound(room)?.answers.has(p.userId),
     })),
-    paused: room.paused && { byName: room.paused.byName, ready: [...room.paused.ready], total: connectedPlayers(room).length },
+    paused: clock.pauseInfo(room),
   };
 }
 

@@ -20,6 +20,7 @@ import { setMusic } from '../constants/music';
 import { SHOW_NAME } from '../constants/trivia';
 import { hasSeenTriviaGuide, markTriviaGuideSeen } from '../constants/triviaGuide';
 import { useAuth } from '../context/AuthContext';
+import { useGoOn } from '../hooks/useGoOn';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useTriviaRoom } from '../hooks/useTriviaRoom';
@@ -56,6 +57,7 @@ export default function TriviaRoom() {
   const phase = view?.phase;
   const over = view?.over ?? null;
   const paused = !!room?.paused;
+  const canGoOn = useGoOn(room?.paused ?? null);
   const solo = !!room?.solo;
   const isHost = !!room && room.hostId === user?.id;
 
@@ -173,6 +175,7 @@ export default function TriviaRoom() {
         resumeNote={solo ? 'The clock has stopped and will go on from where it was.' : 'The clock has stopped for everyone and will go on from where it was.'}
         exitText={solo ? 'The game ends, and the result is not saved.' : 'The others go on without you. Your points stay in the result, and you can come back with the same room code.'}
         onToggleReady={() => socket?.emit('tv:ready', { ready: !iAmReady })}
+        onGoOn={canGoOn ? () => socket?.emit('tv:goOn') : undefined}
         onOpenAudio={() => setAudioOpen(true)}
         onOpenChat={chat.open}
         unread={chat.unread}

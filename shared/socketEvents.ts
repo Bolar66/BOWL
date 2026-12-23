@@ -19,6 +19,8 @@ export interface KpslClientPayloads {
   'game:start': { roomCode: string } & Partial<LobbySettings>;
   'ready:submit': { roomCode: string };
   'ready:cancel': { roomCode: string };
+  // Go on without the players who are not ready (possible after a while)
+  'ready:goOn': { roomCode: string };
   'game:replay': { roomCode: string; autoStart?: boolean; mode?: Mode; winsRequired?: number };
   'pick:submit': { roomCode: string; symbol: string };
   'chat:send': { roomCode: string } & ChatInput;
@@ -36,6 +38,7 @@ export interface FlagClientPayloads {
   'fq:start': { settings?: Partial<QuizSettings> };
   'fq:pause': undefined;
   'fq:ready': { ready: boolean };
+  'fq:goOn': undefined;
   'fq:toLobby': undefined;
   'fq:answer': { index: number; value: string | number | boolean };
   'fq:hint': { index: number; type: 'letters' | 'fifty' };
@@ -57,6 +60,7 @@ export interface TriviaClientPayloads {
   'tv:answer': { index: number; value: AnswerValue };
   'tv:pause': undefined;
   'tv:ready': { ready: boolean };
+  'tv:goOn': undefined;
   'tv:toLobby': undefined;
   'chat:send': ChatInput;
 }

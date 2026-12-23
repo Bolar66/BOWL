@@ -24,7 +24,7 @@ export interface TriviaRoomInfo {
   phase: TriviaPhase;
   settings: TriviaSettings;
   players: TriviaPlayer[];
-  paused: { byName: string; ready: number[]; total: number } | null;
+  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
 }
 
 export interface Timed { timeMs: number; remainingMs: number }

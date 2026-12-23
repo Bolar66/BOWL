@@ -4,6 +4,7 @@ import type { ChatMessage } from '../../utils/chat';
 import { MAX_PLAYERS, STARTING_HEARTS, leadersAtTarget, type LobbySettings, type Mode, type Speed } from './rules';
 import type { KpslPlayKind } from '../../usage/counters';
 import { logger } from '../../utils/logger';
+import { goOnInMs } from '../goOn';
 
 // Rock-paper-scissors: room state in memory. Each room is one object, and cleaning up a room is one delete
 // from the map (timers are stopped first).
@@ -60,6 +61,9 @@ export interface KpslRoom {
   // Ready check (start of the game, the break between rounds at a relaxed pace, a pause)
   awaitingReady: boolean;
   readyPlayers: Set<number>;
+  // When the last player said to be ready, and the players without whom the others have gone on (games/goOn.ts)
+  readyAt?: number;
+  away?: Set<number>;
   readyReason?: ReadyReason;
   pausedByName?: string;
 
@@ -223,8 +227,20 @@ export function getRoundDuration(room: KpslRoom, roundNumber: number): number {
   return room.laterRoundSeconds || 8;
 }
 
-export function readyNames(room: KpslRoom, players: RoomPlayer[] = room.players) {
-  return players.filter(p => room.readyPlayers.has(p.userId)).map(p => p.username);
+function readyNames(room: KpslRoom) {
+  return room.players.filter(p => room.readyPlayers.has(p.userId)).map(p => p.username);
+}
+
+// Whose readiness is waited for: not bots, and not players who are away
+export const waitingState = (room: KpslRoom) => ({
+  waitedFor: room.players.filter(p => p.isConnected && !p.isBot && !room.away?.has(p.userId)).map(p => p.userId),
+  ready: room.readyPlayers,
+  readyAt: room.readyAt,
+});
+
+// The ready check as the players see it
+export function readyInfo(room: KpslRoom) {
+  return { readyNames: readyNames(room), total: room.players.length, goOnInMs: goOnInMs(waitingState(room)) };
 }
 
 // The full state of the game for a player who joins, so that a page reload or a lost connection does not
@@ -260,8 +276,7 @@ export function roomStateFor(room: KpslRoom, userId: number) {
     decider: inProgress ? deciderNames(room) : [],
     ready: room.awaitingReady ? {
       reason: room.readyReason,
-      readyNames: readyNames(room),
-      total: players.length,
+      ...readyInfo(room),
       pausedByName: room.pausedByName ?? null,
     } : null,
     gameOverWinner: !inProgress ? (room.gameOverWinner ?? null) : null,

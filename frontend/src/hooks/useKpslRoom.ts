@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KpslSocket } from './useSocket';
 import { keepSteady, type Sent } from './steadyConnection';
+import { useGoOn } from './useGoOn';
 import { useRoomChat } from './useRoomChat';
 import type { LobbySettings } from '../components/RoomLobby';
 import { SMOKE_DURATION_MS } from '../components/SmokeEffect';
@@ -109,6 +110,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const [pausedByName, setPausedByName] = useState<string | null>(null);
   const [readyNames, setReadyNames] = useState<string[]>([]);
   const [readyTotal, setReadyTotal] = useState(0);
+  const [goOn, setGoOn] = useState<{ goOnInMs: number | null }>({ goOnInMs: null });
+  const canGoOn = useGoOn(goOn);
 
   const [showWinnerBanner, setShowWinnerBanner] = useState(false);
   // Winning streaks: how many rounds in a row each player has won
@@ -165,7 +168,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       hearts: HeartsEntry[];
       dnf: string[];
       decider: string[];
-      ready: { reason: ReadyReason; readyNames: string[]; total: number; pausedByName: string | null } | null;
+      ready: { reason: ReadyReason; readyNames: string[]; total: number; goOnInMs: number | null; pausedByName: string | null } | null;
       gameOverWinner: string | null;
       gameOver: boolean;
       gameOverReason: GameOverReason | null;
@@ -198,6 +201,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setReadyReason(state.ready?.reason ?? null);
       setReadyNames(state.ready?.readyNames ?? []);
       setReadyTotal(state.ready?.total ?? 0);
+      setGoOn({ goOnInMs: state.ready?.goOnInMs ?? null });
       setPausedByName(state.ready?.pausedByName ?? null);
       setGameOverWinner(state.gameOverWinner);
       setGameOver(state.gameOver);
@@ -381,8 +385,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setWaitingFor(waitingFor);
     });
 
-    socket.on('ready:check', ({ reason, readyNames, total, mode: readyMode, winsRequired: readyWins }: {
-      reason: ReadyReason; readyNames: string[]; total: number; mode: GameMode; winsRequired: number;
+    socket.on('ready:check', ({ reason, readyNames, total, goOnInMs, mode: readyMode, winsRequired: readyWins }: {
+      reason: ReadyReason; readyNames: string[]; total: number; goOnInMs: number | null; mode: GameMode; winsRequired: number;
     }) => {
       clearTimeout(gameOverTimer);
       setReadyCheckActive(true);
@@ -391,6 +395,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setEndsAt(null);
       setReadyNames(readyNames);
       setReadyTotal(total);
+      setGoOn({ goOnInMs });
       if (readyMode) setMode(readyMode);
       if (readyWins) setWinsRequired(readyWins);
       setGameOverWinner(null);
@@ -405,9 +410,10 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       }
     });
 
-    socket.on('ready:status', ({ readyNames, total }: { readyNames: string[]; total: number }) => {
+    socket.on('ready:status', ({ readyNames, total, goOnInMs }: { readyNames: string[]; total: number; goOnInMs: number | null }) => {
       setReadyNames(readyNames);
       setReadyTotal(total);
+      setGoOn({ goOnInMs });
     });
 
     socket.on('ready:allReady', () => {
@@ -496,6 +502,9 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   function submitReady() {
     socket?.emit('ready:submit', { roomCode });
   }
+  function goOnWithout() {
+    socket?.emit('ready:goOn', { roomCode });
+  }
   function toggleReady() {
     socket?.emit(iAmReady ? 'ready:cancel' : 'ready:submit', { roomCode });
   }
@@ -525,12 +534,12 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     revealResults, winners, isDraw, showWinnerBanner, wins, hearts, streaks, dnfPlayers, iAmDnf,
     decider, nextDecider,
     // Pause and ready check
-    paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, pausedByName,
+    paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, canGoOn, pausedByName,
     // End of the game
     gameOver, gameOverWinner, gameOverReason, standings: finalWins ?? wins,
     smokeActive,
     chat,
-    changeSettings, startGame, pick, replay, backToLobby, leave, submitReady, toggleReady, togglePause,
+    changeSettings, startGame, pick, replay, backToLobby, leave, submitReady, toggleReady, goOnWithout, togglePause,
     addBot, removeBot, lightSecret, sendChat,
   };
 }
