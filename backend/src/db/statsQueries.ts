@@ -6,11 +6,11 @@ export function parseRange(value: unknown): StatsRange {
   return value === 'last5' || value === 'last20' || value === '30d' ? value : 'all';
 }
 
-// The user's finished games. Old games have no stored winner; for them the winner is the player with the
-// required number of wins. A game is a bot game if it had no other real players.
+// The user's finished games. A game without a winner was won by a bot or by somebody who has deleted the account, or
+// nobody won it. A game is a bot game if it had no other real players.
 const USER_GAMES = `
   SELECT g.id, g.mode, g.created_at, g.wins_required, gp.wins, w.username AS winner,
-         (g.winner_user_id = $1 OR (g.winner_user_id IS NULL AND gp.wins >= g.wins_required)) AS won,
+         g.winner_user_id IS NOT DISTINCT FROM $1 AS won,
          NOT EXISTS (SELECT 1 FROM game_players o WHERE o.game_id = g.id AND o.user_id <> $1) AS vs_bots
     FROM game_players gp
     JOIN games g ON g.id = gp.game_id
@@ -91,8 +91,8 @@ export async function getUserStats(userId: number, range: StatsRange, { includeO
 export async function getHeadToHead(meId: number, otherId: number) {
   const result = await pool.query(
     `SELECT COUNT(*)::int AS games,
-            COUNT(*) FILTER (WHERE g.winner_user_id = $1 OR (g.winner_user_id IS NULL AND me.wins >= g.wins_required))::int AS my_wins,
-            COUNT(*) FILTER (WHERE g.winner_user_id = $2 OR (g.winner_user_id IS NULL AND them.wins >= g.wins_required))::int AS their_wins
+            COUNT(*) FILTER (WHERE g.winner_user_id = $1)::int AS my_wins,
+            COUNT(*) FILTER (WHERE g.winner_user_id = $2)::int AS their_wins
        FROM games g
        JOIN game_players me ON me.game_id = g.id AND me.user_id = $1
        JOIN game_players them ON them.game_id = g.id AND them.user_id = $2
