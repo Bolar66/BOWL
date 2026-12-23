@@ -1,4 +1,5 @@
 import type { Namespace } from 'socket.io';
+import { getAvatar } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
@@ -9,7 +10,7 @@ import { tellTime } from '../../realtime/serverTime';
 import { TokenBucket } from '../../realtime/tokenBucket';
 import { fiftyFiftyHint, letterHint } from './quiz';
 import {
-  isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, createRoom, ensureHost, getAvatar, isRunning,
+  isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, createRoom, ensureHost, isRunning,
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';

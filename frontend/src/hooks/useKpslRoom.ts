@@ -14,7 +14,6 @@ import type { GameMode } from '../constants/symbols';
 import { DEFAULT_LOBBY_SETTINGS } from '../../../shared/kpsl';
 
 export interface Player {
-  socketId: string;
   userId: number;
   username: string;
   isHost: boolean;

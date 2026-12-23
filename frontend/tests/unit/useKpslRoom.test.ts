@@ -17,7 +17,7 @@ vi.mock('../../src/constants/music', () => ({ setMusic: vi.fn(), setMusicHazy: v
 vi.mock('../../src/constants/audioEngine', () => ({ duckMusic: vi.fn(), setMusicMuffled: vi.fn() }));
 
 const player = (userId: number, username: string, isHost = false) =>
-  ({ socketId: `s${userId}`, userId, username, isHost, isConnected: true, isBot: false });
+  ({ userId, username, isHost, isConnected: true, isBot: false });
 const start = { roundNumber: 1, duration: 10, mode: 'classic', dnf: [], hearts: [] };
 const reveal = (winners: string[], isDraw = false) => ({
   roundNumber: 1, winners, isDraw, wins: [], hearts: [],

@@ -49,6 +49,9 @@ export async function ok(path: string, options: Parameters<typeof api>[1] = {}) 
   return data;
 }
 
+// The full address of a path that the server has given
+export const addressOf = (path: string) => `${url}${path}`;
+
 export const newName = () => `DBT${randomBytes(5).toString('hex')}`;
 export async function guest(): Promise<Account> {
   const { token, user } = await ok('/auth/guest', { method: 'POST', body: { username: newName() } });

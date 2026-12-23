@@ -1,5 +1,5 @@
 import type { Namespace } from 'socket.io';
-import { pool } from '../../db/pool';
+import type { Avatar } from '../../db/avatars';
 import { generateRoomCode } from '../../utils/roomCode';
 import { keepRooms } from '../savedRooms';
 import { clock } from './clock';
@@ -23,12 +23,9 @@ export const MAX_PLAYERS = TRIVIA_MAX_PLAYERS;
 // Trivia quiz: room state in memory, and what is sent to the players. The correct answer leaves the server only
 // at the reveal.
 
-export interface Player {
+export interface Player extends Avatar {
   userId: number;
   username: string;
-  avatarEmoji: string | null;
-  avatarColor: string | null;
-  avatarImage: string | null;
   sockets: Set<string>;
   score: number;
   // Completely right answers
@@ -296,12 +293,6 @@ export function ensureHost(room: Room) {
   if (room.players.get(room.hostId)?.sockets.size || room.expected?.has(room.hostId)) return;
   const next = connectedPlayers(room)[0];
   if (next) room.hostId = next.userId;
-}
-
-export async function getAvatar(userId: number) {
-  const result = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);
-  const row = result.rows[0] ?? {};
-  return { avatarEmoji: row.avatar_emoji ?? null, avatarColor: row.avatar_color ?? null, avatarImage: row.avatar_image ?? null };
 }
 
 export function createRoom(hostId: number, solo: boolean): Room {

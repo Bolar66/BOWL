@@ -13,7 +13,6 @@ export const gameQueriesMock = {
   saveRound: vi.fn(async () => {}),
   finalizeGame: vi.fn(async () => {}),
   createGameRow: vi.fn(async () => ({ id: 999, roomCode: 'NEXT' })),
-  getUserAvatar: vi.fn(async () => ({ avatarEmoji: null, avatarColor: null, avatarImage: null })),
 };
 
 // Versions of login tokens (auth/tokens.ts checks them on every request). A missing user = version 0, so that
