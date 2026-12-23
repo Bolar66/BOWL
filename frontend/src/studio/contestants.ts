@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { Frame } from './cue';
-import { beam, blob, BONE, china, drawing, fit, font, glow, halo, INK, LIME, mat, mesh, random, toward, type Drawing } from './parts';
+import { beam, blob, BONE, china, drawing, fit, font, glow, halo, INK, LIME, mat, mesh, random, roundPatch, toward, type Drawing } from './parts';
 import { colorOfPerson, drawFace, type Person } from './screen';
 
 // The other players: game pieces in their own colours, each with their own face, behind their podiums
 
+const HEAD = 0.37;
 export const PAWN = [[0.001, 0], [0.34, 0], [0.36, 0.08], [0.3, 0.16], [0.2, 0.42], [0.15, 0.66], [0.2, 0.74], [0.001, 0.78]].map(([x, y]) => new THREE.Vector2(x, y));
 
 // Where they stand: an arch around the host, higher towards the middle, so that nobody is behind anybody. With few
@@ -92,11 +93,12 @@ export function createContestants(scene: THREE.Scene) {
     pawn.position.set(0, 0.5, -0.45);
     group.add(pawn);
     mesh(new THREE.LatheGeometry(PAWN, 32), china(color), pawn);
-    const head = mesh(new THREE.SphereGeometry(0.37, 32, 22), china(color), pawn, [0, 1.03, 0]);
+    const head = mesh(new THREE.SphereGeometry(HEAD, 32, 22), china(color), pawn, [0, 1.03, 0]);
     const face = drawing(256, 256, g => drawFace(g, who, 128, 128, 122, BONE));
     face.redraw();
-    const disc = mesh(new THREE.CircleGeometry(0.31, 36), new THREE.MeshBasicMaterial({ map: face.texture, transparent: true }), head, [0, 0.03, 0.335], false);
-    disc.rotation.x = -0.06;
+    const front = mesh(roundPatch(HEAD, 0.31), new THREE.MeshBasicMaterial({ map: face.texture, transparent: true }), head, [0, 0, 0], false);
+    // The players look a little up, towards the camera
+    front.rotation.x = -0.1;
     mesh(podiumShape(), mat('#262B1F', 0.4), group);
     const plate = drawing(400, 330, (g, w, h, score: number, note?: string) => {
       const good = note?.startsWith('+');
