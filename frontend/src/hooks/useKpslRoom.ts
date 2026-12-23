@@ -10,6 +10,7 @@ import type { ChatMessage } from '../constants/chat';
 import { setMusic, setMusicHazy } from '../constants/music';
 import { haptic } from '../constants/players';
 import { HIT_MS } from '../constants/reveal';
+import { missedText, type MissedRound } from '../constants/roundStatus';
 import { crowdFx, sfx } from '../constants/sound';
 import type { GameMode } from '../constants/symbols';
 import { DEFAULT_LOBBY_SETTINGS } from '../../../shared/kpsl';
@@ -262,12 +263,9 @@ export function useKpslRoom({ socket, roomCode, user }: {
       }, DRAW_NOTICE_MS);
     });
 
-    socket.on('round:missed', ({ names, retry }: { names: string[]; retry: boolean }) => {
-      const iMissed = names.includes(myName);
-      const others = names.filter(n => n !== myName);
-      const who = [...(iMissed ? ['You'] : []), ...others].join(' and ');
-      showRetryMessage(`${who} ran out of time: one heart lost, ${retry ? 'the round is played again' : 'a hand was drawn'}`);
-      if (iMissed) haptic([60, 40, 60]);
+    socket.on('round:missed', (missed: MissedRound) => {
+      showRetryMessage(missedText(missed, myName));
+      if (missed.names.includes(myName)) haptic([60, 40, 60]);
     });
 
     socket.on('pick:count', (data: { picked: number; total: number; pickedNames: string[] }) => {

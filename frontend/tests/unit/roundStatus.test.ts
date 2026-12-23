@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roundStatus, type RoundStatusInput } from '../../src/constants/roundStatus';
+import { missedText, roundStatus, type RoundStatusInput } from '../../src/constants/roundStatus';
 
 const status = (over: Partial<RoundStatusInput> = {}) => roundStatus({
   paused: false, waitingFor: [], retryMessage: '', isReveal: false, iAmDnf: false, outOfDecider: false,
@@ -27,5 +27,22 @@ describe('roundStatus', () => {
     expect(status({ ...all, paused: true })).toEqual({ text: 'Waiting for Aino, Eero to come back…', kind: 'warn' });
     expect(status(all)).toEqual({ text: 'A draw. Try again!', kind: 'warn' });
     expect(status({ ...all, retryMessage: '' }).text).toBeNull();
+  });
+});
+
+describe('missedText', () => {
+  it('tells who lost a heart and what follows', () => {
+    expect(missedText({ names: ['Ville'], noHearts: [], retry: true }, 'Ville')).toBe('You ran out of time: one heart lost, the round is played again');
+    expect(missedText({ names: ['Aino', 'Ville'], noHearts: [], retry: false }, 'Ville')).toBe('You and Aino ran out of time: one heart lost, a hand was drawn');
+  });
+
+  it('a player without hearts does not lose one and gets no hand', () => {
+    expect(missedText({ names: ['Aino'], noHearts: ['Aino'], retry: false }, 'Ville')).toBe('Aino ran out of time and hearts: no hand this round');
+    expect(missedText({ names: ['Aino', 'Ville'], noHearts: ['Ville'], retry: false }, 'Ville'))
+      .toBe('Aino ran out of time: one heart lost, a hand was drawn. No hand for you: out of hearts');
+  });
+
+  it('with two players the round is played again if one of them still had a heart', () => {
+    expect(missedText({ names: ['Aino', 'Ville'], noHearts: ['Ville'], retry: true }, 'Ville')).toBe('Aino ran out of time: one heart lost, the round is played again');
   });
 });
