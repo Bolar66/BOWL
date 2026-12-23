@@ -62,6 +62,17 @@ export function roundBox(w: number, h: number, d: number, r: number) {
   return geometry;
 }
 
+// A round picture on the front of a ball. It follows the ball, because the ball would push through the middle of a flat one.
+export function roundPatch(ball: number, size: number) {
+  const radius = ball + 0.006;
+  const geometry = new THREE.SphereGeometry(radius, 40, 14, 0, Math.PI * 2, 0, Math.asin(size / radius));
+  geometry.rotateX(Math.PI / 2);
+  // The picture is laid on straight from the front, so that it is not stretched
+  const { position, uv } = geometry.attributes;
+  for (let i = 0; i < position!.count; i++) uv!.setXY(i, position!.getX(i) / size / 2 + 0.5, position!.getY(i) / size / 2 + 0.5);
+  return geometry;
+}
+
 let haze: THREE.CanvasTexture | null = null;
 function hazeTexture() {
   if (haze) return haze;
