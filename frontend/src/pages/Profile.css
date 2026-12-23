@@ -1,6 +1,7 @@
 .guest-card { display: flex; flex-direction: column; gap: 12px; }
 .guest-card h2 { font-size: 20px; }
 .guest-card .muted { font-size: 15px; }
+.pending-email-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Top of the profile: a band in the player's own colour or their own picture ---------- */
 .profile-header { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }

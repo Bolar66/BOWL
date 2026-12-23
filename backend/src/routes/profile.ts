@@ -8,7 +8,7 @@ import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 import { isUniqueViolation } from '../utils/errors';
-import { cancelEmailVerification, requestEmailVerification } from '../auth/emailVerification';
+import { cancelEmailVerification, refuseVerification, requestEmailVerification } from '../auth/emailVerification';
 import { mailAvailable } from '../utils/mailer';
 import { securityEvent } from '../security/events';
 
@@ -152,6 +152,9 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
         } else {
           newEmail = checked.email;
         }
+      } else if (current?.pending_email) {
+        // Back to the address in use: the waiting one is given up
+        await cancelEmailVerification(req.userId!);
       }
     }
     if (avatarEmoji !== undefined) {
@@ -194,13 +197,17 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       set('banner_image', bannerImage);
     }
 
+    // Before anything is saved, so that the player can correct the form and save it again
+    const refusal = newEmail && refuseVerification(req.userId!, newEmail, req);
+    if (refusal) return res.status(429).json({ error: refusal });
+
     if (updates.length > 0) {
       values.push(req.userId);
       await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = $${values.length}`, values);
     }
 
     if (newEmail) {
-      await requestEmailVerification(req.userId!, req.username!, newEmail, req);
+      await requestEmailVerification(req.userId!, req.username!, newEmail);
       securityEvent('email_change_requested', { req, userId: req.userId, username: req.username });
     }
 
@@ -214,6 +221,22 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
   } catch (err) {
     // A change at the same time took the same name
     if (isUniqueViolation(err)) return res.status(409).json({ error: 'That name is already taken' });
+    req.log.error({ err }, 'server error');
+    res.status(500).json({ error: 'Server error. Please try again.' });
+  }
+});
+
+// The confirmation link once more, to the address that is waiting for it. The address is not changed, so no password is asked.
+router.post('/email/resend', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await loadUser(req.userId!);
+    if (!user?.pending_email) return res.status(409).json({ error: 'No address is waiting for confirmation. The link may have expired: add the address again.' });
+    if (!mailAvailable()) return res.status(503).json({ error: 'The server can’t send email right now. Try again later.' });
+    const refusal = refuseVerification(user.id, user.pending_email, req);
+    if (refusal) return res.status(429).json({ error: refusal });
+    await requestEmailVerification(user.id, user.username, user.pending_email);
+    res.json({ ok: true });
+  } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });
   }

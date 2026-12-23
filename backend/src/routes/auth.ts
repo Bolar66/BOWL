@@ -3,7 +3,7 @@ import { pool } from '../db/pool';
 import { rateLimit } from '../middleware/rateLimit';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { mailAvailable } from '../utils/mailer';
-import { confirmEmail, hashToken, requestEmailVerification } from '../auth/emailVerification';
+import { confirmEmail, hashToken, refuseVerification, requestEmailVerification } from '../auth/emailVerification';
 import { sendResetLink } from '../auth/passwordReset';
 import { endSession, renewSession, revokeTokens, startSession } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
@@ -66,6 +66,9 @@ router.post('/register', async (req, res) => {
     if (existing.rows.length > 0) {
       return res.status(409).json({ error: 'That username is already taken' });
     }
+    if (email && refuseVerification(null, email, req)) {
+      return res.status(429).json({ error: 'We can’t send a message to this address right now. Leave the email empty: you can add it later in your profile.' });
+    }
 
     const passwordHash = await hashPassword(password);
     // The e-mail address is not stored directly: it waits for verification (see auth/emailVerification.ts).
@@ -80,7 +83,7 @@ router.post('/register', async (req, res) => {
 
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: false } });
     countUsage('account_registered');
-    if (email) await requestEmailVerification(user.id, user.username, email, req);
+    if (email) await requestEmailVerification(user.id, user.username, email);
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
     // A request at the same time took the same name (unique constraint in the database)

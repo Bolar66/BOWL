@@ -5,7 +5,7 @@ import { sendMail } from '../utils/mailer';
 import { isUniqueViolation } from '../utils/errors';
 import { appLinkOrigin } from '../web/frontendOrigin';
 import { logger } from '../utils/logger';
-import { allowAccountMail } from './mailLimit';
+import { refuseAccountMail } from './mailLimit';
 
 // E-mail verification. An address is taken into use (users.email) only when the user opens the link.
 //
@@ -22,11 +22,17 @@ const send = (to: string, subject: string, text: string) => {
   sendMail(to, subject, text).catch(err => logger.error({ err }, 'sending the verification e-mail failed'));
 };
 
+// Asked before a link is promised. Null = it can be sent, otherwise the reason that the player is told.
+export function refuseVerification(userId: number | null, email: string, req: Request): string | null {
+  const refusal = refuseAccountMail({ kind: 'verify', userId, to: email, req });
+  if (refusal === 'wait') return 'We sent a message to this address a moment ago. Wait a minute before you ask for another one.';
+  return refusal && 'Too many messages today. Try again tomorrow.';
+}
+
 // Creates a pending verification and sends the message in the background. When the function returns, the
 // profile already shows "waiting for verification"; how long the sending takes, or whether it fails, does not
 // show in the response.
-export async function requestEmailVerification(userId: number, username: string, email: string, req: Request): Promise<void> {
-  if (!allowAccountMail({ kind: 'verify', userId, to: email, req })) return;
+export async function requestEmailVerification(userId: number, username: string, email: string): Promise<void> {
   const origin = appLinkOrigin();
   if (!origin) {
     logger.error('verification link not sent: APP_URL or FRONTEND_URL is missing');
@@ -36,7 +42,9 @@ export async function requestEmailVerification(userId: number, username: string,
   // A pending row is always created, so the profile shows the same state. The token for a taken address is
   // not sent to anyone, so it can never be verified.
   const token = crypto.randomBytes(32).toString('hex');
-  await pool.query('DELETE FROM email_verifications WHERE user_id = $1', [userId]);
+  // The links sent before to the same address still work, because messages can arrive in any order. Links to another address,
+  // such as a mistyped one, do not.
+  await pool.query('DELETE FROM email_verifications WHERE user_id = $1 AND email <> $2', [userId, email]);
   await pool.query(
     'INSERT INTO email_verifications (user_id, email, token_hash, expires_at) VALUES ($1, $2, $3, $4)',
     [userId, email, hashToken(token), new Date(Date.now() + VERIFY_TTL_MS)]
