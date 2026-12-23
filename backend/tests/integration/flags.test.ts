@@ -201,6 +201,8 @@ describe('flag quiz: course of a game', () => {
     const ok = await fetch(`${url}${image}`);
     expect(ok.status).toBe(200);
     expect(ok.headers.get('content-type')).toContain('image/svg+xml');
+    // The picture does not name the country either
+    expect(await ok.text()).not.toContain('flag-icons');
     expect((await fetch(`${url}/api/flags/img/abcdef`)).status).toBe(404);
   });
 });
