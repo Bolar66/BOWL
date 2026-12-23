@@ -42,6 +42,9 @@ export interface KpslRoom {
   laterRoundSeconds?: number;
   // Who the game was started with, for the anonymous usage totals (usage/counters.ts)
   playKind?: KpslPlayKind;
+  // The people whose game this is: they were here when it started, or came back to it. The result is saved for them, and not
+  // for somebody who left an earlier game and whose place a bot has.
+  participants: Set<number>;
 
   // State of the round. currentRound = -1 between rounds.
   currentRound?: number;
@@ -126,7 +129,7 @@ function isLive(room: KpslRoom): boolean {
 
 export function createRoom(code: string, creatorId?: number): KpslRoom {
   const room: KpslRoom = {
-    code, creatorId, players: [], started: false,
+    code, creatorId, players: [], started: false, participants: new Set(),
     picks: {}, wins: {}, hearts: {}, dnf: new Set(), symbolStats: {}, roundPaused: false, spedUp: false,
     awaitingReady: false, readyPlayers: new Set(), easterEggUsed: false, matchWins: {}, chat: [],
     timers: { disconnect: {}, pauseGrace: {}, botPicks: [] },
@@ -137,12 +140,15 @@ export function createRoom(code: string, creatorId?: number): KpslRoom {
 
 // A room that the previous server saved
 export function addRoom(state: Omit<KpslRoom, 'timers'>): KpslRoom {
-  const room: KpslRoom = { ...state, timers: { disconnect: {}, pauseGrace: {}, botPicks: [] } };
+  const room: KpslRoom = { ...state, participants: state.participants ?? new Set(peopleIn(state)), timers: { disconnect: {}, pauseGrace: {}, botPicks: [] } };
   rooms.set(room.code, room);
   // A bot that is added later must not get the number of a bot that is already here
   nextBotUserId = Math.min(nextBotUserId, ...room.players.map(p => p.userId - 1));
   return room;
 }
+
+// The players who are here themselves. A bot that has taken the place of a player is not one of them.
+export const peopleIn = (room: Pick<KpslRoom, 'players'>) => room.players.filter(p => !p.isBot).map(p => p.userId);
 
 export function clearBotPicks(room: KpslRoom) {
   room.timers.botPicks.forEach(t => clearTimeout(t));

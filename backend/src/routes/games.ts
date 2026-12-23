@@ -1,5 +1,4 @@
 import { Router, Response } from 'express';
-import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { createGameRow, getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
@@ -58,11 +57,7 @@ router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthReq
       return res.status(400).json({ error: 'This game has already ended' });
     }
 
-    await pool.query(
-      'INSERT INTO game_players (game_id, user_id) VALUES ($1, $2) ON CONFLICT (game_id, user_id) DO NOTHING',
-      [game.id, req.userId]
-    );
-
+    // The players are saved when a game starts: the latest game of the room may be over already
     res.json({ gameId: game.id, roomCode });
   } catch (err) {
     req.log.error({ err }, 'server error');

@@ -24,10 +24,9 @@ export async function getLatestGameByRoomCode(
   return row ? { id: row.id, status: row.status, hostUserId: row.host_user_id } : null;
 }
 
-// Marks the game as started and makes sure every player has a game_players row (including those who joined
-// the room after the previous game). The game row is created with the default settings when the room is
-// opened, so the settings at the start (mode and wins needed) are updated here for the history and
-// statistics.
+// Marks the game as started and gives a game_players row to exactly the people who are in it: some joined the room after the
+// previous game, and some have left before this one. The game row is created with the default settings when the room is opened,
+// so the settings at the start (mode and wins needed) are updated here for the history and statistics.
 export async function markGameStarted(
   gameId: number,
   playerUserIds: number[],
@@ -35,7 +34,8 @@ export async function markGameStarted(
   winsRequired: number
 ): Promise<void> {
   await pool.query(
-    `WITH game AS (UPDATE games SET status = 'playing', mode = $2, wins_required = $3 WHERE id = $1 RETURNING id)
+    `WITH game AS (UPDATE games SET status = 'playing', mode = $2, wins_required = $3 WHERE id = $1 RETURNING id),
+     gone AS (DELETE FROM game_players WHERE game_id = $1 AND user_id <> ALL($4::int[]))
      INSERT INTO game_players (game_id, user_id)
      SELECT game.id, u.id FROM game, users u WHERE u.id = ANY($4::int[])
      ON CONFLICT (game_id, user_id) DO NOTHING`,
@@ -77,15 +77,19 @@ export async function finalizeGame(
     Object.entries(bySymbol).map(([symbol, s]) => ({ userId: Number(userId), symbol, ...s })));
   const column = (key: keyof (typeof stats)[number]) => stats.map(s => s[key]);
   await pool.query(
-    // A game counts as a bot game if it had only one real player (the rest were bots)
+    // A game counts as a bot game if it had only one real player (the rest were bots). Somebody may have come back to a game
+    // that began without them, and has no row before this.
     `WITH game AS (
        UPDATE games SET status = 'finished', winner_user_id = (SELECT id FROM users WHERE id = $2) WHERE id = $1
      ), players AS (
-       UPDATE game_players g SET wins = p.wins FROM unnest($3::int[], $4::int[]) AS p (user_id, wins)
-        WHERE g.game_id = $1 AND g.user_id = p.user_id
+       INSERT INTO game_players (game_id, user_id, wins)
+       SELECT $1, u.id, p.wins FROM unnest($3::int[], $4::int[]) AS p (user_id, wins) JOIN users u ON u.id = p.user_id
+       ON CONFLICT (game_id, user_id) DO UPDATE SET wins = EXCLUDED.wins RETURNING user_id
+     ), everyone AS (
+       SELECT user_id FROM game_players WHERE game_id = $1 UNION SELECT user_id FROM players
      )
      INSERT INTO stats (user_id, mode, symbol, count, wins, losses, draws, vs_bots)
-     SELECT s.user_id, $5, s.symbol, s.count, s.wins, s.losses, s.draws, (SELECT COUNT(*) < 2 FROM game_players WHERE game_id = $1)
+     SELECT s.user_id, $5, s.symbol, s.count, s.wins, s.losses, s.draws, (SELECT COUNT(*) < 2 FROM everyone)
        FROM unnest($6::int[], $7::text[], $8::int[], $9::int[], $10::int[], $11::int[]) AS s (user_id, symbol, count, wins, losses, draws)
        JOIN users u ON u.id = s.user_id
      ON CONFLICT (user_id, mode, symbol, vs_bots) DO UPDATE SET
