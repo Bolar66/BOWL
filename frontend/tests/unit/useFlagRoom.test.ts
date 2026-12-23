@@ -12,7 +12,7 @@ vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => made.auth }));
 const player = (userId: number, username: string) => ({ userId, username, avatarEmoji: null, avatarColor: null, avatarImage: null, connected: true, score: 0, answered: false });
 const settings = { level: 'tourist', count: 10 };
 const room = { roomCode: 'ABCD', hostId: 1, solo: false, phase: 'lobby', settings, players: [player(1, 'Ville'), player(2, 'Aino')], paused: null, practice: null };
-const state = { ...room, question: null, myAnswered: false, hintsLeft: 3, reveal: null, over: null, chat: [] };
+const state = { ...room, startsInMs: null, question: null, myAnswered: false, hintsLeft: 3, reveal: null, over: null, chat: [] };
 const question = (index: number) => ({ index, total: 10, kind: 'choice', display: 'normal', image: 'x', options: [{ label: 'a' }, { label: 'b' }], name: null, timeMs: 15_000, remainingMs: 15_000 });
 const result = (userId: number, correctness: string, streak = 0) => ({ userId, correctness, points: 0, label: null, streak, streakBonus: 0 });
 const reveal = (index: number, mine: string, streak = 0) => ({ index, code: 'fi', name: 'Finland', image: 'x', kind: 'choice', correctOption: 0, truth: null, results: [result(2, 'wrong'), result(1, mine, streak)] });
@@ -58,6 +58,13 @@ describe('useFlagRoom', () => {
     expect(made.auth.logout).not.toHaveBeenCalled();
     socket.receive('connect_error', new Error('Invalid token'));
     expect(made.auth.logout).toHaveBeenCalled();
+  });
+
+  it('the countdown is there also after a reload, and it ends with the first flag', () => {
+    const { result: page } = setup({ ...state, phase: 'starting', startsInMs: 2_000 });
+    expect(page.current.startingAt).toBe(Date.now() + 2_000);
+    socket.receive('fq:question', question(0));
+    expect(page.current.startingAt).toBeNull();
   });
 
   it('sends one answer to a question', () => {

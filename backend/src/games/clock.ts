@@ -137,6 +137,11 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       checkAllReady(room);
     },
 
+    // How long until the next step, also when the clock has been stopped
+    nextInMs(room: Room) {
+      return room.paused?.remainingMs ?? Math.max(0, (room.scheduled?.dueAt ?? 0) - Date.now());
+    },
+
     // The pause as the players see it
     pauseInfo(room: Room) {
       const { paused } = room;
