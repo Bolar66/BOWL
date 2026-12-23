@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Fragment, lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { setMusic } from './constants/music';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -34,6 +34,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   // there.
   const from = location.pathname === '/profile' ? undefined : location.pathname;
   return token ? <>{children}</> : <Navigate to="/login" replace state={{ from }} />;
+}
+
+// An invite leads from one room straight to another. That is a new page: the connection and the state of the first room end,
+// so that the player is not in both of them.
+function OneRoom({ children }: { children: React.ReactNode }) {
+  return <Fragment key={useParams().roomCode}>{children}</Fragment>;
 }
 
 // The app was in Finnish until December 2026, and so were its addresses. Old links and bookmarks still work.
@@ -82,7 +88,7 @@ function AppRoutes() {
           path="/room/:roomCode"
           element={
             <ProtectedRoute>
-              <Room />
+              <OneRoom><Room /></OneRoom>
             </ProtectedRoute>
           }
         />
@@ -106,7 +112,7 @@ function AppRoutes() {
           path="/flag-quiz/:roomCode"
           element={
             <ProtectedRoute>
-              <FlagRoom />
+              <OneRoom><FlagRoom /></OneRoom>
             </ProtectedRoute>
           }
         />
@@ -122,7 +128,7 @@ function AppRoutes() {
           path="/trivia/:roomCode"
           element={
             <ProtectedRoute>
-              <TriviaRoom />
+              <OneRoom><TriviaRoom /></OneRoom>
             </ProtectedRoute>
           }
         />
