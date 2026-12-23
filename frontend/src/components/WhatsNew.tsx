@@ -37,7 +37,7 @@ const SLIDES = [
   {
     art: <BowlMark size={104} />,
     title: 'KPSL is now BOWL',
-    text: 'A bowlful of games with friends. All the games are in the game menu, and dice games are on their way.',
+    text: 'A bowlful of games with friends. All the games are in the game menu.',
     tip: 'On an iPhone: remove the old icon and add BOWL to the home screen again to get the new logo.',
   },
   {

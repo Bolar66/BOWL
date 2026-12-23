@@ -5,7 +5,6 @@ import AppHeader from '../components/AppHeader';
 import BowlArt from '../components/BowlArt';
 import BowlLogo from '../components/BowlLogo';
 import FeedbackSheet from '../components/FeedbackSheet';
-import Icon, { type IconName } from '../components/Icon';
 import InstallHint from '../components/InstallHint';
 import WhatsNew from '../components/WhatsNew';
 import { hasUnseenWhatsNew } from '../constants/whatsNew';
@@ -14,11 +13,6 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import MovedGuide from '../components/MovedGuide';
 import { shouldShowMovedGuide } from '../constants/movedGuide';
 import './Lobby.css';
-
-// Coming games are shown locked in the menu, so that players see what is on the way
-const COMING_SOON: { icon: IconName; title: string }[] = [
-  { icon: 'dice', title: 'Dice games' },
-];
 
 // The game menu: the first view after logging in, where the game is chosen
 export default function GameHub() {
@@ -67,15 +61,9 @@ export default function GameHub() {
           </Link>
         </div>
 
-        <div className="hub-foot">
-          <p className="coming-soon">
-            <span>Coming soon</span>
-            {COMING_SOON.map(g => <span key={g.title} className="coming-chip"><Icon name={g.icon} size={18} />{g.title}</span>)}
-          </p>
-          <div className="hub-links">
-            <button className="feedback-link" onClick={() => setWhatsNewOpen(true)}><span>What’s new?</span></button>
-            <button className="feedback-link" onClick={() => setFeedbackOpen(true)}><span>Give feedback</span></button>
-          </div>
+        <div className="hub-links">
+          <button className="feedback-link" onClick={() => setWhatsNewOpen(true)}><span>What’s new?</span></button>
+          <button className="feedback-link" onClick={() => setFeedbackOpen(true)}><span>Give feedback</span></button>
         </div>
       </main>
     </div>
