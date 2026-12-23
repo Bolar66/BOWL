@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writeStored } from '../../src/context/authStorage';
+import { storeLogin } from '../../src/context/authStorage';
 import { liveConnection, type LiveConnection } from '../../src/hooks/liveConnection';
 import { FakeSocket } from './fakeSocket';
 
@@ -20,11 +20,11 @@ describe('liveConnection', () => {
       socket = Object.assign(new FakeSocket(), { connect: () => { socket.active = true; auth(({ token }) => attempts.push(token)); } });
       return socket;
     };
-    writeStored('token', 'first');
+    storeLogin('first', {});
     live = liveConnection('/presence', loginEnded);
     live.open();
   });
-  afterEach(() => { live.close(); writeStored('token', null); vi.useRealTimers(); });
+  afterEach(() => { live.close(); sessionStorage.clear(); localStorage.clear(); vi.useRealTimers(); });
 
   const closedByServer = () => { socket.active = false; socket.receive('disconnect', 'io server disconnect'); };
   const refused = (reason: string) => { socket.active = false; socket.receive('connect_error', new Error(reason)); };
@@ -32,7 +32,7 @@ describe('liveConnection', () => {
   it('a new password closes the connection, and it is made again with the new login', () => {
     socket.receive('connect');
     closedByServer();
-    writeStored('token', 'second');
+    storeLogin('second', {});
     vi.advanceTimersByTime(3_000);
     expect(attempts).toEqual(['first', 'second']);
     expect(loginEnded).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ describe('liveConnection', () => {
   });
 
   it('a new login that arrived while the old one was refused is tried', () => {
-    writeStored('token', 'second');
+    storeLogin('second', {});
     refused('Invalid token');
     vi.advanceTimersByTime(3_000);
     expect(attempts).toEqual(['first', 'second']);
