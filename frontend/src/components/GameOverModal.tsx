@@ -10,13 +10,15 @@ interface GameOverModalProps {
   open: boolean;
   winner: string | null;
   subtitle: string | null;
-  standings: { player: AvatarData; wins: number }[];
+  standings: { player: AvatarData; wins: number; left: boolean }[];
   myUserId: number | undefined;
   myUsername: string;
   // Full games won in this room, keyed by player id
   matchWins: Record<number, number>;
   hostName: string | null;
   isHost: boolean;
+  // Everyone else has left, so there is nobody to play the next game with
+  alone: boolean;
   onReplay: () => void;
   onBackToLobby: () => void;
   onExit: () => void;
@@ -55,7 +57,7 @@ function Confetti() {
 
 // The result of the game: the bowl is the trophy, and the winner rises from it
 export default function GameOverModal({
-  open, winner, subtitle, standings, myUserId, myUsername, matchWins, hostName, isHost, onReplay, onBackToLobby, onExit,
+  open, winner, subtitle, standings, myUserId, myUsername, matchWins, hostName, isHost, alone, onReplay, onBackToLobby, onExit,
   onSecret, secretActive,
 }: GameOverModalProps) {
   const iWon = open && winner !== null && winner === myUsername;
@@ -91,8 +93,9 @@ export default function GameOverModal({
 
       <ResultList
         myUserId={myUserId}
-        rows={sorted.map(({ player, wins }) => ({
+        rows={sorted.map(({ player, wins, left }) => ({
           player,
+          left,
           // Equal wins share the same place
           place: sorted.findIndex(s => s.wins === wins) + 1,
           score: wins,
@@ -102,7 +105,13 @@ export default function GameOverModal({
         }))}
       />
 
-      {isHost ? (
+      {isHost && alone ? (
+        <div className="sheet-actions">
+          <p className="alone-note">Invite friends or add a bot, and play again.</p>
+          <button className="btn btn-primary btn-block btn-lg" onClick={onBackToLobby}>Back to the room</button>
+          <button className="btn btn-ghost btn-block" onClick={onExit}>Leave the room</button>
+        </div>
+      ) : isHost ? (
         <div className="sheet-actions">
           <button className="btn btn-primary btn-block btn-lg" onClick={onReplay}>Play again</button>
           <button className="btn btn-secondary btn-block" onClick={onBackToLobby}>Change settings</button>

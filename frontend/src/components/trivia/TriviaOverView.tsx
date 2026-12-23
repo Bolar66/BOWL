@@ -8,16 +8,17 @@ import { COMPACT, useMedia } from '../../hooks/useMedia';
 import { answerText, sourceName } from './answerText';
 import { triviaResult } from './triviaResult';
 import TopicIcon from './TopicIcon';
-import type { TriviaOver } from './types';
+import type { TriviaOver, TriviaPlayer } from './types';
 
 // The end of the game: the result, and the questions with their answers, facts and sources
-export default function TriviaOverView({ over, myUserId, isHost, hostName, onReplay, onSettings, onExit }: {
-  over: TriviaOver; myUserId?: number; isHost: boolean; hostName: string; onReplay: () => void; onSettings: () => void; onExit: () => void;
+export default function TriviaOverView({ over, players, myUserId, isHost, hostName, onReplay, onSettings, onExit }: {
+  over: TriviaOver; players: TriviaPlayer[]; myUserId?: number; isHost: boolean; hostName: string; onReplay: () => void; onSettings: () => void; onExit: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const compact = useMedia(COMPACT);
   const { title, winners, alone } = triviaResult(over, myUserId);
   const me = over.standings.find(s => s.userId === myUserId);
+  const left = (userId: number) => userId !== myUserId && !players.some(p => p.userId === userId && p.connected);
 
   const questions = (
     <ul className="trivia-summary">
@@ -54,7 +55,7 @@ export default function TriviaOverView({ over, myUserId, isHost, hostName, onRep
       </section>
 
       {!alone && (
-        <ResultList myUserId={myUserId} rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} right` }))} />
+        <ResultList myUserId={myUserId} rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} right`, left: left(s.userId) }))} />
       )}
 
       <div className="flag-over-actions">

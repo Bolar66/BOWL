@@ -8,12 +8,12 @@ import { COMPACT, useMedia } from '../../hooks/useMedia';
 import { overSummary } from './overSummary';
 import ResultIcon from './ResultIcon';
 import { shareText } from './shareText';
-import type { FlagOver } from './types';
+import type { FlagOver, FlagPlayer } from './types';
 
 // The end of the game: results, a fact about a flag, sharing and practice on missed flags. The bowl is the
 // trophy: it holds the flags the player recognised, and the winner rises from it.
-export default function FlagGameOverView({ over, myUserId, isHost, hostName, onReplay, onSettings, onPractice, onExit }: {
-  over: FlagOver; myUserId?: number; isHost: boolean; hostName: string;
+export default function FlagGameOverView({ over, players, myUserId, isHost, hostName, onReplay, onSettings, onPractice, onExit }: {
+  over: FlagOver; players: FlagPlayer[]; myUserId?: number; isHost: boolean; hostName: string;
   onReplay: () => void; onSettings: () => void; onPractice: (codes: string[]) => void; onExit: () => void;
 }) {
   const [showSummary, setShowSummary] = useState(false);
@@ -21,6 +21,7 @@ export default function FlagGameOverView({ over, myUserId, isHost, hostName, onR
   const compact = useMedia(COMPACT);
   const { title, winners, alone } = overSummary(over, myUserId);
   const me = over.standings.find(s => s.userId === myUserId);
+  const left = (userId: number) => userId !== myUserId && !players.some(p => p.userId === userId && p.connected);
   const mine = (q: FlagOver['summary'][number]) => q.results.find(r => r.userId === myUserId);
   const missed = over.summary.filter(q => mine(q)?.correctness !== 'full').map(q => q.code);
   const recognised = over.summary.filter(q => mine(q)?.correctness === 'full').map(q => apiAsset(q.image));
@@ -78,7 +79,7 @@ export default function FlagGameOverView({ over, myUserId, isHost, hostName, onR
       {!alone && (
         <ResultList
           myUserId={myUserId}
-          rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} right` }))}
+          rows={over.standings.map(s => ({ player: s, place: s.placement, score: s.score, detail: `${s.correct} right`, left: left(s.userId) }))}
         />
       )}
 
