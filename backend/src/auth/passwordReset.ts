@@ -17,7 +17,7 @@ export async function sendResetLink(identifier: string, req: Request) {
     [identifier]
   );
   const user = result.rows[0];
-  if (!user || !allowAccountMail('reset', user.id)) return;
+  if (!user || !allowAccountMail({ kind: 'reset', userId: user.id, to: user.email, req })) return;
   securityEvent('password_reset_requested', { req, userId: user.id, username: user.username });
   const origin = appLinkOrigin();
   if (!origin) {

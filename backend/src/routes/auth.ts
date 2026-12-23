@@ -80,7 +80,7 @@ router.post('/register', async (req, res) => {
 
     securityEvent('account_created', { req, userId: user.id, username: user.username, details: { guest: false } });
     countUsage('account_registered');
-    if (email) await requestEmailVerification(user.id, user.username, email);
+    if (email) await requestEmailVerification(user.id, user.username, email, req);
     res.status(201).json({ token, user: { id: user.id, username: user.username }, emailPending: !!email });
   } catch (err) {
     // A request at the same time took the same name (unique constraint in the database)
