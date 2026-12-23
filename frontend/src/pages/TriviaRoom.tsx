@@ -50,7 +50,7 @@ export default function TriviaRoom() {
   const catchRef = useRef<((topic: Topic) => void) | null>(null);
   usePageTitle(SHOW_NAME);
 
-  useEffect(() => { setHistory(history); }, [history, setHistory]);
+  useEffect(() => { if (history) setHistory(history); }, [history, setHistory]);
 
   const room = view?.room;
   useInviteOnArrival(roomCode, !!room);

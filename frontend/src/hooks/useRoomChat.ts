@@ -26,11 +26,14 @@ export function useRoomChat(socket: ChatSource | null, myUserId: number | undefi
   // Read in a socket handler, so it is kept up to date in a ref
   const isOpenRef = useRef(false);
   useEffect(() => { isOpenRef.current = isOpen; }, [isOpen]);
+  // The latest message that this page has; null until the room has been joined
+  const newestRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!socket) return;
     function onMessage(m: ChatMessage) {
       const big = isBigEmoji(m);
+      newestRef.current = m.id;
       setMessages(prev => [...prev.slice(-(HISTORY_LENGTH - 1)), m]);
       setBubbles(prev => ({ ...prev, [m.userId]: { id: m.id, text: m.text, emote: big } }));
       // The bubble disappears after a moment, unless the same player has sent a new message in the meantime
@@ -64,9 +67,19 @@ export function useRoomChat(socket: ChatSource | null, myUserId: number | undefi
   const open = useCallback(() => { setIsOpen(true); setUnread(0); }, []);
   const close = useCallback(() => { setIsOpen(false); setUnread(0); }, []);
 
+  // The history that comes with the state of the room, on joining or when a lost connection is back. What the others wrote
+  // during the break is unread.
+  const setHistory = useCallback((history: ChatMessage[]) => {
+    const newest = newestRef.current;
+    newestRef.current = Math.max(newest ?? 0, history[history.length - 1]?.id ?? 0);
+    setMessages(history);
+    if (newest === null || isOpenRef.current) return;
+    const missed = history.filter(m => m.id > newest && m.userId !== myUserId && !m.emote).length;
+    if (missed > 0) setUnread(n => n + missed);
+  }, [myUserId]);
+
   const last = messages[messages.length - 1];
   const lastMessage = last ? { name: last.userId === myUserId ? 'You' : last.username, text: last.text } : null;
 
-  // setHistory: the message history that comes with the state of the room (joining, or a restored connection)
-  return { messages, bubbles, isOpen, unread, notice, lastMessage, open, close, setHistory: setMessages };
+  return { messages, bubbles, isOpen, unread, notice, lastMessage, open, close, setHistory };
 }
