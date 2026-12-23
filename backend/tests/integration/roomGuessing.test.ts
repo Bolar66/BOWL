@@ -151,7 +151,10 @@ describe('guessing room codes: both games', () => {
       return lobbyGames.get(roomCode) ?? null;
     });
     const closed = waitFor(socket, 'disconnect', undefined, 3000);
-    for (let i = 0; i < 35; i++) socket.emit('room:join', { roomCode: wrongCode(i) });
+    for (let i = 0; i < LIMIT; i++) socket.emit('room:join', { roomCode: wrongCode(i) });
+    // Every allowed code is now being looked for, and none has an answer yet
+    await vi.waitFor(() => expect(gameQueriesMock.getLatestGameByRoomCode).toHaveBeenCalledTimes(LIMIT));
+    for (let i = LIMIT; i < 35; i++) socket.emit('room:join', { roomCode: wrongCode(i) });
     await closed;
     expect(gameQueriesMock.getLatestGameByRoomCode).toHaveBeenCalledTimes(LIMIT);
     gameQueriesMock.getLatestGameByRoomCode.mockImplementation(async (roomCode: string) => lobbyGames.get(roomCode) ?? null);

@@ -95,6 +95,8 @@ export function attachTrivia(namespace: Namespace) {
       const reject = (message: string) => socket.emit('tv:joinRejected', { message });
       const code = parseRoomCode(roomCode);
       if (code && !rooms.has(code)) await findSavedRoom('trivia', code);
+      // Nobody is let in on a connection that closed while the database was asked
+      if (!socket.connected) return;
       const room = code ? rooms.get(code) : undefined;
       const existing = room?.players.get(userId);
       // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come

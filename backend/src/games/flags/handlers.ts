@@ -1,5 +1,5 @@
 import type { Namespace } from 'socket.io';
-import { getAvatar } from '../../db/avatars';
+import { getAvatar, NO_AVATAR } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
@@ -104,6 +104,8 @@ export function attachFlagQuiz(namespace: Namespace) {
     on('fq:join', async ({ roomCode }) => {
       const code = parseRoomCode(roomCode);
       if (code && !rooms.has(code)) await findSavedRoom('flags', code);
+      // Nobody is let in on a connection that closed while the database was asked
+      if (!socket.connected) return;
       const room = code ? rooms.get(code) : undefined;
       const existing = room?.players.get(userId);
       // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come
@@ -123,24 +125,25 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (currentRoom && currentRoom !== room) leaveCurrent();
       currentRoom = room;
       socket.join(room.code);
-      const avatar = await getAvatar(userId);
-      if (existing) {
-        existing.sockets.add(socket.id);
-        Object.assign(existing, avatar, { username: socket.username! });
-      } else {
-        room.players.set(userId, {
-          userId, username: socket.username!, ...avatar, sockets: new Set([socket.id]), score: 0, correct: 0, half: 0,
-          answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set(), streak: 0,
-        });
-      }
+      // The place in the room is taken before the database is asked for the picture: two players cannot take the last one, and
+      // a connection that closes meanwhile frees it like any other
+      const player = existing ?? {
+        userId, username: socket.username!, ...NO_AVATAR, sockets: new Set<string>(), score: 0, correct: 0, half: 0,
+        answered: 0, answerMs: 0, hintsLeft: room.settings.hints, results: [], usedHints: new Set<string>(), streak: 0,
+      };
+      player.sockets.add(socket.id);
+      player.username = socket.username!;
+      room.players.set(userId, player);
       room.emptySince = null;
       ensureHost(room);
-      const me = room.players.get(userId)!;
+      Object.assign(player, await getAvatar(userId));
+      // The connection may have closed or moved to another room while the picture was fetched
+      if (currentRoom !== room) return;
       socket.emit('fq:state', {
         ...roomInfo(room),
         question: room.phase === 'question' ? publicQuestion(room) : null,
         myAnswered: room.answers.has(userId),
-        hintsLeft: me.hintsLeft,
+        hintsLeft: player.hintsLeft,
         reveal: room.phase === 'reveal' ? room.lastReveal : null,
         over: room.phase === 'over' ? room.lastOver : null,
         chat: room.chat,
