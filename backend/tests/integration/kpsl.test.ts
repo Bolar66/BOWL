@@ -60,7 +60,7 @@ describe('KPSL: joining a room', () => {
     const s = await connectAs(url, 1, 'Ville');
     const rejected = waitFor(s, 'room:joinRejected');
     s.emit('room:join', { roomCode: 'ZZZZ' });
-    expect((await rejected).message).toBe('Room not found');
+    expect((await rejected).message).toMatch(/^Room not found in Rock Paper Scissors\. Check the code/);
   });
 
   it('an invalid room code is ignored silently', async () => {

@@ -4,7 +4,7 @@ import { getAvatar, NO_AVATAR } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
-import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
+import { allowJoinAttempt, clearJoinAttempt, roomNotFound, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { tellTime } from '../../realtime/serverTime';
 import { TokenBucket } from '../../realtime/tokenBucket';
@@ -116,7 +116,7 @@ export function attachKpsl(namespace: Namespace) {
           return;
         }
         if (!socket.connected) return;
-        if (!game) { reject('Room not found'); return; }
+        if (!game) { reject(roomNotFound('Rock Paper Scissors')); return; }
         if (!getRoom(roomCode)) {
           if (game.status !== 'lobby') { reject('This game has already ended'); return; }
           // null = the account of the host has been deleted

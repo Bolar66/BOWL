@@ -211,7 +211,7 @@ export default function FlagRoom() {
         pausedByMe={!solo && room?.paused?.byName === user?.username}
         rules={<FlagRules />}
         showChat={!solo}
-        resumeNote="The clock has stopped for everyone and will go on from where it was."
+        resumeNote={solo ? 'The clock has stopped and will go on from where it was.' : 'The clock has stopped for everyone and will go on from where it was.'}
         exitText={solo ? 'The game ends, and the result is not saved.' : 'The others go on without you. Your points stay in the result, and you can come back with the same room code.'}
         onToggleReady={toggleReady}
         onOpenAudio={() => setAudioOpen(true)}
