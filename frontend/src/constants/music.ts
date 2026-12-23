@@ -22,7 +22,8 @@ function load(track: MusicTrack): Promise<AudioBuffer | null> {
     p = fetch(TRACKS[track])
       .then(r => r.arrayBuffer())
       .then(data => getAudioContext()!.decodeAudioData(data))
-      .catch(() => null);
+      // Tried again the next time that the track is wanted
+      .catch(() => { buffers.delete(track); return null; });
     buffers.set(track, p);
   }
   return p;

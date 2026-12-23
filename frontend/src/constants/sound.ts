@@ -76,7 +76,9 @@ function loadCrowd(name: CrowdSound): Promise<AudioBuffer | null> {
   if (!p) {
     const a = getAudioContext();
     if (!a) return Promise.resolve(null);
-    p = fetch(CROWD_FILES[name]).then(r => r.arrayBuffer()).then(d => a.decodeAudioData(d)).catch(() => null);
+    p = fetch(CROWD_FILES[name]).then(r => r.arrayBuffer()).then(d => a.decodeAudioData(d))
+      // Tried again the next time that the sound is needed
+      .catch(() => { crowdBuffers.delete(name); return null; });
     crowdBuffers.set(name, p);
   }
   return p;
