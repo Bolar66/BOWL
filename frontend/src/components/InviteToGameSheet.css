@@ -1,0 +1,21 @@
+/* The posters of the game menu in a dialog: lower, one under another in every size */
+.sheet .mini-posters { display: flex; flex: none; flex-direction: column; gap: 14px; max-height: none; padding-bottom: 5px; }
+.mini-posters .poster { display: flex; align-items: center; flex: none; width: 100%; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: 24px; font: inherit; text-align: left; cursor: pointer; }
+.mini-posters .poster .poster-text { max-width: 56%; gap: 6px; padding: 0 0 0 20px; }
+.mini-posters .poster .poster-title { font-size: 24px; }
+.mini-posters .poster .poster-sub { font-size: 14px; }
+.mini-posters .poster .bowl-art { right: 14px; bottom: -22px; width: 124px; translate: none; }
+/* The room is being opened: the others step back */
+.mini-posters .poster:disabled { cursor: default; }
+.mini-posters .poster:disabled:not([aria-busy="true"]) { opacity: 0.4; }
+.invite-to { overflow-wrap: anywhere; text-wrap: balance; }
+.invite-to b { color: var(--text); font-weight: 600; }
+/* A phone on its side: the three posters fit on the screen next to each other */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
+  .sheet:has(.mini-posters) { max-width: 620px; gap: 12px; padding: 18px 20px 12px; }
+  .sheet .mini-posters { flex-direction: row; }
+  .mini-posters .poster { flex: 1 1 0; align-items: flex-start; height: 160px; }
+  .mini-posters .poster .poster-text { max-width: none; gap: 4px; padding: 14px 10px 0 16px; }
+  .mini-posters .poster .poster-title { font-size: 18px; }
+  .mini-posters .poster .bowl-art { right: 50%; translate: 50% 0; width: 104px; }
+}

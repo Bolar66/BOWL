@@ -49,7 +49,7 @@ const SLIDES = [
   {
     art: token('mail'),
     title: 'Invite to a game',
-    text: 'Press “Invite to a game” in your friend list, or “Invite a friend” in a game room. Your friend gets a notification that leads straight to your room.',
+    text: 'Press “Invite to a game” in your friend list and pick a game, or press “Invite a friend” in a game room. Your friend gets a notification that leads straight to your room.',
     tip: 'Turn on notifications at the bottom of the Friends page. On an iPhone they work when BOWL is on the home screen.',
   },
   {

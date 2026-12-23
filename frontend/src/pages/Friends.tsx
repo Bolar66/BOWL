@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
-import { AuthError, createGame } from '../api/games';
+import { AuthError } from '../api/games';
 import { getMyProfile, regenerateFriendCode, type Profile } from '../api/profile';
 import {
   acceptFriendRequest, formatFriendCode, getFriends, lookupFriendCode, removeFriend, sendFriendRequest,
@@ -12,6 +12,7 @@ import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BackLink from '../components/BackLink';
 import Icon from '../components/Icon';
+import InviteToGameSheet from '../components/InviteToGameSheet';
 import Modal from '../components/Modal';
 import PushPrompt from '../components/PushPrompt';
 import PushToggle from '../components/PushToggle';
@@ -46,7 +47,6 @@ function UserRow({ user, presence, children, to }: { user: FriendUser; presence?
 export default function Friends() {
   const { token, logout } = useAuth();
   const { version, refresh } = usePresence();
-  const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [lists, setLists] = useState<FriendLists | null>(null);
   const [error, setError] = useState('');
@@ -57,6 +57,7 @@ export default function Friends() {
   const found = lookup?.code === code ? lookup.result ?? null : null;
   const lookupError = lookup?.code === code ? lookup.error ?? '' : '';
   const [busy, setBusy] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<FriendUser | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmNewCode, setConfirmNewCode] = useState(false);
   const [pushPromptOpen, setPushPromptOpen] = useState(shouldPromptPush);
@@ -105,14 +106,6 @@ export default function Friends() {
     await run('send', async () => {
       const result = await sendFriendRequest(token!, code);
       setLookup(prev => prev?.result ? { ...prev, result: { ...prev.result, relation: result.relation } } : prev);
-    });
-  }
-
-  async function inviteToNewRoom(friend: FriendUser) {
-    await run(`invite-${friend.id}`, async () => {
-      const game = await createGame(token!, 'classic', 3);
-      // The invite is sent once you have joined the room yourself (Room takes care of it)
-      navigate(`/room/${game.room_code}`, { state: { inviteFriendId: friend.id } });
     });
   }
 
@@ -230,7 +223,7 @@ export default function Friends() {
                 <ul className="friend-list">
                   {lists.friends.map(f => (
                     <UserRow key={f.id} user={f} presence={f.presence} to={`/player/${f.id}`}>
-                      <button className="btn btn-secondary btn-sm" onClick={() => inviteToNewRoom(f)} disabled={busy === `invite-${f.id}`}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => setInviting(f)}>
                         Invite to a game
                       </button>
                     </UserRow>
@@ -258,6 +251,8 @@ export default function Friends() {
           </>
         )}
       </main>
+
+      <InviteToGameSheet friend={inviting} onClose={() => setInviting(null)} />
 
       {/* Notifications are asked about once there is a friend who could send an invite */}
       <PushPrompt open={pushPromptOpen && !!lists && lists.friends.length > 0} onClose={() => setPushPromptOpen(false)} />
