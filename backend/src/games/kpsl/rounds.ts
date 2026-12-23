@@ -538,7 +538,7 @@ keepRooms('kpsl', {
         else room.pendingNextRound = (room.lastCompletedRound || 0) + 1;
       }
       cleanupRoom(room);
-      const players = room.players.map(p => ({ ...p, socketId: '', isConnected: false, isHost: false, wasHost: p.isHost || p.wasHost }));
+      const players = room.players.map(p => ({ ...p, sockets: new Set(), isConnected: false, isHost: false, wasHost: p.isHost || p.wasHost }));
       return { code: room.code, state: { ...room, timers: undefined, players, chat: [] } };
     });
     return frozen;

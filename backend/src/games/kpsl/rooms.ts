@@ -11,7 +11,8 @@ import { goOnInMs } from '../goOn';
 
 // The bots have no picture of their own
 export interface RoomPlayer extends Partial<Avatar> {
-  socketId: string;
+  // The open connections: one for each tab and device. The player is here until the last one closes.
+  sockets: Set<string>;
   userId: number;
   username: string;
   isHost: boolean;
@@ -140,7 +141,8 @@ export function createRoom(code: string, creatorId?: number): KpslRoom {
 
 // A room that the previous server saved
 export function addRoom(state: Omit<KpslRoom, 'timers'>): KpslRoom {
-  const room: KpslRoom = { ...state, participants: state.participants ?? new Set(peopleIn(state)), timers: { disconnect: {}, pauseGrace: {}, botPicks: [] } };
+  const players = state.players.map(p => ({ ...p, sockets: new Set<string>() }));
+  const room: KpslRoom = { ...state, players, participants: state.participants ?? new Set(peopleIn(state)), timers: { disconnect: {}, pauseGrace: {}, botPicks: [] } };
   rooms.set(room.code, room);
   // A bot that is added later must not get the number of a bot that is already here
   nextBotUserId = Math.min(nextBotUserId, ...room.players.map(p => p.userId - 1));
@@ -185,7 +187,7 @@ export function addBot(room: KpslRoom): RoomPlayer {
   const name = BOT_NAMES.find(n => !takenNames.has(n)) ?? `Bot ${room.players.length + 1}`;
   // Bots are not "connected", so the room is cleaned up when the last person leaves
   const bot: RoomPlayer = {
-    socketId: '', userId: nextBotUserId--, username: name,
+    sockets: new Set(), userId: nextBotUserId--, username: name,
     isHost: false, wasHost: false, isConnected: false, isBot: true,
   };
   room.players.push(bot);
