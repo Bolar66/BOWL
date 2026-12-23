@@ -19,12 +19,12 @@ const reveal = (index: number, mine: string, streak = 0) => ({ index, code: 'fi'
 const over = { standings: [], summary: [], fact: null, level: 'tourist', levelLabel: 'Tourist', count: 10, newRecord: false, previousBest: null, practice: false } as unknown as FlagOver;
 
 describe('useFlagRoom', () => {
-  let socket: FakeSocket & { disconnect: ReturnType<typeof vi.fn> };
+  let socket: FakeSocket;
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
     made.auth.logout.mockClear();
-    socket = Object.assign(new FakeSocket(), { disconnect: vi.fn() });
+    socket = new FakeSocket();
     made.socket = socket;
   });
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -56,6 +56,7 @@ describe('useFlagRoom', () => {
     expect(page.current.rejected).toBe('The room is full');
     socket.receive('connect_error', new Error('websocket error'));
     expect(made.auth.logout).not.toHaveBeenCalled();
+    socket.active = false;
     socket.receive('connect_error', new Error('Invalid token'));
     expect(made.auth.logout).toHaveBeenCalled();
   });
@@ -156,7 +157,7 @@ describe('useFlagRoom', () => {
     act(() => first.result.current.start());
     first.unmount();
 
-    socket = Object.assign(new FakeSocket(), { disconnect: vi.fn() });
+    socket = new FakeSocket();
     made.socket = socket;
     setup({ ...solo, settings });
     expect(socket.sent.filter(m => m.event === 'fq:settings')).toEqual([{ event: 'fq:settings', payload: { settings: { level: 'expert', count: 20 } } }]);

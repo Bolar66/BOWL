@@ -8,10 +8,14 @@ type Listener = (payload: never) => void;
 // list sent
 export class FakeSocket {
   connected = true;
+  // False when the server itself has closed or refused the connection
+  active = true;
   sent: { event: string; payload: unknown }[] = [];
   // How a question to the server is answered. By default it stays silent.
   onAsk: (event: string, answer: (err: Error | null, reply?: unknown) => void) => void = () => {};
-  io = { engine: { close: vi.fn() } };
+  io = { engine: { readyState: 'open', close: vi.fn() } };
+  connect = vi.fn();
+  disconnect = vi.fn();
   private listeners = new Map<string, Set<Listener>>();
 
   on = (event: string, listener: Listener) => {

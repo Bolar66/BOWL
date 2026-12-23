@@ -10,6 +10,7 @@ vi.mock('socket.io-client', () => ({ io: () => {
     active: true, closed: false, asked: [] as unknown[], answer: vi.fn<(err: Error | null, res?: unknown) => void>(),
     on: (event: string, handler: (arg?: unknown) => void) => { handlers[event] = handler; },
     hear: (event: string, arg?: unknown) => handlers[event]?.(arg),
+    connect: vi.fn(),
     disconnect: () => { socket.closed = true; },
     timeout: () => ({ emit: (event: string, options: unknown, done: typeof socket.answer) => { socket.asked = [event, options]; socket.answer = done; } }),
   };

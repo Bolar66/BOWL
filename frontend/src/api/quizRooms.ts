@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 import type { FlagClientPayloads, RoomCreated, TriviaClientPayloads } from '../../../shared/socketEvents';
 import { SERVER_URL } from '../config';
+import { LIVE_OPTIONS } from '../hooks/liveConnection';
 import { AuthError, NO_ANSWER, NO_CONNECTION } from './request';
 
 // The quiz games make their rooms over the socket connection
@@ -11,7 +12,7 @@ const PATIENCE_MS = 8_000;
 // Creates a room on the server and returns its code
 export function createQuizRoom<Game extends keyof Options>(game: Game, token: string, options: Options[Game]): Promise<string> {
   return new Promise((resolve, reject) => {
-    const socket = io(`${SERVER_URL}/${game}`, { auth: { token } });
+    const socket = io(`${SERVER_URL}/${game}`, { ...LIVE_OPTIONS, auth: { token } });
     const end = (finish: () => void) => { clearTimeout(timer); socket.disconnect(); finish(); };
     const fail = (err: Error) => end(() => reject(err));
     // A connection that has died without the browser noticing gives no error
@@ -29,5 +30,6 @@ export function createQuizRoom<Game extends keyof Options>(game: Game, token: st
         else end(() => resolve(res.roomCode));
       });
     });
+    socket.connect();
   });
 }

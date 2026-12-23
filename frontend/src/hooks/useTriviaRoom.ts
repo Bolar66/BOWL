@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import type { TriviaClientEvents, UntypedEvents } from '../../../shared/socketEvents';
 import type { AnswerValue, Topic } from '../../../shared/trivia';
 import { stepsOf } from '../components/trivia/revealTiming';
@@ -8,10 +8,9 @@ import type {
   TriviaQuestion, TriviaReveal, TriviaRoomInfo, TriviaSnapshot, TriviaView,
 } from '../components/trivia/types';
 import type { ChatMessage } from '../constants/chat';
-import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
-import { currentToken } from '../context/authStorage';
 import { reportFault } from '../monitoring/faults';
+import { liveConnection } from './liveConnection';
 import { createInbox, type Arrival } from './serverClock';
 import { keepSteady, type Sent } from './steadyConnection';
 
@@ -70,8 +69,8 @@ export function useTriviaRoom(roomCode: string | undefined) {
 
   useEffect(() => {
     if (!signedIn || !roomCode) return;
-    // The token is read when connecting: a renewal in the background does not interrupt the game
-    const s: TriviaSocket = io(`${SERVER_URL}/trivia`, { auth: (cb) => cb({ token: currentToken() }) });
+    const live = liveConnection('/trivia', logout);
+    const s: TriviaSocket = live.socket;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
@@ -123,7 +122,6 @@ export function useTriviaRoom(roomCode: string | undefined) {
 
     s.on('connect', () => { setConnected(true); joinRoom(); });
     s.on('disconnect', () => setConnected(false));
-    s.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     s.on('tv:joinRejected', ({ message }: { message: string }) => setRejected(message));
     s.on('tv:state', (state: TriviaSnapshot & Sent) => {
       stopTimers();
@@ -197,6 +195,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
       update({ ...NOTHING, phase: 'reveal', reveal: { ...r, startedAt: arrival.due } }, { type: 'reveal' }, lateness(arrival));
     });
     onStep('tv:over', (over: TriviaOver, arrival) => { stopTimers(); update({ ...NOTHING, phase: 'over', over }, { type: 'over' }, lateness(arrival)); });
+    live.open();
     // Creating the socket is the state of an external system; it is stored so that the page can send messages
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSocket(s);
@@ -206,7 +205,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
       stopTimers();
       latest.current = null;
       s.emit('tv:leave');
-      s.disconnect();
+      live.close();
     };
   }, [signedIn, roomCode, logout]);
 

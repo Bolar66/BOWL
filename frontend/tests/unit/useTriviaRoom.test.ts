@@ -28,7 +28,7 @@ describe('useTriviaRoom', () => {
   let socket: FakeSocket;
   beforeEach(() => {
     vi.useFakeTimers();
-    socket = Object.assign(new FakeSocket(), { disconnect: vi.fn(), removeAllListeners: vi.fn(), close: vi.fn() });
+    socket = new FakeSocket();
     made.socket = socket;
   });
   afterEach(() => { vi.useRealTimers(); });

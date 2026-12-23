@@ -45,9 +45,41 @@ describe('keepSteady', () => {
     expect(reportFault).toHaveBeenCalledWith('silent');
   });
 
-  it('a server that does not know the question yet is not a dead one', () => {
+  it('also when it has been silent from the start', () => {
     silent = true;
     start();
+    vi.advanceTimersByTime(6_000);
+    expect(socket.io.engine.close).toHaveBeenCalled();
+  });
+
+  it('notices sooner that the connection died while the page slept', () => {
+    start();
+    hide(true);
+    vi.advanceTimersByTime(20_000);
+    silent = true;
+    hide(false);
+    vi.advanceTimersByTime(2_900);
+    expect(socket.io.engine.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    expect(socket.io.engine.close).toHaveBeenCalled();
+  });
+
+  it('makes the connection again when the answer to the login was lost', () => {
+    socket.connected = false;
+    start();
+    vi.advanceTimersByTime(5_000);
+    expect(socket.io.engine.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(socket.io.engine.close).toHaveBeenCalledOnce();
+  });
+
+  it('leaves alone an attempt that is still being made, and a connection that the server refused', () => {
+    socket.connected = false;
+    socket.io.engine.readyState = 'opening';
+    start();
+    vi.advanceTimersByTime(60_000);
+    socket.io.engine.readyState = 'open';
+    socket.active = false;
     vi.advanceTimersByTime(60_000);
     expect(socket.io.engine.close).not.toHaveBeenCalled();
   });
