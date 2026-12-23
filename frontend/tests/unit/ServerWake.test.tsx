@@ -81,6 +81,18 @@ describe('ServerWake', () => {
     expect(screen.queryByText('The server is awake!')).not.toBeInTheDocument();
   });
 
+  it('tells when it is the device that has no connection', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<ServerWake />);
+    act(() => { vi.advanceTimersByTime(1600); });
+    expect(screen.getByText('No internet connection')).toBeInTheDocument();
+    expect(screen.queryByText('Waking up the server…')).not.toBeInTheDocument();
+    online.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(screen.getByText('Waking up the server…')).toBeInTheDocument();
+    online.mockRestore();
+  });
+
   it('does not interrupt a game: tells that the server is awake and waits for the Continue button', async () => {
     render(<ServerWake />);
     act(() => { vi.advanceTimersByTime(1600); });

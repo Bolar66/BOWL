@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { API_URL } from '../config';
 import WakeReaction from './WakeReaction';
@@ -6,6 +6,15 @@ import WakeReaction from './WakeReaction';
 const SHOW_AFTER_MS = 1500;
 const REQUEST_TIMEOUT_MS = 8000;
 const RETRY_MS = 2000;
+
+function onConnectionChange(changed: () => void) {
+  window.addEventListener('online', changed);
+  window.addEventListener('offline', changed);
+  return () => {
+    window.removeEventListener('online', changed);
+    window.removeEventListener('offline', changed);
+  };
+}
 
 // The free server falls asleep when nobody is playing, and waking up takes up to a minute. The page then
 // comes from the cache (service worker), and this view tells what is being waited for. A reaction test can be
@@ -16,6 +25,8 @@ export default function ServerWake() {
   const [awake, setAwake] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const played = useRef(false);
+  // The app opens from the cache also without a connection. Then there is no point in waiting for the server.
+  const online = useSyncExternalStore(onConnectionChange, () => navigator.onLine);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +75,11 @@ export default function ServerWake() {
               <>
                 <h2>The server is awake!</h2>
                 <button type="button" className="btn btn-primary" onClick={() => setWaking(false)}>Continue</button>
+              </>
+            ) : !online ? (
+              <>
+                <h2>No internet connection</h2>
+                <p className="muted">BOWL goes on by itself when your device is online again.</p>
               </>
             ) : (
               <>
