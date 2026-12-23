@@ -2,7 +2,8 @@
 //  - The page (index.html) is always fetched from the network first, so updates show at once. If the server
 //    does not answer in a few seconds (e.g. the free server is waking up), the cached version is shown, and
 //    the game can tell that the server is waking up instead of showing an empty screen.
-//  - Hashed files (/assets/) never change, so they are served from the cache.
+//  - Hashed files (/assets/) never change, so they are served from the cache. So are the few flags in the menu (/flags/): if a
+//    picture is ever drawn again, change the name of the cache below.
 //  - The API, socket.io and all other traffic go straight to the network.
 const CACHE = 'kpsl-v1';
 const SHELL_KEY = '/';
@@ -70,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request));
-  } else if (url.pathname.startsWith('/assets/')) {
+  } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/flags/')) {
     event.respondWith(handleAsset(request));
   }
 });
