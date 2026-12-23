@@ -232,13 +232,14 @@ function PasswordSheet({ open, isGuest, onClose, onSubmit }: {
   const [password, setPasswordValue] = useState('');
   const [current, setCurrent] = useState('');
   const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
+  // Who saved it: a guest is no longer a guest when the message is shown
+  const [savedBy, setSavedBy] = useState<'guest' | 'member' | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) { setPasswordValue(''); setCurrent(''); setError(''); setDone(false); }
+    if (open) { setPasswordValue(''); setCurrent(''); setError(''); setSavedBy(null); }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -247,7 +248,7 @@ function PasswordSheet({ open, isGuest, onClose, onSubmit }: {
     setError('');
     try {
       await onSubmit(password, isGuest ? undefined : current);
-      setDone(true);
+      setSavedBy(isGuest ? 'guest' : 'member');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -257,10 +258,10 @@ function PasswordSheet({ open, isGuest, onClose, onSubmit }: {
 
   return (
     <Modal open={open} label="Password" onBackdrop={onClose}>
-      {done ? (
+      {savedBy ? (
         <>
-          <h2 className="sheet-title">{isGuest ? 'Profile saved' : 'Password changed'}</h2>
-          <p className="sheet-sub">{isGuest ? 'You can now log in on any device with your username and password.' : 'Use the new password the next time you log in.'}</p>
+          <h2 className="sheet-title">{savedBy === 'guest' ? 'Profile saved' : 'Password changed'}</h2>
+          <p className="sheet-sub">{savedBy === 'guest' ? 'You can now log in on any device with your username and password.' : 'Use the new password the next time you log in.'}</p>
           <button className="btn btn-primary btn-block" onClick={onClose}>Got it</button>
         </>
       ) : (
