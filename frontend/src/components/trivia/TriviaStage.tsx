@@ -7,6 +7,8 @@ import type { ShowListener } from './types';
 // left edge when a card lies in the corner of a wide screen
 export interface Desk { open: boolean; covered: number; left: number }
 
+const GRAPHICS_BACK_MS = 4_000;
+
 // The 3D studio behind the panels. It is loaded here when a room is opened, so the rest of the app does not carry it, and
 // it is ready before the game starts. On a device that cannot show it, the page is told and shows the game without it.
 export default function TriviaStage({ myId, active, subscribe, desk, catchRef, onFail }: {
@@ -42,6 +44,29 @@ export default function TriviaStage({ myId, active, subscribe, desk, catchRef, o
       setStage(null);
     };
   }, [myId, subscribe, catchRef]);
+
+  // A phone may take the graphics away while the app is in the background. They usually come back soon after the player does,
+  // and the studio goes on. If they do not, the picture would stay black, so the game is shown without the studio.
+  useEffect(() => {
+    const studio = container.current!;
+    let lost = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      clearTimeout(timer);
+      if (lost && !document.hidden) timer = setTimeout(() => failed.current(), GRAPHICS_BACK_MS);
+    };
+    const change = (e: Event) => { lost = e.type === 'webglcontextlost'; wait(); };
+    // These events of the canvas do not bubble
+    studio.addEventListener('webglcontextlost', change, true);
+    studio.addEventListener('webglcontextrestored', change, true);
+    document.addEventListener('visibilitychange', wait);
+    return () => {
+      clearTimeout(timer);
+      studio.removeEventListener('webglcontextlost', change, true);
+      studio.removeEventListener('webglcontextrestored', change, true);
+      document.removeEventListener('visibilitychange', wait);
+    };
+  }, []);
 
   useEffect(() => { stage?.setActive(active); }, [stage, active]);
   useEffect(() => { stage?.setDesk(desk); }, [stage, desk]);
