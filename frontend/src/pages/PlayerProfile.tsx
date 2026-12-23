@@ -26,6 +26,7 @@ const PRESENCE_LABEL = { playing: 'Playing now', online: 'Online', offline: 'Off
 export default function PlayerProfile() {
   const { userId } = useParams();
   const id = Number(userId);
+  const validId = Number.isInteger(id) && id > 0;
   const { token, user, logout } = useAuth();
   const { refresh } = usePresence();
   const navigate = useNavigate();
@@ -39,7 +40,8 @@ export default function PlayerProfile() {
   const [game, setGame] = useState<StatsGame>('kpsl');
   const [range, setRange] = useState<StatsRange>('all');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // The address may have been typed by hand
+  const [error, setError] = useState(validId ? '' : 'Player not found');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -51,7 +53,7 @@ export default function PlayerProfile() {
   }, [logout]);
 
   useEffect(() => {
-    if (!token || !Number.isInteger(id)) return;
+    if (!token || !validId) return;
     let cancelled = false;
     getFriendProfile(token, id, range)
       .then(d => {
@@ -67,7 +69,7 @@ export default function PlayerProfile() {
       .catch(handleError)
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [token, id, range, handleError]);
+  }, [token, id, validId, range, handleError]);
 
   const h2h = { kpsl: headToHead, flags: flagHeadToHead, trivia: triviaHeadToHead }[game];
 

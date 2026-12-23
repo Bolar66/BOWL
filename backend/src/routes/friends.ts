@@ -6,6 +6,7 @@ import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 import { normalizeFriendCode } from '../utils/friendCode';
 import { parseRoomCode, parseUserId } from '../utils/validation';
+import { allowInvite } from '../realtime/inviteGuard';
 import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
 import { sendPush } from '../utils/push';
 import { getFlagStats, getHeadToHead, getQuizHeadToHead, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
@@ -13,11 +14,6 @@ import { isUniqueViolation } from '../utils/errors';
 import { logger } from '../utils/logger';
 
 const router = Router();
-// An invite reaches the phone of the friend, so there is a pause between them. It is shorter for another room: the player
-// changed their mind about the game, and the friend must get the right address.
-const SAME_ROOM_PAUSE_MS = 15_000;
-const OTHER_ROOM_PAUSE_MS = 3_000;
-const lastInvite = new Map<string, { roomCode: string; at: number }>();
 
 router.use(authenticateToken);
 // Against guessing codes: searches and requests are limited
@@ -275,11 +271,7 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
     const game = findRoomGame(req.userId!, roomCode);
     if (!game) return res.status(400).json({ error: 'Join the room first' });
 
-    const key = `${req.userId}:${otherId}`;
-    const last = lastInvite.get(key);
-    const pause = last?.roomCode === roomCode ? SAME_ROOM_PAUSE_MS : OTHER_ROOM_PAUSE_MS;
-    if (last && last.at > Date.now() - pause) return res.json({ ok: true, throttled: true });
-    lastInvite.set(key, { roomCode, at: Date.now() });
+    if (!allowInvite(req.userId!, otherId, roomCode)) return res.json({ ok: true, throttled: true });
 
     const me = await loadUser(req.userId!);
     if (!me) return res.status(404).json({ error: 'User not found' });

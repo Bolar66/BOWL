@@ -19,7 +19,7 @@ export function useSocket(token: string | null) {
   // The state of the connection is read straight from the socket. The same server connection is often already
   // open for the app's presence connection (Socket.IO shares it), so this socket can connect as soon as it is
   // created, before any listener is in place. Listening only to the 'connect' event would then leave the
-  // "Yhteys katkesi" notice on the screen although the connection works.
+  // "Connection lost" notice on the screen although the connection works.
   const subscribe = useCallback((onChange: () => void) => {
     if (!socket) return () => {};
     socket.on('connect', onChange);

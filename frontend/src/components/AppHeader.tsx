@@ -32,7 +32,7 @@ export default function AppHeader({ left }: { left: ReactNode }) {
             {incomingCount > 0 && <span className="unread">{incomingCount > 9 ? '9+' : incomingCount}</span>}
           </Link>
           {user && (
-            <Link to="/profile" className="user-chip" aria-label="Your profile">
+            <Link to="/profile" className="user-chip" aria-label={`${user.username}, your profile`}>
               <span className="user-chip-name">{user.username}</span>
               <Avatar player={{ userId: user.id, username: user.username, avatarEmoji: user.avatarEmoji, avatarColor: user.avatarColor, avatarImage: user.avatarImage }} size={38} />
             </Link>

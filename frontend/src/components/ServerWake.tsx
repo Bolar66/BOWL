@@ -10,7 +10,7 @@ const RETRY_MS = 2000;
 // The free server falls asleep when nobody is playing, and waking up takes up to a minute. The page then
 // comes from the cache (service worker), and this view tells what is being waited for. A reaction test can be
 // played while waiting. If the user has played, the view does not close in the middle of it but tells that
-// the server is awake and waits for the "Jatka" button.
+// the server is awake and waits for the "Continue" button.
 export default function ServerWake() {
   const [waking, setWaking] = useState(false);
   const [awake, setAwake] = useState(false);
