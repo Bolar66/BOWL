@@ -54,7 +54,8 @@ export function useTriviaRoom(roomCode: string | undefined) {
   const signedIn = !!token;
   const [socket, setSocket] = useState<TriviaSocket | null>(null);
   const [view, setView] = useState<TriviaView | null>(null);
-  const [history, setHistory] = useState<ChatMessage[]>([]);
+  // The chat so far; null until the room has been joined
+  const [history, setHistory] = useState<ChatMessage[] | null>(null);
   const [rejected, setRejected] = useState('');
   const [connected, setConnected] = useState(true);
   const latest = useRef<TriviaView | null>(null);

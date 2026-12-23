@@ -77,6 +77,24 @@ describe('useRoomChat', () => {
     expect(result.current.messages[29]?.text).toBe('uusin');
   });
 
+  it('counts what others wrote while the connection was lost as unread', () => {
+    const { socket, result } = setup();
+    const before = message({ text: 'before I joined' });
+    act(() => result.current.setHistory([before]));
+    expect(result.current.unread).toBe(0);
+    const heard = message();
+    socket.receive('chat:message', heard);
+    act(() => result.current.open());
+    act(() => result.current.close());
+
+    const missed = [message({ text: 'one moment' }), message({ userId: ME }), message({ text: '🔥', emote: true })];
+    act(() => result.current.setHistory([before, heard, ...missed]));
+    expect(result.current.unread).toBe(1);
+    // The same state again has nothing new
+    act(() => result.current.setHistory([before, heard, ...missed]));
+    expect(result.current.unread).toBe(1);
+  });
+
   it('tells for a moment that messages are sent too fast', () => {
     const { socket, result } = setup();
     socket.receive('chat:slowdown');
