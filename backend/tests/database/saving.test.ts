@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGameRow, finalizeGame, markGameStarted, saveRound } from '../../src/db/gameQueries';
 import { pool } from '../../src/db/pool';
+import { getHeadToHead, getUserStats } from '../../src/db/statsQueries';
 import { saveGame as saveFlagGame } from '../../src/games/flags/records';
 import { saveGame as saveTriviaGame } from '../../src/games/trivia/records';
 import { generateRoomCode } from '../../src/utils/roomCode';
@@ -62,6 +63,18 @@ describe('saving a game in a real database', () => {
     const idle = await newGame(me, [me, BOT]);
     await finalizeGame(idle.id, 'classic', [{ userId: me, wins: 0 }], {}, BOT);
     expect(await rows('SELECT status, winner_user_id FROM games WHERE id = $1', idle.id)).toEqual([{ status: 'finished', winner_user_id: null }]);
+  });
+
+  it('a deciding round that a bot won is not a win, although the player reached the target too', async () => {
+    const [me, friend] = [(await guest()).id, (await guest()).id];
+    const lost = await newGame(me, [me, friend, BOT]);
+    await finalizeGame(lost.id, 'classic', [{ userId: me, wins: 2 }, { userId: friend, wins: 0 }, { userId: BOT, wins: 3 }], {}, BOT);
+    const won = await newGame(me, [me, friend, BOT]);
+    await finalizeGame(won.id, 'classic', [{ userId: me, wins: 3 }, { userId: friend, wins: 0 }, { userId: BOT, wins: 2 }], {}, me);
+    const stats = await getUserStats(me, 'all', { includeOpponents: false });
+    expect(stats.games).toEqual([{ mode: 'classic', vsBots: false, games: 2, wins: 1, roundWins: 5 }]);
+    expect(stats.recent.map(g => [g.id, g.won])).toEqual([[won.id, true], [lost.id, false]]);
+    expect(await getHeadToHead(me, friend)).toEqual({ games: 2, myWins: 1, theirWins: 0 });
   });
 
   it('a fault in the middle leaves nothing behind', async () => {
