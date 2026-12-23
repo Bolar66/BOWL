@@ -168,3 +168,5 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
     },
   };
 }
+
+export type RoomClock<Room extends RoomWithClock<string>> = ReturnType<typeof createClock<Room, string>>;
