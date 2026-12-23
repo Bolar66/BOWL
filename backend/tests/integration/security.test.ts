@@ -338,6 +338,14 @@ describe('e-mail verification', () => {
     expect(inserts.map(([, params]) => (params as unknown[])[1])).toEqual(['vapaa@example.com', 'taken@example.com']);
   });
 
+  it('the message has the present name of the player, also when the name and the address are changed together', async () => {
+    withTakenAddress();
+    // The login token still has the name from before
+    await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Before'), json: { username: 'Ville', email: 'vapaa@example.com', currentPassword: PASSWORD } });
+    await vi.waitFor(() => expect(mailTo('vapaa@example.com')).toHaveLength(1));
+    expect(mailTo('vapaa@example.com')[0]![2]).toContain('Hi Ville!');
+  });
+
   it('a verification link works only once and takes the address into use', async () => {
     let used = false;
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {

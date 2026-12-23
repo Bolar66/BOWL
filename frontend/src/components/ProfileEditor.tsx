@@ -19,29 +19,35 @@ interface ProfileEditorProps {
   onSave: (changes: ProfileChanges) => Promise<void>;
 }
 
+// The pictures are saved as JPEG, which has no transparency: without a background a sticker or a logo would get a black one
+function canvasOf(width: number, height: number, background: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+  return { canvas, ctx };
+}
+
 // Shrinks the chosen picture to a square, so that it fits in the database and loads quickly
-async function resizeImage(file: File): Promise<string> {
+async function resizeImage(file: File, background: string): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = IMAGE_SIZE;
-  canvas.height = IMAGE_SIZE;
-  const ctx = canvas.getContext('2d')!;
+  const { canvas, ctx } = canvasOf(IMAGE_SIZE, IMAGE_SIZE, background);
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, IMAGE_SIZE, IMAGE_SIZE);
   return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 // The cover picture is cropped from the middle to 3:1. The quality is lowered if needed, so that the picture
 // fits the size limit.
-async function resizeBanner(file: File): Promise<string> {
+async function resizeBanner(file: File, background: string): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const ratio = BANNER_WIDTH / BANNER_HEIGHT;
   const srcW = Math.min(bitmap.width, bitmap.height * ratio);
   const srcH = srcW / ratio;
-  const canvas = document.createElement('canvas');
-  canvas.width = BANNER_WIDTH;
-  canvas.height = BANNER_HEIGHT;
-  canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - srcW) / 2, (bitmap.height - srcH) / 2, srcW, srcH, 0, 0, BANNER_WIDTH, BANNER_HEIGHT);
+  const { canvas, ctx } = canvasOf(BANNER_WIDTH, BANNER_HEIGHT, background);
+  ctx.drawImage(bitmap, (bitmap.width - srcW) / 2, (bitmap.height - srcH) / 2, srcW, srcH, 0, 0, BANNER_WIDTH, BANNER_HEIGHT);
   for (const quality of [0.8, 0.7, 0.6, 0.5, 0.4]) {
     const url = canvas.toDataURL('image/jpeg', quality);
     if (url.length <= MAX_BANNER_LENGTH) return url;
@@ -71,6 +77,8 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
   const fileInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
+  const preview = { userId: profile.id, username: username || profile.username, avatarEmoji: emoji, avatarColor: color, avatarImage: image };
+
   // The form is filled in again every time the dialog opens
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -93,7 +101,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
     e.target.value = '';
     if (!file) return;
     try {
-      setImage(await resizeImage(file));
+      setImage(await resizeImage(file, colorOf(preview)));
       setError('');
     } catch {
       setError('The picture could not be read. Try another one.');
@@ -105,7 +113,7 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
     e.target.value = '';
     if (!file) return;
     try {
-      setBanner(await resizeBanner(file));
+      setBanner(await resizeBanner(file, colorOf(preview)));
       setError('');
     } catch {
       setError('The cover picture could not be used. Try another one.');
@@ -128,8 +136,6 @@ export default function ProfileEditor({ open, profile, onClose, onSave }: Profil
       setSaving(false);
     }
   }
-
-  const preview = { userId: profile.id, username: username || profile.username, avatarEmoji: emoji, avatarColor: color, avatarImage: image };
 
   return (
     <Modal open={open} label="Edit profile" onBackdrop={onClose}>
