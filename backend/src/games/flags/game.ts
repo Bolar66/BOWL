@@ -24,8 +24,18 @@ clock.define({
   resumed: (room) => {
     broadcastRoom(room);
     if (room.phase === 'question') roomEmit(room, 'fq:resumed', { question: publicQuestion(room) });
+    // Someone may have left during the pause
+    stopWaiting(room);
   },
 });
+
+// Nobody waits for the answer of a player who has left
+export function stopWaiting(room: Room) {
+  const present = connectedPlayers(room);
+  if (room.phase === 'question' && !room.paused && present.length > 0 && present.every(p => room.answers.has(p.userId))) {
+    clock.schedule(room, 'revealQuestion', 300);
+  }
+}
 
 export function startGame(room: Room) {
   clock.stop(room);

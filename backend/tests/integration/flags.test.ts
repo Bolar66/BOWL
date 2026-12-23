@@ -194,6 +194,27 @@ describe('flag quiz: course of a game', () => {
     expect(state.myAnswered).toBe(false);
   });
 
+  it('a player who leaves during a pause is not waited for after it', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const roomCode = await createRoom(host, { level: 'tourist' });
+    const [guest, third] = [await connectAs(url, 2, 'Matti', NS), await connectAs(url, 3, 'Aino', NS)];
+    await join(guest, roomCode);
+    await join(third, roomCode);
+    host.emit('fq:start', { settings: { choiceSeconds: 15 } });
+    const question = await waitFor(host, 'fq:question');
+    for (const s of [host, guest]) s.emit('fq:answer', { index: 0, value: question.kind === 'write' ? 'x' : 0 });
+    await vi.waitFor(() => expect(rooms.get(roomCode)!.answers.size).toBe(2));
+
+    const paused = waitFor(host, 'fq:room', d => d.paused !== null);
+    host.emit('fq:pause', {});
+    await paused;
+    third.emit('fq:leave');
+    await vi.waitFor(() => expect(rooms.get(roomCode)!.players.get(3)!.sockets.size).toBe(0));
+    const reveal = waitFor(host, 'fq:reveal', undefined, 2_000);
+    for (const s of [host, guest]) s.emit('fq:ready', {});
+    expect((await reveal).index).toBe(0);
+  });
+
   // The end of a solo game without a single right answer
   async function lastFlagOf(host: Socket) {
     const room = rooms.get(await createRoom(host, { solo: true, level: 'tourist' }))!;
