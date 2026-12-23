@@ -373,7 +373,7 @@ describe('e-mail verification', () => {
     await vi.waitFor(() => expect(mailTo('ville@uusi.com')).toHaveLength(1));
     expect(mailTo('ville@uusi.com')[0]![2]).toContain('/verify-email?token=');
     const deleted = poolMock.query.mock.calls.filter(([sql]) => /DELETE FROM email_verifications WHERE user_id = \$1 AND email <> \$2/i.test(sql as string));
-    expect(deleted.at(-1)![1]).toEqual([8, 'ville@uusi.com']);
+    expect(deleted[deleted.length - 1]![1]).toEqual([8, 'ville@uusi.com']);
   });
 
   it('the link can be sent again without the password, but only to the address that is waiting', async () => {
