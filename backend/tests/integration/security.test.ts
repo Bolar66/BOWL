@@ -418,6 +418,27 @@ describe('guessing passwords', () => {
     // Locked even with the right password: someone guessing must not learn that they got it right
     for (const way of [...ways, 'an unusual way that only the database understands']) expect((await login(PASSWORD, way)).status).toBe(429);
   });
+
+  it('a password reset opens a locked account', async () => {
+    const user = { ...user7(), username: 'Unohtaja' };
+    poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
+      if (/FROM users WHERE LOWER\(username\) = LOWER\(\$1\)/i.test(sql)) return { rows: [user], rowCount: 1 };
+      if (/^\s*SELECT u.username FROM password_resets/i.test(sql)) return { rows: [{ username: user.username }], rowCount: 1 };
+      if (/UPDATE password_resets SET used_at = now\(\)\s+WHERE token_hash/i.test(sql)) {
+        user.password_hash = params[1] as string;
+        return { rows: [{ user_id: 7 }], rowCount: 1 };
+      }
+      return defaultQuery(sql, params);
+    });
+    const headers = { 'X-Forwarded-For': '203.0.113.73' };
+    const login = async (password: string) => (await api('/api/auth/login', { method: 'POST', headers, json: { username: 'Unohtaja', password } })).status;
+    for (let i = 0; i < 10; i++) expect(await login(`arvaus-${i}`)).toBe(401);
+    expect(await login(PASSWORD)).toBe(429);
+
+    const reset = await api('/api/auth/reset', { method: 'POST', headers, json: { token: 'b'.repeat(64), password: 'uusi-salasana' } });
+    expect(reset.status).toBe(200);
+    expect(await login('uusi-salasana')).toBe(200);
+  });
 });
 
 // The stored security events (INSERT INTO security_events) from the calls to the query stand-in
