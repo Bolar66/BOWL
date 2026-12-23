@@ -124,7 +124,7 @@ export function allRooms(): IterableIterator<KpslRoom> {
 }
 
 // A timer may fire after the room is gone (or for a new room with the same code): then nothing is done
-function isLive(room: KpslRoom): boolean {
+export function isLive(room: KpslRoom): boolean {
   return rooms.get(room.code) === room;
 }
 
