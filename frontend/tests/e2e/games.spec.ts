@@ -8,8 +8,8 @@ test('plays a round of rock-paper-scissors against a bot', async ({ page, guest 
   await expect(page.getByRole('listitem').filter({ hasText: 'You' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add a bot', exact: true }).click();
+  // Nobody else is waited for, so the game starts at once
   await page.getByRole('button', { name: /^Start/ }).click();
-  await page.getByRole('button', { name: 'I’m ready' }).click();
 
   // Picks a hand with a button. When the bot has picked, the server decides the round: the winner is
   // announced in the middle of the table, and a draw starts a new try.

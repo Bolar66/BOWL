@@ -46,6 +46,12 @@ async function startGame(roomCode: string, sockets: Socket[], settings: Record<s
   await getEveryoneReady(roomCode, sockets, settings);
   return round;
 }
+// Alone with bots there is nobody to wait for: Start is enough
+async function startAlone(roomCode: string, me: Socket) {
+  const round = waitFor(me, 'round:start');
+  me.emit('game:start', { roomCode, ...FAST });
+  return round;
+}
 // Only until everyone is ready: the first round starts 0.8 seconds later
 async function getEveryoneReady(roomCode: string, sockets: Socket[], settings: Record<string, unknown> = FAST) {
   const ready = waitFor(sockets[0]!, 'ready:check');
@@ -134,7 +140,7 @@ describe('KPSL: anonymous usage totals', () => {
     const added = waitFor(sockets[0]!, 'room:players', d => d.players.length === 2);
     sockets[0]!.emit('room:addBot', { roomCode });
     await added;
-    await startGame(roomCode, sockets);
+    await startAlone(roomCode, sockets[0]!);
     sockets[0]!.emit('room:leave', { roomCode });
     await sleep(100);
     expect(countedUsage()).toEqual(['kpsl_started_bots']);
@@ -310,7 +316,7 @@ describe('KPSL: rounds and the winner', () => {
     expect(bot).toMatchObject({ isBot: true, username: 'Robo-Ron' });
     expect(bot.userId).toBeLessThan(0);
 
-    await startGame(roomCode, sockets);
+    await startAlone(roomCode, a);
     const over = waitFor(a, 'game:over');
     a.emit('pick:submit', { roomCode, symbol: 'paper' });
     expect((await over).winner).toBe('Ville');

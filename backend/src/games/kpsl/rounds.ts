@@ -125,8 +125,10 @@ export function startReadyCheck(room: KpslRoom, reason: ReadyReason) {
     delete room.gameOverWinner;
     delete room.gameOverReason;
   }
+  // A player alone with bots has just pressed Start, and nobody else has to be waited for
+  const alone = reason === 'game-start' && room.playKind === 'bots';
   room.players.forEach(p => {
-    if (p.isBot) room.readyPlayers.add(p.userId);
+    if (p.isBot || alone) room.readyPlayers.add(p.userId);
   });
 
   emitToRoom(room, 'ready:check', {

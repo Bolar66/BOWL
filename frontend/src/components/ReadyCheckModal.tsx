@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Hearts from './Hearts';
 import Icon from './Icon';
 import Modal from './Modal';
 import RulesList from './RulesList';
@@ -72,13 +71,6 @@ export default function ReadyCheckModal({
               );
             })}
           </ul>
-
-          {isStart && (
-            <p className="hearts-explainer">
-              <Hearts left={3} size={18} />
-              <span>If you don’t pick in time, you lose a heart. With no hearts left, being late loses you the round.</span>
-            </p>
-          )}
 
           {iAmReady && onGoOn ? (
             <button className="btn btn-primary btn-block btn-lg" onClick={onGoOn}>Go on without {listNames(waiting)}</button>
