@@ -208,12 +208,13 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       await pool.query(`UPDATE users SET ${updates.join(', ')} WHERE id = $${values.length}`, values);
     }
 
-    if (newEmail) {
-      await requestEmailVerification(req.userId!, req.username!, newEmail);
-      securityEvent('email_change_requested', { req, userId: req.userId, username: req.username });
+    // The name may have changed just now
+    let user = await loadUser(req.userId!);
+    if (user && newEmail) {
+      await requestEmailVerification(user.id, user.username, newEmail);
+      securityEvent('email_change_requested', { req, userId: user.id, username: user.username });
+      user = await loadUser(user.id);
     }
-
-    const user = await loadUser(req.userId!);
     // The account was deleted on another device at the same time
     if (!user) return res.status(404).json({ error: 'User not found' });
     // The username is part of the token, so a fresh token is always issued
