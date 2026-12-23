@@ -16,7 +16,7 @@ const joinLimit = rateLimit({ name: 'room-join', windowMs: 60 * 1000, max: 30, m
 
 // Create a room
 router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
-  const { mode, winsRequired } = req.body;
+  const { mode, winsRequired } = req.body ?? {};
 
   if (!mode || !['classic', 'extended'].includes(mode)) {
     return res.status(400).json({ error: 'The mode is required (classic or extended)' });

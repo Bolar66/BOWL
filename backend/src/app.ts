@@ -64,13 +64,15 @@ app.use('/api/trivia', triviaRoutes);
 app.use('/api/pictures', pictureRoutes);
 app.use('/api/faults', faultRoutes);
 
-// Invalid JSON or a request that is too large: a clear answer without any server internals
-app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+// Invalid JSON, a request that is too large or an error nobody expected: a clear answer without any server internals
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
   // body-parser marks its own errors with a type field
   const type = err && typeof err === 'object' && 'type' in err ? err.type : undefined;
   if (type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large' });
-  if (type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request' });
-  next(err);
+  if (type === 'entity.parse.failed' || err instanceof URIError) return res.status(400).json({ error: 'Invalid request' });
+  if (res.headersSent) return next(err);
+  req.log.error({ err }, 'server error');
+  res.status(500).json({ error: 'Server error. Please try again.' });
 });
 
 app.get('/api/health', async (req, res) => {

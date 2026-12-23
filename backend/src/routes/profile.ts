@@ -161,7 +161,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       set('avatar_emoji', avatarEmoji);
     }
     if (avatarColor !== undefined) {
-      if (avatarColor !== null && !/^#[0-9a-fA-F]{6}$/.test(avatarColor)) {
+      if (avatarColor !== null && (typeof avatarColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(avatarColor))) {
         return res.status(400).json({ error: 'Invalid colour' });
       }
       set('avatar_color', avatarColor);

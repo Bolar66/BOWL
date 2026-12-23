@@ -5,7 +5,7 @@ import './Lobby.css';
 import './Profile.css';
 
 // The maintainer's contact details for the privacy page (GDPR requires the contact details of the controller)
-const CONTACT = 'Ville Kantonen, villekkantonen@gmail.com';
+const CONTACT = 'Ville Kantonen, bowl.pelit@gmail.com';
 
 export default function Privacy() {
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ export default function Privacy() {
             <li><b>Game data:</b> the games you have played, your picks in each round and the stats counted from them. The trivia game also remembers which questions you have already had, so that you get new ones.</li>
             <li><b>Friends:</b> your friend code, friendships and friend requests. A declined request is remembered for 30 days, so that it can’t be sent again right away. Your friends see your public profile (bio, cover picture, stats) and whether you are online or in a game.</li>
             <li><b>Notifications</b>, if you turn them on: the browser’s push subscription, which delivers game invites and friend requests to your phone. You can turn them off at any time.</li>
-            <li><b>Feedback</b>, if you send any: the message, your username, and the type of your browser and device for finding faults.</li>
+            <li><b>Feedback</b>, if you send any: the message, your username, and the type of your browser and device for finding faults. It is deleted with your account. The maintainer also gets it by email, and deletes that copy if you ask.</li>
             <li><b>Security log:</b> failed logins, and changes of the password, the email and the account, to protect accounts from misuse. Of the IP address only a keyed hash is stored, and the address can’t be read from it. Entries are deleted after 90 days.</li>
             <li><b>Usage totals:</b> every day the server counts how many games are started and finished and how many accounts are created. The numbers are only totals and don’t show who played.</li>
             <li><b>Faults:</b> if something breaks in your browser, the server gets the error message, its place in the code, the page and the kind of device, such as “iOS Safari”. Nothing tells who you are, and names, codes and numbers are removed. Faults are deleted 30 days after they were last seen.</li>
@@ -45,7 +45,7 @@ export default function Privacy() {
 
         <section className="card">
           <h2>Where the data is</h2>
-          <p className="muted">The server runs on Render and the database on Neon, both in the EU. When the game sends you an email, the email service Brevo, based in France, delivers it and gets your address and the message. The data is not given to anyone else. The game uses no cookies and no outside analytics; your login is kept only in your own browser.</p>
+          <p className="muted">The server runs on Render and the database on Neon, both in the EU. When the game sends an email to you or your feedback to the maintainer, the email service Brevo, based in France, delivers it and gets the address and the message. The data is not given to anyone else. The game uses no cookies and no outside analytics; your login is kept only in your own browser.</p>
         </section>
 
         <section className="card">
