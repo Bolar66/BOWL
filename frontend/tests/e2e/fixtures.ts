@@ -11,6 +11,8 @@ export const test = base.extend<{ guest: string; friend: (link: string) => Promi
     await page.goto('/login');
     const name = await playAs(page, 'E2E', 'Play');
     await expect(page).toHaveURL(/\/games/);
+    // The address changes a moment before the page. A test that opens another page in between has its page load interrupted.
+    await expect(page.getByRole('heading', { name: /^What shall we play/ })).toBeVisible();
     await provide(name);
     await deleteAccount(page);
     expect(problems).toEqual([]);
