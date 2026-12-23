@@ -222,8 +222,9 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
   }
 
   const mode = room.mode || 'classic';
-  // Tells everyone who did not pick in time (and lost a heart)
-  emitToRoom(room, 'round:missed', { names: missing.map(p => p.username), retry: players.length === 2 });
+  // Tells everyone who did not pick in time, and who of them had no heart left to lose
+  const noHearts = missing.filter(p => (room.hearts[p.userId] ?? STARTING_HEARTS) === 0);
+  emitToRoom(room, 'round:missed', { names: missing.map(p => p.username), noHearts: noHearts.map(p => p.username), retry: players.length === 2 });
 
   // With two players the round is replayed; a player who runs out of hearts loses the round
   if (players.length === 2) {

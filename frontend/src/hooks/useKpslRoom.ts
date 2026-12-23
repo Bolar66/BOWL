@@ -10,6 +10,7 @@ import type { ChatMessage } from '../constants/chat';
 import { setMusic, setMusicHazy } from '../constants/music';
 import { haptic } from '../constants/players';
 import { HIT_MS } from '../constants/reveal';
+import { missedText, type MissedRound } from '../constants/roundStatus';
 import { crowdFx, sfx } from '../constants/sound';
 import type { GameMode } from '../constants/symbols';
 import { DEFAULT_LOBBY_SETTINGS } from '../../../shared/kpsl';
@@ -139,6 +140,8 @@ export function useKpslRoom({ socket, roomCode, user }: {
     let messageTimer: ReturnType<typeof setTimeout> | undefined;
     let drawTimer: ReturnType<typeof setTimeout> | undefined;
     let hitTimer: ReturnType<typeof setTimeout> | undefined;
+    // Somebody ran out of time in the round that ends now. The result comes at the same moment, and must not hide it.
+    let missedNow = false;
     function showRetryMessage(text: string) {
       setRetryMessage(text);
       clearTimeout(messageTimer);
@@ -226,6 +229,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
     socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts, decider, at }: {
       roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[]; decider: string[];
     } & Sent) => {
+      missedNow = false;
       setGameActive(true);
       setRoundNumber(roundNumber);
       setMode(mode);
@@ -250,7 +254,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
 
     socket.on('round:retry', ({ reason, results }: { reason: string; results?: RevealResult[] }) => {
       if (reason !== 'draw') return;
-      showRetryMessage('A draw. Try again!');
+      if (!missedNow) showRetryMessage('A draw. Try again!');
       setDrawNotice(true);
       setDrawHands(results ?? null);
       sfx.flip();
@@ -262,12 +266,10 @@ export function useKpslRoom({ socket, roomCode, user }: {
       }, DRAW_NOTICE_MS);
     });
 
-    socket.on('round:missed', ({ names, retry }: { names: string[]; retry: boolean }) => {
-      const iMissed = names.includes(myName);
-      const others = names.filter(n => n !== myName);
-      const who = [...(iMissed ? ['You'] : []), ...others].join(' and ');
-      showRetryMessage(`${who} ran out of time: one heart lost, ${retry ? 'the round is played again' : 'a hand was drawn'}`);
-      if (iMissed) haptic([60, 40, 60]);
+    socket.on('round:missed', (missed: MissedRound) => {
+      missedNow = true;
+      showRetryMessage(missedText(missed, myName));
+      if (missed.names.includes(myName)) haptic([60, 40, 60]);
     });
 
     socket.on('pick:count', (data: { picked: number; total: number; pickedNames: string[] }) => {
@@ -297,7 +299,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
       setWins(data.wins);
       setHearts(data.hearts || []);
       setNextDecider(data.decider || []);
-      setRetryMessage('');
+      if (!missedNow) setRetryMessage('');
       setShowWinnerBanner(true);
       const iWon = data.winners.includes(myName) && !data.isDraw;
       // The music ducks for the reveal and the crowd

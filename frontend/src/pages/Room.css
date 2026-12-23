@@ -364,7 +364,7 @@
 .match-wins { top: -7px; right: -9px; background: var(--gold); color: var(--gold-ink); }
 .streak { bottom: -4px; left: -7px; background: var(--warn); color: var(--warn-ink); }
 
-.status-line { min-height: 28px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--text-2); text-align: center; padding: 6px 8px 0; font-variant-numeric: tabular-nums; }
+.status-line { min-height: 28px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--text-2); text-align: center; text-wrap: balance; padding: 6px 8px 0; font-variant-numeric: tabular-nums; }
 .status-line.warn { color: var(--warn); }
 .status-line.accent { color: var(--text); }
 

@@ -18,6 +18,25 @@ export interface RoundStatusInput {
   roundRunning: boolean;
 }
 
+export interface MissedRound {
+  names: string[];
+  // Those of them who had no heart left to lose
+  noHearts?: string[];
+  // With two players the round is played again
+  retry: boolean;
+}
+
+// Who did not pick in time, and what follows from it. Short, because on a phone a second line makes the table smaller in the
+// middle of the result.
+export function missedText({ names, noHearts = [], retry }: MissedRound, myName: string): string {
+  const list = (who: string[]) => [...(who.includes(myName) ? ['you'] : []), ...who.filter(n => n !== myName)].join(' and ');
+  const does = (who: string[], verb: string) => `${list(who)} ${verb}${who.length === 1 && who[0] !== myName ? 's' : ''}`;
+  const lostHeart = names.filter(n => !noHearts.includes(n));
+  if (lostHeart.length === 0) return `Out of time and hearts: ${does(noHearts, retry ? 'lose' : 'sit')} ${retry ? 'the round' : 'out'}`;
+  if (retry) return `Out of time: ${does(lostHeart, 'lose')} a heart. Try again!`;
+  return `Out of time: a random hand cost ${list(lostHeart)} a heart${noHearts.length > 0 ? `, ${does(noHearts, 'sit')} out` : ''}`;
+}
+
 // The most important first: a pause, a replay, the reveal (no text, the result is on the table), the player's
 // own situation, and last the instruction
 export function roundStatus(s: RoundStatusInput): RoundStatus {
