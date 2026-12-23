@@ -21,7 +21,7 @@ beforeEach(() => {
   writeText.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('inviting from a room', () => {
   it('a player without friends in the app sends the link and stays in the room', async () => {
@@ -46,5 +46,24 @@ describe('inviting from a room', () => {
     await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Invite' })); });
     expect(api.inviteFriend).toHaveBeenCalledWith('token', 5, 'ABCD');
     expect(sheet.getByText('Invited')).toBeInTheDocument();
+  });
+
+  it('a friend who did not notice the invite can be invited again a moment later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    api.getFriends.mockResolvedValue({ friends: [friend], incoming: [], outgoing: [] });
+    const sheet = await openSheet();
+    api.inviteFriend.mockRejectedValueOnce(new Error('The server isn’t answering'));
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Invite' })); });
+    expect(sheet.getByText('The server isn’t answering')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Invite' })); });
+    expect(sheet.queryByText('The server isn’t answering')).toBeNull();
+    const openAgain = async () => {
+      fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invite a friend' })); });
+      return within(screen.getAllByRole('dialog', { name: 'Invite friends' }).at(-1)!);
+    };
+    expect((await openAgain()).getByText('Invited')).toBeInTheDocument();
+    vi.setSystemTime(Date.now() + 21_000);
+    expect((await openAgain()).getByRole('button', { name: 'Invite' })).toBeInTheDocument();
   });
 });
