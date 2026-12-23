@@ -167,7 +167,7 @@ describe('the clock of a room', () => {
     clock.goOnWithout(room, 1);
     expect([room.paused, [...room.away!]]).toEqual([null, [3]]);
     vi.advanceTimersByTime(1000);
-    expect(told.at(-1)).toBe('second');
+    expect(told[told.length - 1]).toBe('second');
 
     // The next pause does not wait for the same player...
     clock.pause(room, 'Matti');
