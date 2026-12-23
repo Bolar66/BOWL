@@ -14,7 +14,7 @@ import { findSavedRoom } from '../savedRooms';
 import { kpslSchemas, parsePayload } from '../../realtime/schemas';
 import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
-  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, peopleIn, readyInfo, roomStateFor, setNamespace,
+  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, peopleIn, readyInfo, renameBotLike, roomStateFor, setNamespace,
 } from './rooms';
 import {
   beginGame, checkAllReady, checkResumeAfterPlayerReady, goOnWithout, manualPause, playerDisconnected, removePlayerFromRoom,
@@ -168,6 +168,7 @@ export function attachKpsl(namespace: Namespace) {
         if (isCreator) players.forEach(p => (p.isHost = false));
         player.isHost = isCreator || !players.some(p => p.isHost);
         players.push(player);
+        renameBotLike(room, player);
       }
 
       Object.assign(player, await getAvatar(userId));

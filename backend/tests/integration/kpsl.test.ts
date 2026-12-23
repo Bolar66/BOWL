@@ -348,6 +348,20 @@ describe('KPSL: rounds and the winner', () => {
     a.emit('pick:submit', { roomCode, symbol: 'paper' });
     expect((await over).winner).toBe('Ville');
   });
+
+  it('a bot takes another name when a person with the same name joins', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
+    const [a] = sockets as [Socket];
+    const added = waitFor(a, 'room:players', d => d.players.length === 2);
+    a.emit('room:addBot', { roomCode });
+    expect((await added).players[1]?.username).toBe('Robo-Ron');
+
+    const all = waitFor(a, 'room:players', d => d.players.length === 3);
+    const b = await connectAs(url, 2, 'Robo-Ron');
+    b.emit('room:join', { roomCode });
+    expect((await all).players.map((p: { username: string; isBot: boolean }) => [p.username, p.isBot])).toEqual([['Ville', false], ['Bit-Betty', true], ['Robo-Ron', false]]);
+    b.disconnect();
+  });
 });
 
 describe('KPSL: pause, coming back and chat', () => {
