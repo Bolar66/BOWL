@@ -43,12 +43,13 @@ function onEvent<E extends keyof KpslClientPayloads>(
   socket.on(event as string, (payload: unknown) => {
     if (!bucket.take()) return;
     const data = parsePayload(kpslSchemas[event], payload) as KpslClientPayloads[E] | null;
-    if (!data) {
+    const roomCode = data && parseRoomCode(data.roomCode);
+    if (!roomCode) {
       logger.debug({ event, userId: socket.userId }, 'invalid socket message dropped');
+      // The code comes from the address of the page, and a copied link may have something extra in it
+      if (event === 'room:join') socket.emit('room:joinRejected', { message: roomNotFound('Rock Paper Scissors') });
       return;
     }
-    const roomCode = parseRoomCode(data.roomCode);
-    if (!roomCode) return;
     // The device joins again by itself, but everything else is done by the player
     if (event !== 'room:join') getRoom(roomCode)?.away?.delete(socket.userId!);
     try {

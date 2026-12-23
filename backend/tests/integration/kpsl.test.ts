@@ -70,13 +70,6 @@ describe('KPSL: joining a room', () => {
     expect((await rejected).message).toMatch(/^Room not found in Rock Paper Scissors\. Check the code/);
   });
 
-  it('an invalid room code is ignored silently', async () => {
-    const s = await connectAs(url, 1, 'Ville');
-    const silent = expectNoEvent(s, 'room:joinRejected', 400);
-    s.emit('room:join', { roomCode: '<script>' });
-    await silent;
-  });
-
   it('the player list updates and the creator is the host', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     const s2 = await connectAs(url, 2, 'Matti');
