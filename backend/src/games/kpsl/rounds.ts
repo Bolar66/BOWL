@@ -5,8 +5,8 @@ import { logger } from '../../utils/logger';
 import { leftBehind } from '../goOn';
 import { keepRooms } from '../savedRooms';
 import {
-  addMatchWin, addRoom, allRooms, anyPlayerWaiting, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
-  heartsSnapshot, matchWinsSnapshot, peopleIn, readyInfo, waitingState, winsSnapshot,
+  addMatchWin, addRoom, allRooms, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
+  heartsSnapshot, matchWinsSnapshot, peopleIn, readyInfo, waitingNames, waitingState, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
@@ -49,8 +49,8 @@ function recordSymbolStat(room: KpslRoom, userId: number, symbol: string, outcom
 }
 
 export function broadcastPauseState(room: KpslRoom) {
-  const waitingNames = room.players.filter(p => !p.isConnected && !p.isBot).map(p => p.username);
-  emitToRoom(room, 'game:pause', { paused: waitingNames.length > 0, waitingFor: waitingNames });
+  const waitingFor = waitingNames(room);
+  emitToRoom(room, 'game:pause', { paused: waitingFor.length > 0, waitingFor });
 }
 
 // Bots pick with a human-like delay: usually within a few seconds, sometimes only at the last moment
@@ -485,7 +485,7 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
 // next
 export function checkResumeAfterPlayerReady(room: KpslRoom) {
   broadcastPauseState(room);
-  if (anyPlayerWaiting(room)) return;
+  if (waitingNames(room).length > 0) return;
   // During a ready check the game goes on only when everyone is ready (checkAllReady)
   if (room.awaitingReady) return;
 

@@ -170,6 +170,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
       dnf: string[];
       decider: string[];
       ready: { reason: ReadyReason; readyNames: string[]; total: number; goOnInMs: number | null; pausedByName: string | null } | null;
+      waitingFor: string[];
       gameOverWinner: string | null;
       gameOver: boolean;
       gameOverReason: GameOverReason | null;
@@ -204,6 +205,8 @@ export function useKpslRoom({ socket, roomCode, user }: {
       setReadyTotal(state.ready?.total ?? 0);
       setGoOn({ goOnInMs: state.ready?.goOnInMs ?? null });
       setPausedByName(state.ready?.pausedByName ?? null);
+      setPaused(state.waitingFor.length > 0);
+      setWaitingFor(state.waitingFor);
       setGameOverWinner(state.gameOverWinner);
       setGameOver(state.gameOver);
       setGameActive(state.roundNumber !== null || state.ready !== null || state.gameOver);

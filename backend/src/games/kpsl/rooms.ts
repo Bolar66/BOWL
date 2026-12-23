@@ -198,8 +198,9 @@ export function hasConnectedPlayers(room: KpslRoom): boolean {
   return room.players.some(p => p.isConnected);
 }
 
-export function anyPlayerWaiting(room: KpslRoom): boolean {
-  return room.players.some(p => !p.isConnected && !p.isBot);
+// The game stands still until these players have come back
+export function waitingNames(room: KpslRoom): string[] {
+  return room.players.filter(p => !p.isConnected && !p.isBot).map(p => p.username);
 }
 
 export function heartsSnapshot(room: KpslRoom) {
@@ -287,6 +288,7 @@ export function roomStateFor(room: KpslRoom, userId: number) {
       ...readyInfo(room),
       pausedByName: room.pausedByName ?? null,
     } : null,
+    waitingFor: waitingNames(room),
     gameOverWinner: !inProgress ? (room.gameOverWinner ?? null) : null,
     gameOver: !inProgress && room.gameOverWinner !== undefined,
     gameOverReason: !inProgress ? (room.gameOverReason ?? null) : null,

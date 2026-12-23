@@ -68,6 +68,20 @@ describe('useKpslRoom', () => {
     expect(result.current.countdown).toBe(7);
   });
 
+  it('a player who comes back learns from the state whether the game waits for somebody', () => {
+    const { socket, result } = setup();
+    const state = {
+      mode: 'classic', winsRequired: 3, roundNumber: 2, roundActive: true, duration: 10, remainingMs: 8000, remainingSeconds: 8, myPick: null, pickCount: null,
+      reveal: null, wins: [], hearts: [], dnf: [], decider: [], ready: null, waitingFor: [], gameOverWinner: null, gameOver: false, gameOverReason: null, settings: null, matchWins: [], chat: [],
+    };
+    socket.receive('game:pause', { paused: true, waitingFor: ['Aino'] });
+    // Aino came back while the own connection was broken
+    socket.receive('room:state', state);
+    expect(result.current).toMatchObject({ paused: false, waitingFor: [], countdown: 8 });
+    socket.receive('room:state', { ...state, waitingFor: ['Aino'] });
+    expect(result.current).toMatchObject({ paused: true, waitingFor: ['Aino'] });
+  });
+
   it('a message that was held up on the way does not give more time, and it is shown without its sounds', () => {
     const { socket, result } = setup();
     // The clock of the server is 50 seconds ahead of this device
