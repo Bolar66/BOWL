@@ -119,14 +119,26 @@ jobs:
         env:
           TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
         run: npm run test:database
+      # The browsers need 140 MB of Ubuntu packages, and the server that gives them is sometimes so slow that it takes 20
+      # minutes. They are kept from one run to the next, and apt fetches only the ones that have a new version.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/browser-packages/*.deb
+          key: browser-packages-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: browser-packages-${{ runner.os }}-
+      - name: Browsers
+        working-directory: frontend
+        run: |
+          mkdir -p ~/browser-packages/partial
+          echo "Dir::Cache::Archives \"$HOME/browser-packages\"; APT::Keep-Downloaded-Packages \"true\";" | sudo tee /etc/apt/apt.conf.d/99-browser-packages
+          npm ci
+          npx playwright install --with-deps chromium webkit
       - name: Frontend
         working-directory: frontend
         env:
           VITE_SERVER_URL: http://localhost:3001
         run: |
-          npm ci
           npx vite build
-          npx playwright install --with-deps chromium webkit
           nohup npx vite preview --port 4173 --strictPort > ../frontend.log 2>&1 &
       - name: Wait for servers
         run: |
