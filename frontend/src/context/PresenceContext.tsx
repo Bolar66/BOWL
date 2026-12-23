@@ -1,10 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { io } from 'socket.io-client';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { SERVER_URL } from '../config';
 import { useAuth } from './AuthContext';
-import { currentToken } from './authStorage';
+import { connectPresence } from './presenceConnection';
 import { getFriends, type FriendUser } from '../api/friends';
 import Avatar from '../components/Avatar';
 import { sfx } from '../constants/sound';
@@ -64,16 +62,19 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     if (token) syncPushSubscription(token).catch(() => {});
   }, [token]);
 
+  const connection = useRef<ReturnType<typeof connectPresence> | null>(null);
   useEffect(() => {
     if (!signedIn) return;
-    const socket = io(`${SERVER_URL}/presence`, { auth: (cb) => cb({ token: currentToken() }) });
+    connection.current = connectPresence();
+    const { socket } = connection.current;
     socket.on('friends:request', ({ from }: { from: FriendUser }) => { refresh(); pushToast({ kind: 'request', from }); });
     socket.on('friends:accepted', ({ by }: { by: FriendUser }) => { refresh(); pushToast({ kind: 'accepted', from: by }); });
     socket.on('friends:changed', refresh);
     socket.on('invite', (data: { from: FriendUser; roomCode: string; game: string; path: string }) => pushToast({ kind: 'invite', ...data }));
     socket.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
-    return () => { socket.disconnect(); };
+    return () => { connection.current = null; socket.disconnect(); };
   }, [signedIn, refresh, pushToast, logout]);
+  useEffect(() => { connection.current?.onNewLogin(); }, [token]);
 
   function dismiss(id: number) {
     setToasts(prev => prev.filter(t => t.id !== id));
