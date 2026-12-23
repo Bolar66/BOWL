@@ -335,9 +335,9 @@
 .whats-new-dots span.active { width: 20px; border-radius: 4px; background: var(--text); }
 .whats-new-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 
-.push-prompt { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.push-prompt { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
 .push-prompt .sheet-actions { width: 100%; }
-.push-prompt-note { margin: 0 0 8px; font-size: 14px; }
+.push-prompt-note { margin: -4px 0 0; font-size: 14px; }
 
 /* The guide for those who moved to the new address */
 .moved-guide { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
