@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Socket } from 'socket.io-client';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, waitFor } from './helpers';
 import { countedUsage, gameQueriesMock, lobbyGames, poolMock } from './mocks';
+import { GO_ON } from '../../src/games/goOn';
 import { GRACE } from '../../src/games/kpsl/rounds';
 
 // The database is replaced: the game logic really runs over socket connections
@@ -347,6 +348,42 @@ describe('KPSL: pause, coming back and chat', () => {
     b.emit('room:leave', { roomCode });
     expect(await over).toMatchObject({ winner: 'Ville', reason: 'forfeit' });
     await expectNoEvent(a, 'round:start', 1_200);
+  });
+
+  it('the others go on without a player who does not answer, and the player can come back', async () => {
+    const { afterMs } = GO_ON;
+    GO_ON.afterMs = 700;
+    try {
+      const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+      const [a, b] = sockets as [Socket, Socket];
+      await startGame(roomCode, sockets);
+      const check = waitFor(a, 'ready:check');
+      a.emit('game:pauseToggle', { roomCode });
+      expect((await check).goOnInMs).toBeNull();
+      const status = waitFor(a, 'ready:status');
+      a.emit('ready:submit', { roomCode });
+      expect((await status).goOnInMs).toBeGreaterThan(600);
+      // Too early
+      a.emit('ready:goOn', { roomCode });
+      await expectNoEvent(a, 'ready:allReady', 500);
+      await sleep(300);
+      const round = waitFor(b, 'round:start');
+      a.emit('ready:goOn', { roomCode });
+      await round;
+
+      // The next pause waits only for the one who is here
+      const goesOn = waitFor(a, 'ready:allReady');
+      a.emit('game:pauseToggle', { roomCode });
+      a.emit('ready:submit', { roomCode });
+      await goesOn;
+      await waitFor(a, 'round:start');
+      // A hand from the missing player: waited for again
+      b.emit('pick:submit', { roomCode, symbol: 'rock' });
+      await waitFor(a, 'pick:count');
+      a.emit('game:pauseToggle', { roomCode });
+      a.emit('ready:submit', { roomCode });
+      await expectNoEvent(a, 'ready:allReady', 300);
+    } finally { GO_ON.afterMs = afterMs; }
   });
 
   it('a pause just before the first round keeps the round from starting', async () => {

@@ -43,6 +43,7 @@ export const kpslSchemas = {
   'game:start': z.object({ roomCode, ...kpslSettings }),
   'ready:submit': roomOnly,
   'ready:cancel': roomOnly,
+  'ready:goOn': roomOnly,
   'game:replay': z.object({
     roomCode,
     autoStart: optional(z.boolean()),
@@ -80,6 +81,7 @@ export const flagSchemas = {
   'fq:pause': noPayload,
   // A missing or odd value means "ready", as before
   'fq:ready': z.object({ ready: z.boolean().catch(true) }),
+  'fq:goOn': noPayload,
   'fq:toLobby': noPayload,
   'fq:answer': z.object({ index: z.number().int(), value: z.union([z.string().max(200), z.number(), z.boolean()]) }),
   'fq:hint': z.object({ index: z.number().int(), type: z.enum(['letters', 'fifty']) }),
@@ -102,6 +104,7 @@ export const triviaSchemas = {
   'tv:answer': z.object({ index: z.number().int(), value: z.union([z.number(), z.boolean(), z.array(z.number().int()).max(6)]) }),
   'tv:pause': noPayload,
   'tv:ready': z.object({ ready: z.boolean() }),
+  'tv:goOn': noPayload,
   'tv:toLobby': noPayload,
   'chat:send': z.object(chat),
 } satisfies { [E in keyof TriviaClientPayloads]: z.ZodType<TriviaClientPayloads[E]> };

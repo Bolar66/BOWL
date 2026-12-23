@@ -162,15 +162,10 @@ export function publicPlayers(room: Room) {
   }));
 }
 
-function pauseInfo(room: Room) {
-  if (!room.paused) return null;
-  return { byName: room.paused.byName, ready: [...room.paused.ready], total: connectedPlayers(room).length };
-}
-
 export function roomInfo(room: Room) {
   return {
     roomCode: room.code, hostId: room.hostId, solo: room.solo, phase: room.phase, settings: room.settings,
-    players: publicPlayers(room), paused: pauseInfo(room), practice: room.practice?.length ?? null,
+    players: publicPlayers(room), paused: clock.pauseInfo(room), practice: room.practice?.length ?? null,
   };
 }
 

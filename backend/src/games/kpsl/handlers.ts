@@ -14,10 +14,10 @@ import { findSavedRoom } from '../savedRooms';
 import { kpslSchemas, parsePayload } from '../../realtime/schemas';
 import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
-  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
+  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, readyInfo, roomStateFor, setNamespace,
 } from './rooms';
 import {
-  beginGame, checkAllReady, checkResumeAfterPlayerReady, manualPause, playerDisconnected, removePlayerFromRoom,
+  beginGame, checkAllReady, checkResumeAfterPlayerReady, goOnWithout, manualPause, playerDisconnected, removePlayerFromRoom,
   submitPick,
 } from './rounds';
 
@@ -49,6 +49,8 @@ function onEvent<E extends keyof KpslClientPayloads>(
     }
     const roomCode = parseRoomCode(data.roomCode);
     if (!roomCode) return;
+    // The device joins again by itself, but everything else is done by the player
+    if (event !== 'room:join') getRoom(roomCode)?.away?.delete(socket.userId!);
     try {
       const result = handler({ ...data, roomCode });
       if (result instanceof Promise) result.catch(err => logger.error({ err }, `error in event ${event}`));
@@ -246,16 +248,22 @@ export function attachKpsl(namespace: Namespace) {
     onEvent(socket, 'ready:submit', ({ roomCode }) => {
       const room = getRoom(roomCode);
       if (!room?.awaitingReady || !room.players.some(p => p.userId === userId)) return;
+      if (!room.readyPlayers.has(userId)) room.readyAt = Date.now();
       room.readyPlayers.add(userId);
-      emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
+      emitToRoom(room, 'ready:status', readyInfo(room));
       checkAllReady(room);
+    });
+
+    onEvent(socket, 'ready:goOn', ({ roomCode }) => {
+      const room = getRoom(roomCode);
+      if (room) goOnWithout(room, userId);
     });
 
     onEvent(socket, 'ready:cancel', ({ roomCode }) => {
       const room = getRoom(roomCode);
       if (!room?.awaitingReady) return;
       room.readyPlayers.delete(userId);
-      emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
+      emitToRoom(room, 'ready:status', readyInfo(room));
     });
 
     // "Play again": a new game row in the database, the room and players stay

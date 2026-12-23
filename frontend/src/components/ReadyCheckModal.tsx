@@ -5,6 +5,7 @@ import Modal from './Modal';
 import RulesList from './RulesList';
 import { MODE_LABEL, type GameMode } from '../constants/symbols';
 import Avatar, { type AvatarData } from './Avatar';
+import { listNames } from '../constants/names';
 
 interface ReadyCheckModalProps {
   visible: boolean;
@@ -17,12 +18,14 @@ interface ReadyCheckModalProps {
   // The players of a deciding round, when that is what comes next
   decider: string[];
   onReady: () => void;
+  // Given when the ones who are ready have waited long enough for the rest
+  onGoOn?: () => void;
   onExit: () => void;
 }
 
 // Everyone confirms being ready before the game (and before every round in the relaxed speed)
 export default function ReadyCheckModal({
-  visible, reason, readyNames, players, myUsername, mode, winsRequired, decider, onReady, onExit,
+  visible, reason, readyNames, players, myUsername, mode, winsRequired, decider, onReady, onGoOn, onExit,
 }: ReadyCheckModalProps) {
   const [view, setView] = useState<'ready' | 'rules'>('ready');
   const [wasVisible, setWasVisible] = useState(visible);
@@ -77,9 +80,13 @@ export default function ReadyCheckModal({
             </p>
           )}
 
-          <button className="btn btn-primary btn-block btn-lg" onClick={onReady} disabled={iAmReady}>
-            {iAmReady ? `Waiting for ${waiting.join(', ') || 'the others'}` : 'I’m ready'}
-          </button>
+          {iAmReady && onGoOn ? (
+            <button className="btn btn-primary btn-block btn-lg" onClick={onGoOn}>Go on without {listNames(waiting)}</button>
+          ) : (
+            <button className="btn btn-primary btn-block btn-lg" onClick={onReady} disabled={iAmReady}>
+              {iAmReady ? `Waiting for ${listNames(waiting) || 'the others'}` : 'I’m ready'}
+            </button>
+          )}
           {/* Only before the first round: in the middle of a game leaving is a forfeit, and the pause menu asks first */}
           {isStart && (
             <div className="sheet-links">

@@ -2,10 +2,11 @@ import { finalizeGame, saveRound } from '../../db/gameQueries';
 import { STARTING_HEARTS, determineWinners, getRandomSymbol, leadersAtTarget, symbolsFor, type LobbySettings } from './rules';
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
+import { leftBehind } from '../goOn';
 import { keepRooms } from '../savedRooms';
 import {
   addMatchWin, addRoom, allRooms, anyPlayerWaiting, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
-  heartsSnapshot, matchWinsSnapshot, readyNames, winsSnapshot,
+  heartsSnapshot, matchWinsSnapshot, readyInfo, waitingState, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
@@ -29,6 +30,7 @@ export function beginGame(room: KpslRoom, settings: LobbySettings) {
   room.hearts = {};
   room.players.forEach(p => { room.hearts[p.userId] = STARTING_HEARTS; });
   room.started = true;
+  delete room.away;
   delete room.lastCompletedRound;
   room.playKind = room.players.filter(p => !p.isBot).length > 1 ? 'friends' : 'bots';
   countUsage(`kpsl_started_${room.playKind}`);
@@ -115,7 +117,8 @@ export function checkAllPicked(room: KpslRoom, roundNumber: number) {
 export function startReadyCheck(room: KpslRoom, reason: ReadyReason) {
   room.awaitingReady = true;
   room.readyReason = reason;
-  room.readyPlayers = new Set();
+  room.readyPlayers = new Set(room.away);
+  delete room.readyAt;
   if (reason !== 'manual-pause') delete room.pausedByName;
   if (reason === 'game-start') {
     delete room.lastReveal;
@@ -127,7 +130,7 @@ export function startReadyCheck(room: KpslRoom, reason: ReadyReason) {
   });
 
   emitToRoom(room, 'ready:check', {
-    reason, readyNames: readyNames(room), total: room.players.length, mode: room.mode || 'classic', winsRequired: room.winsRequired || 3,
+    reason, ...readyInfo(room), mode: room.mode || 'classic', winsRequired: room.winsRequired || 3,
   });
   checkAllReady(room);
 }
@@ -146,6 +149,16 @@ export function checkAllReady(room: KpslRoom) {
     const isResume = room.roundPaused && room.currentRound === nextRound;
     scheduleRound(room, nextRound, 800, isResume);
   }
+}
+
+// The players who are ready go on without the rest
+export function goOnWithout(room: KpslRoom, userId: number) {
+  if (!room.awaitingReady) return;
+  const missing = leftBehind(waitingState(room), userId);
+  if (missing.length === 0) return;
+  room.away = new Set([...(room.away ?? []), ...missing]);
+  for (const id of missing) room.readyPlayers.add(id);
+  checkAllReady(room);
 }
 
 // The game waits for somebody: the connection has been down for longer than a page reload takes
@@ -411,7 +424,7 @@ export function convertToBot(room: KpslRoom, userId: number) {
 
   if (room.awaitingReady) {
     room.readyPlayers.add(userId);
-    emitToRoom(room, 'ready:status', { readyNames: readyNames(room), total: room.players.length });
+    emitToRoom(room, 'ready:status', readyInfo(room));
     checkAllReady(room);
   } else {
     checkResumeAfterPlayerReady(room);
@@ -474,7 +487,7 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   if (winner) { finishGame(room, winner, remaining); return; }
 
   if (room.awaitingReady) {
-    emitToRoom(room, 'ready:status', { readyNames: readyNames(room, remaining), total: remaining.length });
+    emitToRoom(room, 'ready:status', readyInfo(room));
     checkAllReady(room);
     return;
   }

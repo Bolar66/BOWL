@@ -145,7 +145,7 @@ describe('the show', () => {
     const view = viewOf({ phase: 'question', question: { ...QUESTION, clock: clock(3_000, 10_000) } });
     tell({ type: 'question' }, view);
     await pass(600);
-    tell({ type: 'paused' }, { ...view, room: { ...view.room, paused: { byName: 'Aino', ready: [], total: 2 } } });
+    tell({ type: 'paused' }, { ...view, room: { ...view.room, paused: { byName: 'Aino', ready: [], total: 2, goOnInMs: null } } });
     const said = sound.said.length;
     await pass(20_000);
     expect(sound.said).toHaveLength(said);

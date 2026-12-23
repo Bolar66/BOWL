@@ -3,6 +3,7 @@ import Icon from './Icon';
 import Modal from './Modal';
 import RulesList from './RulesList';
 import type { GameMode } from '../constants/symbols';
+import { listNames } from '../constants/names';
 
 interface PauseMenuProps {
   visible: boolean;
@@ -19,6 +20,8 @@ interface PauseMenuProps {
   exitText?: string;
   resumeNote?: string;
   onToggleReady: () => void;
+  // Given when the ones who are ready have waited long enough for the rest
+  onGoOn?: () => void;
   onOpenAudio: () => void;
   onOpenChat: () => void;
   unread: number;
@@ -28,7 +31,7 @@ interface PauseMenuProps {
 
 // A pause stops the game for everyone; it goes on when each player has confirmed being ready
 export default function PauseMenu({
-  visible, iAmReady, waitingFor, pausedByName, pausedByMe = false, mode = 'classic', rules, showChat = true, exitText, resumeNote = 'The round that was interrupted starts again.', onToggleReady, onOpenAudio, onOpenChat, unread, lastMessage, onExit,
+  visible, iAmReady, waitingFor, pausedByName, pausedByMe = false, mode = 'classic', rules, showChat = true, exitText, resumeNote = 'The round that was interrupted starts again.', onToggleReady, onGoOn, onOpenAudio, onOpenChat, unread, lastMessage, onExit,
 }: PauseMenuProps) {
   const [view, setView] = useState<'menu' | 'rules' | 'confirm-exit'>('menu');
 
@@ -39,6 +42,8 @@ export default function PauseMenu({
     if (visible) setView('menu');
   }
 
+  const stuck = iAmReady && waitingFor.length > 0;
+  const missing = listNames(waitingFor);
   const title = pausedByMe ? 'You paused the game' : pausedByName ? `${pausedByName} paused the game` : 'Game paused';
 
   return (
@@ -66,7 +71,9 @@ export default function PauseMenu({
         <>
           <h2 className="sheet-title">{title}</h2>
           <p className="sheet-sub">
-            {iAmReady && waitingFor.length > 0 ? `Still waiting for ${waitingFor.join(', ')}. ` : ''}{resumeNote}
+            {stuck && onGoOn
+              ? `You can go on without ${missing}. They keep their place and can come back at any time.`
+              : <>{stuck && `Still waiting for ${missing}. `}{resumeNote}</>}
           </p>
           {/* During a pause the speech bubbles on the table are under the menu, so the latest message is
               shown here */}
@@ -76,6 +83,7 @@ export default function PauseMenu({
             </button>
           )}
           <div className="sheet-actions">
+            {stuck && onGoOn && <button className="btn btn-block btn-lg btn-primary" onClick={onGoOn}>Go on without {missing}</button>}
             <button className={`btn btn-block btn-lg ${iAmReady ? 'btn-secondary' : 'btn-primary'}`} onClick={onToggleReady}>
               {iAmReady ? 'I’m not ready after all' : 'Continue'}
             </button>

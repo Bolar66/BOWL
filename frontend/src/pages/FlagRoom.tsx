@@ -38,7 +38,7 @@ export default function FlagRoom() {
   const {
     room, phase, solo, isHost, paused, iAmReady, connected, rejected, chat,
     question, myAnswer, hint, hintsLeft, reveal, over, streak, marks, myResults, startingAt,
-    changeSettings, start, answer, sendChat, askHint, replay, backToSettings, pause, toggleReady,
+    changeSettings, start, answer, sendChat, askHint, replay, backToSettings, pause, toggleReady, canGoOn, goOnWithout,
   } = useFlagRoom(roomCode);
   const [audioOpen, setAudioOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -214,6 +214,7 @@ export default function FlagRoom() {
         resumeNote={solo ? 'The clock has stopped and will go on from where it was.' : 'The clock has stopped for everyone and will go on from where it was.'}
         exitText={solo ? 'The game ends, and the result is not saved.' : 'The others go on without you. Your points stay in the result, and you can come back with the same room code.'}
         onToggleReady={toggleReady}
+        onGoOn={canGoOn ? goOnWithout : undefined}
         onOpenAudio={() => setAudioOpen(true)}
         onOpenChat={chat.open}
         unread={chat.unread}

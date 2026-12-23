@@ -13,6 +13,7 @@ import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { currentToken } from '../context/authStorage';
 import { keepSteady, type Sent } from './steadyConnection';
+import { useGoOn } from './useGoOn';
 import { useRoomChat } from './useRoomChat';
 
 // Outgoing messages are typed with the shared types (shared/socketEvents.ts)
@@ -27,7 +28,7 @@ interface RoomInfo {
   phase: Phase;
   settings: QuizSettings;
   players: FlagPlayer[];
-  paused: { byName: string; ready: number[]; total: number } | null;
+  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
   practice: number | null;
 }
 
@@ -220,6 +221,7 @@ export function useFlagRoom(roomCode: string | undefined) {
     });
   }, [room, question, answerTimes]);
   const iAmReady = !!room?.paused && !!user && room.paused.ready.includes(user.id);
+  const canGoOn = useGoOn(room?.paused ?? null);
 
   function changeSettings(partial: Partial<QuizSettings>) {
     // On the server, changing the level restores that level's default hints and extras
@@ -243,7 +245,7 @@ export function useFlagRoom(roomCode: string | undefined) {
   }
 
   return {
-    room, phase, solo, isHost, paused, iAmReady, connected, rejected, chat,
+    room, phase, solo, isHost, paused, iAmReady, canGoOn, connected, rejected, chat,
     question, myAnswer, hint, hintsLeft, reveal, over, streak, marks, myResults, startingAt,
     changeSettings, start, answer, sendChat,
     askHint: (index: number, type: 'letters' | 'fifty') => { socket?.emit('fq:hint', { index, type }); },
@@ -251,5 +253,6 @@ export function useFlagRoom(roomCode: string | undefined) {
     backToSettings: () => { socket?.emit('fq:toLobby'); },
     pause: () => { socket?.emit('fq:pause'); },
     toggleReady: () => { socket?.emit('fq:ready', { ready: !iAmReady }); },
+    goOnWithout: () => { socket?.emit('fq:goOn'); },
   };
 }
