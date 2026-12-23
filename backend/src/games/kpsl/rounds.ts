@@ -6,7 +6,7 @@ import { leftBehind } from '../goOn';
 import { keepRooms } from '../savedRooms';
 import {
   addMatchWin, addRoom, allRooms, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
-  heartsSnapshot, matchWinsSnapshot, peopleIn, readyInfo, waitingNames, waitingState, winsSnapshot,
+  heartsSnapshot, isLive, matchWinsSnapshot, peopleIn, readyInfo, waitingNames, waitingState, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
@@ -139,10 +139,11 @@ export function startReadyCheck(room: KpslRoom, reason: ReadyReason) {
 }
 
 export function checkAllReady(room: KpslRoom) {
-  if (!room.awaitingReady) return;
+  // The bots do not go on by themselves while everybody is away
+  if (!room.awaitingReady || !hasConnectedPlayers(room)) return;
   const connectedOrBot = room.players.filter(p => p.isConnected || p.isBot);
 
-  if (connectedOrBot.length > 0 && connectedOrBot.every(p => room.readyPlayers.has(p.userId))) {
+  if (connectedOrBot.every(p => room.readyPlayers.has(p.userId))) {
     room.awaitingReady = false;
     delete room.pausedByName;
     emitToRoom(room, 'ready:allReady');
@@ -364,8 +365,9 @@ async function finalizeRound(
     } catch (err) { logger.error({ err }, 'saving the round failed'); }
   }
 
-  // The game can end while the round is being saved, when the others leave
-  if (!hasConnectedPlayers(room) || !room.started) return;
+  // The game can end while the round is being saved, when the others leave. It goes on also when nobody is connected just now:
+  // a player who loads the page again is back in a moment.
+  if (!isLive(room) || !room.started) return;
 
   const gameWinner = soleLeader(room);
   if (gameWinner) { await endGame(room, gameWinner); return; }

@@ -543,6 +543,37 @@ describe('KPSL: pause, coming back and chat', () => {
     } finally { GRACE.pauseMs = pauseMs; }
   });
 
+  it('a round that ends while nobody is connected does not stop the game', async () => {
+    // Everybody loads the page again just when the round ends
+    const roundWithNobodyHere = async (settings: Record<string, unknown>, ids: [number, number]) => {
+      const players = [{ id: ids[0], name: 'Ville' }, { id: ids[1], name: 'Matti' }];
+      const { roomCode, sockets } = await setupRoom(players);
+      const [a, b] = sockets as [Socket, Socket];
+      await startGame(roomCode, sockets, { ...FAST, ...settings });
+      const speedup = waitFor(a, 'round:speedup');
+      a.emit('pick:submit', { roomCode, symbol: 'rock' });
+      b.emit('pick:submit', { roomCode, symbol: 'scissors' });
+      await speedup;
+      a.disconnect();
+      b.disconnect();
+      await vi.waitFor(() => expect(gameQueriesMock.saveRound).toHaveBeenCalledTimes(3), 5_000);
+      const back = await Promise.all(players.map(p => connectAs(url, p.id, p.name)));
+      const state = waitFor(back[0]!, 'room:state');
+      const next = settings.winsRequired === 3 && settings.speed === 'fast' ? waitFor(back[0]!, 'round:start') : null;
+      for (const s of back) s.emit('room:join', { roomCode });
+      return { state: await state, next: await next };
+    };
+    gameQueriesMock.saveRound.mockClear();
+    const [fast, relaxed, last] = await Promise.all([
+      roundWithNobodyHere({ winsRequired: 3, speed: 'fast' }, [1, 2]),
+      roundWithNobodyHere({ winsRequired: 3, speed: 'relaxed' }, [3, 4]),
+      roundWithNobodyHere({ winsRequired: 1 }, [5, 6]),
+    ]);
+    expect(fast.next).toMatchObject({ roundNumber: 2 });
+    expect(relaxed.state).toMatchObject({ roundActive: false, ready: { reason: 'round-gap', readyNames: [] } });
+    expect(last.state).toMatchObject({ gameOver: true, gameOverWinner: 'Ville' });
+  });
+
   it('a new game can be started only after the end of the present one', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a, b] = sockets as [Socket, Socket];
