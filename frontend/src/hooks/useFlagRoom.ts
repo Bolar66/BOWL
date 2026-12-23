@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import type { FlagClientEvents, UntypedEvents } from '../../../shared/socketEvents';
 import { overSummary } from '../components/flags/overSummary';
 import type { AnswerMark, Correctness, FlagOver, FlagPlayer, FlagQuestion, FlagReveal, HintState } from '../components/flags/types';
@@ -9,9 +9,8 @@ import type { QuizSettings } from '../constants/flags';
 import { setMusic } from '../constants/music';
 import { haptic } from '../constants/players';
 import { crowdFx, flagFx, sfx } from '../constants/sound';
-import { SERVER_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
-import { currentToken } from '../context/authStorage';
+import { liveConnection } from './liveConnection';
 import { keepSteady, type Sent } from './steadyConnection';
 import { useGoOn } from './useGoOn';
 import { useRoomChat } from './useRoomChat';
@@ -81,15 +80,14 @@ export function useFlagRoom(roomCode: string | undefined) {
 
   useEffect(() => {
     if (!signedIn || !roomCode) return;
-    // The token is read when connecting: a renewal in the background does not interrupt the game
-    const s: FlagSocket = io(`${SERVER_URL}/flags`, { auth: (cb) => cb({ token: currentToken() }) });
+    const live = liveConnection('/flags', logout);
+    const s: FlagSocket = live.socket;
     const joinRoom = () => { s.emit('fq:join', { roomCode }); };
     const steady = keepSteady(s, (silence, answer) => { s.timeout(silence).emit('fq:time', answer); }, joinRoom);
     const sentAt = (message: Sent) => Date.now() - steady.ageOf(message);
     const isLate = (message: Sent) => steady.ageOf(message) > LATE_MS;
     s.on('connect', () => { setConnected(true); joinRoom(); });
     s.on('disconnect', () => setConnected(false));
-    s.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
     s.on('fq:joinRejected', ({ message }: { message: string }) => setRejected(message));
     s.on('fq:state', (state: RoomInfo & Sent & { question: SentQuestion | null; myAnswered: boolean; hintsLeft: number; reveal: FlagReveal | null; over: FlagOver | null; chat: ChatMessage[] }) => {
       setRoom(state);
@@ -157,6 +155,7 @@ export function useFlagRoom(roomCode: string | undefined) {
       if (o.newRecord || overSummary(o, myIdRef.current).iWon) crowdFx.gameWin();
       else sfx.gameWin();
     });
+    live.open();
     // Creating the socket is the state of an external system; it is stored so that the handlers can send
     // messages
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -164,7 +163,7 @@ export function useFlagRoom(roomCode: string | undefined) {
     return () => {
       steady.stop();
       s.emit('fq:leave');
-      s.disconnect();
+      live.close();
     };
   }, [signedIn, roomCode, logout, setChatHistory]);
 

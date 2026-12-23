@@ -8,6 +8,8 @@ import { createServerClock } from './serverClock';
 const FIRST_ASKS_MS = [0, 200, 500, 1_000, 2_000];
 const ASK_EVERY_MS = 5_000;
 const SILENCE_MS = 6_000;
+// The connection has often died while the page slept, and the player is waiting for the game
+const SILENCE_AFTER_SLEEP_MS = 3_000;
 // The page has been in the background so long that something may have been missed
 const AWAY_MS = 1_000;
 
@@ -16,7 +18,9 @@ export interface Sent { at?: number }
 
 interface GameSocket {
   connected: boolean;
-  io: { engine: { close: () => void } };
+  // False when the server itself has closed or refused the connection
+  active: boolean;
+  io: { engine: { readyState?: string; close: () => void } };
   on: (event: 'connect', listener: () => void) => unknown;
   off: (event: 'connect', listener: () => void) => unknown;
 }
@@ -36,33 +40,42 @@ export function keepSteady(socket: GameSocket, askTime: AskTime, comeBack: () =>
   let asks: ReturnType<typeof setTimeout>[] = [];
   let visits = 0;
   let hiddenAt = 0;
-  // A server that has never answered is not silent but older than this page: the two are published at the same time
-  let answers = false;
+  // The way to the server that was open the last time, without the game being connected
+  let unanswered: object | null = null;
 
-  const ask = () => {
+  const ask = (silence = SILENCE_MS) => {
     const askedAt = performance.now();
     const visit = visits;
-    askTime(SILENCE_MS, (err, now) => {
+    askTime(silence, (err, now) => {
       // A page in the background may have slept in between
       if (visit !== visits || document.hidden) return;
-      if (!err) { answers = true; clock.add(askedAt, now, performance.now()); }
-      else if (socket.connected && answers) { reportFault('silent'); socket.io.engine.close(); }
+      if (!err) clock.add(askedAt, now, performance.now());
+      else if (socket.connected) { reportFault('silent'); socket.io.engine.close(); }
     });
   };
-  const startAsking = () => {
+  const startAsking = (silence = SILENCE_MS) => {
     asks.forEach(clearTimeout);
     clock.forget();
-    asks = FIRST_ASKS_MS.map(ms => setTimeout(ask, ms));
+    asks = FIRST_ASKS_MS.map(ms => setTimeout(() => ask(silence), ms));
   };
-  const regularly = setInterval(() => { if (socket.connected && !document.hidden) ask(); }, ASK_EVERY_MS);
+  const onConnect = () => startAsking();
+  const regularly = setInterval(() => {
+    if (document.hidden) return;
+    if (socket.connected) { ask(); return; }
+    // The way to the server is open, but its answer to the login was lost. Nobody would ask again.
+    const { engine } = socket.io;
+    const waiting = socket.active && engine?.readyState === 'open' ? engine : null;
+    if (waiting && waiting === unanswered) waiting.close();
+    unanswered = waiting;
+  }, ASK_EVERY_MS);
   const onVisible = () => {
     if (document.hidden) { visits += 1; hiddenAt = Date.now(); return; }
     if (Date.now() - hiddenAt < AWAY_MS || !socket.connected) return;
-    startAsking();
+    startAsking(SILENCE_AFTER_SLEEP_MS);
     comeBack();
   };
   document.addEventListener('visibilitychange', onVisible);
-  socket.on('connect', startAsking);
+  socket.on('connect', onConnect);
   if (socket.connected) startAsking();
 
   const sentAt = (message: Sent | undefined) => {
@@ -74,7 +87,7 @@ export function keepSteady(socket: GameSocket, askTime: AskTime, comeBack: () =>
     ageOf: message => performance.now() - (sentAt(message) ?? performance.now()),
     stop() {
       document.removeEventListener('visibilitychange', onVisible);
-      socket.off('connect', startAsking);
+      socket.off('connect', onConnect);
       clearInterval(regularly);
       asks.forEach(clearTimeout);
     },

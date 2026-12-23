@@ -29,11 +29,11 @@ export default function Room() {
   // The route /room/:roomCode guarantees the code; the empty string is only for the types. A link may be typed in lower case.
   const roomCode = (useParams().roomCode ?? '').toUpperCase();
   const { token, user, logout } = useAuth();
-  const { socket, connected } = useSocket(token);
+  // An expired or invalid login: the user is logged out, which leads to the login page
+  const { socket, connected } = useSocket(token, logout);
   const navigate = useNavigate();
   const location = useLocation();
-  // An expired or invalid login: the user is logged out, which leads to the login page
-  const room = useKpslRoom({ socket, roomCode, user, onAuthRejected: logout });
+  const room = useKpslRoom({ socket, roomCode, user });
   useWakeLock(room.inGame);
   const { players, mode, winsRequired, chat, amInRoom } = room;
   const [audioOpen, setAudioOpen] = useState(false);

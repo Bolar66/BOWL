@@ -44,7 +44,7 @@ describe('the result shows who has left the room', () => {
   it('rock-paper-scissors: the picture of a player who left is remembered', () => {
     const socket = new FakeSocket();
     const user = { id: 1, username: 'Ville' };
-    const { result } = renderHook(() => useKpslRoom({ socket: socket as unknown as KpslSocket, roomCode: 'ABCD', user, onAuthRejected: vi.fn() }));
+    const { result } = renderHook(() => useKpslRoom({ socket: socket as unknown as KpslSocket, roomCode: 'ABCD', user }));
     const player = (userId: number, username: string) => ({ userId, username, isHost: userId === 1, isConnected: true, isBot: false, avatarColor: 'pink' });
     socket.receive('room:players', { players: [player(1, 'Ville'), player(2, 'Aino')] });
     socket.receive('room:players', { players: [player(1, 'Ville')] });

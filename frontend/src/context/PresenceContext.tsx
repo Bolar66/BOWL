@@ -1,13 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from './AuthContext';
-import { connectPresence } from './presenceConnection';
 import { getFriends, type FriendUser } from '../api/friends';
 import Avatar from '../components/Avatar';
 import { sfx } from '../constants/sound';
 import { syncPushSubscription } from '../constants/push';
 import { isRoomPath } from '../constants/roomPath';
+import { liveConnection } from '../hooks/liveConnection';
 import Icon from '../components/Icon';
 
 type Toast =
@@ -62,19 +62,16 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     if (token) syncPushSubscription(token).catch(() => {});
   }, [token]);
 
-  const connection = useRef<ReturnType<typeof connectPresence> | null>(null);
   useEffect(() => {
     if (!signedIn) return;
-    connection.current = connectPresence();
-    const { socket } = connection.current;
+    const { socket, open, close } = liveConnection('/presence', logout);
     socket.on('friends:request', ({ from }: { from: FriendUser }) => { refresh(); pushToast({ kind: 'request', from }); });
     socket.on('friends:accepted', ({ by }: { by: FriendUser }) => { refresh(); pushToast({ kind: 'accepted', from: by }); });
     socket.on('friends:changed', refresh);
     socket.on('invite', (data: { from: FriendUser; roomCode: string; game: string; path: string }) => pushToast({ kind: 'invite', ...data }));
-    socket.on('connect_error', (err: Error) => { if (err.message === 'Invalid token') logout(); });
-    return () => { connection.current = null; socket.disconnect(); };
+    open();
+    return close;
   }, [signedIn, refresh, pushToast, logout]);
-  useEffect(() => { connection.current?.onNewLogin(); }, [token]);
 
   function dismiss(id: number) {
     setToasts(prev => prev.filter(t => t.id !== id));

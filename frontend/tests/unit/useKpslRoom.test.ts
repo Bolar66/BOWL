@@ -30,12 +30,11 @@ describe('useKpslRoom', () => {
 
   function setup() {
     const socket = new FakeSocket();
-    const onAuthRejected = vi.fn();
     const user = { id: 1, username: 'Ville' };
     const { result, unmount } = renderHook(() =>
-      useKpslRoom({ socket: socket as unknown as KpslSocket, roomCode: 'ABCD', user, onAuthRejected }));
+      useKpslRoom({ socket: socket as unknown as KpslSocket, roomCode: 'ABCD', user }));
     socket.receive('room:players', { players: [player(1, 'Ville', true), player(2, 'Aino')] });
-    return { socket, result, unmount, onAuthRejected };
+    return { socket, result, unmount };
   }
 
   it('joins the room at once and again when the connection comes back', () => {
@@ -191,14 +190,6 @@ describe('useKpslRoom', () => {
     expect(result.current.drawNotice).toBe(false);
     act(() => { vi.advanceTimersByTime(2000); });
     expect(result.current.retryMessage).toBe('');
-  });
-
-  it('logs out only for an invalid token, not for a network error', () => {
-    const { socket, onAuthRejected } = setup();
-    socket.receive('connect_error', new Error('websocket error'));
-    expect(onAuthRejected).not.toHaveBeenCalled();
-    socket.receive('connect_error', new Error('Invalid token'));
-    expect(onAuthRejected).toHaveBeenCalledOnce();
   });
 
   it('removes all listeners when the page is left', () => {

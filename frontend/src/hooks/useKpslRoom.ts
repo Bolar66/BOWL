@@ -57,11 +57,10 @@ export const FINAL_REVEAL_MS = 3000;
 
 // The state of a rock-paper-scissors room: messages from the server, the player's actions and the sounds of
 // the game. Contains no user interface, so the course of a game can be tested with just a fake socket.
-export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
+export function useKpslRoom({ socket, roomCode, user }: {
   socket: KpslSocket | null;
   roomCode: string;
   user: { id: number; username: string } | null;
-  onAuthRejected: () => void;
 }) {
   const chat = useRoomChat(socket, user?.id);
   const { setHistory: setChatHistory } = chat;
@@ -335,11 +334,6 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
 
     socket.on('room:joinRejected', ({ message }: { message: string }) => setJoinRejected(message));
 
-    socket.on('connect_error', (err: Error) => {
-      // An expired or invalid login: the user is logged out, which leads to the login page
-      if (err.message === 'Invalid token') onAuthRejected();
-    });
-
     socket.on('game:over', ({ winner, reason, finalWins, matchWins: mw }: {
       winner: string | null; reason?: GameOverReason; finalWins: WinsEntry[]; matchWins: { userId: number; wins: number }[];
     }) => {
@@ -442,11 +436,11 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       socket.off('connect', joinRoom);
       [
         'room:state', 'room:players', 'settings:update', 'round:start', 'round:retry', 'pick:count', 'round:speedup',
-        'round:reveal', 'room:joinRejected', 'connect_error', 'game:over', 'game:reset', 'game:pause', 'ready:check',
+        'round:reveal', 'room:joinRejected', 'game:over', 'game:reset', 'game:pause', 'ready:check',
         'ready:status', 'ready:allReady', 'game:pausedBy', 'round:missed', 'error:message', 'easter:light',
       ].forEach(ev => socket.off(ev));
     };
-  }, [socket, roomCode, onAuthRejected, myName, setChatHistory]);
+  }, [socket, roomCode, myName, setChatHistory]);
 
   // The number of seconds is calculated from the end time, so it does not drift from the server's timer
   useEffect(() => {
