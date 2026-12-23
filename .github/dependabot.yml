@@ -6,6 +6,10 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    # typescript-eslint, which checks the code, supports only TypeScript versions before 6.1. Remove this when it supports 7.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       # Small updates share one pull request, so there are not dozens of them
       minor-and-patch:
@@ -15,6 +19,10 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    # typescript-eslint, which checks the code, supports only TypeScript versions before 6.1. Remove this when it supports 7.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
