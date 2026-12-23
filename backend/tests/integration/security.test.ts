@@ -112,7 +112,7 @@ describe('login tokens (JWT)', () => {
   const claimsOf = (token: string) => jwt.decode(token) as { iat: number; exp: number; sid: number };
   async function logIn() {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
-      !/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE (id|username) = \$1/i.test(sql) && [7, 'Ville'].includes(params[0] as number | string)
+      !/SELECT token_version FROM users/i.test(sql) && /FROM users WHERE (id = \$1|LOWER\(username\) = LOWER\(\$1\))/i.test(sql) && [7, 'Ville'].includes(params[0] as number | string)
         ? { rows: [user7()], rowCount: 1 }
         : defaultQuery(sql, params));
     const res = await api('/api/auth/login', { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.70' }, json: { username: 'Ville', password: PASSWORD } });
@@ -371,11 +371,14 @@ describe('e-mail verification', () => {
 describe('guessing passwords', () => {
   it('an account is locked for a while after too many wrong passwords', async () => {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
-      /FROM users WHERE username = \$1/i.test(sql) ? { rows: [{ ...user7(), username: 'Arvattava' }], rowCount: 1 } : defaultQuery(sql, params));
-    const login = (password: string) => api('/api/auth/login', { method: 'POST', json: { username: 'Arvattava', password } });
-    for (let i = 0; i < 10; i++) expect((await login(`arvaus-${i}`)).status).toBe(401);
+      /FROM users WHERE LOWER\(username\) = LOWER\(\$1\)/i.test(sql) ? { rows: [{ ...user7(), username: 'Arvattava' }], rowCount: 1 } : defaultQuery(sql, params));
+    const headers = { 'X-Forwarded-For': '203.0.113.72' };
+    const login = (password: string, username = 'Arvattava') => api('/api/auth/login', { method: 'POST', headers, json: { username, password } });
+    // Typing the name in another way does not give more guesses. The database gives the same account for all of these.
+    const ways = ['Arvattava', 'arvattava', 'ARVATTAVA', 'ArVaTtAvA'];
+    for (let i = 0; i < 10; i++) expect((await login(`arvaus-${i}`, ways[i % 4])).status).toBe(401);
     // Locked even with the right password: someone guessing must not learn that they got it right
-    expect((await login(PASSWORD)).status).toBe(429);
+    for (const way of [...ways, 'an unusual way that only the database understands']) expect((await login(PASSWORD, way)).status).toBe(429);
   });
 });
 
@@ -395,7 +398,7 @@ describe('security event log', () => {
 
   it('a wrong password and a lockout are logged; the IP only as a hash, the password never', async () => {
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
-      /FROM users WHERE username = \$1/i.test(sql) ? { rows: [{ ...user7(), id: 27, username: 'Lokitettava' }], rowCount: 1 } : defaultQuery(sql, params));
+      /FROM users WHERE LOWER\(username\) = LOWER\(\$1\)/i.test(sql) ? { rows: [{ ...user7(), id: 27, username: 'Lokitettava' }], rowCount: 1 } : defaultQuery(sql, params));
     // An own test address (reserved for documentation), so the limit per IP address does not share its quota
     // with other tests
     const headers = { 'X-Forwarded-For': '203.0.113.7' };
@@ -539,7 +542,7 @@ describe('limits on input', () => {
   it('an account made before the username rules can still log in', async () => {
     const username = 'K\u0251lle';
     poolMock.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
-      /FROM users WHERE username = \$1/i.test(sql) && params[0] === username ? { rows: [{ ...user7(), username }], rowCount: 1 } : defaultQuery(sql, params));
+      /FROM users WHERE LOWER\(username\) = LOWER\(\$1\)/i.test(sql) && params[0] === username ? { rows: [{ ...user7(), username }], rowCount: 1 } : defaultQuery(sql, params));
     const headers = { 'X-Forwarded-For': '203.0.113.62' };
     const res = await api('/api/auth/login', { method: 'POST', headers, json: { username, password: PASSWORD } });
     expect(res.status).toBe(200);
