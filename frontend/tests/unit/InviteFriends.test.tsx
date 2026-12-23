@@ -1,0 +1,50 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import RoomInvite from '../../src/components/RoomInvite';
+
+const api = vi.hoisted(() => ({ getFriends: vi.fn(), inviteFriend: vi.fn() }));
+vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token' }) }));
+vi.mock('../../src/api/friends', () => api);
+
+const LINK = `${window.location.origin}/room/ABCD`;
+const writeText = vi.fn();
+const friend = { id: 5, username: 'Aino', avatarEmoji: null, avatarColor: null, avatarImage: null, presence: 'online' };
+const openSheet = async () => {
+  render(<RoomInvite roomCode="ABCD" path="/room/ABCD" message="Come and play!" memberIds={[1]} />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invite a friend' })); });
+  return within(screen.getByRole('dialog', { name: 'Invite friends' }));
+};
+
+beforeEach(() => {
+  api.getFriends.mockReset().mockResolvedValue({ friends: [], incoming: [], outgoing: [] });
+  api.inviteFriend.mockReset().mockResolvedValue({ ok: true });
+  writeText.mockReset().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('inviting from a room', () => {
+  it('a player without friends in the app sends the link and stays in the room', async () => {
+    const sheet = await openSheet();
+    expect(sheet.queryByRole('link')).toBeNull();
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Share link' })); });
+    expect(writeText).toHaveBeenCalledWith(LINK);
+    expect(sheet.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('the link is shown if the browser does not let the app copy it', async () => {
+    writeText.mockRejectedValue(new Error('not allowed'));
+    const sheet = await openSheet();
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Share link' })); });
+    expect(sheet.getByText(LINK)).toBeInTheDocument();
+  });
+
+  it('a friend in the app is invited with one press', async () => {
+    api.getFriends.mockResolvedValue({ friends: [friend], incoming: [], outgoing: [] });
+    const sheet = await openSheet();
+    expect(sheet.queryByRole('button', { name: 'Share link' })).toBeNull();
+    await act(async () => { fireEvent.click(sheet.getByRole('button', { name: 'Invite' })); });
+    expect(api.inviteFriend).toHaveBeenCalledWith('token', 5, 'ABCD');
+    expect(sheet.getByText('Invited')).toBeInTheDocument();
+  });
+});

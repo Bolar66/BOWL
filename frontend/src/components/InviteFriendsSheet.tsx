@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Icon from './Icon';
 import Modal from './Modal';
 import Avatar from './Avatar';
 import { useAuth } from '../context/AuthContext';
 import { getFriends, inviteFriend, type FriendLists } from '../api/friends';
+import type { useShareLink } from '../hooks/useShareLink';
 import '../pages/Friends.css';
 
 const PRESENCE_LABEL = { playing: 'Playing now', online: 'Online', offline: 'Offline' };
 
 // Inviting friends from the lobby of a game room: the friend gets a notification that leads straight to the
-// room
-export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds }: {
-  open: boolean; onClose: () => void; roomCode: string; memberIds: number[];
+// room. A player without friends in the app, such as a guest, sends the link of the room instead.
+export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds, link }: {
+  open: boolean; onClose: () => void; roomCode: string; memberIds: number[]; link: ReturnType<typeof useShareLink>;
 }) {
   const { token } = useAuth();
   const [lists, setLists] = useState<FriendLists | null>(null);
@@ -46,7 +46,14 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds 
       <h2 className="sheet-title">Invite friends</h2>
       {error && <p className="alert alert-warn">{error}</p>}
       {lists && lists.friends.length === 0 && (
-        <p className="sheet-sub">You don’t have any friends here yet. <Link to="/friends">Add friends</Link> with a friend code.</p>
+        <>
+          <p className="sheet-sub">Send your friends the link of this room. They can join with just a nickname.</p>
+          <button className="btn btn-primary btn-block" onClick={link.share}>
+            <Icon name={link.copied ? 'check' : 'share'} />{link.copied ? 'Copied' : 'Share link'}
+          </button>
+          {link.linkToCopy && <p className="share-link">{link.linkToCopy}</p>}
+          <p className="faint invite-later">Friends you add on the Friends page appear here, and you can invite them with one press.</p>
+        </>
       )}
       {lists && lists.friends.length > 0 && (
         <ul className="friend-list invite-list">

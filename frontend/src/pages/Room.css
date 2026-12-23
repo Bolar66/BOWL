@@ -75,6 +75,7 @@
 .invite-buttons .btn { padding: 0 12px; font-size: 15px; }
 .share-link { font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .invite-list { margin-bottom: 8px; }
+.invite-later { font-size: 14px; text-align: center; text-wrap: balance; }
 .invited { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--accent-text); }
 
 .lobby-section { display: flex; flex-direction: column; gap: 16px; }
