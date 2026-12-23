@@ -127,6 +127,7 @@ export default function RoomLobby({
 
   return (
     <main className="room-lobby">
+      <h1 className="sr-only">Rock Paper Scissors</h1>
       <div className="lobby-people">
         <RoomInvite
           roomCode={roomCode}

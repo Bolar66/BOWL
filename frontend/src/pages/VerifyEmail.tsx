@@ -24,7 +24,7 @@ export default function VerifyEmail() {
   }, [token]);
 
   return (
-    <div className="auth-page">
+    <main className="auth-page">
       <BowlLogo size={40} />
       <div className="card auth-card" aria-live="polite">
         {state.status === 'loading' && <h1 className="auth-title">Confirming…</h1>}
@@ -43,6 +43,6 @@ export default function VerifyEmail() {
           </>
         )}
       </div>
-    </div>
+    </main>
   );
 }

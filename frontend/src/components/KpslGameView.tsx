@@ -65,6 +65,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
 
   return (
     <main className="game">
+      <h1 className="sr-only">Rock Paper Scissors</h1>
       <GameTable
         players={players}
         winsRequired={room.winsRequired}

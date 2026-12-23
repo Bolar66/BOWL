@@ -65,14 +65,14 @@ export default function FlagRoom() {
   if (rejected) {
     return (
       <div className="room-page">
-        <div className="room-center">
+        <main className="room-center">
           <div className="card rejected">
             <BowlArt pieces="flags" />
             <h1>Can’t join room {roomCode}</h1>
             <p className="muted">{rejected}</p>
             <button className="btn btn-primary btn-block" onClick={leave}>Back to Flag Quiz</button>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -130,6 +130,7 @@ export default function FlagRoom() {
               </div>
             ) : (
               <div className="lobby-people">
+                <h1 className="sr-only">Flag Quiz</h1>
                 <RoomInvite roomCode={room.roomCode} path={`/flag-quiz/${room.roomCode}`} message="Come and play Flag Quiz!" memberIds={memberIds} />
                 <PlayerBowl
                   players={room.players.map(p => ({ ...p, away: !p.connected }))}
@@ -156,6 +157,8 @@ export default function FlagRoom() {
         )
       ) : (
         <main className="flag-main">
+          {/* The results have a heading of their own */}
+          {phase !== 'over' && <h1 className="sr-only">Flag Quiz</h1>}
           {phase === 'starting' && startingAt && (
             <FlagCountdown
               startingAt={startingAt}

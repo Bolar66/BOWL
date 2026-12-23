@@ -76,11 +76,14 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
     : mode === 'forgot' ? 'Send a reset link'
     : 'Sign up';
 
+  // The form for a forgotten password has a heading of its own
+  const Name = mode === 'forgot' ? 'div' : 'h1';
+
   return (
-    <div className={`auth-page login mode-${mode}`}>
+    <main className={`auth-page login mode-${mode}`}>
       <div className="auth-hero">
         <BowlArt pieces="all" drop />
-        <div className="wordmark">BOWL</div>
+        <Name className="wordmark">BOWL</Name>
         <p className="auth-tagline">
           {comingToRoom ? 'You’ve been invited to a game! Choose a nickname to join in.' : 'Games with friends, in real time.'}
         </p>
@@ -182,6 +185,6 @@ export default function AuthForm({ initialMode }: AuthFormProps) {
         <Link to="/privacy">Privacy</Link> <Link to="/about">Terms</Link>
       </p>
       </div>
-    </div>
+    </main>
   );
 }

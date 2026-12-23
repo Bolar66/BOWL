@@ -90,14 +90,14 @@ export default function TriviaRoom() {
   if (rejected) {
     return (
       <div className="room-page">
-        <div className="room-center">
+        <main className="room-center">
           <div className="card rejected">
             <BowlArt pieces="trivia" />
             <h1>Can’t join room {roomCode}</h1>
             <p className="muted">{rejected}</p>
             <button className="btn btn-primary btn-block" onClick={leave}>Back to {SHOW_NAME}</button>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -137,6 +137,7 @@ export default function TriviaRoom() {
             </div>
           ) : (
             <div className="lobby-people">
+              <h1 className="sr-only">{SHOW_NAME}</h1>
               <RoomInvite roomCode={room.roomCode} path={`/trivia/${room.roomCode}`} message={`Come and play ${SHOW_NAME}!`} memberIds={memberIds} />
               <PlayerBowl players={room.players.map(p => ({ ...p, away: !p.connected }))} capacity={TRIVIA_MAX_PLAYERS} hostId={room.hostId} myUserId={user?.id} bubbles={chat.bubbles} />
             </div>
