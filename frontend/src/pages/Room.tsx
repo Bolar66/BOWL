@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { inviteFriend } from '../api/friends';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
 import { useKpslRoom, type GameOverReason } from '../hooks/useKpslRoom';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { usePageTitle } from '../hooks/usePageTitle';
 import KpslTopbar from '../components/KpslTopbar';
 import KpslGameView from '../components/KpslGameView';
@@ -39,17 +39,10 @@ export default function Room() {
   const [audioOpen, setAudioOpen] = useState(false);
   usePageTitle('Rock Paper Scissors');
 
-  // "Invite to a game" in the friend list creates a room and passes the friend to invite here. The invite is sent
-  // only when you are in the room yourself (the server checks it). The state is cleared at once, so that the
-  // invite is not sent again e.g. on a page reload.
-  const { inviteFriendId, addBot: wantsBot } = (location.state ?? {}) as { inviteFriendId?: number; addBot?: boolean };
-  useEffect(() => {
-    if (!inviteFriendId || !amInRoom || !token || !roomCode) return;
-    navigate(location.pathname, { replace: true, state: null });
-    inviteFriend(token, inviteFriendId, roomCode).catch(err => console.warn('The invite failed', err));
-  }, [inviteFriendId, amInRoom, token, roomCode, navigate, location.pathname]);
+  useInviteOnArrival(roomCode, amInRoom);
 
   // "Play against a bot" in the menu: the bot is added once, when the room is ready
+  const { addBot: wantsBot } = (location.state ?? {}) as { addBot?: boolean };
   const botAdded = useRef(false);
   const { isHost, addBot } = room;
   useEffect(() => {

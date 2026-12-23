@@ -9,7 +9,7 @@ import { pool } from '../../src/db/pool';
 import { clearTrouble, countTrouble } from '../../src/monitoring/alerts';
 import { cleanFault, purgeOldFaults, saveFault } from '../../src/monitoring/clientFaults';
 import { purgeOldSecurityEvents } from '../../src/security/events';
-import { api, guest, member, newName, ok, open, useRealServer } from './helpers';
+import { api, enter, guest, member, newName, ok, open, useRealServer } from './helpers';
 
 const mailer = vi.hoisted(() => ({
   sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}), mailAvailable: () => true, checkMail: async () => {},
@@ -30,6 +30,41 @@ describe('accounts in a real database', () => {
     expect(seen).toMatchObject({ headToHead: { games: 0, myWins: 0, theirWins: 0 }, flagHeadToHead: { games: 0 }, triviaHeadToHead: { games: 0 }, triviaStats: [], stats: { games: [] } });
     await ok(`/friends/${friend.id}`, { method: 'DELETE', token: me.token });
     expect((await ok('/friends', { token: me.token })).friends).toEqual([]);
+  });
+
+  it('a friend is invited to any game, and changing the game sends a new invite', async () => {
+    const [me, friend] = [await member(), await member()];
+    const { profile } = await ok('/profile/me', { token: friend.token });
+    await ok('/friends/requests', { method: 'POST', token: me.token, body: { code: profile.friendCode } });
+    await ok(`/friends/requests/${me.id}/accept`, { method: 'POST', token: friend.token });
+    const invites: { game: string; path: string }[] = [];
+    (await open(friend, '/presence')).on('invite', ({ game, path }: { game: string; path: string }) => invites.push({ game, path }));
+    const invite = (roomCode: string) => api(`/friends/${friend.id}/invite`, { method: 'POST', token: me.token, body: { roomCode } });
+
+    const [flags, trivia] = [await open(me, '/flags'), await open(me, '/trivia')];
+    const flagRoom: string = (await flags.emitWithAck('fq:create', { solo: false, level: 'tourist' })).roomCode;
+    const triviaRoom: string = (await trivia.emitWithAck('tv:create', { solo: false })).roomCode;
+    // Only a player who is in the room can invite there
+    expect((await invite(flagRoom)).status).toBe(400);
+    await enter(flags, 'fq', flagRoom);
+    await enter(trivia, 'tv', triviaRoom);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+      expect((await invite(flagRoom)).data).toEqual({ ok: true });
+      later(4_000);
+      expect((await invite(flagRoom)).data).toEqual({ ok: true, throttled: true });
+      expect((await invite(triviaRoom)).data).toEqual({ ok: true });
+      // Going back and forth between two rooms does not get past the pause
+      expect((await invite(flagRoom)).data).toEqual({ ok: true, throttled: true });
+      later(16_000);
+      expect((await invite(triviaRoom)).data).toEqual({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    const [flagInvite, triviaInvite] = [{ game: 'Flag Quiz', path: `/flag-quiz/${flagRoom}` }, { game: 'Brain Bowl', path: `/trivia/${triviaRoom}` }];
+    await vi.waitFor(() => expect(invites).toEqual([flagInvite, triviaInvite, triviaInvite]));
   });
 
   it('a declined friend request cannot be sent again at once, and cancelling one does not send new notifications', async () => {

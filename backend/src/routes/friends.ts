@@ -13,8 +13,11 @@ import { isUniqueViolation } from '../utils/errors';
 import { logger } from '../utils/logger';
 
 const router = Router();
-const INVITE_COOLDOWN_MS = 15 * 1000;
-const lastInviteAt = new Map<string, number>();
+// An invite reaches the phone of the friend, so there is a pause between them. It is shorter for another room: the player
+// changed their mind about the game, and the friend must get the right address.
+const SAME_ROOM_PAUSE_MS = 15_000;
+const OTHER_ROOM_PAUSE_MS = 3_000;
+const lastInvite = new Map<string, { roomCode: string; at: number }>();
 
 router.use(authenticateToken);
 // Against guessing codes: searches and requests are limited
@@ -273,9 +276,10 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
     if (!game) return res.status(400).json({ error: 'Join the room first' });
 
     const key = `${req.userId}:${otherId}`;
-    const now = Date.now();
-    if ((lastInviteAt.get(key) ?? 0) > now - INVITE_COOLDOWN_MS) return res.json({ ok: true, throttled: true });
-    lastInviteAt.set(key, now);
+    const last = lastInvite.get(key);
+    const pause = last?.roomCode === roomCode ? SAME_ROOM_PAUSE_MS : OTHER_ROOM_PAUSE_MS;
+    if (last && last.at > Date.now() - pause) return res.json({ ok: true, throttled: true });
+    lastInvite.set(key, { roomCode, at: Date.now() });
 
     const me = await loadUser(req.userId!);
     if (!me) return res.status(404).json({ error: 'User not found' });

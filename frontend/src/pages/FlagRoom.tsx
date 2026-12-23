@@ -32,6 +32,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { keepSteady, type Sent } from '../hooks/steadyConnection';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import type { ChatMessage } from '../constants/chat';
 import { LEVEL_BY_VALUE, type QuizSettings } from '../constants/flags';
 import { sfx, crowdFx, flagFx } from '../constants/sound';
@@ -103,6 +104,7 @@ export default function FlagRoom() {
   const [audioOpen, setAudioOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   usePageTitle('Flag Quiz');
+  useInviteOnArrival(roomCode, !!room);
   const myIdRef = useRef<number | undefined>(user?.id);
   // One-time flags per room: the same page can change rooms (e.g. to practice), so the code is remembered
   const soloSettingsApplied = useRef<string | null>(null);

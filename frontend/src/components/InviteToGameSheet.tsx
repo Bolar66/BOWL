@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Modal from './Modal';
+import BowlArt from './BowlArt';
+import type { StatsGame } from './GameSwitch';
+import { useAuth } from '../context/AuthContext';
+import { AuthError, createGame } from '../api/games';
+import { createFlagRoom } from '../api/flags';
+import { createTriviaRoom } from '../api/trivia';
+import { SHOW_NAME } from '../constants/trivia';
+import { withInvite } from '../hooks/useInviteOnArrival';
+import { MAX_PLAYERS as KPSL_MAX } from '../../../shared/kpsl';
+import { MAX_PLAYERS as FLAGS_MAX } from '../../../shared/flags';
+import { TRIVIA_MAX_PLAYERS } from '../../../shared/trivia';
+import '../pages/Lobby.css';
+import './InviteToGameSheet.css';
+
+// open makes a new room and gives its address
+const GAMES: { game: StatsGame; name: string; players: string; open: (token: string) => Promise<string> }[] = [
+  { game: 'kpsl', name: 'Rock Paper Scissors', players: `2–${KPSL_MAX} players`, open: async token => `/room/${(await createGame(token, 'classic', 3)).room_code}` },
+  { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createFlagRoom(token, { solo: false })}` },
+  { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createTriviaRoom(token, false)}` },
+];
+
+// "Invite to a game" in the friend list and in a friend's profile: the game is picked here, and the friend is invited when
+// you are in the new room (useInviteOnArrival)
+export default function InviteToGameSheet({ friend, onClose }: { friend: { id: number; username: string } | null; onClose: () => void }) {
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState<StatsGame | null>(null);
+  const [error, setError] = useState('');
+
+  function close() {
+    if (opening) return;
+    setError('');
+    onClose();
+  }
+
+  async function pick({ game, open }: (typeof GAMES)[number]) {
+    if (!token || !friend || opening) return;
+    setOpening(game);
+    setError('');
+    try {
+      navigate(await open(token), withInvite(friend.id));
+    } catch (err) {
+      if (err instanceof AuthError) { logout(); return; }
+      setError(err instanceof Error ? err.message : 'Creating the room failed');
+      setOpening(null);
+    }
+  }
+
+  return (
+    <Modal open={!!friend} label="Pick a game" onBackdrop={close}>
+      <h2 className="sheet-title">Pick a game</h2>
+      <p className="sheet-sub invite-to"><b>{friend?.username}</b> gets an invite to your new room.</p>
+      {error && <p className="alert alert-warn" role="alert">{error}</p>}
+      <div className="posters mini-posters">
+        {GAMES.map(g => (
+          <button key={g.game} className={`poster poster-${g.game}`} onClick={() => pick(g)} disabled={!!opening} aria-busy={opening === g.game}>
+            <span className="poster-text">
+              <b className="poster-title">{g.name}</b>
+              <span className="poster-sub">{opening === g.game ? 'Opening a room…' : g.players}</span>
+            </span>
+            <BowlArt pieces={g.game} />
+          </button>
+        ))}
+      </div>
+      <button className="btn btn-ghost btn-block" onClick={close} disabled={!!opening}>Cancel</button>
+    </Modal>
+  );
+}

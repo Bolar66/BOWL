@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
-import { AuthError, createGame } from '../api/games';
+import { AuthError } from '../api/games';
 import { getFriendProfile, removeFriend, type HeadToHead, type PublicProfile } from '../api/friends';
 import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from '../api/profile';
 import FlagStatsPanel from '../components/FlagStatsPanel';
@@ -10,6 +10,7 @@ import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BackLink from '../components/BackLink';
+import InviteToGameSheet from '../components/InviteToGameSheet';
 import Modal from '../components/Modal';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
@@ -41,6 +42,7 @@ export default function PlayerProfile() {
   const [error, setError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [inviting, setInviting] = useState(false);
   usePageTitle(profile?.username ?? 'Player');
 
   const handleError = useCallback((err: unknown) => {
@@ -69,17 +71,6 @@ export default function PlayerProfile() {
 
   const h2h = { kpsl: headToHead, flags: flagHeadToHead, trivia: triviaHeadToHead }[game];
 
-  async function invite() {
-    setBusy(true);
-    try {
-      const game = await createGame(token!, 'classic', 3);
-      navigate(`/room/${game.room_code}`, { state: { inviteFriendId: id } });
-    } catch (err) {
-      handleError(err);
-      setBusy(false);
-    }
-  }
-
   async function remove() {
     setBusy(true);
     try {
@@ -106,7 +97,7 @@ export default function PlayerProfile() {
           <>
             <div className="split-top">
             <ProfileHeader user={profile} badge={<span className={`presence ${profile.presence}`}>{PRESENCE_LABEL[profile.presence]}</span>}>
-              <button className="btn btn-primary btn-sm" onClick={invite} disabled={busy}>Invite to a game</button>
+              <button className="btn btn-primary btn-sm" onClick={() => setInviting(true)}>Invite to a game</button>
             </ProfileHeader>
             </div>
 
@@ -172,6 +163,8 @@ export default function PlayerProfile() {
           </>
         )}
       </main>
+
+      <InviteToGameSheet friend={inviting ? profile : null} onClose={() => setInviting(false)} />
 
       <Modal open={confirmRemove} label="Remove friend" onBackdrop={() => setConfirmRemove(false)}>
         <h2 className="sheet-title">Remove {profile?.username} from your friends?</h2>

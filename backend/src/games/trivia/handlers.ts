@@ -32,7 +32,7 @@ export function attachTrivia(namespace: Namespace) {
   setNamespace(namespace);
 
   addRoomResolvers({
-    name: 'Trivia',
+    name: 'Brain Bowl',
     path: (roomCode) => `/trivia/${roomCode}`,
     inGame: (userId) => [...rooms.values()].some(r => isRunning(r) && !!r.players.get(userId)?.sockets.size),
     isInRoom: (userId, roomCode) => !!rooms.get(roomCode)?.players.has(userId),
