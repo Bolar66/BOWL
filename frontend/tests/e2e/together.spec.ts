@@ -7,7 +7,10 @@ test('two players play a round of rock-paper-scissors', async ({ page: host, gue
   await host.goto('/rps');
   await host.getByRole('button', { name: 'Create a room' }).click();
   await expect(host).toHaveURL(/\/room\/[A-Z0-9]{4}$/);
-  const { page: visitor, name } = await friend(host.url());
+  // The link works in lower case, too
+  const code = host.url().slice(-4);
+  const { page: visitor, name } = await friend(host.url().replace(code, code.toLowerCase()));
+  await expect(visitor.getByRole('img', { name: `Room code ${code.split('').join(' ')}` })).toBeVisible();
   await expect(host.getByRole('listitem').filter({ hasText: name })).toBeVisible();
   await expect(visitor.getByRole('listitem').filter({ hasText: guest })).toBeVisible();
 

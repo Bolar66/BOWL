@@ -26,8 +26,8 @@ const GAME_OVER_REASON_TEXT: Record<GameOverReason, string> = {
 // The room of rock-paper-scissors: puts the parts of the view together. The state of the game and the
 // messages are in the hook useKpslRoom.
 export default function Room() {
-  // The route /room/:roomCode guarantees the code; the empty string is only for the types
-  const { roomCode = '' } = useParams();
+  // The route /room/:roomCode guarantees the code; the empty string is only for the types. A link may be typed in lower case.
+  const roomCode = (useParams().roomCode ?? '').toUpperCase();
   const { token, user, logout } = useAuth();
   const { socket, connected } = useSocket(token);
   const navigate = useNavigate();

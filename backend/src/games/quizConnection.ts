@@ -108,6 +108,8 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
         const result = quiz.schemas[event as keyof Payloads].safeParse(data);
         if (!result.success) {
           logger.debug({ event, userId }, 'invalid socket message dropped');
+          // The code comes from the address of the page, and a copied link may have something extra in it
+          if (event === `${prefix}:join`) socket.emit(`${prefix}:joinRejected`, { message: roomNotFound(quiz.name) });
           return;
         }
         // The device joins again by itself, but everything else is done by the player

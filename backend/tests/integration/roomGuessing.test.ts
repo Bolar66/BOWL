@@ -79,6 +79,15 @@ describe.each(['flags', 'kpsl'] as const)('guessing room codes: %s', (game) => {
     expect(await tryJoin(await connectTo(game, base + 2), game, roomCode)).toBe('joined');
   });
 
+  it('a link with something extra in it is answered like an unknown room, and a code in lower case works', async () => {
+    const { roomCode } = await openRoom(game, base + 40);
+    const player = await connectTo(game, base + 41);
+    for (const odd of [`${roomCode}.`, roomCode.slice(1), '<script>', 'A'.repeat(500)]) {
+      expect(await tryJoin(player, game, odd), odd.slice(0, 20)).toMatch(/^Room not found in/);
+    }
+    expect(await tryJoin(player, game, roomCode.toLowerCase())).toBe('joined');
+  });
+
   it('a few mistyped codes do not stop a player from joining', async () => {
     const { roomCode } = await openRoom(game, base + 10);
     const player = await connectTo(game, base + 11);
