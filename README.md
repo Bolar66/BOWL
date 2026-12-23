@@ -254,3 +254,7 @@ BOWL was made together with Claude Code, an AI coding assistant, and the work wa
 - **The checks are automatic instead:** types, lint, unit, integration, database and browser tests, CodeQL and `npm audit` run on every pull request. Claude Code also reviewed the whole app as a security specialist, a senior engineer and a team lead, and the findings became [issues](https://github.com/Bolar66/BOWL/issues?q=is%3Aissue).
 
 Not every pull request has been small. The trivia show, for example, came in one that was far too big to review in one sitting. The rule of one issue and one small pull request has been followed since the milestone [A game night that just works](https://github.com/Bolar66/BOWL/milestone/2).
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The flags, music, sound effects and fonts were made by others and keep their own licences (MIT, CC0 and SIL Open Font License). They are listed with their authors in the app under [About and terms](https://bowl-weur.onrender.com/about).
