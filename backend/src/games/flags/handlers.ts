@@ -1,10 +1,9 @@
 import type { Namespace } from 'socket.io';
 import { flagSchemas } from '../../realtime/schemas';
 import type { FlagClientPayloads } from '../../../../shared/socketEvents';
-import { connectedPlayers } from '../clock';
 import { attachQuiz } from '../quizConnection';
 import { clock } from './clock';
-import { backToLobby, startGame, submitAnswer } from './game';
+import { backToLobby, startGame, stopWaiting, submitAnswer } from './game';
 import { fiftyFiftyHint, letterHint } from './quiz';
 import {
   isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, createRoom, ensureHost, isRunning,
@@ -20,7 +19,7 @@ export function attachFlagQuiz(namespace: Namespace) {
 
   attachQuiz<FlagClientPayloads, FlagClientPayloads['fq:create'], Settings, Player, Room>(namespace, {
     kind: 'flags', prefix: 'fq', name: 'Flag Quiz', path: '/flag-quiz', maxPlayers: MAX_PLAYERS, schemas: flagSchemas,
-    rooms, clock, isRunning, ensureHost, roomInfo, broadcastRoom, sanitizeSettings, startGame, backToLobby,
+    rooms, clock, isRunning, ensureHost, roomInfo, broadcastRoom, sanitizeSettings, startGame, backToLobby, stopWaiting,
     createRoom: (userId, { solo, level, practice }) => {
       // Practice on missed flags: only known flags, no duplicates
       const codes = [...new Set((practice ?? []).filter(c => VALID_CODES.has(c)))].slice(0, MAX_PRACTICE);
@@ -36,12 +35,6 @@ export function attachFlagQuiz(namespace: Namespace) {
       reveal: room.phase === 'reveal' ? room.lastReveal : null,
       over: room.phase === 'over' ? room.lastOver : null,
     }),
-    stopWaiting: (room) => {
-      const present = connectedPlayers(room);
-      if (room.phase === 'question' && !room.paused && present.length > 0 && present.every(p => room.answers.has(p.userId))) {
-        clock.schedule(room, 'revealQuestion', 300);
-      }
-    },
   }, (on, { userId, room: currentRoom }) => {
     on('fq:answer', ({ index, value }) => {
       const room = currentRoom();
