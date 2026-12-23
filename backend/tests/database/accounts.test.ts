@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { purgeExpiredVerifications } from '../../src/auth/emailVerification';
+import { hashToken, purgeExpiredVerifications } from '../../src/auth/emailVerification';
 import { purgeGamesWithoutPlayers, purgeUnusedGuests } from '../../src/auth/guests';
 import { purgeExpiredResets } from '../../src/auth/passwordReset';
 import { purgeExpiredSessions } from '../../src/auth/tokens';
@@ -147,6 +147,36 @@ describe('accounts in a real database', () => {
     expect((await api('/profile/me', { token: account.token })).status).toBe(401);
     expect((await api('/auth/login', { method: 'POST', body: { username: account.name, password: account.password } })).status).toBe(401);
     await ok('/auth/login', { method: 'POST', body: { username: account.name, password } });
+  });
+
+  it('the links in the email end when the password or the address changes', async () => {
+    const account = await member();
+    const send = async (kind: 'reset' | 'verify', email = '') => {
+      const token = randomBytes(32).toString('hex');
+      await (kind === 'reset'
+        ? pool.query("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')", [account.id, hashToken(token)])
+        : pool.query("INSERT INTO email_verifications (user_id, email, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 day')", [account.id, email, hashToken(token)]));
+      return token;
+    };
+    const statusOf = async (kind: 'reset' | 'verify', token: string) =>
+      (await api(kind === 'reset' ? '/auth/reset' : '/auth/verify-email', { method: 'POST', body: { token, password: account.password } })).status;
+    const strangers = `${newName().toLowerCase()}@example.com`;
+
+    // Somebody who knows the password has asked for a link to an address of their own, and the owner changes the password
+    let links = { reset: await send('reset'), verify: await send('verify', strangers) };
+    const password = randomBytes(12).toString('hex');
+    const { token, profile } = await ok('/profile/password', { method: 'POST', token: account.token, body: { password, currentPassword: account.password } });
+    expect(profile.pendingEmail).toBeNull();
+    expect([await statusOf('verify', links.verify), await statusOf('reset', links.reset)]).toEqual([400, 400]);
+
+    // The same with a reset
+    links = { reset: await send('reset'), verify: await send('verify', strangers) };
+    expect([await statusOf('reset', links.reset), await statusOf('verify', links.verify)]).toEqual([200, 400]);
+    expect((await api('/profile/me', { token })).status).toBe(401);
+
+    // A reset link that went to the address used before
+    links = { reset: await send('reset'), verify: await send('verify', `${newName().toLowerCase()}@example.com`) };
+    expect([await statusOf('verify', links.verify), await statusOf('reset', links.reset)]).toEqual([200, 400]);
   });
 
   it('capital letters in the username do not matter when logging in', async () => {

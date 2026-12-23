@@ -9,6 +9,7 @@ import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } 
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
 import { isUniqueViolation } from '../utils/errors';
 import { cancelEmailVerification, refuseVerification, requestEmailVerification } from '../auth/emailVerification';
+import { cancelResetLinks } from '../auth/passwordReset';
 import { mailAvailable } from '../utils/mailer';
 import { securityEvent } from '../security/events';
 
@@ -148,6 +149,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
         if (checked.email === null) {
           set('email', null);
           await cancelEmailVerification(req.userId!);
+          await cancelResetLinks(req.userId!);
           securityEvent('email_removed', { req, userId: req.userId, username: req.username });
         } else {
           newEmail = checked.email;
@@ -267,6 +269,9 @@ router.post('/password', authenticateToken, sensitiveLimit, async (req: AuthRequ
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, req.userId]);
     // Changing the password logs out the other devices; this device gets a new token
     await revokeTokens(req.userId!);
+    // Somebody who knew the old password may have asked for a link to an address of their own. A guest had no password that
+    // anybody could have known, and may be waiting for the link.
+    if (!isGuest) await Promise.all([cancelEmailVerification(req.userId!), cancelResetLinks(req.userId!)]);
     securityEvent(isGuest ? 'password_set' : 'password_changed', { req, userId: req.userId, username: req.username });
     const updated = await loadUser(req.userId!);
     if (!updated) return res.status(404).json({ error: 'User not found' });

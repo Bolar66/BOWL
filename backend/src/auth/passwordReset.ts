@@ -38,6 +38,11 @@ export async function sendResetLink(identifier: string, req: Request) {
   );
 }
 
+// When the password or the address of the account changes in another way
+export async function cancelResetLinks(userId: number): Promise<void> {
+  await pool.query('DELETE FROM password_resets WHERE user_id = $1', [userId]);
+}
+
 // A link that does not work any more is of no use to anyone
 export async function purgeExpiredResets(): Promise<void> {
   await pool.query('DELETE FROM password_resets WHERE expires_at < now()');

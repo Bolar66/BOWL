@@ -3,8 +3,8 @@ import { pool } from '../db/pool';
 import { rateLimit } from '../middleware/rateLimit';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { mailAvailable } from '../utils/mailer';
-import { confirmEmail, hashToken, refuseVerification, requestEmailVerification } from '../auth/emailVerification';
-import { sendResetLink } from '../auth/passwordReset';
+import { cancelEmailVerification, confirmEmail, hashToken, refuseVerification, requestEmailVerification } from '../auth/emailVerification';
+import { cancelResetLinks, sendResetLink } from '../auth/passwordReset';
 import { endSession, renewSession, revokeTokens, startSession } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, needsRehash, verifyPassword } from '../auth/passwords';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../middleware/loginGuard';
@@ -228,6 +228,8 @@ router.post('/reset', async (req, res) => {
     if (!reset) return usedUp();
     // A reset often means that someone else got into the account: all devices are logged out
     await revokeTokens(reset.user_id);
+    // They may also have asked to move the account to an address of their own
+    await cancelEmailVerification(reset.user_id);
     // Many wrong passwords often come before a reset, and a lock from them must not refuse the new one
     clearLoginFailures(owner.rows[0].username);
     securityEvent('password_reset_completed', { req, userId: reset.user_id });
@@ -244,6 +246,8 @@ router.post('/verify-email', async (req, res) => {
   try {
     const result = await confirmEmail(token);
     if (result.ok) {
+      // The reset links went to the address that was used before
+      await cancelResetLinks(result.userId);
       securityEvent('email_verified', { req, userId: result.userId });
       return res.json({ ok: true, email: result.email });
     }
