@@ -1,7 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
+    <!-- Chrome may translate a page in English by itself. It then changes the texts behind the back of React, and the app stops
+         in the middle of a game. Both marks are needed: one is the standard, and the other is what Chrome looks for. -->
+    <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0D09" />
     <!-- The theme is set at once, so the page does not flash in the wrong colour (public/theme-init.js) -->
