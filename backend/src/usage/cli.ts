@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Client } from 'pg';
+import { strictTls } from '../db/url';
 import { formatFaults, formatUsageReport, parseDays, type FaultRow, type UsageRow } from './report';
 
 // npm run stats [-- days]: prints the anonymous usage totals and the faults in browsers. Reads STATS_DATABASE_URL if it is set (e.g. a
@@ -9,7 +10,7 @@ async function main() {
   if (!connectionString) throw new Error('Set DATABASE_URL or STATS_DATABASE_URL in backend/.env');
   const days = parseDays(process.argv[2]);
 
-  const client = new Client({ connectionString, connectionTimeoutMillis: 10_000 });
+  const client = new Client({ connectionString: strictTls(connectionString), connectionTimeoutMillis: 10_000 });
   await client.connect();
   try {
     await client.query('BEGIN READ ONLY');

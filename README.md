@@ -178,7 +178,7 @@ npm run dev          # http://localhost:5173
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `DATABASE_URL` | PostgreSQL connection string (required). Write `sslmode=verify-full` at its end: the server itself always checks the certificate of the database, but the migrations read the string as it is |
 | `JWT_SECRET` | Secret for signing login tokens (required) |
 | `FRONTEND_URL` | Frontend origin(s), comma-separated; only these are allowed by CORS. Leave unset in development, where the Vite dev server proxies `/api` and `/socket.io` to the backend |
 | `APP_URL` | Origin used in password reset links (defaults to `FRONTEND_URL`) |
