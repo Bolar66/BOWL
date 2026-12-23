@@ -1,3 +1,4 @@
+import { apiAsset } from '../config';
 import { colorOf, initial } from '../constants/players';
 import type { AvatarData } from '../components/Avatar';
 import { formatNumber } from '../constants/trivia';
@@ -25,8 +26,11 @@ export function loadFaces(people: readonly Person[], onReady: () => void) {
   for (const { avatarImage } of people) {
     if (!avatarImage || pictures.has(avatarImage)) continue;
     const image = new Image();
+    // The picture comes from the address of the server. Without this the browser would not give the finished screen to the
+    // graphics card.
+    image.crossOrigin = 'anonymous';
     image.onload = () => { pictures.set(avatarImage, image); onReady(); };
-    image.src = avatarImage;
+    image.src = apiAsset(avatarImage);
   }
 }
 

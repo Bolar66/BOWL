@@ -124,10 +124,3 @@ export async function createGameRow(
   }
   throw new Error('no free room code was found');
 }
-
-// Fetches the player's profile picture when they join a room
-export async function getUserAvatar(userId: number): Promise<{ avatarEmoji: string | null; avatarColor: string | null; avatarImage: string | null }> {
-  const result = await pool.query('SELECT avatar_emoji, avatar_color, avatar_image FROM users WHERE id = $1', [userId]);
-  const row = result.rows[0];
-  return { avatarEmoji: row?.avatar_emoji ?? null, avatarColor: row?.avatar_color ?? null, avatarImage: row?.avatar_image ?? null };
-}

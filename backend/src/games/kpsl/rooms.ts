@@ -1,4 +1,5 @@
 import type { Namespace } from 'socket.io';
+import type { Avatar } from '../../db/avatars';
 import type { ChatMessage } from '../../utils/chat';
 import { MAX_PLAYERS, STARTING_HEARTS, leadersAtTarget, type LobbySettings, type Mode, type Speed } from './rules';
 import type { KpslPlayKind } from '../../usage/counters';
@@ -7,7 +8,8 @@ import { logger } from '../../utils/logger';
 // Rock-paper-scissors: room state in memory. Each room is one object, and cleaning up a room is one delete
 // from the map (timers are stopped first).
 
-export interface RoomPlayer {
+// The bots have no picture of their own
+export interface RoomPlayer extends Partial<Avatar> {
   socketId: string;
   userId: number;
   username: string;
@@ -15,9 +17,6 @@ export interface RoomPlayer {
   wasHost: boolean;
   isConnected: boolean;
   isBot: boolean;
-  avatarEmoji?: string | null;
-  avatarColor?: string | null;
-  avatarImage?: string | null;
 }
 
 export interface SymbolStat { count: number; wins: number; losses: number; draws: number; }
@@ -95,6 +94,17 @@ export function setNamespace(namespace: Namespace) {
 // Every message has the time when it was sent, so that the browser knows if it was held up on the way
 export function emitToRoom(room: KpslRoom, event: string, data?: object) {
   ns?.to(room.code).emit(event, { ...data, at: Date.now() });
+}
+
+// What the players see of each other. The rest of a player is for the server only, such as the id of the connection.
+export function publicPlayers(room: KpslRoom) {
+  return room.players.map(({ userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage }) => ({
+    userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage,
+  }));
+}
+
+export function broadcastPlayers(room: KpslRoom) {
+  emitToRoom(room, 'room:players', { players: publicPlayers(room) });
 }
 
 export function getRoom(code: string): KpslRoom | undefined {

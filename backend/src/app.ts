@@ -11,6 +11,7 @@ import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import triviaRoutes from './routes/trivia';
+import pictureRoutes from './routes/pictures';
 import faultRoutes from './routes/faults';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
 import { FRONTEND_DIR } from './web/paths';
@@ -39,7 +40,7 @@ app.use((_req, res, next) => {
   if (isProduction) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
-// The API returns only JSON and flag images: a browser must not run anything from its responses (e.g. a
+// The API returns only JSON and pictures: a browser must not run anything from its responses (e.g. a
 // script inside an SVG), and other sites must not embed them.
 app.use(['/api', '/socket.io'], (_req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
@@ -60,6 +61,7 @@ app.use('/api/friends', friendRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/flags', flagRoutes);
 app.use('/api/trivia', triviaRoutes);
+app.use('/api/pictures', pictureRoutes);
 app.use('/api/faults', faultRoutes);
 
 // Invalid JSON or a request that is too large: a clear answer without any server internals

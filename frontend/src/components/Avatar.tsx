@@ -1,3 +1,4 @@
+import { apiAsset } from '../config';
 import { colorOf, initial } from '../constants/players';
 
 export interface AvatarData {
@@ -6,6 +7,7 @@ export interface AvatarData {
   isBot?: boolean;
   avatarEmoji?: string | null;
   avatarColor?: string | null;
+  // The picture itself, or its address on the server (in the game rooms)
   avatarImage?: string | null;
 }
 
@@ -30,7 +32,7 @@ export default function Avatar({ player, size = 36, className = '' }: AvatarProp
         width: size,
         height: size,
         fontSize: isEmoji ? size * 0.55 : size * 0.42,
-        background: player.avatarImage ? `center / cover no-repeat url("${player.avatarImage}")` : background,
+        background: player.avatarImage ? `center / cover no-repeat url("${apiAsset(player.avatarImage)}")` : background,
       }}
       aria-hidden="true"
     >

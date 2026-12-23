@@ -1,4 +1,5 @@
 import type { Namespace } from 'socket.io';
+import { getAvatar, NO_AVATAR } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
@@ -11,7 +12,7 @@ import { triviaSchemas } from '../../realtime/schemas';
 import { logger } from '../../utils/logger';
 import type { TriviaClientPayloads } from '../../../../shared/socketEvents';
 import {
-  MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, getAvatar, roomInfo, rooms, sanitizeSettings,
+  MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, roomInfo, rooms, sanitizeSettings,
   setNamespace, handOf, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';
@@ -115,7 +116,7 @@ export function attachTrivia(namespace: Namespace) {
       socket.join(room.code);
       // The place in the room is taken before the database is asked, so that two players cannot take the last one
       const player = existing ?? {
-        userId, username: socket.username!, avatarEmoji: null, avatarColor: null, avatarImage: null, sockets: new Set<string>(),
+        userId, username: socket.username!, ...NO_AVATAR, sockets: new Set<string>(),
         score: 0, correct: 0, closest: 0, answered: 0, answerMs: 0, streak: 0, boost: 0, secrets: [],
       };
       player.sockets.add(socket.id);

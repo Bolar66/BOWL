@@ -1,5 +1,6 @@
 import type { Namespace } from 'socket.io';
-import { createGameRow, getGameIdByRoomCode, getLatestGameByRoomCode, getUserAvatar, markGameStarted } from '../../db/gameQueries';
+import { createGameRow, getGameIdByRoomCode, getLatestGameByRoomCode, markGameStarted } from '../../db/gameQueries';
+import { getAvatar, NO_AVATAR } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
@@ -13,7 +14,7 @@ import { findSavedRoom } from '../savedRooms';
 import { kpslSchemas, parsePayload } from '../../realtime/schemas';
 import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
-  addBot, allRooms, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
+  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, readyNames, roomStateFor, setNamespace,
 } from './rooms';
 import {
   beginGame, checkAllReady, checkResumeAfterPlayerReady, manualPause, playerDisconnected, removePlayerFromRoom,
@@ -123,9 +124,9 @@ export function attachKpsl(namespace: Namespace) {
       const joinError = getRoomJoinError(roomCode, userId);
       if (joinError) { reject(joinError); return; }
 
-      let avatar = { avatarEmoji: null as string | null, avatarColor: null as string | null, avatarImage: null as string | null };
+      let avatar = NO_AVATAR;
       try {
-        avatar = await getUserAvatar(userId);
+        avatar = await getAvatar(userId);
       } catch (err) {
         logger.error({ err }, 'fetching the profile picture failed');
       }
@@ -169,7 +170,7 @@ export function attachKpsl(namespace: Namespace) {
         });
       }
 
-      emitToRoom(room, 'room:players', { players: room.players });
+      broadcastPlayers(room);
       socket.emit('room:state', { ...roomStateFor(room, userId), at: Date.now() });
       if (wasWaiting) checkResumeAfterPlayerReady(room);
     });
@@ -190,14 +191,14 @@ export function attachKpsl(namespace: Namespace) {
         return;
       }
       addBot(room);
-      emitToRoom(room, 'room:players', { players: room.players });
+      broadcastPlayers(room);
     });
 
     onEvent(socket, 'room:removeBot', ({ roomCode, userId: botId }) => {
       const { room, player } = me(roomCode);
       if (!room || !player?.isHost || room.started || typeof botId !== 'number' || botId >= 0) return;
       room.players = room.players.filter(p => p.userId !== botId);
-      emitToRoom(room, 'room:players', { players: room.players });
+      broadcastPlayers(room);
     });
 
     onEvent(socket, 'settings:update', ({ roomCode, settings }) => {

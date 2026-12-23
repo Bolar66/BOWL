@@ -4,7 +4,7 @@ import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
 import { keepRooms } from '../savedRooms';
 import {
-  addMatchWin, addRoom, allRooms, anyPlayerWaiting, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
+  addMatchWin, addRoom, allRooms, anyPlayerWaiting, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
   heartsSnapshot, matchWinsSnapshot, readyNames, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
@@ -405,7 +405,7 @@ export function convertToBot(room: KpslRoom, userId: number) {
   player.isBot = true;
   player.wasHost = false;
   delete room.timers.disconnect[userId];
-  emitToRoom(room, 'room:players', { players: room.players });
+  broadcastPlayers(room);
 
   if (!hasConnectedPlayers(room)) { cleanupRoom(room); return; }
 
@@ -465,7 +465,7 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   }
   delete room.picks[userId];
   room.readyPlayers.delete(userId);
-  emitToRoom(room, 'room:players', { players: remaining });
+  broadcastPlayers(room);
 
   if (!room.started) return;
   if (remaining.length < 2) { endGameEarly(room, room.players[0]?.userId ?? null, 'forfeit'); return; }
@@ -525,7 +525,7 @@ export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
 
   room.timers.disconnect[player.userId] = setTimeout(() => convertToBot(room, player.userId), GRACE.returnMs);
 
-  emitToRoom(room, 'room:players', { players: room.players });
+  broadcastPlayers(room);
 }
 
 // Over a restart of the server every player is like one whose connection dropped: the round starts again when they are back,
