@@ -167,6 +167,26 @@ describe('useKpslRoom', () => {
     expect(result.current.retryMessage).toBe('You and Aino ran out of time: one heart lost, a hand was drawn');
   });
 
+  it('who ran out of time is still told when the result comes at the same moment', () => {
+    const { socket, result } = setup();
+    const text = 'You ran out of time: one heart lost, a hand was drawn';
+    socket.receive('round:start', start);
+    socket.receive('round:missed', { names: ['Ville'], retry: false });
+    socket.receive('round:reveal', reveal(['Aino']));
+    expect(result.current.retryMessage).toBe(text);
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(result.current.retryMessage).toBe('');
+    // A draw is told on the table as well
+    socket.receive('round:start', { ...start, roundNumber: 2 });
+    socket.receive('round:missed', { names: ['Ville'], retry: false });
+    socket.receive('round:retry', { reason: 'draw' });
+    expect(result.current).toMatchObject({ retryMessage: text, drawNotice: true });
+    // The next result does not leave a text about the round before
+    socket.receive('round:start', { ...start, roundNumber: 2 });
+    socket.receive('round:reveal', reveal(['Aino']));
+    expect(result.current.retryMessage).toBe('');
+  });
+
   it('the game ends, and a rematch uses the same settings', () => {
     const { socket, result } = setup();
     socket.receive('round:start', start);

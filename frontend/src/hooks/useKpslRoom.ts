@@ -140,6 +140,8 @@ export function useKpslRoom({ socket, roomCode, user }: {
     let messageTimer: ReturnType<typeof setTimeout> | undefined;
     let drawTimer: ReturnType<typeof setTimeout> | undefined;
     let hitTimer: ReturnType<typeof setTimeout> | undefined;
+    // Somebody ran out of time in the round that ends now. The result comes at the same moment, and must not hide it.
+    let missedNow = false;
     function showRetryMessage(text: string) {
       setRetryMessage(text);
       clearTimeout(messageTimer);
@@ -227,6 +229,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
     socket.on('round:start', ({ roundNumber, duration: roundDuration, mode, dnf, hearts, decider, at }: {
       roundNumber: number; duration: number; mode: GameMode; dnf: string[]; hearts: HeartsEntry[]; decider: string[];
     } & Sent) => {
+      missedNow = false;
       setGameActive(true);
       setRoundNumber(roundNumber);
       setMode(mode);
@@ -251,7 +254,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
 
     socket.on('round:retry', ({ reason, results }: { reason: string; results?: RevealResult[] }) => {
       if (reason !== 'draw') return;
-      showRetryMessage('A draw. Try again!');
+      if (!missedNow) showRetryMessage('A draw. Try again!');
       setDrawNotice(true);
       setDrawHands(results ?? null);
       sfx.flip();
@@ -264,6 +267,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
     });
 
     socket.on('round:missed', (missed: MissedRound) => {
+      missedNow = true;
       showRetryMessage(missedText(missed, myName));
       if (missed.names.includes(myName)) haptic([60, 40, 60]);
     });
@@ -295,7 +299,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
       setWins(data.wins);
       setHearts(data.hearts || []);
       setNextDecider(data.decider || []);
-      setRetryMessage('');
+      if (!missedNow) setRetryMessage('');
       setShowWinnerBanner(true);
       const iWon = data.winners.includes(myName) && !data.isDraw;
       // The music ducks for the reveal and the crowd
