@@ -85,7 +85,7 @@ export function attachKpsl(namespace: Namespace) {
     // in the room it does not exist: a different answer would tell which guessed room codes are right.
     const me = (roomCode: string) => {
       const room = isInRoom(roomCode) ? getRoom(roomCode) : undefined;
-      return { room, player: room?.players.find(p => p.socketId === socket.id) };
+      return { room, player: room?.players.find(p => p.sockets.has(socket.id)) };
     };
 
     tellTime(socket, 'room:time', new TokenBucket(EVENT_BURST, EVENTS_PER_SECOND));
@@ -138,15 +138,15 @@ export function attachKpsl(namespace: Namespace) {
       const players = room.players;
       const existing = players.find(p => p.userId === userId);
       const player = existing ?? {
-        socketId: socket.id, userId, username: socket.username!,
+        sockets: new Set<string>(), userId, username: socket.username!,
         isHost: false, wasHost: false, isConnected: true, isBot: false, ...NO_AVATAR,
       };
+      player.sockets.add(socket.id);
       let wasWaiting = false;
 
       if (existing) {
         // Coming back (page reload, lost connection, or a player who was turned into a bot)
         wasWaiting = !existing.isConnected;
-        existing.socketId = socket.id;
         existing.isConnected = true;
         existing.username = socket.username!;
         existing.isBot = false;
@@ -182,6 +182,12 @@ export function attachKpsl(namespace: Namespace) {
       const { room, player } = me(roomCode);
       if (!room || !player) return;
       socket.leave(roomCode);
+      // Leaving is for the player and not for the tab. An old connection of a phone may also look open for a while.
+      for (const id of player.sockets) {
+        if (id === socket.id) continue;
+        namespace.to(id).emit('room:joinRejected', { message: 'You left this room in another tab or on another device.' });
+        namespace.in(id).socketsLeave(roomCode);
+      }
       removePlayerFromRoom(room, player.userId);
     });
 
@@ -355,8 +361,8 @@ export function attachKpsl(namespace: Namespace) {
 
     socket.on('disconnect', () => {
       for (const room of [...allRooms()]) {
-        const player = room.players.find(p => p.socketId === socket.id && p.isConnected);
-        if (!player) continue;
+        const player = room.players.find(p => p.sockets.delete(socket.id));
+        if (!player || player.sockets.size > 0) continue;
         // A player who leaves from the lobby leaves the room; during a game the seat is kept for a return
         if (!room.started) removePlayerFromRoom(room, player.userId);
         else playerDisconnected(room, player);

@@ -70,6 +70,40 @@ describe('KPSL: joining a room', () => {
     expect((await rejected).message).toMatch(/^Room not found in Rock Paper Scissors\. Check the code/);
   });
 
+  it('a second tab does not take the place of the first one, and closing it does not take the player out', async () => {
+    const { roomCode, sockets: [host, friend] } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const tab = await connectAs(url, 1, 'Ville');
+    const state = waitFor(tab, 'room:state');
+    tab.emit('room:join', { roomCode });
+    await state;
+    for (const from of [host!, tab]) {
+      const settings = waitFor(friend!, 'settings:update');
+      from.emit('settings:update', { roomCode, settings: { winsRequired: from === tab ? 5 : 2 } });
+      expect((await settings).winsRequired).toBe(from === tab ? 5 : 2);
+    }
+    const quiet = expectNoEvent(friend!, 'room:players', 300);
+    tab.disconnect();
+    await quiet;
+    const ready = waitFor(friend!, 'ready:check');
+    host!.emit('game:start', { roomCode, ...FAST });
+    expect((await ready).total).toBe(2);
+  });
+
+  it('leaving in one tab takes the player out, and the other tab is told', async () => {
+    const { roomCode, sockets: [host, friend] } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const tab = await connectAs(url, 2, 'Matti');
+    const state = waitFor(tab, 'room:state');
+    tab.emit('room:join', { roomCode });
+    await state;
+    const [told, players] = [waitFor(friend!, 'room:joinRejected'), waitFor(host!, 'room:players', d => d.players.length === 1)];
+    tab.emit('room:leave', { roomCode });
+    expect((await told).message).toMatch(/^You left this room in another tab/);
+    await players;
+    const quiet = expectNoEvent(friend!, 'chat:message', 300);
+    host!.emit('chat:send', { roomCode, text: 'Hello?' });
+    await quiet;
+  });
+
   it('the player list updates and the creator is the host', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }]);
     const s2 = await connectAs(url, 2, 'Matti');
