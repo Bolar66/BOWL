@@ -6,7 +6,7 @@ import { leftBehind } from '../goOn';
 import { keepRooms } from '../savedRooms';
 import {
   addMatchWin, addRoom, allRooms, anyPlayerWaiting, broadcastPlayers, cleanupRoom, clearBotPicks, deciderIds, deciderNames, emitToRoom, getRoundDuration, hasConnectedPlayers,
-  heartsSnapshot, matchWinsSnapshot, readyInfo, waitingState, winsSnapshot,
+  heartsSnapshot, matchWinsSnapshot, peopleIn, readyInfo, waitingState, winsSnapshot,
   type GameOverReason, type KpslRoom, type ReadyReason, type RoomPlayer,
 } from './rooms';
 
@@ -32,7 +32,8 @@ export function beginGame(room: KpslRoom, settings: LobbySettings) {
   room.started = true;
   delete room.away;
   delete room.lastCompletedRound;
-  room.playKind = room.players.filter(p => !p.isBot).length > 1 ? 'friends' : 'bots';
+  room.participants = new Set(peopleIn(room));
+  room.playKind = room.participants.size > 1 ? 'friends' : 'bots';
   countUsage(`kpsl_started_${room.playKind}`);
 
   startReadyCheck(room, 'game-start');
@@ -244,7 +245,7 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
     if (autoLosers.length === 1) finalizeForcedLoss(room, roundNumber, autoLosers[0]!);
     // Neither player picked and no hearts are left: the game ends without a winner,
     // otherwise it would replay the same round for ever
-    else endGameEarly(room, null, 'inactive');
+    else endGame(room, undefined, 'inactive');
     return;
   }
 
@@ -260,7 +261,7 @@ function handleTimeout(room: KpslRoom, roundNumber: number) {
   }
   // If nobody picked and everyone is out of hearts, the game ends without a winner instead of getting stuck
   if (players.every(p => room.dnf.has(p.userId))) {
-    endGameEarly(room, null, 'inactive');
+    endGame(room, undefined, 'inactive');
     return;
   }
   checkAllPicked(room, roundNumber);
@@ -331,7 +332,8 @@ async function finalizeRound(
   }));
 
   for (const p of players) {
-    if (dnfSet.has(p.userId)) continue;
+    // What a bot picks is not a pick of the player whose place it has
+    if (p.isBot || dnfSet.has(p.userId)) continue;
     const symbol = room.picks[p.userId];
     if (!symbol) continue;
     const outcome = isDraw ? 'draw' : winnerUserIds.includes(p.userId) ? 'win' : 'loss';
@@ -366,7 +368,7 @@ async function finalizeRound(
   if (!hasConnectedPlayers(room) || !room.started) return;
 
   const gameWinner = soleLeader(room);
-  if (gameWinner) { await finishGame(room, gameWinner, players); return; }
+  if (gameWinner) { await endGame(room, gameWinner); return; }
   // Somebody paused the game while the round was being saved: the ready check starts the next round, or has already done it
   if (room.awaitingReady || room.timers.nextRound || room.currentRound !== -1) return;
 
@@ -383,8 +385,9 @@ function soleLeader(room: KpslRoom): RoomPlayer | undefined {
   return leaders.length === 1 ? room.players.find(p => p.userId === leaders[0]) : undefined;
 }
 
-// The end of a game that was played to the win target
-async function finishGame(room: KpslRoom, winner: RoomPlayer, players: RoomPlayer[]) {
+// The end of a game. A reason means that it ended before anyone had reached the win target: either the others left (the one who
+// stayed wins) or neither player was picking any more (no winner).
+async function endGame(room: KpslRoom, winner: RoomPlayer | undefined, reason?: GameOverReason) {
   clearTimeout(room.timers.round); delete room.timers.round;
   clearTimeout(room.timers.nextRound); delete room.timers.nextRound;
   clearBotPicks(room);
@@ -396,23 +399,32 @@ async function finishGame(room: KpslRoom, winner: RoomPlayer, players: RoomPlaye
   // right away. The room is kept: the players stay for a rematch.
   room.started = false;
 
-  addMatchWin(room, winner.userId);
-  room.gameOverWinner = winner.username;
+  addMatchWin(room, winner?.userId);
+  room.gameOverWinner = winner?.username ?? null;
+  room.gameOverReason = reason;
   room.easterEggUsed = false;
-  emitToRoom(room, 'game:over', { winner: winner.username, finalWins: winsSnapshot(room), matchWins: matchWinsSnapshot(room) });
-  // Only games played to the win target count as finished; a forfeit ends in endGameEarly
-  countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
+  emitToRoom(room, 'game:over', { winner: room.gameOverWinner, finalWins: winsSnapshot(room), reason, matchWins: matchWinsSnapshot(room) });
+  logger.info({ room: room.code, reason }, 'game ended');
+  // Only games played to the win target count as finished
+  if (!reason) countUsage(`kpsl_finished_${room.playKind ?? 'bots'}`);
 
   if (room.gameId) {
+    const { participants } = room;
     try {
-      const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
-      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winner.userId);
+      const playerWins = room.players.filter(p => participants.has(p.userId)).map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
+      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winner && participants.has(winner.userId) ? winner.userId : null);
     } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
   }
 }
 
-// The connection did not come back in time: the player continues as a bot, so that the game does not get
-// stuck
+// The connection did not come back in time. A game that is running goes on with a bot, and a waiting room without the player.
+function giveUpWaiting(room: KpslRoom, player: RoomPlayer) {
+  if (player.isConnected) return;
+  if (room.started) convertToBot(room, player.userId);
+  else { removePlayerFromRoom(room, player.userId); broadcastPauseState(room); }
+}
+
+// The player continues as a bot, so that the game does not get stuck
 export function convertToBot(room: KpslRoom, userId: number) {
   const player = room.players.find(p => p.userId === userId);
   if (!player || player.isConnected) return;
@@ -430,34 +442,6 @@ export function convertToBot(room: KpslRoom, userId: number) {
     checkAllReady(room);
   } else {
     checkResumeAfterPlayerReady(room);
-  }
-}
-
-// Ends the game before anyone has reached the win target: either the others left (the one who stayed wins) or
-// neither player was picking any more (no winner)
-async function endGameEarly(room: KpslRoom, winnerUserId: number | null, reason: GameOverReason) {
-  clearTimeout(room.timers.round); delete room.timers.round;
-  clearTimeout(room.timers.nextRound); delete room.timers.nextRound;
-  delete room.pendingNextRound;
-  room.awaitingReady = false;
-  room.roundPaused = false;
-  room.currentRound = -1;
-  room.started = false;
-
-  const players = room.players;
-  const winner = players.find(p => p.userId === winnerUserId)?.username ?? null;
-  room.gameOverWinner = winner;
-  room.gameOverReason = reason;
-  room.easterEggUsed = false;
-  if (winnerUserId !== null) addMatchWin(room, winnerUserId);
-  emitToRoom(room, 'game:over', { winner, finalWins: winsSnapshot(room), reason, matchWins: matchWinsSnapshot(room) });
-  logger.info({ room: room.code, reason }, 'game ended');
-
-  if (room.gameId) {
-    try {
-      const playerWins = players.map(p => ({ userId: p.userId, wins: room.wins[p.userId] || 0 }));
-      await finalizeGame(room.gameId, room.mode || 'classic', playerWins, room.symbolStats, winnerUserId);
-    } catch (err) { logger.error({ err }, 'saving the statistics failed'); }
   }
 }
 
@@ -483,10 +467,10 @@ export function removePlayerFromRoom(room: KpslRoom, userId: number) {
   broadcastPlayers(room);
 
   if (!room.started) return;
-  if (remaining.length < 2) { endGameEarly(room, room.players[0]?.userId ?? null, 'forfeit'); return; }
+  if (remaining.length < 2) { endGame(room, remaining[0], 'forfeit'); return; }
   // The others of a deciding round left: the one who stayed has won
   const winner = soleLeader(room);
-  if (winner) { finishGame(room, winner, remaining); return; }
+  if (winner) { endGame(room, winner); return; }
 
   if (room.awaitingReady) {
     emitToRoom(room, 'ready:status', readyInfo(room));
@@ -515,7 +499,7 @@ export function checkResumeAfterPlayerReady(room: KpslRoom) {
     delete room.pendingNextRound;
     // The server stopped between the last round and the end of the game
     const winner = soleLeader(room);
-    if (winner) { void finishGame(room, winner, room.players); return; }
+    if (winner) { void endGame(room, winner); return; }
     scheduleRound(room, next, 1000);
   }
 }
@@ -538,7 +522,7 @@ export function playerDisconnected(room: KpslRoom, player: RoomPlayer) {
     broadcastPauseState(room);
   }, GRACE.pauseMs);
 
-  room.timers.disconnect[player.userId] = setTimeout(() => convertToBot(room, player.userId), GRACE.returnMs);
+  room.timers.disconnect[player.userId] = setTimeout(() => giveUpWaiting(room, player), GRACE.returnMs);
 
   broadcastPlayers(room);
 }
@@ -563,11 +547,7 @@ keepRooms('kpsl', {
     const room = addRoom(state);
     for (const p of room.players) {
       if (p.isBot) continue;
-      room.timers.disconnect[p.userId] = setTimeout(() => {
-        if (p.isConnected) return;
-        if (room.started) convertToBot(room, p.userId);
-        else { removePlayerFromRoom(room, p.userId); broadcastPauseState(room); }
-      }, GRACE.returnMs);
+      room.timers.disconnect[p.userId] = setTimeout(() => giveUpWaiting(room, p), GRACE.returnMs);
     }
   },
 });

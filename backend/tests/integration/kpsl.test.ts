@@ -392,6 +392,53 @@ describe('KPSL: pause, coming back and chat', () => {
     } finally { GO_ON.afterMs = afterMs; }
   });
 
+  it('a rematch is saved for a player who comes back to it, but not for one who is away', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }, { id: 3, name: 'Aino' }]);
+    const [a, b, c] = sockets as [Socket, Socket, Socket];
+    const times = { ...GRACE };
+    Object.assign(GRACE, { pauseMs: 20, returnMs: 60 });
+    // The bots are quick and always pick scissors
+    vi.spyOn(Math, 'random').mockReturnValue(0.7);
+    try {
+      await startGame(roomCode, sockets);
+      const bots = waitFor(a, 'room:players', d => d.players.filter((p: { isBot: boolean }) => p.isBot).length === 2);
+      b.disconnect();
+      c.disconnect();
+      await bots;
+      const play = async () => {
+        const over = waitFor(a, 'game:over');
+        const pick = () => a.emit('pick:submit', { roomCode, symbol: 'rock' });
+        a.on('round:start', pick);
+        pick();
+        await over;
+        a.off('round:start', pick);
+      };
+      await play();
+      await vi.waitFor(() => expect(gameQueriesMock.finalizeGame).toHaveBeenCalled());
+      const savedFor = () => gameQueriesMock.finalizeGame.mock.lastCall as unknown as [number, string, { userId: number }[], Record<number, unknown>, number | null];
+      // Everyone was in the first game, but only the hands of the one who stayed are counted
+      expect(savedFor()[2].map(p => p.userId)).toEqual([1, 2, 3]);
+      expect(Object.keys(savedFor()[3])).toEqual(['1']);
+
+      gameQueriesMock.finalizeGame.mockClear();
+      const round = waitFor(a, 'round:start');
+      a.emit('game:replay', { roomCode, autoStart: true, mode: 'classic', winsRequired: 1 });
+      await round;
+      expect(gameQueriesMock.markGameStarted.mock.lastCall![1]).toEqual([1]);
+      const back = await connectAs(url, 2, 'Matti');
+      const state = waitFor(back, 'room:state');
+      back.emit('room:join', { roomCode });
+      await state;
+      back.on('round:start', () => back.emit('pick:submit', { roomCode, symbol: 'scissors' }));
+      back.emit('pick:submit', { roomCode, symbol: 'scissors' });
+      await play();
+      await vi.waitFor(() => expect(gameQueriesMock.finalizeGame).toHaveBeenCalled());
+      expect(savedFor()[2].map(p => p.userId)).toEqual([1, 2]);
+    } finally {
+      Object.assign(GRACE, times);
+    }
+  });
+
   it('a pause just before the first round keeps the round from starting', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket];

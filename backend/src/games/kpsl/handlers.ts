@@ -14,7 +14,7 @@ import { findSavedRoom } from '../savedRooms';
 import { kpslSchemas, parsePayload } from '../../realtime/schemas';
 import type { KpslClientPayloads } from '../../../../shared/socketEvents';
 import {
-  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, readyInfo, roomStateFor, setNamespace,
+  addBot, allRooms, broadcastPlayers, createRoom, emitToRoom, getRoom, getRoomJoinError, peopleIn, readyInfo, roomStateFor, setNamespace,
 } from './rooms';
 import {
   beginGame, checkAllReady, checkResumeAfterPlayerReady, goOnWithout, manualPause, playerDisconnected, removePlayerFromRoom,
@@ -149,6 +149,7 @@ export function attachKpsl(namespace: Namespace) {
         existing.isConnected = true;
         existing.username = socket.username!;
         existing.isBot = false;
+        if (room.started) room.participants.add(userId);
 
         clearTimeout(room.timers.disconnect[userId]);
         delete room.timers.disconnect[userId];
@@ -197,8 +198,9 @@ export function attachKpsl(namespace: Namespace) {
 
     onEvent(socket, 'room:removeBot', ({ roomCode, userId: botId }) => {
       const { room, player } = me(roomCode);
-      if (!room || !player?.isHost || room.started || typeof botId !== 'number' || botId >= 0) return;
-      room.players = room.players.filter(p => p.userId !== botId);
+      if (!room || !player?.isHost || room.started) return;
+      // Also a bot that took the place of a player who left
+      room.players = room.players.filter(p => p.userId !== botId || !p.isBot);
       broadcastPlayers(room);
     });
 
@@ -229,7 +231,7 @@ export function attachKpsl(namespace: Namespace) {
         const gameId = room.gameId ?? await getGameIdByRoomCode(roomCode);
         if (!gameId) { socket.emit('error:message', { message: 'Room not found' }); return; }
         room.gameId = gameId;
-        await markGameStarted(gameId, room.players.map(p => p.userId), settings.mode, settings.winsRequired);
+        await markGameStarted(gameId, peopleIn(room), settings.mode, settings.winsRequired);
       } catch (err) {
         logger.error({ err, room: roomCode }, 'starting the game failed');
         socket.emit('error:message', { message: 'Server error. Please try again.' });
@@ -287,9 +289,9 @@ export function attachKpsl(namespace: Namespace) {
       }
 
       try {
-        const { id: gameId } = await createGameRow(finalMode, finalWins, player.userId, room.players.map(p => p.userId));
+        const { id: gameId } = await createGameRow(finalMode, finalWins, player.userId, peopleIn(room));
         room.gameId = gameId;
-        if (autoStart) await markGameStarted(gameId, room.players.map(p => p.userId), finalMode, finalWins);
+        if (autoStart) await markGameStarted(gameId, peopleIn(room), finalMode, finalWins);
       } catch (err) {
         logger.error({ err }, 'creating the new game failed');
         socket.emit('error:message', { message: 'Server error. Please try again.' });
