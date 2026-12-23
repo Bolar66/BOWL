@@ -191,6 +191,7 @@ export default function FlagRoom() {
           {phase === 'over' && over && (
             <FlagGameOverView
               over={over}
+              players={room.players}
               myUserId={user?.id}
               isHost={isHost}
               hostName={hostName}

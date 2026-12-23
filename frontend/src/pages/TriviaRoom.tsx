@@ -160,7 +160,7 @@ export default function TriviaRoom() {
         </main>
       ) : phase === 'over' && over && !onAir && (
         <main className="flag-main">
-          <TriviaOverView over={over} myUserId={user?.id} isHost={isHost} hostName={hostName} onReplay={start} onSettings={() => socket?.emit('tv:toLobby')} onExit={leave} />
+          <TriviaOverView over={over} players={room.players} myUserId={user?.id} isHost={isHost} hostName={hostName} onReplay={start} onSettings={() => socket?.emit('tv:toLobby')} onExit={leave} />
         </main>
       )}
 

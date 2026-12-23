@@ -135,15 +135,21 @@ export default function Room() {
         open={room.gameOver && !room.readyCheckActive}
         winner={room.gameOverWinner}
         subtitle={room.gameOverReason ? GAME_OVER_REASON_TEXT[room.gameOverReason] : null}
-        standings={room.standings.map((w, i) => ({
-          player: players.find(p => p.username === w.username) ?? { userId: -100 - i, username: w.username },
-          wins: w.wins,
-        }))}
+        standings={room.standings.map((w, i) => {
+          const here = players.find(p => p.username === w.username);
+          return {
+            player: here ?? room.seenPlayers[w.username] ?? { userId: -100 - i, username: w.username },
+            wins: w.wins,
+            // A bot may have the place of a player who left. The bots of the room itself have a negative number.
+            left: w.username !== room.myName && (!here || (here.isBot ? here.userId > 0 : !here.isConnected)),
+          };
+        })}
         myUserId={user?.id}
         myUsername={room.myName}
         matchWins={room.matchWins}
         hostName={room.hostName}
         isHost={room.isHost}
+        alone={players.length < 2}
         onReplay={room.replay}
         onBackToLobby={room.backToLobby}
         onExit={exit}

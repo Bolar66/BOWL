@@ -67,6 +67,8 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
   const { setHistory: setChatHistory } = chat;
 
   const [players, setPlayers] = useState<Player[]>([]);
+  // Also the players who have left: the results at the end still show their pictures
+  const [seenPlayers, setSeenPlayers] = useState<Record<string, Player>>({});
   const [settings, setSettings] = useState<LobbySettings>(DEFAULT_LOBBY_SETTINGS);
   const [mode, setMode] = useState<GameMode>('classic');
   const [winsRequired, setWinsRequired] = useState(3);
@@ -212,7 +214,10 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
       setShowWinnerBanner(false);
     });
 
-    socket.on('room:players', ({ players }: { players: Player[] }) => setPlayers(players));
+    socket.on('room:players', ({ players }: { players: Player[] }) => {
+      setPlayers(players);
+      setSeenPlayers(seen => ({ ...seen, ...Object.fromEntries(players.map(p => [p.username, p])) }));
+    });
 
     socket.on('settings:update', (s: LobbySettings) => setSettings(s));
 
@@ -536,7 +541,7 @@ export function useKpslRoom({ socket, roomCode, user, onAuthRejected }: {
     // Pause and ready check
     paused, waitingFor, readyCheckActive, readyReason, readyNames, readyTotal, iAmReady, canGoOn, pausedByName,
     // End of the game
-    gameOver, gameOverWinner, gameOverReason, standings: finalWins ?? wins,
+    gameOver, gameOverWinner, gameOverReason, standings: finalWins ?? wins, seenPlayers,
     smokeActive,
     chat,
     changeSettings, startGame, pick, replay, backToLobby, leave, submitReady, toggleReady, goOnWithout, togglePause,
