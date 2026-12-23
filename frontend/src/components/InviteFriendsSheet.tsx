@@ -7,6 +7,8 @@ import { getFriends, inviteFriend, type FriendLists } from '../api/friends';
 import type { useShareLink } from '../hooks/useShareLink';
 import '../pages/Friends.css';
 
+// The notice of the invite is on the friend's screen for this long. After it the friend can be invited again.
+const INVITED_MS = 20_000;
 const PRESENCE_LABEL = { playing: 'Playing now', online: 'Online', offline: 'Offline' };
 
 // Inviting friends from the lobby of a game room: the friend gets a notification that leads straight to the
@@ -17,23 +19,30 @@ export default function InviteFriendsSheet({ open, onClose, roomCode, memberIds,
   const { token } = useAuth();
   const [lists, setLists] = useState<FriendLists | null>(null);
   const [error, setError] = useState('');
-  const [invited, setInvited] = useState<Set<number>>(new Set());
+  // The friends who were invited a moment ago, and when
+  const [invited, setInvited] = useState<Map<number, number>>(new Map());
   const [busy, setBusy] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open || !token) return;
     let cancelled = false;
     getFriends(token)
-      .then(l => { if (!cancelled) { setLists(l); setError(''); } })
+      .then(l => {
+        if (cancelled) return;
+        setLists(l);
+        setError('');
+        setInvited(prev => new Map([...prev].filter(([, at]) => Date.now() - at < INVITED_MS)));
+      })
       .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Your friends could not be loaded'); });
     return () => { cancelled = true; };
   }, [open, token]);
 
   async function invite(userId: number) {
     setBusy(userId);
+    setError('');
     try {
       await inviteFriend(token!, userId, roomCode);
-      setInvited(prev => new Set(prev).add(userId));
+      setInvited(prev => new Map(prev).set(userId, Date.now()));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The invite failed');
     } finally {
