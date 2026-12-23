@@ -516,8 +516,15 @@ describe('KPSL: pause, coming back and chat', () => {
       b.disconnect();
       expect(await paused).toMatchObject({ paused: true, waitingFor: ['Matti'] });
       await expectNoEvent(a, 'round:start', 2_300);
+      // A player who comes to the room now has not heard that the game waits
+      const waiting = waitFor(a, 'room:state');
+      a.emit('room:join', { roomCode });
+      expect((await waiting).waitingFor).toEqual(['Matti']);
       const resumed = waitFor(a, 'round:start');
-      (await connectAs(url, 2, 'Matti')).emit('room:join', { roomCode });
+      const back = await connectAs(url, 2, 'Matti');
+      const state = waitFor(back, 'room:state');
+      back.emit('room:join', { roomCode });
+      expect((await state).waitingFor).toEqual([]);
       expect((await resumed).roundNumber).toBe(2);
     } finally { GRACE.pauseMs = pauseMs; }
   });
