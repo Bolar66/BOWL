@@ -162,14 +162,14 @@ describe('useKpslRoom', () => {
   it('tells who did not pick in time', () => {
     const { socket, result } = setup();
     socket.receive('round:missed', { names: ['Ville'], retry: true });
-    expect(result.current.retryMessage).toBe('You ran out of time: one heart lost, the round is played again');
+    expect(result.current.retryMessage).toBe('Out of time: you lose a heart. Try again!');
     socket.receive('round:missed', { names: ['Aino', 'Ville'], retry: false });
-    expect(result.current.retryMessage).toBe('You and Aino ran out of time: one heart lost, a hand was drawn');
+    expect(result.current.retryMessage).toBe('Out of time: a random hand cost you and Aino a heart');
   });
 
   it('who ran out of time is still told when the result comes at the same moment', () => {
     const { socket, result } = setup();
-    const text = 'You ran out of time: one heart lost, a hand was drawn';
+    const text = 'Out of time: a random hand cost you a heart';
     socket.receive('round:start', start);
     socket.receive('round:missed', { names: ['Ville'], retry: false });
     socket.receive('round:reveal', reveal(['Aino']));
