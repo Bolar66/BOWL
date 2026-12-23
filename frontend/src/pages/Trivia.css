@@ -252,6 +252,8 @@
   .trivia-solo .bowl-art { width: 23dvh; }
   .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
 }
+/* A guest has one line more than the host. The bottom of the page already tells who starts the game. */
+@media (max-height: 700px) and (max-width: 959px) { .trivia-settings.readonly .faint { display: none; } }
 @media (max-height: 600px) and (max-width: 700px) { .room-lobby .sound-tip { display: none; } }
 .trivia-room .solo-lobby .lobby-setup { flex: none; }
 .sound-tip { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
