@@ -159,8 +159,16 @@ describe('accounts in a real database', () => {
     // The other device stays logged in
     await ok('/profile/me', { method: 'PATCH', token: other, body: { bio: 'Hello', avatarEmoji: null } });
     expect((await ok('/profile/friend-code', { method: 'POST', token: other })).friendCode).toMatch(/\w{3}/);
-    await ok('/feedback', { method: 'POST', token: other, body: { category: 'idea', message: 'A test', page: '/profile' } });
-    await pool.query("DELETE FROM feedback WHERE user_id = $1", [visitor.id]);
+  });
+
+  it('feedback is deleted with the account', async () => {
+    const account = await member();
+    const message = `Feedback ${newName()}`;
+    await ok('/feedback', { method: 'POST', token: account.token, body: { category: 'idea', message, page: '/profile' } });
+    const saved = async () => (await pool.query('SELECT user_id FROM feedback WHERE message = $1', [message])).rows;
+    expect(await saved()).toEqual([{ user_id: account.id }]);
+    await ok('/profile/me', { method: 'DELETE', token: account.token, body: { currentPassword: account.password } });
+    expect(await saved()).toEqual([]);
   });
 });
 

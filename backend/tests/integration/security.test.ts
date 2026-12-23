@@ -566,6 +566,23 @@ describe('limits on input', () => {
     expect(res.status).toBe(413);
   });
 
+  it('a request without a body gets an answer that explains it', async () => {
+    const res = await api('/api/games', { method: 'POST', token: tokenFor(7, 'Ville') });
+    expect([res.status, await res.json()]).toEqual([400, { error: 'The mode is required (classic or extended)' }]);
+  });
+
+  it('a colour that is not text is not saved', async () => {
+    for (const avatarColor of [['#aaaaaa'], 'red']) {
+      const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { avatarColor } });
+      expect([res.status, await res.json()], JSON.stringify(avatarColor)).toEqual([400, { error: 'Invalid colour' }]);
+    }
+  });
+
+  it('an address that cannot be read is answered as JSON', async () => {
+    const res = await api('/api/friends/%E0%A4%A/profile', { token: tokenFor(7, 'Ville') });
+    expect([res.status, await res.json()]).toEqual([400, { error: 'Invalid request' }]);
+  });
+
   it('a user id that is too large does not break the query', async () => {
     const res = await api('/api/friends/99999999999/profile', { token: tokenFor(7, 'Ville') });
     expect(res.status).toBe(400);
