@@ -563,6 +563,30 @@ describe('KPSL: pause, coming back and chat', () => {
     expect(countedUsage()).toEqual(['kpsl_started_friends', 'kpsl_finished_friends', 'kpsl_started_friends']);
   });
 
+  it('a second tap that is saved late does not take the result of the game that is on', async () => {
+    const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
+    const [a, b] = sockets as [Socket, Socket];
+    const play = async () => {
+      const over = waitFor(a, 'game:over');
+      a.emit('pick:submit', { roomCode, symbol: 'rock' });
+      b.emit('pick:submit', { roomCode, symbol: 'scissors' });
+      await over;
+    };
+    await startGame(roomCode, sockets);
+    await play();
+    let saveLate = () => {};
+    gameQueriesMock.createGameRow
+      .mockImplementationOnce(async () => ({ id: 901, roomCode: 'K901' }))
+      .mockImplementationOnce(() => new Promise(done => { saveLate = () => done({ id: 902, roomCode: 'K902' }); }));
+    const reset = waitFor(a, 'game:reset');
+    for (let i = 0; i < 2; i++) a.emit('game:replay', { roomCode, autoStart: false, mode: 'classic', winsRequired: 1 });
+    await reset;
+    await startGame(roomCode, sockets);
+    saveLate();
+    await play();
+    expect(gameQueriesMock.finalizeGame.mock.lastCall?.[0]).toBe(901);
+  });
+
   it('a page reload during a round restores the state and the own pick', async () => {
     const { roomCode, sockets } = await setupRoom([{ id: 1, name: 'Ville' }, { id: 2, name: 'Matti' }]);
     const [a] = sockets as [Socket, Socket];

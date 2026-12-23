@@ -77,8 +77,10 @@ describe('rock-paper-scissors in a real database', () => {
     expect((await gamesOf(host)).games).toMatchObject([{ vsBots: true, games: 1 }]);
 
     // In the next game the connection of the friend is lost, and a bot goes on in their place
+    const reset = waitFor(me, 'game:reset');
     me.emit('game:replay', { roomCode, autoStart: false });
     me.emit('room:removeBot', { roomCode, userId: bot.userId });
+    await reset;
     const lost = await enter(friend);
     const grace = { ...GRACE };
     Object.assign(GRACE, { pauseMs: 50, returnMs: 150 });
