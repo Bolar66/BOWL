@@ -28,6 +28,8 @@
   .stats-panel { gap: 12px; }
   .stats-panel > .setting > .setting-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* There is no room for the button beside the text */
+@media (max-width: 339px) { .profile-header .btn { grid-column: 2 / -1; grid-row: auto; justify-self: start; margin-top: 4px; } }
 
 /* ---------- Statistics ---------- */
 .stats-panel { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.2s ease; }
