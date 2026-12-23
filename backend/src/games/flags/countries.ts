@@ -227,6 +227,7 @@ export const COUNTRIES: Country[] = [
   { code: 'bi', en: 'Burundi', fi: 'Burundi', tier: 3, continent: AF },
 
   // ---------- Tier 4: territories ----------
+  // Saint Helena is left out, because its picture is the flag of the United Kingdom
   { code: 'gl', en: 'Greenland', fi: 'Grönlanti', alt: ['Kalaallit Nunaat'], tier: 4, continent: NA },
   { code: 'fo', en: 'Faroe Islands', fi: 'Färsaaret', alt: ['Faroes', 'Faroe', 'Foroyar'], tier: 4, continent: E },
   { code: 'ax', en: 'Åland', fi: 'Ahvenanmaa', alt: ['Aland', 'Aland Islands'], tier: 4, continent: E },
@@ -264,7 +265,6 @@ export const COUNTRIES: Country[] = [
   { code: 'cw', en: 'Curaçao', fi: 'Curaçao', alt: ['Curacao'], tier: 4, continent: NA },
   { code: 'sx', en: 'Sint Maarten', fi: 'Sint Maarten', tier: 4, continent: NA },
   { code: 'fk', en: 'Falkland Islands', fi: 'Falklandinsaaret', alt: ['Falklands', 'Falklandit', 'Malvinas'], tier: 4, continent: SA },
-  { code: 'sh', en: 'Saint Helena', fi: 'Saint Helena', tier: 4, continent: AF },
 ];
 
 // Flags that look alike: used as wrong options and in true-or-false questions
