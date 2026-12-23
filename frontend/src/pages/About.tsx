@@ -50,7 +50,7 @@ export default function About() {
             </li>
             <li>
               <b>Sound effects:</b> applause and cheering, CC0,{' '}
-              <a href="https://opengameart.org" target="_blank" rel="noreferrer">OpenGameArt.org</a>.
+              <a href="https://bigsoundbank.com" target="_blank" rel="noreferrer">BigSoundBank.com</a>.
             </li>
             <li>
               <b>3D graphics:</b>{' '}
