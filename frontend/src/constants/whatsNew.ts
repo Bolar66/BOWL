@@ -1,6 +1,6 @@
 // What's new is shown once per version. Raise the version when something is added: everyone then sees it once
 // more.
-const WHATS_NEW_VERSION = '2026-12-brain-bowl';
+const WHATS_NEW_VERSION = '2026-12-go-on';
 const STORAGE_KEY = 'bowl-whats-new';
 
 export function hasUnseenWhatsNew() {

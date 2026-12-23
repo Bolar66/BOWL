@@ -3,6 +3,7 @@ import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { createGameRow, getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
+import { roomNotFound } from '../realtime/joinGuard';
 import { parseRoomCode } from '../utils/validation';
 import { getRoomJoinError } from '../games/kpsl/rooms';
 import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../realtime/createGuard';
@@ -39,12 +40,12 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 // Join a room
 router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const roomCode = parseRoomCode(req.params.roomCode);
-  if (!roomCode) return res.status(404).json({ error: 'Room not found' });
+  if (!roomCode) return res.status(404).json({ error: roomNotFound('Rock Paper Scissors') });
 
   try {
     const game = await getLatestGameByRoomCode(roomCode);
     if (!game) {
-      return res.status(404).json({ error: 'Room not found' });
+      return res.status(404).json({ error: roomNotFound('Rock Paper Scissors') });
     }
 
     // The state of a running room is in the server's memory (games/kpsl), and it decides whether joining is

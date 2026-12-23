@@ -3,7 +3,7 @@ import { getAvatar, NO_AVATAR } from '../../db/avatars';
 import { parseRoomCode } from '../../utils/validation';
 import { addRoomResolvers } from '../../realtime/presence';
 import { createChatComposer } from '../../realtime/roomChat';
-import { allowJoinAttempt, clearJoinAttempt, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
+import { allowJoinAttempt, clearJoinAttempt, roomNotFound, TOO_MANY_CODES_MESSAGE } from '../../realtime/joinGuard';
 import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../../realtime/createGuard';
 import type { AuthedSocket } from '../../realtime/socketAuth';
 import { tellTime } from '../../realtime/serverTime';
@@ -106,7 +106,7 @@ export function attachTrivia(namespace: Namespace) {
         socket.disconnect(true);
         return;
       }
-      if (!room) { reject('Room not found. The game may have ended, or the server was updated in the middle of it.'); return; }
+      if (!room) { reject(roomNotFound('Brain Bowl')); return; }
       if (!existing) {
         if (room.solo && userId !== room.hostId) { reject('This is another player’s solo game'); return; }
         if (isRunning(room)) { reject('The game is already running. Wait until it ends.'); return; }
