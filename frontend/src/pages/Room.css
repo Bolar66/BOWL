@@ -336,7 +336,7 @@
 .seat-meta { display: flex; align-items: center; gap: 8px; height: 14px; }
 .seat-status { font-size: 13px; color: var(--warn); }
 .seat-wins { font-family: var(--font-display); font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.seat-wins small { font-size: 12px; font-weight: 600; opacity: 0.7; }
+.seat-wins small { font-size: 12px; font-weight: 600; opacity: 0.82; }
 
 .hearts { display: inline-flex; gap: 2px; flex-shrink: 0; }
 .heart { color: var(--danger); }
