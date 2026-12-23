@@ -125,11 +125,14 @@ router.post('/guest', async (req, res) => {
   }
 });
 
+// PostgreSQL cannot search with this character, and would answer with an error
+const NUL = '\0';
+
 // Login
 router.post('/login', async (req, res) => {
   const { username, password } = req.body ?? {};
 
-  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password || username.length > 50 || password.length > 200) {
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password || username.length > 50 || password.length > 200 || username.includes(NUL)) {
     return res.status(400).json({ error: 'A username and a password are required' });
   }
 
@@ -188,7 +191,7 @@ router.post('/forgot', (req, res) => {
   if (!mailAvailable()) return res.status(503).json({ error: 'The server can’t send email right now, so there is no way to get a reset link. Try again later.' });
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   res.json({ ok: true, message: 'If the account has an email address, we sent a reset link to it.' });
-  if (!identifier || identifier.length > 254) return;
+  if (!identifier || identifier.length > 254 || identifier.includes(NUL)) return;
   sendResetLink(identifier, req).catch(err => logger.error({ err }, 'sending the reset link failed'));
 });
 
