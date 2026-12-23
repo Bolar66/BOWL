@@ -4,6 +4,7 @@ import { allRooms } from '../../src/games/kpsl/rooms';
 import { rooms as flagRooms } from '../../src/games/flags/rooms';
 import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
+import { pool } from '../../src/db/pool';
 import { saveRooms } from '../../src/games/savedRooms';
 import { expectNoEvent, waitFor } from '../integration/helpers';
 import { guest, ok, open, useRealServer, type Account } from './helpers';
@@ -97,5 +98,10 @@ describe('a restart of the server in the middle of a game', () => {
     const over = waitFor(first.sockets[0]!, 'game:over');
     [last.sockets[0]!, first.sockets[0]!].forEach((s, i) => s.emit('pick:submit', { roomCode, symbol: i === 0 ? 'rock' : 'scissors' }));
     expect((await over).winner).toBe(accounts[0]!.name);
+    // The result is saved after the players have been told. Without this the accounts would be deleted at the same moment.
+    await vi.waitFor(async () => {
+      const { rows } = await pool.query('SELECT status, winner_user_id FROM games WHERE room_code = $1', [roomCode]);
+      expect(rows).toEqual([{ status: 'finished', winner_user_id: accounts[0]!.id }]);
+    }, 5_000);
   });
 });
