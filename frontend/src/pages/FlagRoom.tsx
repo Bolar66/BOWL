@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MAX_PLAYERS } from '../../../shared/flags';
 import { motion } from 'framer-motion';
@@ -10,6 +10,7 @@ import RoomInvite from '../components/RoomInvite';
 import RoomTools from '../components/RoomTools';
 import { useAuth } from '../context/AuthContext';
 import { createQuizRoom } from '../api/quizRooms';
+import { AuthError } from '../api/request';
 import ChatSheet from '../components/ChatSheet';
 import PauseMenu from '../components/PauseMenu';
 import AudioSettingsSheet from '../components/AudioSettings';
@@ -33,7 +34,7 @@ import './Flags.css';
 // multiplayer)
 export default function FlagRoom() {
   const { roomCode } = useParams();
-  const { token, user } = useAuth();
+  const { token, user, logout } = useAuth();
   const navigate = useNavigate();
   const {
     room, phase, solo, isHost, paused, iAmReady, connected, rejected, chat,
@@ -42,6 +43,8 @@ export default function FlagRoom() {
   } = useFlagRoom(roomCode);
   const [audioOpen, setAudioOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [practiceError, setPracticeError] = useState('');
+  const openingPractice = useRef(false);
   usePageTitle('Flag Quiz');
   useInviteOnArrival(roomCode, !!room);
   useWakeLock(phase === 'question' || phase === 'reveal' || phase === 'starting');
@@ -51,11 +54,18 @@ export default function FlagRoom() {
   const memberIds = useMemo(() => room?.players.map(p => p.userId) ?? [], [room?.players]);
 
   async function practice(codes: string[]) {
-    if (!token) return;
+    if (!token || openingPractice.current) return;
+    openingPractice.current = true;
+    setPracticeError('');
     try {
       const code = await createQuizRoom('flags', token, { solo: true, practice: codes });
       navigate(`/flag-quiz/${code}`);
-    } catch { /* connection error: stay on the results page */ }
+    } catch (err) {
+      if (err instanceof AuthError) logout();
+      else setPracticeError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      openingPractice.current = false;
+    }
   }
 
   function leave() {
@@ -116,7 +126,7 @@ export default function FlagRoom() {
       )}
 
       {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
-      {chat.notice && <div className="alert alert-danger room-alert" role="alert">{chat.notice}</div>}
+      {(practiceError || chat.notice) && <div className="alert alert-danger room-alert" role="alert">{practiceError || chat.notice}</div>}
 
       {!room ? (
         <p className="muted center-text">Connecting…</p>
