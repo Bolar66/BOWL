@@ -616,6 +616,11 @@ describe('limits on input', () => {
     }
   });
 
+  it('a profile picture made of text is not saved as an emoji', async () => {
+    const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(8, 'Kalle'), json: { avatarEmoji: 'ADMIN' } });
+    expect([res.status, await res.json()]).toEqual([400, { error: 'Invalid emoji' }]);
+  });
+
   it('an address that cannot be read is answered as JSON', async () => {
     const res = await api('/api/friends/%E0%A4%A/profile', { token: tokenFor(7, 'Ville') });
     expect([res.status, await res.json()]).toEqual([400, { error: 'Invalid request' }]);

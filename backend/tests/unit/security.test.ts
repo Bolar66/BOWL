@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { isAllowedPushEndpoint } from '../../src/utils/pushEndpoint';
-import { parseUserId, validateUsername } from '../../src/utils/validation';
+import { isEmoji, parseUserId, validateUsername } from '../../src/utils/validation';
 import { clearLoginFailures, loginLockedFor, recordLoginFailure } from '../../src/middleware/loginGuard';
 import { generateRoomCode } from '../../src/utils/roomCode';
+
+describe('isEmoji', () => {
+  it('accepts the emoji of the app and ones that are made of several', () => {
+    for (const ok of ['😎', '🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐯', '🤖', '👾', '🔥', '⚡', '🍕', '🎯', '👑', '🌵', '❤️', '👍🏽', '👩‍🚀', '🏴‍☠️']) expect(isEmoji(ok), ok).toBe(true);
+  });
+
+  it('rejects text, several emoji and other types', () => {
+    for (const bad of ['', ' ', 'Ville', 'ADMIN 😎', '😎😎', '7', '#', '\ufe0f', '\u202e', '<b>', 7, ['😎'], {}]) expect(isEmoji(bad), JSON.stringify(bad)).toBe(false);
+  });
+});
 
 describe('isAllowedPushEndpoint', () => {
   it('accepts the push services of browser vendors', () => {
