@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { sensitiveLimit } from '../middleware/rateLimit';
-import { hasVisibleText, validateEmail, validatePassword, validateUsername } from '../utils/validation';
+import { hasVisibleText, isEmoji, validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { getFlagStats, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } from '../auth/tokens';
@@ -158,7 +158,7 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
       }
     }
     if (avatarEmoji !== undefined) {
-      if (avatarEmoji !== null && (typeof avatarEmoji !== 'string' || avatarEmoji.length > 16)) {
+      if (avatarEmoji !== null && !isEmoji(avatarEmoji)) {
         return res.status(400).json({ error: 'Invalid emoji' });
       }
       set('avatar_emoji', avatarEmoji);

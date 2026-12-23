@@ -26,6 +26,13 @@ export function hasVisibleText(text: string): boolean {
   return /[^\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
 }
 
+// One emoji, also one that is made of several, such as a person and a skin colour or a profession. Text is not an emoji: it
+// would be a second name, in the big picture of the player, past the rules of usernames.
+export function isEmoji(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 16
+    && value.split('\u200d').every(part => /^\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?$/u.test(part));
+}
+
 // Room codes have 4 characters (A–Z, 2–9). Returns the normalised code or null.
 export function parseRoomCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
