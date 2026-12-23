@@ -31,7 +31,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="auth-page">
+    <main className="auth-page">
       <BowlLogo size={40} />
       <div className="card auth-card">
         {done ? (
@@ -70,6 +70,6 @@ export default function ResetPassword() {
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

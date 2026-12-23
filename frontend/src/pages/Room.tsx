@@ -60,14 +60,14 @@ export default function Room() {
   if (room.joinRejected) {
     return (
       <div className="room-page">
-        <div className="room-center">
+        <main className="room-center">
           <div className="card rejected">
             <BowlArt pieces="kpsl" />
             <h1>Can’t join room {roomCode}</h1>
             <p className="muted">{room.joinRejected}</p>
             <button className="btn btn-primary btn-block" onClick={() => navigate('/rps')}>Back to the menu</button>
           </div>
-        </div>
+        </main>
       </div>
     );
   }

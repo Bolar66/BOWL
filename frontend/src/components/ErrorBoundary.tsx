@@ -22,14 +22,14 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div className="auth-page">
+      <main className="auth-page">
         <div className="card view-error">
           <BowlMark size={84} className="tipped-bowl" />
           <h1>Something went wrong</h1>
           <p className="muted">Reload the page. If you were in a game, you’ll get back to the same room.</p>
           <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>Reload</button>
         </div>
-      </div>
+      </main>
     );
   }
 }

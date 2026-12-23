@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { BALL_STICK, BOOSTS, type AnswerValue, type Topic } from '../../../../shared/trivia';
 import type { BubbleData } from '../ChatBubble';
 import Icon from '../Icon';
-import { ordinal } from '../../constants/trivia';
+import { ordinal, SHOW_NAME } from '../../constants/trivia';
 import { useMedia } from '../../hooks/useMedia';
 import type { TriviaSocket } from '../../hooks/useTriviaRoom';
 import { QuestionAnswer, StickAnswer } from './answers';
@@ -140,7 +140,8 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
   const stakeHolder = room.players.find(p => p.userId === stake?.chooserId);
 
   return (
-    <div className={`on-air ${flat ? 'flat' : ''} ${panel ? 'choosing' : ''}`}>
+    <main className={`on-air ${flat ? 'flat' : ''} ${panel ? 'choosing' : ''}`}>
+      <h1 className="sr-only">{SHOW_NAME}</h1>
       <header className="tv-top">
         <button className="icon-btn" onClick={() => socket?.emit('tv:pause')} aria-label={room.solo ? 'Pause' : 'Pause for everyone'} title={room.solo ? 'Pause' : 'Pause for everyone'}><Icon name="pause" size={22} /></button>
         {round && <span className="tv-chip round"><small>Round</small>{round}</span>}
@@ -212,6 +213,6 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
         {question && !isOpen ? question.text : ''}
         {reveal && myResult ? `The right answer: ${answerText(reveal, reveal.solution)}. You get ${myResult.points} points${myResult.pot ? ` and ${myResult.pot} from the pot` : ''}. ${reveal.fact ?? ''}` : ''}
       </p>
-    </div>
+    </main>
   );
 }
