@@ -3,15 +3,9 @@ import { createServer } from 'http';
 import { pool } from './db/pool';
 import { app } from './app';
 import { createSocketServer } from './realtime/socketServer';
-import { purgeExpiredVerifications } from './auth/emailVerification';
-import { purgeExpiredResets } from './auth/passwordReset';
-import { purgeExpiredSessions } from './auth/tokens';
-import { purgeGamesWithoutPlayers, purgeUnusedGuests } from './auth/guests';
-import { purgeOldSecurityEvents } from './security/events';
-import { purgeOldRequests } from './db/friendRequests';
-import { purgeOldFaults } from './monitoring/clientFaults';
+import { startCleanUps } from './db/cleanup';
 import { alertCrash, countTrouble } from './monitoring/alerts';
-import { leaveRoomsToNextServer, purgeSavedRooms, saveRooms } from './games/savedRooms';
+import { leaveRoomsToNextServer, saveRooms } from './games/savedRooms';
 import { checkMail, mailAvailable } from './utils/mailer';
 import { logger, watchErrors } from './utils/logger';
 
@@ -59,24 +53,10 @@ process.on('uncaughtException', err => {
   void stop({ crashed: true });
 });
 
-// Every hour: expired logins, guest accounts that have not been used for 90 days, e-mail addresses that were never
-// verified (valid for a day), reset links (valid for an hour), security events older than 90 days and faults that have not been seen and friend requests that have been answered for
-// 30 days are deleted (privacy: nothing is kept without a reason)
-setInterval(() => {
-  purgeExpiredSessions().catch(err => logger.error({ err }, 'cleaning up logins failed'));
-  purgeUnusedGuests().then(purgeGamesWithoutPlayers).catch(err => logger.error({ err }, 'cleaning up guest accounts failed'));
-  purgeExpiredVerifications().catch(err => logger.error({ err }, 'cleaning up verifications failed'));
-  purgeExpiredResets().catch(err => logger.error({ err }, 'cleaning up reset links failed'));
-  purgeOldSecurityEvents().catch(err => logger.error({ err }, 'cleaning up security events failed'));
-  purgeSavedRooms().catch(err => logger.error({ err }, 'cleaning up saved rooms failed'));
-  purgeOldFaults().catch(err => logger.error({ err }, 'cleaning up faults failed'));
-  purgeOldRequests().catch(err => logger.error({ err }, 'cleaning up friend requests failed'));
-  if (!mailAvailable()) void checkMail();
-}, 60 * 60 * 1000).unref();
+startCleanUps();
 
 void checkMail();
-// The rooms of the previous server that nobody came back to
-setTimeout(() => purgeSavedRooms().catch(err => logger.error({ err }, 'cleaning up saved rooms failed')), 6 * 60 * 1000).unref();
+setInterval(() => { if (!mailAvailable()) void checkMail(); }, 60 * 60 * 1000).unref();
 
 const PORT = process.env.PORT || 3001;
 httpServer.listen(PORT, () => logger.info({ port: PORT }, 'server running'));
