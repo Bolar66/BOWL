@@ -1,5 +1,5 @@
 import { SERVER_URL } from '../config';
-import { writeStored } from '../context/authStorage';
+import { storeLogin } from '../context/authStorage';
 import { markMovedGuidePending } from './movedGuide';
 
 // A one-time move of the login from the old address (the backend's address, where the game used to be). A
@@ -24,8 +24,7 @@ function receiveLoginHandoff() {
     );
     const data: unknown = JSON.parse(json);
     if (!isHandoff(data)) return;
-    writeStored('token', data.token);
-    writeStored('user', JSON.stringify(data.user));
+    storeLogin(data.token, data.user);
     sessionStorage.setItem(HANDOFF_SYNC_KEY, '1');
     markMovedGuidePending();
     // Of the settings only known keys are accepted (the same list as on the backend's handoff page)

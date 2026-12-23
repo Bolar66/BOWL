@@ -20,9 +20,9 @@ export function playAsGuest(username: string) {
 }
 
 // Exchanges a valid token for a new one. An AuthError = the token is no longer valid, or the login is too old to go on.
-export async function refreshToken(token: string): Promise<string> {
-  const data = await request<{ token: string }>('/auth/refresh', { method: 'POST', token, failed: 'Renewing the login failed' });
-  return data.token;
+// The name comes along, because it may have been changed on another device.
+export function refreshToken(token: string) {
+  return request<{ token: string; username?: string }>('/auth/refresh', { method: 'POST', token, failed: 'Renewing the login failed' });
 }
 
 // Ends the login on the server, so that no copy of the token works after this. keepalive: the request is sent even if the
