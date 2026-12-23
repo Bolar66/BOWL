@@ -224,7 +224,7 @@ On every pull request and every change to `main`, GitHub Actions runs:
 
 - backend: lint (ESLint with `eslint-plugin-security`, no `any` in production code), type check, tests, build and `npm audit`
 - frontend: lint, tests, type check, build and `npm audit`
-- E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and runs Playwright
+- E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and plays with Playwright: alone, against a bot, and with two players in the same room
 
 CodeQL scans the same changes, and the whole code weekly. All three CI jobs must pass before a pull request can be merged into `main`.
 

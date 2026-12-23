@@ -20,7 +20,7 @@ export default function FlagPlayerChips({ players, myUserId, bubbles, results }:
               <Avatar player={p} size={40} />
               {result
                 ? <ResultIcon result={result.correctness} />
-                : p.answered && <span className="answered-mark" role="img" aria-label="vastasi"><Icon name="check" size={13} /></span>}
+                : p.answered && <span className="answered-mark" role="img" aria-label="Answered"><Icon name="check" size={13} /></span>}
               <ChatBubble bubble={bubbles[p.userId] ?? null} side="up" />
             </span>
             <span className="flag-player-text">
