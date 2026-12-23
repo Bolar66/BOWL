@@ -116,6 +116,12 @@
   .poster-sub { font-size: 13px; }
   .poster .bowl-art { right: 4px; width: clamp(118px, calc((100dvh - 200px) * 0.31), 160px); }
 }
+/* The narrowest phones, and a phone with a zoomed display: the title takes two lines, so that the description fits below it */
+@media (max-width: 339px) {
+  .poster-text { max-width: 57%; padding: 14px 0 14px 16px; gap: 6px; }
+  .poster-title { font-size: 23px; }
+  .poster .bowl-art { width: 112px; }
+}
 /* A tablet, or a phone on its side */
 @media (min-width: 720px) and (max-width: 959px) { .lobby-main.hub, .lobby-page:has(> .hub) .topbar { max-width: 720px; } }
 @media (min-width: 720px) and (max-width: 959px) and (min-height: 800px) {
