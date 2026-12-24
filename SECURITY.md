@@ -80,6 +80,10 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 
 ### Game integrity
 - Game logic is **server-authoritative**: picks, answers, scores and timers live on the server. The flag quiz never sends the correct answer before the reveal, and flag images are served under random one-time tokens instead of country codes, and the names that tell the country are taken out of the image files ([`games/flags/image.ts`](backend/src/games/flags/image.ts)). The trivia show sends the clues one at a time and the solution only at the reveal; a hidden chip is told only to the player who hid it.
+- **Knockout cups** send the hands of a match when both have picked or the time is up, and the guesses of the watchers when the match begins ([`games/knockout/rooms.ts`](backend/src/games/knockout/rooms.ts)). Before that the others are told only that somebody has picked or guessed.
+- **Shuffleboard** takes only the place, the speed and the spin of a throw from the browser, and refuses a throw that no hand could have made. The server counts where the weights stop with the same code as the browsers do ([`shared/shuffleboard.ts`](shared/shuffleboard.ts)).
+- **Beat the Bowl** turns the question round: the player can check the server. The bowl sends a SHA-256 seal of its hand before the player picks, and the browser opens it after the round.
+- `npm run attack` in the backend folder tries to cheat a server on your own computer and tells which protection stopped each try.
 - A **declined friend request** can be sent again after 30 days, and cancelling and asking again sends at most one notification a day ([`db/friendRequests.ts`](backend/src/db/friendRequests.ts)). The one who declined can ask the other at any time.
 - Room codes and friend codes use `crypto.randomInt`, not the predictable `Math.random()`.
 
