@@ -7,7 +7,7 @@ A mobile-first web app for playing quick real-time games with friends.
 
 **Live demo: [bowl-weur.onrender.com](https://bowl-weur.onrender.com)** — press *Play now* to play as a guest without a password. The API runs on Render's free tier, so the first request after a quiet period can take about a minute while the server wakes up; the app shows its own loading screen meanwhile.
 
-![Four phone screens: the game menu with a bowl for each game, scissors winning a round of Rock Paper Scissors, a Flag Quiz question whose flag is revealed tile by tile, and picking a topic by its pot in Brain Bowl](docs/screenshots.png)
+![Five phone screens: the game menu with the Daily Bowl and a bowl for each game, scissors winning a round of Rock Paper Scissors, a Flag Quiz question whose flag is revealed tile by tile, picking a topic by its pot in Brain Bowl, and a weight sliding along the table of Shuffleboard](docs/screenshots.png)
 
 ![The 3D studio of Brain Bowl on a wide screen: the host is a bowl with a face, the topics fly around as balls with their pots, and the players stand behind their podiums](docs/wide-screen.png)
 
