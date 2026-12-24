@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { motion, AnimatePresence, type Transition } from 'framer-motion';
 import Avatar, { type AvatarData } from './Avatar';
 import CountdownRing from './CountdownRing';
@@ -10,9 +10,11 @@ import ChatBubble, { type BubbleData } from './ChatBubble';
 import { colorOf } from '../constants/players';
 import { REVEAL } from '../constants/reveal';
 import { SYMBOL_INFO } from '../constants/symbols';
+import { useElementSize } from '../hooks/useElementSize';
 
 export interface TablePlayer extends AvatarData {
-  hearts: number;
+  // Null when the game has no hearts
+  hearts: number | null;
   wins: number;
   isMe: boolean;
   isBot: boolean;
@@ -42,23 +44,6 @@ interface GameTableProps {
   isDraw: boolean;
   // A round ended in a draw a moment ago, and the same round is being played again
   drawNotice: boolean;
-}
-
-// The size of the field is tracked, so that the layout updates e.g. when a phone is turned
-function useElementSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect;
-      setSize({ w: Math.round(width), h: Math.round(height) });
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, ...size };
 }
 
 // The ring around an avatar: one segment per win needed, with the won segments filled
@@ -273,7 +258,7 @@ export default function GameTable({
                 <div className="seat-meta">
                   {connecting ? <span className="seat-status">Connecting…</span> : (
                     <>
-                      <Hearts left={player.hearts} />
+                      {player.hearts !== null && <Hearts left={player.hearts} />}
                       <span className="seat-wins" role="img" aria-label={`${player.wins}/${winsRequired} round wins`} title="Round wins">
                         {/* The win of a deciding round goes past the target */}
                         {player.wins}{player.wins <= winsRequired && <small>/{winsRequired}</small>}

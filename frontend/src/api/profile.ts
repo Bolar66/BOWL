@@ -80,8 +80,13 @@ export interface OpponentRow {
 }
 
 // Rows by game mode and type of opponent; the profile page filters and adds them up
+// Knockout cups: how many were played and won, and how well the player guessed the matches of the others
+export interface KnockoutStat { cups: number; won: number; guesses: number; right: number }
+
 export interface ProfileStats {
   range: StatsRange;
+  // Missing while an older server is still running
+  knockout?: KnockoutStat;
   games: GameStatRow[];
   symbols: (SymbolStat & { mode: 'classic' | 'extended'; vsBots: boolean })[];
   recent: RecentGame[];

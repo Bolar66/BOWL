@@ -14,5 +14,6 @@ export async function createGame(token: string, mode: string, winsRequired: numb
 }
 
 export function joinGame(token: string, roomCode: string) {
-  return request<{ gameId: number; roomCode: string }>(`/games/${roomCode}/join`, { method: 'POST', token, failed: 'Joining the room failed' });
+  // The code may also be the code of a knockout cup, which has a page of its own
+  return request<{ roomCode: string; knockout?: boolean }>(`/games/${roomCode}/join`, { method: 'POST', token, failed: 'Joining the room failed' });
 }

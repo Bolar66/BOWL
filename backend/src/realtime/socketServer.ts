@@ -4,6 +4,7 @@ import { authenticateSocket, type AuthedSocket } from './socketAuth';
 import { attachPresence, userConnected, userDisconnected } from './presence';
 import { attachFlagQuiz } from '../games/flags/handlers';
 import { attachKpsl } from '../games/kpsl/handlers';
+import { attachKnockout } from '../games/knockout/handlers';
 import { attachShuffleboard } from '../games/shuffleboard/handlers';
 import { attachTrivia } from '../games/trivia/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
@@ -15,6 +16,7 @@ import { limitConnections } from './connectionLimit';
 // /flags         flag quiz
 // /trivia        trivia quiz
 // /shuffleboard  shuffleboard
+// /knockout      a knockout cup of rock-paper-scissors
 // /presence      app-wide presence and notices (invites, friend requests)
 export function createSocketServer(httpServer: HttpServer): Server {
   // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
@@ -54,7 +56,11 @@ export function createSocketServer(httpServer: HttpServer): Server {
   shuffleboardNs.use(authenticateSocket);
   attachShuffleboard(shuffleboardNs);
 
+  const knockoutNs = io.of('/knockout');
+  knockoutNs.use(authenticateSocket);
+  attachKnockout(knockoutNs);
+
   attachKpsl(io.of('/'));
-  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, presenceNs]) limitConnections(ns);
+  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, knockoutNs, presenceNs]) limitConnections(ns);
   return io;
 }

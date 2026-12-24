@@ -13,6 +13,13 @@ const GAMES: { title: string; kinds: { label: string; started: UsageMetric; fini
     ],
   },
   {
+    title: 'Knockout cup',
+    kinds: [
+      { label: 'with friends', started: 'knockout_started_friends', finished: 'knockout_finished_friends' },
+      { label: 'against bots', started: 'knockout_started_bots', finished: 'knockout_finished_bots' },
+    ],
+  },
+  {
     title: 'Flag quiz',
     kinds: [
       { label: 'with friends', started: 'flags_started_friends', finished: 'flags_finished_friends' },

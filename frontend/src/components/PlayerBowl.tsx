@@ -124,7 +124,7 @@ export default function PlayerBowl({
           </li>
         ))}
         {onAddBot && free > 0 && (
-          <li className="bowl-name hint" style={placeAt(players.length, places)} aria-hidden="true"><span>Add a bot</span></li>
+          <li className={`bowl-name hint ${players.length % 2 ? 'odd' : ''}`} style={placeAt(players.length, places)} aria-hidden="true"><span>Add a bot</span></li>
         )}
       </ul>
     </div>

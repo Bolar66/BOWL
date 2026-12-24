@@ -36,6 +36,17 @@ describe('where the answer is', () => {
   });
 });
 
+// In a cup every message has the whole state, so a round opens when the phase changes
+describe('a knockout cup', () => {
+  const cup = (phase: string, shown: object | null, at: number) => from('/knockout', 'ko:room', { phase, cup: { round: 2, picked: [true, false], shown } }, at);
+
+  it('the hands are looked for from the start of the round, not from the latest message', () => {
+    const list = [cup('shown', { hands: ['rock', 'paper'] }, 0), cup('pick', null, 1000), cup('pick', null, 2000)];
+    expect(findAnswer(list)).toMatchObject({ thing: 'Round 2', brought: null, since: 2 });
+    expect(findAnswer([...list, cup('shown', { hands: ['rock', 'rock'] }, 4000)])).toMatchObject({ afterMs: 3000, since: 2 });
+  });
+});
+
 describe('the panel', () => {
   it('opens and closes with X, but not while something is written', async () => {
     render(<><input aria-label="Chat" /><XRayKey /></>);

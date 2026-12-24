@@ -5,7 +5,7 @@ import BackLink from './BackLink';
 import BowlArt from './BowlArt';
 import Icon from './Icon';
 import JoinRoomForm from './JoinRoomForm';
-import { createLiveRoom, type LiveGame } from '../api/liveRooms';
+import { createLiveRoom, type MenuGame } from '../api/liveRooms';
 import { AuthError, isLostOnTheWay } from '../api/request';
 import { useAuth } from '../context/AuthContext';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -14,7 +14,7 @@ import '../pages/Flags.css';
 
 // The front page of a game: a room for friends, a solo game and joining with a code. Every game gives only its own texts.
 export default function GameMenu({ kind, path, title, lead, roomText, soloText, records, offline }: {
-  kind: LiveGame;
+  kind: MenuGame;
   path: string;
   title: string;
   lead: string;

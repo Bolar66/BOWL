@@ -1,0 +1,94 @@
+/* ---------- Knockout: a cup of rock-paper-scissors ---------- */
+
+/* The bracket: plates, and channels that lead down to the bowl. The places come from bracketLayout.ts */
+.ko-bracket { position: relative; flex: 1; min-height: 200px; width: 100%; }
+.ko-channels { position: absolute; inset: 0; overflow: visible; }
+.ko-channel { fill: none; stroke: var(--piece-edge); stroke-width: calc(13px * var(--ks)); stroke-linejoin: round; }
+.ko-run { fill: none; stroke-width: calc(5px * var(--ks)); stroke-linecap: round; }
+
+.ko-plate { position: absolute; border-radius: calc(16px * var(--ks)); background: var(--piece); box-shadow: inset 0 1px 0 var(--piece-light), 0 4px 0 var(--piece-edge); }
+.ko-plate.now { box-shadow: inset 0 1px 0 var(--piece-light), 0 4px 0 var(--accent-edge), 0 0 0 3px var(--accent-line); }
+.ko-plate.rows { display: grid; grid-template-rows: 1fr 1fr; padding: 0 var(--edge); }
+.ko-plate.wide { display: grid; grid-template-columns: 1fr 1fr; padding-top: calc(10px * var(--ks)); }
+.ko-side { min-width: 0; display: flex; align-items: center; gap: calc(5px * var(--ks)); font-size: clamp(12px, calc(12.5px * var(--ks)), 17px); }
+.ko-plate.wide .ko-side { position: relative; flex-direction: column; gap: calc(4px * var(--ks)); padding: 0 5px; }
+/* The hollow where the picture of the player comes */
+.ko-side i { flex: none; border-radius: 50%; background: var(--piece-edge); }
+.ko-side b { max-width: 100%; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.3s; }
+.ko-plate.rows .ko-side b { flex: 1; }
+/* On a phone a long name fades out at the edge: dots would take the space of two letters */
+.ko-bracket.narrow .ko-plate.rows .ko-side { gap: 4px; font-size: 12px; }
+.ko-bracket.narrow .ko-plate.rows b { text-overflow: clip; letter-spacing: -0.02em; mask-image: linear-gradient(to left, transparent, #000 9px); }
+.ko-side.lost b { color: var(--text-3); }
+.ko-side em, .ko-bowl em { font: 700 1.1em/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ko-side.lost em { color: var(--text-3); }
+.ko-plate.wide .ko-side em { position: absolute; top: 0; left: calc(50% + 27px * var(--ks)); font-size: 1.35em; }
+
+.ko-token { position: absolute; z-index: 2; display: block; border-radius: 50%; }
+.ko-token .avatar-img { transition: filter 0.4s ease, opacity 0.4s ease; }
+.ko-token.lost .avatar-img { filter: saturate(0.25) brightness(0.55); }
+.ko-crown { position: absolute; z-index: 2; translate: -50% -78%; color: var(--gold); }
+.ko-crown .icon { display: block; fill: var(--gold); }
+
+/* The bowl is in front of the finalists, and their names are painted on its side */
+.ko-bowl { position: absolute; z-index: 3; }
+.ko-bowl svg { display: block; width: 100%; height: 100%; }
+.ko-bowl path { fill: var(--rim); }
+.ko-bowl rect { fill: var(--rim-shade); }
+.ko-bowl.now path { fill: var(--accent); }
+.ko-bowl.now rect { fill: var(--accent-edge); }
+.ko-bowl span { position: absolute; top: 9%; left: 6%; width: 40%; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--rim-ink); font-size: clamp(12px, calc(14px * var(--ks)), 19px); }
+.ko-bowl span.right { left: 54%; }
+.ko-bowl b { max-width: 100%; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ko-bowl em { font-size: 1.5em; }
+.ko-bowl span.lost { opacity: 0.62; }
+
+/* Those who watch: on the side that they believe in */
+.ko-stands { width: 100%; min-height: 34px; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 4px 4px 0; }
+.ko-stands.sides { justify-content: space-between; }
+.ko-stands.sides > div { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.ko-stands.sides > div:last-child { flex-direction: row-reverse; }
+.ko-stands small { flex: 0 1 auto; min-width: 0; margin: 0 3px; font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stand-face { position: relative; flex: none; display: block; }
+.stand-face.thinking > .avatar-img { opacity: 0.4; }
+.stand-face .chat-bubble.emote { font-size: 40px; }
+.ko-stands .stand-face:first-child .chat-bubble:not(.emote) { left: -4px; translate: 0; transform-origin: left bottom; }
+.ko-stands .stand-face:last-child .chat-bubble:not(.emote) { left: auto; right: -4px; translate: 0; transform-origin: right bottom; }
+
+.picks-2 { grid-template-columns: 1fr 1fr; }
+.pick.guess { gap: 7px; min-width: 0; padding: 0 8px; }
+.pick.guess .pick-label { max-width: 100%; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ko-cheers { width: 100%; max-width: 420px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.ko-cheers .emote-btn { width: auto; min-width: 0; min-height: 60px; font-size: 32px; }
+
+/* The end: the winner is in the bowl above */
+.ko-over { width: 100%; max-width: 440px; flex-shrink: 0; display: grid; justify-items: center; gap: 10px; padding-top: 12px; padding-bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; }
+.ko-over h2 { font-size: 30px; line-height: 1.1; letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; }
+.ko-over p { margin: 0; color: var(--text-2); }
+.ko-over .over-tools { width: 100%; display: flex; justify-content: center; }
+.ko-over .over-tools .btn { flex: 1 1 auto; padding: 0 6px; font-size: 15px; white-space: nowrap; }
+
+.ko-how { margin-bottom: 4px; }
+
+/* A low phone: the settings of the lobby take two rows, so that everything fits without scrolling */
+@media (max-width: 959px) and (max-height: 740px) {
+  .ko-lobby .big-choices button { min-height: 0; height: 58px; }
+  .ko-over h2 { font-size: 25px; }
+  .ko-over { gap: 6px; padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 959px) and (max-height: 700px) {
+  .ko-lobby .lobby-section { gap: 8px; padding: 10px 14px; }
+  .ko-lobby .big-choices button { height: 40px; padding: 0 6px; display: flex; justify-content: center; align-items: center; gap: 7px; }
+  .ko-lobby .big-choices b { font-size: 18px; }
+  .ko-lobby .big-choices span { font-size: 13px; }
+  .ko-lobby .seg button { min-height: 36px; }
+}
+
+/* A phone on its side: the bracket or the table on the left, and everything else beside it */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
+  .ko-lobby { padding-bottom: 12px; }
+  .ko-game { grid-template-rows: auto auto minmax(0, 1fr); }
+  .ko-game > .table-field, .ko-game > .ko-bracket { grid-column: 1; grid-row: 1 / 4; height: 100%; min-height: 0; }
+  .ko-game > .ko-stands, .ko-game > .status-line, .ko-game > .pick-dock { grid-column: 2; }
+  .ko-game > .ko-over { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+}

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { allRooms } from '../../src/games/kpsl/rooms';
 import { rooms as flagRooms } from '../../src/games/flags/rooms';
+import { TIMING as CUP_TIMING } from '../../src/games/knockout/clock';
+import { rooms as cupRooms, type roomInfo } from '../../src/games/knockout/rooms';
 import { rooms as shuffleboardRooms } from '../../src/games/shuffleboard/rooms';
 import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
@@ -20,7 +22,7 @@ useRealServer();
 async function restart(sockets: Socket[], ...codes: string[]) {
   expect(await saveRooms({ crashed: false })).toBeGreaterThanOrEqual(codes.length);
   sockets.forEach(s => s.disconnect());
-  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...shuffleboardRooms.keys(), ...[...allRooms()].map(r => r.code)];
+  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...shuffleboardRooms.keys(), ...cupRooms.keys(), ...[...allRooms()].map(r => r.code)];
   for (const code of codes) expect(inMemory).not.toContain(code);
 }
 async function comeBack(accounts: Account[], namespace: string, join: string, state: string, roomCode: string) {
@@ -97,6 +99,33 @@ describe('a restart of the server in the middle of a game', () => {
     sockets[next!.team]!.emit('sb:throw', { index: next!.index, shot });
     expect(await again).toMatchObject({ index: next!.index, team: next!.team, byOtto: false });
   });
+
+  it('a knockout cup goes on with the same bracket, points and match', async () => {
+    Object.assign(CUP_TIMING, { draw: 20, drawEach: 1, look: 40, guess: 60, settle: 5, drawn: 20, won: 20, through: 20 });
+    type Info = ReturnType<typeof roomInfo>;
+    const accounts = [await guest(), await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/knockout')));
+    const { roomCode } = await before[0]!.emitWithAck('ko:create', {});
+    for (const socket of before) { const state = waitFor(socket, 'ko:state'); socket.emit('ko:join', { roomCode }); await state; }
+    const second = waitFor<Info>(before[0]!, 'ko:room', ({ phase, cup }) => phase === 'pick' && cup.round === 2);
+    before.forEach((socket, i) => socket.on('ko:room', ({ phase, cup }: Info) => {
+      const side = cup.match === null ? -1 : [cup.bracket[cup.match * 2], cup.bracket[cup.match * 2 + 1]].indexOf(accounts[i]!.id);
+      if (phase === 'pick' && cup.round === 1 && side >= 0) socket.emit('ko:pick', { match: cup.match, round: 1, symbol: side === 0 ? 'rock' : 'scissors' });
+    }));
+    before[0]!.emit('ko:start', { settings: { wins: 2 } });
+    const { cup } = await second;
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/knockout', 'ko:join', 'ko:state', roomCode);
+    expect(states[0]).toMatchObject({ settings: { wins: 2 }, cup: { bracket: cup.bracket, match: cup.match, score: [1, 0] } });
+    // Side 0 wins the same match with one more round
+    const through = waitFor<Info>(sockets[0]!, 'ko:room', info => info.phase === 'shown' && info.cup.shown?.through === 'win');
+    sockets.forEach((socket, i) => socket.on('ko:room', ({ phase, cup: now }: Info) => {
+      const side = [cup.bracket[cup.match! * 2], cup.bracket[cup.match! * 2 + 1]].indexOf(accounts[i]!.id);
+      if (phase === 'pick' && now.match === cup.match && side >= 0) socket.emit('ko:pick', { match: now.match, round: now.round, symbol: side === 0 ? 'rock' : 'scissors' });
+    }));
+    expect((await through).cup.score).toEqual([2, 0]);
+  }, 30_000);
 
   it('rock-paper-scissors starts the interrupted round again, and the wins are kept', async () => {
     const accounts = [await guest(), await guest()];

@@ -23,7 +23,7 @@ export async function purgeUnusedGuests(): Promise<void> {
 export async function purgeGamesWithoutPlayers(): Promise<void> {
   const tables = [
     ['games', 'game_players'], ['flag_games', 'flag_game_players'], ['trivia_games', 'trivia_game_players'],
-    ['shuffleboard_games', 'shuffleboard_game_players'],
+    ['shuffleboard_games', 'shuffleboard_game_players'], ['knockout_games', 'knockout_game_players'],
   ];
   for (const [games, players] of tables) {
     await pool.query(

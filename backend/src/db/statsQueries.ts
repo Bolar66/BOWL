@@ -71,8 +71,18 @@ export async function getUserStats(userId: number, range: StatsRange, { includeO
     )).rows
     : [];
 
+  const cups = await pool.query(
+    `SELECT COUNT(*)::int AS cups, COUNT(*) FILTER (WHERE placement = 1)::int AS won,
+            COALESCE(SUM(guesses), 0)::int AS guesses, COALESCE(SUM(guesses_right), 0)::int AS guesses_right
+       FROM (SELECT p.* FROM knockout_game_players p JOIN knockout_games g ON g.id = p.game_id
+              WHERE p.user_id = $1 ${{ all: '', last5: 'ORDER BY g.id DESC LIMIT 5', last20: 'ORDER BY g.id DESC LIMIT 20', '30d': "AND g.created_at > now() - interval '30 days'" }[range]}) kp`,
+    [userId]
+  );
+  const { cups: played, won, guesses, guesses_right: right } = cups.rows[0] ?? { cups: 0, won: 0, guesses: 0, guesses_right: 0 };
+
   return {
     range,
+    knockout: { cups: played, won, guesses, right },
     games: summary.rows.map(r => ({ mode: r.mode, vsBots: r.vs_bots, games: r.games, wins: r.wins, roundWins: r.round_wins })),
     symbols: symbols.rows.map(r => ({
       mode: r.mode, vsBots: r.vs_bots, symbol: r.symbol, count: r.count, wins: r.wins, losses: r.losses, draws: r.draws,

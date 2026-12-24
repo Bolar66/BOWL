@@ -4,7 +4,7 @@ import Modal from './Modal';
 import BowlArt from './BowlArt';
 import { useAuth } from '../context/AuthContext';
 import { createGame } from '../api/games';
-import { createLiveRoom, type LiveGame } from '../api/liveRooms';
+import { createLiveRoom, type MenuGame } from '../api/liveRooms';
 import { AuthError } from '../api/request';
 import { SHOW_NAME } from '../constants/trivia';
 import { withInvite } from '../hooks/useInviteOnArrival';
@@ -15,7 +15,7 @@ import { SHUFFLEBOARD_PLAYERS } from '../../../shared/shuffleboard';
 import '../pages/Lobby.css';
 import './InviteToGameSheet.css';
 
-type Game = 'kpsl' | LiveGame;
+type Game = 'kpsl' | MenuGame;
 // open makes a new room and gives its address
 const GAMES: { game: Game; name: string; players: string; open: (token: string) => Promise<string> }[] = [
   { game: 'kpsl', name: 'Rock Paper Scissors', players: `2–${KPSL_MAX} players`, open: async token => `/room/${(await createGame(token, 'classic', 3)).room_code}` },

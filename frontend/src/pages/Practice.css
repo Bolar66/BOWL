@@ -91,22 +91,37 @@
 }
 @media (prefers-reduced-motion: reduce) { .practice-says, .practice-card { animation: none !important; } }
 
-/* The way to the practice game from the front page of rock-paper-scissors. With it there is less room for words on a low phone. */
-.practice-open { width: 100%; padding: 8px 14px 8px 12px; text-align: left; }
-.practice-open .bowl-face { width: 48px; flex: none; }
+/* The ways to a cup and to the practice game from the front page of rock-paper-scissors. With them there is less room for words on
+   a low phone. */
+.game-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-extras .setup-open { gap: 9px; padding: 8px 8px 8px 11px; }
+.game-extras .setup-open:disabled { cursor: default; }
+.game-extras .bowl-face { width: 42px; flex: none; }
+.game-extras b { white-space: nowrap; }
+@media (max-width: 389px) {
+  .game-extras .setup-open { gap: 7px; padding: 8px; }
+  .game-extras .bowl-face, .game-extras .cup-icon { width: 36px; }
+}
+@media (max-width: 359px) {
+  .game-extras b { white-space: normal; font-size: 14px; line-height: 1.2; }
+  .game-extras b + span { display: none; }
+}
+.cup-icon { flex: none; width: 40px; fill: var(--rim); }
+.cup-channels { fill: none; stroke: var(--text-3); stroke-width: 3.5; }
+.cup-bowl { fill: var(--accent); }
 @media (max-width: 959px) and (max-height: 720px) {
-  .game-actions:has(> .practice-open) .lobby-card .muted { display: none; }
+  .game-actions:has(> .game-extras) .lobby-card .muted { display: none; }
 }
 @media (max-width: 959px) and (max-height: 600px) {
-  .practice-open { min-height: 46px; padding-block: 5px; }
-  .practice-open .bowl-face { width: 40px; }
-  .game-home:has(.practice-open) .page-title { font-size: 27px; }
-  .game-home:has(.practice-open) .game-lead { display: none; }
-  .game-actions:has(> .practice-open) { gap: 8px; }
+  .game-extras .setup-open { min-height: 46px; padding-block: 5px; }
+  .game-extras .bowl-face, .cup-icon { width: 36px; }
+  .game-home:has(.game-extras) .page-title { font-size: 27px; }
+  .game-home:has(.game-extras) .game-lead { display: none; }
+  .game-actions:has(> .game-extras) { gap: 8px; }
 }
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
-  .practice-open { grid-column: 2; grid-row: 2; }
-  .game-actions:has(> .practice-open) { gap: 8px 12px; }
-  .game-actions:has(> .practice-open) .card { padding: 10px 14px; }
-  .game-actions:has(> .practice-open) > .lobby-card { grid-row: 1 / 3; }
+  .game-extras { grid-column: 2; grid-row: 2; }
+  .game-actions:has(> .game-extras) { gap: 8px 12px; }
+  .game-actions:has(> .game-extras) .card { padding: 10px 14px; }
+  .game-actions:has(> .game-extras) > .lobby-card { grid-row: 1 / 3; }
 }

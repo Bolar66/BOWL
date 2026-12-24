@@ -39,6 +39,32 @@ test('practises against the bowl, which has locked its hand before the pick', as
   }
 });
 
+test('takes part in a knockout cup with two bots', async ({ page, guest }) => {
+  expect(guest).toMatch(/^E2E/);
+  await page.goto('/rps');
+  await page.getByRole('button', { name: /Knockout/ }).click();
+  await expect(page).toHaveURL(/\/knockout\/[A-Z0-9]{4}$/);
+  for (const missing of ['2 more players needed', '1 more player needed']) {
+    await expect(page.getByRole('button', { name: missing })).toBeDisabled();
+    await page.getByRole('button', { name: 'Add a bot', exact: true }).click();
+  }
+  await page.getByRole('radio', { name: 'Quick, first to 1' }).click();
+  await page.getByRole('button', { name: 'Draw the bracket' }).click();
+
+  // The draw decides whether the guest watches the first match or plays in the final after it
+  const guess = page.getByRole('group', { name: 'Who goes through?' }).getByRole('button').first();
+  await expect(guess).toBeEnabled({ timeout: 20_000 }).catch(() => {});
+  if (await guess.isVisible()) {
+    await guess.click();
+    await expect(guess).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText(/^You guessed (right!|wrong this time)$/)).toBeVisible({ timeout: 40_000 });
+  } else {
+    const rock = page.getByRole('button', { name: /Rock/ });
+    await rock.click({ timeout: 20_000 });
+    await expect(page.locator('.proclamation')).toContainText(/through|Draw/, { timeout: 30_000 });
+  }
+});
+
 test('answers the first task of the Daily Bowl, and only once', async ({ page, guest }) => {
   expect(guest).toMatch(/^E2E/);
   await page.getByRole('link', { name: /Daily Bowl/ }).click();
