@@ -49,7 +49,7 @@ A mobile-first web app for playing quick real-time games with friends.
 - Accounts or instant guest play (a guest can later add a password and keep their stats)
 - Friends via friend codes, online status, game invites, public profiles with statistics
 - Room chat with emotes
-- Web Push notifications for invites and friend requests
+- Web Push notifications for invites and friend requests. The player who invites is told if the invite reached nobody, and can send a link instead
 - Installable as a PWA, light and dark theme, sound effects and music
 - Layouts of their own for a phone, a phone on its side and a wide screen; the bowl drawings and icons are SVG in the code
 

@@ -7,13 +7,16 @@ import { rateLimit } from '../middleware/rateLimit';
 import { normalizeFriendCode } from '../utils/friendCode';
 import { parseRoomCode, parseUserId } from '../utils/validation';
 import { allowInvite } from '../realtime/inviteGuard';
-import { emitToUser, findRoomGame, getPresence } from '../realtime/presence';
+import { emitToUser, findRoomGame, getPresence, isOnline } from '../realtime/presence';
 import { sendPush } from '../utils/push';
 import { getFlagStats, getHeadToHead, getQuizHeadToHead, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
 import { isUniqueViolation } from '../utils/errors';
 import { logger } from '../utils/logger';
 
 const router = Router();
+const DAY_SECONDS = 24 * 60 * 60;
+// The friends hardly wait in the room longer than this
+const INVITE_SECONDS = 15 * 60;
 
 router.use(authenticateToken);
 // Against guessing codes: searches and requests are limited
@@ -167,7 +170,7 @@ router.post('/requests', lookupLimit, async (req: AuthRequest, res: Response) =>
       body: `${me.username} wants to be your friend`,
       url: '/friends',
       tag: `friend-request-${me.id}`,
-    }).catch(err => logger.error({ err }, 'sending the notification failed'));
+    }, { keepSeconds: DAY_SECONDS }).catch(err => logger.error({ err }, 'sending the notification failed'));
     res.json({ relation: 'outgoing' });
   } catch (err) {
     if (isUniqueViolation(err)) return res.json({ relation: 'outgoing' }); // a duplicate request at the same time
@@ -183,7 +186,7 @@ function notifyAccepted(me: UserRow, requesterId: number) {
     body: `${me.username} accepted your friend request`,
     url: '/friends',
     tag: `friend-accepted-${me.id}`,
-  }).catch(err => logger.error({ err }, 'sending the notification failed'));
+  }, { keepSeconds: DAY_SECONDS }).catch(err => logger.error({ err }, 'sending the notification failed'));
 }
 
 // Accepting a received request
@@ -276,13 +279,15 @@ router.post('/:userId/invite', async (req: AuthRequest, res: Response) => {
     const me = await loadUser(req.userId!);
     if (!me) return res.status(404).json({ error: 'User not found' });
     emitToUser(otherId, 'invite', { from: publicUser(me), roomCode, game: game.name, path: game.path });
-    sendPush(otherId, {
+    const sent = sendPush(otherId, {
       title: 'Game invite',
       body: `${me.username} invites you to play ${game.name}`,
       url: game.path,
       tag: `invite-${me.id}`,
-    }).catch(err => logger.error({ err }, 'sending the notification failed'));
-    res.json({ ok: true });
+    }, { keepSeconds: INVITE_SECONDS }).catch(err => { logger.error({ err }, 'sending the notification failed'); return 0; });
+    // The player who waits in the room is told if the invite reached nobody, so that they can send the link instead
+    const reached = isOnline(otherId) ? 'app' : (await sent) > 0 ? 'phone' : 'nowhere';
+    res.json({ ok: true, reached });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });

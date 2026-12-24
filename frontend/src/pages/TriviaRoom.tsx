@@ -24,7 +24,6 @@ import { useGoOn } from '../hooks/useGoOn';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useTriviaRoom } from '../hooks/useTriviaRoom';
-import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { useWakeLock } from '../hooks/useWakeLock';
 import './Lobby.css';
 import './Room.css';
@@ -53,7 +52,6 @@ export default function TriviaRoom() {
   useEffect(() => { if (history) setHistory(history); }, [history, setHistory]);
 
   const room = view?.room;
-  useInviteOnArrival(roomCode, !!room);
   const phase = view?.phase;
   const over = view?.over ?? null;
   const paused = !!room?.paused;

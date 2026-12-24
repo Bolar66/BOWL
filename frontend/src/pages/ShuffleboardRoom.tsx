@@ -19,7 +19,6 @@ import { setMusic } from '../constants/music';
 import { setMusicMuffled } from '../constants/audioEngine';
 import { useAuth } from '../context/AuthContext';
 import { useGoOn } from '../hooks/useGoOn';
-import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useShuffleboardRoom } from '../hooks/useShuffleboardRoom';
@@ -49,7 +48,6 @@ export default function ShuffleboardRoom() {
   useEffect(() => { if (history) setHistory(history); }, [history, setHistory]);
 
   const room = view?.room;
-  useInviteOnArrival(roomCode, !!room);
   const over = view?.over ?? null;
   const paused = !!room?.paused;
   const canGoOn = useGoOn(room?.paused ?? null);

@@ -1,15 +1,27 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import Icon from './Icon';
 import InviteFriendsSheet from './InviteFriendsSheet';
+import type { Reached } from '../api/friends';
+import { useAuth } from '../context/AuthContext';
+import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { useShareLink } from '../hooks/useShareLink';
 
 // The code of the room and the ways to get friends in: a link for anyone, and an invite for a friend who has
-// an account. The same block for both games.
+// an account. The same block for all games.
 export default function RoomInvite({ roomCode, path, message, memberIds }: {
   roomCode: string; path: string; message: string; memberIds: number[];
 }) {
   const link = useShareLink({ roomCode, path, message });
+  const { user } = useAuth();
   const [inviteOpen, setInviteOpen] = useState(false);
+  // A friend whom the latest invite did not reach
+  const [missed, setMissed] = useState<number | null>(null);
+  const sent = useCallback((friendId: number, reached?: Reached) => {
+    if (reached !== 'nowhere') return;
+    setMissed(friendId);
+    setInviteOpen(true);
+  }, []);
+  useInviteOnArrival(roomCode, !!user && memberIds.includes(user.id), sent);
 
   return (
     <section className="room-invite">
@@ -24,7 +36,10 @@ export default function RoomInvite({ roomCode, path, message, memberIds }: {
         <button className="btn btn-secondary" onClick={() => setInviteOpen(true)}><Icon name="friends" />Invite a friend</button>
       </div>
       {link.linkToCopy && <p className="share-link">{link.linkToCopy}</p>}
-      <InviteFriendsSheet open={inviteOpen} onClose={() => setInviteOpen(false)} roomCode={roomCode} memberIds={memberIds} link={link} />
+      <InviteFriendsSheet 
+        open={inviteOpen} onClose={() => { setInviteOpen(false); setMissed(null); }}
+        roomCode={roomCode} memberIds={memberIds} link={link} missed={missed} onMissed={setMissed}
+      />
     </section>
   );
 }
