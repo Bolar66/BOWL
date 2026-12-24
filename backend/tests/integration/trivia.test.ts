@@ -722,6 +722,140 @@ describe('trivia quiz: records', () => {
 
   it('requires a login and a real length', async () => {
     expect((await records('count=11')).status).toBe(400);
+    // Each game has its own lengths
+    expect((await records('game=ten&count=5')).status).toBe(200);
+    expect((await records('count=5')).status).toBe(400);
     expect((await records('count=10', 'x')).status).toBe(401);
+  });
+});
+
+describe('trivia quiz: Ten Bowls', () => {
+  // Reads the right bowls from the memory of the server, because the players are not told
+  const bowlAt = (roomCode: string, right: boolean) => {
+    const { tables, index } = rooms.get(roomCode)!;
+    const table = tables[index]!;
+    return table.options.findIndex((option, i) => table.question.right.includes(option) === right && !table.opened.some(o => o.option === i));
+  };
+  type Told = { what: string; table: any };
+  // Plays a game where every player does what they decide on their own turn. Returns everything that the first one was sent.
+  async function playTen(roomCode: string, sockets: Socket[], act: (player: number, table: any) => 'right' | 'wrong' | 'stop' | null) {
+    const log: Told[] = [];
+    const over = waitFor(sockets[0]!, 'tv:over', () => true, 20_000);
+    sockets[0]!.on('tv:table', (d: Told) => log.push(d));
+    sockets.forEach((socket, i) => socket.on('tv:table', ({ what, table }: Told) => {
+      if ((what !== 'new' && what !== 'turn') || table.turnId !== i + 1) return;
+      const move = act(i, table);
+      if (move === 'stop') socket.emit('tv:stop', { turn: table.turn });
+      else if (move) socket.emit('tv:open', { turn: table.turn, option: bowlAt(roomCode, move === 'right') });
+    }));
+    sockets[0]!.emit('tv:start', { settings: { game: 'ten', count: 3 } });
+    return { log, over: await over };
+  }
+  beforeEach(() => { TIMING.ten = { first: 1_000, turn: 1_000, after: { right: 5, wrong: 5, stop: 5, slow: 5 } }; });
+
+  it('two players play three tables from the start to the saved result', async () => {
+    const { host, guest, roomCode } = await twoPlayers();
+    // The first one opens two right ones and stops, the second one gets greedy
+    const { log, over } = await playTen(roomCode, [host, guest], (player, { seats }) => {
+      const mine = seats.find((s: any) => s.userId === player + 1);
+      return player === 1 ? (mine.points > 0 ? 'wrong' : 'right') : (mine.points > 60 ? 'stop' : 'right');
+    });
+    const tables = log.filter(l => l.what === 'new').map(l => l.table);
+    expect(tables.map(t => [t.index, t.total, t.options.length, t.turnId !== null])).toEqual([[0, 3, 10, true], [1, 3, 10, true], [2, 3, 10, true]]);
+    // The starter changes from table to table
+    expect(tables[0].turnId).not.toBe(tables[1].turnId);
+    expect(tables[0].turnId).toBe(tables[2].turnId);
+    // Nothing tells the answers before the end
+    for (const { what, table } of log) {
+      if (what !== 'over') { expect(JSON.stringify(table)).not.toMatch(/solution|sources|fact/); expect(table.over).toBeNull(); }
+      else expect(table.over.solution).toHaveLength(table.right);
+    }
+    expect(over).toMatchObject({ game: 'ten', count: 3 });
+    expect(over.standings[0]).toMatchObject({ userId: 1, placement: 1 });
+    expect(over.standings[1]).toMatchObject({ userId: 2, placement: 2, score: 0 });
+    expect(over.summary[0]).toMatchObject({ kind: 'ten', fact: expect.any(String) });
+    expect(over.standings[0].score).toBe(over.summary.reduce((sum: number, q: any) => sum + q.results.find((r: any) => r.userId === 1).points, 0));
+    // What is saved: the length and the game
+    const [params] = saved();
+    expect([params![1], params![2], params![3], params![11]]).toEqual([3, false, 1, 'ten']);
+  });
+
+  it('only the player whose turn it is can move, once and in time', async () => {
+    const { host, guest, roomCode } = await twoPlayers();
+    const sockets = [host, guest];
+    const started = waitFor(host, 'tv:table', (d: Told) => d.what === 'new');
+    host.emit('tv:start', { settings: { game: 'ten', count: 3 } });
+    const { table } = await started;
+    const [mover, other] = [sockets[table.turnId - 1]!, sockets[2 - table.turnId]!];
+    const quiet = expectNoEvent(host, 'tv:table', 80);
+    other.emit('tv:open', { turn: table.turn, option: 0 });
+    other.emit('tv:stop', { turn: table.turn });
+    mover.emit('tv:open', { turn: table.turn - 1, option: 0 });
+    mover.emit('tv:open', { turn: table.turn, option: 10 });
+    await quiet;
+    const moved = waitFor(host, 'tv:table', (d: Told) => d.what === 'move');
+    const option = bowlAt(roomCode, true);
+    mover.emit('tv:open', { turn: table.turn, option });
+    mover.emit('tv:open', { turn: table.turn, option });
+    expect((await moved).table).toMatchObject({ opened: [{ option, right: true }], move: { kind: 'right', points: 20 }, worth: 30, turnId: null });
+    expect((await waitFor(host, 'tv:table', (d: Told) => d.what === 'turn')).table).toMatchObject({ turnId: 3 - table.turnId, turn: table.turn + 1, opened: [{ option }] });
+  });
+
+  it('a slow player stops with the points, and one who leaves is not waited for', async () => {
+    TIMING.ten = { first: 60, turn: 60, after: { right: 5, wrong: 5, stop: 5, slow: 5 } };
+    const { host, guest } = await twoPlayers();
+    const slow = waitFor(host, 'tv:table', (d: Told) => d.what === 'move');
+    host.emit('tv:start', { settings: { game: 'ten', count: 3 } });
+    expect((await slow).table.move).toMatchObject({ kind: 'slow', points: 0 });
+    // From now on the host stops at once, so it is soon the turn of the guest to begin a table, whoever began the first one
+    TIMING.ten = { first: 5_000, turn: 5_000, after: { right: 5, wrong: 5, stop: 5, slow: 5 } };
+    host.on('tv:table', ({ table }: Told) => { if (table.turnId === 1) host.emit('tv:stop', { turn: table.turn }); });
+    const mine = await waitFor(host, 'tv:table', (d: Told) => d.what === 'new' && d.table.turnId === 2);
+    const moved = waitFor(host, 'tv:table', (d: Told) => d.what === 'move', 1_000);
+    guest.emit('tv:leave');
+    expect((await moved).table).toMatchObject({ index: mine.table.index, move: { kind: 'slow', userId: 2 } });
+  });
+
+  it('a pause stops the clock of the turn, and a player who comes back sees the same table', async () => {
+    const { host, guest, roomCode } = await twoPlayers();
+    const started = waitFor(host, 'tv:table', (d: Told) => d.what === 'new');
+    host.emit('tv:start', { settings: { game: 'ten', count: 3 } });
+    const { table } = await started;
+    host.emit('tv:pause');
+    await waitFor(guest, 'tv:room', (r: any) => r.paused);
+    [host, guest][table.turnId - 1]!.emit('tv:open', { turn: table.turn, option: 0 });
+    const again = await connectAs(url, 2, 'Matti', NS);
+    const state = await join(again, roomCode);
+    expect(state).toMatchObject({ phase: 'ten', table: { text: table.text, options: table.options, opened: [], turnId: table.turnId, turn: table.turn } });
+    const resumed = waitFor(host, 'tv:resumed');
+    for (const s of [host, guest]) s.emit('tv:ready', { ready: true });
+    expect((await resumed).table).toMatchObject({ turnId: table.turnId });
+  });
+
+  it('alone: all of them found, and the record is that of Ten Bowls', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const roomCode = await createRoom(host, true);
+    const { log, over } = await playTen(roomCode, [host], () => 'right');
+    const [first] = over.summary;
+    const right = first.solution.length;
+    expect(first.results).toEqual([expect.objectContaining({ correct: true, points: Array.from({ length: right }, (_, i) => 20 + 10 * i).reduce((a, b) => a + b) })]);
+    expect(log.filter(l => l.what === 'over').map(l => l.table.over.alone)).toEqual([true, true, true]);
+    expect(over.newRecord).toBe(true);
+    expect(poolMock.query.mock.calls.find(([sql]) => /SELECT MAX\(p\.score\)/.test(sql))![1]).toEqual([1, 3, 'ten']);
+  });
+
+  it('the length belongs to the game: changing the game changes it', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    await createRoom(host);
+    const settings = async (change: object) => {
+      const room = waitFor(host, 'tv:room');
+      host.emit('tv:settings', { settings: change });
+      return (await room).settings;
+    };
+    expect(await settings({ game: 'ten' })).toMatchObject({ game: 'ten', count: 3 });
+    expect(await settings({ count: 8 })).toMatchObject({ game: 'ten', count: 8 });
+    expect(await settings({ count: 10 })).toMatchObject({ game: 'ten', count: 8 });
+    expect(await settings({ game: 'pots' })).toMatchObject({ game: 'pots', count: 10 });
+    expect(await settings({ game: 'poker' })).toMatchObject({ game: 'pots', count: 10 });
   });
 });

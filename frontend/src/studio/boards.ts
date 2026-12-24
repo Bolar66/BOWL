@@ -103,7 +103,7 @@ export function createBoards(scene: THREE.Scene) {
   const own = drawing(1024, 340, columns);
 
   // The other side of a wide studio tells the round and the topic
-  const info = drawing(TALL.w, TALL.h, (g, w, h, round: string, topic: Topic | null, pot: number) => {
+  const info = drawing(TALL.w, TALL.h, (g, w, h, round: string, topic: Topic | null, pot: number | null) => {
     blob(g, 0, 0, w, h, 34, PANEL);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -112,11 +112,14 @@ export function createBoards(scene: THREE.Scene) {
     g.fillText('Round', w / 2, 110);
     fit(g, round, w - 90, 190);
     g.fillText(round, w / 2, 262);
-    const hot = pot >= HOT_POT;
+    const hot = pot !== null && pot >= HOT_POT;
     blob(g, 60, 410, w - 120, 520, 40, hot ? LIME : ROW);
     const ink = hot ? INK : BONE;
     g.fillStyle = ink;
     if (!topic) { g.font = font(230); g.fillText('?', w / 2, 690); return; }
+    g.save();
+    // Ten Bowls has no pots
+    if (pot === null) g.translate(0, 70);
     g.save();
     g.translate(w / 2 - 108, 440);
     g.scale(9, 9);
@@ -127,6 +130,8 @@ export function createBoards(scene: THREE.Scene) {
     g.restore();
     g.font = font(70);
     g.fillText(TOPIC_INFO[topic].name, w / 2, 716);
+    g.restore();
+    if (pot === null) return;
     g.fillStyle = hot ? INK : LIME;
     g.font = font(150);
     g.fillText(String(pot), w / 2, 844);
@@ -174,7 +179,7 @@ export function createBoards(scene: THREE.Scene) {
     get leader() { return leader; },
     redraw,
     setWide(value: boolean) { wide = value; redraw(); },
-    setInfo: (round: string, topic: Topic | null, pot: number) => info.redraw(round, topic, pot),
+    setInfo: (round: string, topic: Topic | null, pot: number | null) => info.redraw(round, topic, pot),
     // A new game, or a view that is opened in the middle of one
     reset(all: readonly Person[], first: Person | null) {
       run += 1;

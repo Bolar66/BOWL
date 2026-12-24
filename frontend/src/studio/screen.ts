@@ -64,6 +64,8 @@ export interface ScreenState {
   big?: boolean;
   // A lime screen: a win, or the name of the show
   win?: boolean;
+  // A red screen: a wrong answer
+  lose?: boolean;
   options?: string[];
   right?: number[];
   // Who chose each option
@@ -82,6 +84,7 @@ export interface ScreenState {
 
 export const SCREEN_SIZE = { w: 1280, h: 560 };
 const DIM = '#7d8371';
+const RED = '#FF6B5E';
 
 function drawTitle(g: CanvasRenderingContext2D, s: ScreenState, w: number, h: number) {
   const list = s.clues ?? s.ranked;
@@ -96,10 +99,11 @@ function drawTitle(g: CanvasRenderingContext2D, s: ScreenState, w: number, h: nu
   }
   // A long question on top of the stick starts at the edge of the screen and grows downwards
   const middle = s.stick ? Math.max(66, 22 + lines.length * size * 0.54) : list ? 82 : s.turns ? 76 : s.options ? 140 : s.sub ? h / 2 - 44 : h / 2;
-  g.fillStyle = s.win ? INK : BONE;
+  const onColor = s.win || s.lose;
+  g.fillStyle = onColor ? INK : BONE;
   lines.forEach((line, i) => g.fillText(line, w / 2, middle + (i - (lines.length - 1) / 2) * size * 1.08));
   if (s.sub && !s.turns && !list && !s.options) {
-    g.fillStyle = s.win ? INK : LIME;
+    g.fillStyle = onColor ? INK : LIME;
     fit(g, s.sub, w - 90, s.big ? 92 : 56, s.big ? 700 : 600);
     g.fillText(s.sub, w / 2, h / 2 + lines.length * size * 0.54 + 26);
   }
@@ -245,7 +249,7 @@ function drawStick(g: CanvasRenderingContext2D, { stick, answer, guesses = [], d
 }
 
 export function paintScreen(g: CanvasRenderingContext2D, w: number, h: number, s: ScreenState) {
-  blob(g, 0, 0, w, h, 34, s.win ? LIME : PANEL);
+  blob(g, 0, 0, w, h, 34, s.win ? LIME : s.lose ? RED : PANEL);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   if (s.title) drawTitle(g, s, w, h);

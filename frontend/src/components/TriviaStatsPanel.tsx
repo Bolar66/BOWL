@@ -9,7 +9,9 @@ export default function TriviaStatsPanel({ stats, range, own, ...rest }: {
   stats: TriviaStatRow[]; range: StatsRange; onRangeChange: (range: StatsRange) => void; own: boolean; loading?: boolean;
 }) {
   const answered = sum(stats, r => r.answered);
-  const friends = stats.find(r => r.soloCount === null);
+  const pots = stats.filter(r => r.game !== 'ten');
+  const ten = stats.filter(r => r.game === 'ten');
+  const friends = pots.find(r => r.soloCount === null);
   return (
     <QuizStatsPanel
       {...rest}
@@ -26,12 +28,17 @@ export default function TriviaStatsPanel({ stats, range, own, ...rest }: {
           detail: friends ? `${counted(friends.games, 'game')}, ${counted(friends.wins, 'win')}, ${percent(friends.correct, friends.questions)}% right` : null,
         },
         ...TRIVIA_COUNTS.map(count => {
-          const row = stats.find(r => r.soloCount === count);
+          const row = pots.find(r => r.soloCount === count);
           return {
             key: String(count), icon: 'target' as const, label: `Solo, ${count} questions`, best: row?.best ?? null,
             detail: row ? `${counted(row.games, 'game')}, ${percent(row.correct, row.questions)}% right` : null,
           };
         }),
+        // All of its games on one row, and only if there are any
+        ...(ten.length > 0 ? [{
+          key: 'ten', icon: 'dice' as const, label: 'Ten Bowls', best: Math.max(...ten.map(r => r.best)),
+          detail: `${counted(sum(ten, r => r.games), 'game')}, ${percent(sum(ten, r => r.correct), sum(ten, r => r.questions))}% right`,
+        }] : []),
       ]}
       empty={range !== 'all' ? 'No Brain Bowl games in this period.' : own ? 'Play your first Brain Bowl to see your stats here.' : 'No Brain Bowl games yet.'}
     />

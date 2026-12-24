@@ -4,8 +4,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LINE_MS, said, saidOne, voiceOf, type Line } from '../../../shared/speech';
 import { potSuspenseMs, revealSteps, SECRETS_FOUND_MS, VERDICT_MS, type PotOutcome } from '../../../shared/trivia';
+import { rulesOfTen, tableSteps } from '../../../shared/ten';
 import { QUESTIONS } from '../../src/games/trivia/questions';
 import { FACT_MS, QUESTION_MS } from '../../src/games/trivia/questions/speech';
+import { TEN_QUESTIONS } from '../../src/games/trivia/ten/questions';
 import { explanationMs, readingMs, TIMING } from '../../src/games/trivia/timing';
 
 const VOICE = path.join(__dirname, '../../../frontend/public/voice');
@@ -26,7 +28,7 @@ describe('the lengths of the recordings', () => {
 });
 
 describe('the explanations of the answers', () => {
-  const facts = Object.values(QUESTIONS).flat().flatMap(q => q.fact ?? []);
+  const facts = [...Object.values(QUESTIONS).flat().flatMap(q => q.fact ?? []), ...TEN_QUESTIONS.map(q => q.fact)];
   it('knows every recorded explanation, and there is one for nearly every question', () => {
     expect(recordings(path.join(VOICE, 'e')).map(nameOf).sort()).toEqual(Object.keys(FACT_MS).sort());
     for (const [name, ms] of Object.entries(FACT_MS)) expect(Math.abs(ms - lengthOf(path.join(VOICE, 'e', `${name}.mp3`), 40)), name).toBeLessThan(20);
@@ -62,6 +64,22 @@ describe('the host has time to finish', () => {
     expect(readingMs(long, 'pick', true, false) - readingMs(long, 'pick', false, false)).toBe(said('pick-right'));
     // A player alone has nobody to be closer than
     expect(readingMs(long, 'number', true, true)).toBe(readingMs(long, 'number', false, true));
+  });
+
+  it('Ten Bowls: reads the question and the rules before the first turn, and finishes the last word before the standings', () => {
+    for (const { text, fact } of TEN_QUESTIONS) {
+      expect(existsSync(path.join(VOICE, `${voiceOf(text)}.mp3`)), text).toBe(true);
+      expect(readingMs(text), text).toBeGreaterThan(lengthOf(path.join(VOICE, `${voiceOf(text)}.mp3`), 40) + 500);
+      for (const explainMs of [0, explanationMs(fact)]) {
+        const steps = tableSteps({ alone: false, last: false, letters: fact.length, explainMs });
+        expect(steps.standings! - steps.rest).toBeGreaterThanOrEqual(saidOne('ten-rest', 'ten-all') + explainMs);
+        // Time to read it, also when the host does not
+        expect(steps.end - steps.fact).toBeGreaterThan(1_500 + fact.length * 50);
+      }
+    }
+    for (const alone of [true, false]) expect(rulesOfTen(alone)).toHaveLength(2);
+    // The next player may begin while the host still ends a sentence, but time running out is told to the end
+    expect(TIMING.ten.after.slow).toBeGreaterThan(said('time-up'));
   });
 
   it('opens the show and tells the rules', () => {

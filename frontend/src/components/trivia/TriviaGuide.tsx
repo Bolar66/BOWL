@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { POT_STEP } from '../../../../shared/trivia';
 import { SHOW_NAME } from '../../constants/trivia';
 import Modal from '../Modal';
-import { ChipsArt, KindsArt, PotsArt, PrizeArt, StreaksArt, WelcomeArt } from './guideArt';
+import { BowlsArt, ChipsArt, DareArt, KindsArt, PotsArt, PrizeArt, StreaksArt, WelcomeArt } from './guideArt';
 
 interface Page { art: ReactNode; title: string; text: string }
 
@@ -43,8 +43,21 @@ const pagesFor = (solo: boolean): Page[] => [
   },
 ];
 
+const pagesOfTen = (solo: boolean): Page[] => [
+  {
+    art: <BowlsArt />,
+    title: 'Ten bowls, ten answers',
+    text: `Every question has ten answers, each on its own bowl. Four to seven of them are right. ${solo ? 'Open' : 'Take turns to open'} the ones that you think are right.`,
+  },
+  {
+    art: <DareArt />,
+    title: 'Dare or stop',
+    text: `A right answer gives points, and the next one is worth even more. ${solo ? 'Before each bowl' : 'On your turn'} you can also stop and keep what you have. Open a wrong one, and you lose the points of that question.`,
+  },
+];
+
 // How the show works, told on the big screen of the studio one thing at a time
-export default function TriviaGuide({ open, solo, onClose }: { open: boolean; solo: boolean; onClose: () => void }) {
+export default function TriviaGuide({ open, solo, ten, onClose }: { open: boolean; solo: boolean; ten: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const [forward, setForward] = useState(true);
   const [wasOpen, setWasOpen] = useState(open);
@@ -52,7 +65,7 @@ export default function TriviaGuide({ open, solo, onClose }: { open: boolean; so
     setWasOpen(open);
     if (open) setIndex(0);
   }
-  const pages = pagesFor(solo);
+  const pages = ten ? pagesOfTen(solo) : pagesFor(solo);
   const page = pages[index]!;
   const last = index === pages.length - 1;
   const go = (step: 1 | -1) => {

@@ -234,5 +234,5 @@ export function revealScenes(crew: Crew) {
     });
   }
 
-  return { reveal, revealed };
+  return { reveal, revealed, standings };
 }

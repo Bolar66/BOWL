@@ -4,6 +4,7 @@ import type { BubbleData } from '../ChatBubble';
 import Icon from '../Icon';
 import { ordinal, SHOW_NAME } from '../../constants/trivia';
 import { useMedia } from '../../hooks/useMedia';
+import { useReached } from '../../hooks/useReached';
 import type { TriviaSocket } from '../../hooks/useTriviaRoom';
 import { QuestionAnswer, StickAnswer } from './answers';
 import AnswerCard from './AnswerCard';
@@ -12,8 +13,9 @@ import { awaited } from './awaited';
 import Buzzer from './Buzzer';
 import ClockBar from './ClockBar';
 import FlatShow from './FlatShow';
-import { stepsOf } from './revealTiming';
+import { bowlsLeaveAt, stepsOf } from './revealTiming';
 import Strip from './Strip';
+import TenTable from './TenTable';
 import ThrowTray, { ThrownNotes } from './ThrowTray';
 import { ChipHand, TopicChoice } from './TopicPanel';
 import type { Desk } from './TriviaStage';
@@ -24,17 +26,6 @@ import Waiting from './Waiting';
 const LOCKED_MS = 800;
 const LOW = '(max-height: 520px) and (orientation: landscape)';
 const STREAK_LENGTH = 5;
-
-// True from the given time on (performance.now). A pause stops the waiting, and then the time is given again.
-function useReached(at: number | null, frozen: boolean): boolean {
-  const [reached, setReached] = useState<number | null>(null);
-  useEffect(() => {
-    if (at === null || frozen) return;
-    const timer = setTimeout(() => setReached(at), Math.max(0, at - performance.now()));
-    return () => clearTimeout(timer);
-  }, [at, frozen]);
-  return at !== null && reached === at;
-}
 
 interface OnAirProps {
   view: TriviaView;
@@ -53,7 +44,7 @@ interface OnAirProps {
 // The game while the show is on: the top bar, and at the bottom the panel where the player answers and chooses. The studio
 // is behind them.
 export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catchRef, subscribe, bubbles, tools }: OnAirProps) {
-  const { room, phase, opening, chips, offer, question, reveal, hand, myAnswer, answered, shown } = view;
+  const { room, phase, opening, chips, offer, question, reveal, table, hand, myAnswer, answered, shown } = view;
   const paused = !!room.paused;
   const low = useMedia(LOW);
   const mine = shown[myId] ?? { score: 0, streak: 0, boost: 0 };
@@ -101,6 +92,11 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
   const [chipsLeft, setChipsLeft] = useState<number | null>(null);
   const showHand = dropping && chipsLeft !== chips.index;
 
+  // ---------- Ten Bowls ----------
+  // The bowls are taken away before the standings
+  const cleared = useReached(table && bowlsLeaveAt(table), paused);
+  const dealt = !!table && !cleared && !paused;
+
   // ---------- Whom the others wait for, and the explanation of the answer ----------
   const waitedFor = awaited(view);
   const waitClock = offer?.clock ?? chips?.clock ?? question?.clock ?? contest?.clock;
@@ -113,24 +109,24 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
   const panelRef = useRef<HTMLDivElement>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
-  const panel = showHand || choosing;
+  const panel = showHand || choosing || dealt;
   const noted = !!waiting;
   useLayoutEffect(() => {
     const el = deskUp ? deskRef.current : panel ? panelRef.current : explained ? cardRef.current : noted ? noteRef.current : null;
     const measure = () => {
       // On a wide screen the card lies in the left corner
       const beside = el && el === cardRef.current && window.innerWidth > window.innerHeight;
-      onDesk({ open: deskUp, covered: !el || beside ? 0 : deskUp && low ? 62 : el.offsetHeight + 8, left: beside ? el.offsetLeft + el.offsetWidth : 0 });
+      onDesk({ open: deskUp, covered: !el || beside ? 0 : deskUp && low ? 62 : el.offsetHeight + 8, left: beside ? el.offsetLeft + el.offsetWidth : 0, table: dealt });
     };
     measure();
     if (!el) return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [deskUp, panel, explained, noted, low, onDesk]);
+  }, [deskUp, panel, dealt, explained, noted, low, onDesk]);
 
   // ---------- The top bar ----------
-  const step = question ?? chips ?? offer;
+  const step = question ?? chips ?? offer ?? table;
   const [round, setRound] = useState('');
   const nextRound = step ? `${step.index + 1}/${step.total}` : phase === 'starting' || opening ? '' : round;
   if (nextRound !== round) setRound(nextRound);
@@ -149,9 +145,9 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
         {round && <span className="tv-chip round"><small>Round</small>{round}</span>}
         <span className="tv-chip points">
           <small>{place ?? 'You'}</small><b key={mine.score}>{mine.score}</b>
-          <span className="tv-pips" role="img" aria-label={`Right answers in a row: ${mine.streak}`}>
+          {room.settings.game !== 'ten' && <span className="tv-pips" role="img" aria-label={`Right answers in a row: ${mine.streak}`}>
             {Array.from({ length: STREAK_LENGTH }, (_, i) => <i key={i} className={`${i < mine.streak ? 'on' : ''} ${BOOSTS[i + 1] ? 'gift' : ''}`} />)}
-          </span>
+          </span>}
           {mine.boost > 0 && <em title="Your boost">+{mine.boost}</em>}
         </span>
         <span className="tv-gap" />
@@ -165,7 +161,7 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
         })}
       </div>
 
-      {!question && phase !== 'opening' && !paused && phase !== 'starting' && !panel && !deskUp && (
+      {!question && phase !== 'opening' && !paused && phase !== 'starting' && (!panel || (dealt && table.turnId !== myId)) && !deskUp && (
         <ThrowTray others={room.players.filter(p => p.userId !== myId && p.connected)} onThrow={(to, what) => socket?.emit('tv:throw', { to, what })} />
       )}
       {flat && <ThrownNotes players={room.players} myId={myId} subscribe={subscribe} />}
@@ -203,7 +199,12 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
 
       {panel && (
         <div className="tv-choice" ref={panelRef}>
-          {showHand ? (
+          {dealt ? (
+            <TenTable
+              key={table.index} table={table} players={room.players} myId={myId} paused={paused}
+              onOpen={option => socket?.emit('tv:open', { turn: table.turn, option })} onStop={() => socket?.emit('tv:stop', { turn: table.turn })}
+            />
+          ) : showHand ? (
             <ChipHand key={chips.index} chips={chips} hand={hand} myId={myId} paused={paused} onDrop={dropChip} onDone={() => { setChipsLeft(chips.index); socket?.emit('tv:chipsDone'); }} />
           ) : offer && (
             <TopicChoice key={offer.index} topics={offer.topics} pots={offer.pots} boost={mine.boost} hidden={hand.hidden} clock={offer.clock} paused={paused} onPick={pickTopic} setCatch={setCatch} />

@@ -3,6 +3,7 @@
 // answers are only on the server.
 
 import { BREATH_MS, said, saidOne } from './speech';
+import { TEN_COUNTS } from './ten';
 
 export const TOPICS = ['finland', 'world', 'history', 'science', 'culture', 'sport', 'food'] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -20,7 +21,16 @@ export type QuestionKind = 'choice' | 'number' | 'order' | 'pick' | 'clues' | 't
 //   trueFalse       true or false
 export type AnswerValue = number | number[] | boolean;
 
+// The two games of the show: pots = the one with the topics and their pots, ten = Ten Bowls (ten.ts)
+export const TRIVIA_GAMES = ['pots', 'ten'] as const;
+export type TriviaGame = (typeof TRIVIA_GAMES)[number];
+
+// How many questions there really are: with the pots everyone picks a topic equally often
+export const questionsIn = (game: TriviaGame, count: number, players: number) => (game === 'ten' ? count : roundsFor(count, Math.max(1, players)));
+
 export interface TriviaSettings {
+  game: TriviaGame;
+  // The number of questions
   count: number;
   // The host reads the explanation of the answer aloud. The show waits for it.
   explain: boolean;
@@ -29,6 +39,7 @@ export interface TriviaSettings {
 // The lengths that can be chosen: short, normal and long. The server accepts only these, and the settings view shows
 // the same options.
 export const TRIVIA_COUNTS = [10, 15, 20];
+export const countsOf = (game: TriviaGame) => (game === 'ten' ? TEN_COUNTS : TRIVIA_COUNTS);
 
 // Everyone chooses the topic equally often, so the length goes up to the next full lap: with four players the three
 // lengths are 12, 16 and 20 questions

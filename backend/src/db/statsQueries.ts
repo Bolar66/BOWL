@@ -151,28 +151,29 @@ export async function getFlagStats(userId: number, range: StatsRange) {
 
 // ---------- Trivia ----------
 
-// Games with friends in one row, and solo games by length. The number of questions in a game with friends depends on the
+// The games of the show apart, and in both the games with friends in one row and solo games by length. In Ten Bowls the
+// questions are the bowls that the player opened. The number of questions in a game with friends depends on the
 // number of players, so those are not divided by length.
 export async function getTriviaStats(userId: number, range: StatsRange) {
   const limit = { all: '', last5: 'ORDER BY g.id DESC LIMIT 5', last20: 'ORDER BY g.id DESC LIMIT 20', '30d': "AND g.created_at > now() - interval '30 days'" }[range];
   const result = await pool.query(
-    `SELECT CASE WHEN solo THEN question_count END AS solo_count,
+    `SELECT game, CASE WHEN solo THEN question_count END AS solo_count,
             COUNT(*)::int AS games,
             COUNT(*) FILTER (WHERE NOT solo AND players > 1 AND placement = 1)::int AS wins,
             SUM(correct)::int AS correct,
-            SUM(question_count)::int AS questions,
+            SUM(CASE WHEN game = 'ten' THEN answered ELSE question_count END)::int AS questions,
             SUM(answered)::int AS answered,
             SUM(answer_ms)::bigint AS answer_ms,
             MAX(score)::int AS best
-       FROM (SELECT g.id, g.solo, g.question_count, p.score, p.correct, p.answered, p.answer_ms, p.placement,
+       FROM (SELECT g.id, g.game, g.solo, g.question_count, p.score, p.correct, p.answered, p.answer_ms, p.placement,
                     (SELECT COUNT(*) FROM trivia_game_players o WHERE o.game_id = g.id) AS players
                FROM trivia_game_players p JOIN trivia_games g ON g.id = p.game_id
               WHERE p.user_id = $1 ${limit}) tg
-      GROUP BY solo_count`,
+      GROUP BY game, solo_count`,
     [userId]
   );
   return result.rows.map(r => ({
-    soloCount: r.solo_count, games: r.games, wins: r.wins, correct: r.correct, questions: r.questions,
+    game: r.game, soloCount: r.solo_count, games: r.games, wins: r.wins, correct: r.correct, questions: r.questions,
     answered: r.answered, answerMs: Number(r.answer_ms), best: r.best,
   }));
 }

@@ -34,9 +34,9 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
     cue.view = atDesk ? 'desk' : to;
   }
   // The player looks down at the own podium, where a panel covers the bottom of the picture
-  function setDesk({ open, covered, left }: Desk) {
+  function setDesk({ open, covered, left, table = false }: Desk) {
     atDesk = open;
-    studio.setCovered(covered, left);
+    studio.setCovered(covered, left, table);
     look(base);
   }
 
@@ -89,7 +89,7 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
       cast.rest();
     }
   }
-  const setRound = (index: number, total: number, topic: Topic | null = null, pot = 0) => boards.setInfo(`${index + 1}/${total}`, topic, pot);
+  const setRound = (index: number, total: number, topic: Topic | null = null, pot: number | null = 0) => boards.setInfo(`${index + 1}/${total}`, topic, pot);
 
   function applause(size = 1) {
     cue.cheer = Math.max(cue.cheer, size);

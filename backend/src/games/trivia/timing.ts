@@ -55,6 +55,8 @@ export const TIMING = {
   // question without a recording gets its time from its length.
   read: { before: 700, letter: 60, after: 400 },
   answer: ANSWER_MS,
+  // Ten Bowls: the first turn of a table and the others, and how long each move is looked at after the bowl has been lifted
+  ten: { first: 25_000, turn: 20_000, after: { right: 1_300, wrong: 2_300, stop: 1_300, slow: 1_300 } },
   // An answer sent at the last moment still has time to arrive
   grace: 300,
   // A short pause after the last answer, so that the reveal does not come as a surprise
@@ -65,10 +67,10 @@ export const TIMING = {
 };
 
 // From the moment the question appears to the moment it can be answered. The host tells what to do after reading it.
-export function readingMs(text: string, kind: QuestionKind, first: boolean, alone: boolean): number {
+export function readingMs(text: string, kind?: QuestionKind, first = false, alone = false): number {
   const { before, letter, after } = TIMING.read;
   const reading = QUESTION_MS[nameOfText(text)] ?? text.length * letter;
-  return (before + reading + after + said(...helpLines(kind, first, alone))) * TIMING.readingPace;
+  return (before + reading + after + (kind ? said(...helpLines(kind, first, alone)) : 0)) * TIMING.readingPace;
 }
 
 // How long the host reads the explanation of an answer aloud. Without a recording it is only on the card.

@@ -1,10 +1,13 @@
-import type { NumberFormat, Topic } from '../../../shared/trivia';
+import type { NumberFormat, Topic, TriviaGame } from '../../../shared/trivia';
 
 // The names and pictures of the trivia topics, and how numbers and places are written. The values themselves are in
 // shared/trivia.ts.
 
 // The game is a television show, and this is its name
 export const SHOW_NAME = 'Brain Bowl';
+
+// The two games of the show, as they are chosen in the lobby
+export const GAME_NAMES: Record<TriviaGame, string> = { pots: 'Pots', ten: 'Ten Bowls' };
 
 // Pictures on a 24 × 24 grid, drawn with a line. The same path is used on the page and on the canvases of the studio.
 export const TOPIC_INFO: Record<Topic, { name: string; path: string }> = {

@@ -58,6 +58,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   let back = 0;
   // How many pixels a panel covers at the bottom, and whether it is at the side (a low screen)
   let covered = 0;
+  let table = false;
   // How far a card in the left corner reaches from the edge (a wide screen)
   let left = 0;
 
@@ -186,9 +187,11 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
 
   // The leaderboard above the big screen still stays below the top bar
   function makeRoom(dt: number) {
-    const roof = ((1 - point.set(0, SCREEN.y + 3.5, SCREEN.z).project(camera).y) / 2) * height + lift;
-    const room = cue.view === 'board' ? covered : roof - 62;
-    const goal = wide || cue.view === 'desk' ? 0 : clamp(covered / 2, 0, Math.max(0, room));
+    // At a table, and when more than half is covered, only the big screen is kept in sight, and the leaderboard goes behind the top bar
+    const top = (table && wide) || (covered > height * 0.5 && cue.view !== 'board') ? 1.75 : 3.5;
+    const roof = ((1 - point.set(0, SCREEN.y + top, SCREEN.z).project(camera).y) / 2) * height + lift;
+    const room = cue.view === 'board' ? covered : roof - (wide ? 14 : 62);
+    const goal = (wide && !table) || cue.view === 'desk' ? 0 : clamp(covered / 2, 0, Math.max(0, room));
     lift = calm ? goal : toward(lift, goal, 5, dt);
     shift = calm ? left * 0.2 : toward(shift, left * 0.2, 5, dt);
     if (lift < 0.5 && shift < 0.5) camera.clearViewOffset();
@@ -230,7 +233,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     said.above = above;
     bubble.classList.toggle('above', above);
     const x = clamp((free ? width : (point.x + 1) * width) / 2 - w / 2, left ? left + 12 : 10, Math.max(10, (beside ? width - Math.min(560, width * 0.62) - 12 : width) - w - 10));
-    const y = free ? lowest - (cue.view === 'board' && !wide ? 0 : height * 0.06) : Math.max(low ? 10 : 62, above ? onScreen(1.62) - h - 12 : Math.min(lowest, chin));
+    const y = free ? lowest - (cue.view === 'board' && !wide ? 0 : height * 0.06) : Math.max(low ? 10 : 62, Math.min(lowest, above ? onScreen(1.62) - h - 12 : chin));
     const k = said.fresh ? 1 : 1 - Math.exp(-dt * 12);
     said.fresh = false;
     said.x += (x - said.x) * k;
@@ -301,7 +304,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     // The boards change their size with the number of players
     placeBoards,
     // The answers and the choices are in a panel over the picture
-    setCovered(bottom: number, side: number) { covered = bottom; left = side; },
+    setCovered(bottom: number, side: number, forTable: boolean) { covered = bottom; left = side; table = forTable; },
     freshBubble() { said.fresh = true; },
     set onGrab(grab: ((x: number, y: number) => void) | null) { onGrab = grab; },
     // Where something is on the page, in pixels

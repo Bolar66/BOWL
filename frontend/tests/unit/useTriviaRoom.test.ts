@@ -76,6 +76,20 @@ describe('useTriviaRoom', () => {
     expect(score()).toBe(200);
   });
 
+  it('a table of Ten Bowls: each turn has a clock of its own', () => {
+    const result = setup();
+    const listener = vi.fn();
+    act(() => { result.current.subscribe(listener); });
+    const now = performance.now();
+    const table = { index: 0, total: 3, topic: 'food', text: 'Which?', options: ['a', 'b'], right: 1, opened: [], seats: [], turn: 1, turnId: 1, worth: 20, move: null, first: true, over: null, timeMs: 25_000, remainingMs: 30_000 };
+    socket.receive('tv:table', { what: 'new', table });
+    expect(result.current.view).toMatchObject({ phase: 'ten', question: null, table: { text: 'Which?', turnId: 1 } });
+    expect(result.current.view?.table?.clock.opensAt).toBeCloseTo(now + 5_000, -1);
+    socket.receive('tv:table', { what: 'turn', table: { ...table, turn: 2, turnId: 2, timeMs: 20_000, remainingMs: 20_000 } });
+    expect(result.current.view?.table?.clock.endsAt).toBeCloseTo(now + 20_000, -1);
+    expect(listener.mock.calls.map(([event]) => event as ShowEvent).filter(e => e.type === 'table')).toEqual([{ type: 'table', what: 'new' }, { type: 'table', what: 'turn' }]);
+  });
+
   it('gives a new listener the present state and then the events one by one', () => {
     const result = setup();
     const seen: ShowEvent['type'][] = [];

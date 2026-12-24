@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import FlagStatsPanel from '../../src/components/FlagStatsPanel';
 import TriviaStatsPanel from '../../src/components/TriviaStatsPanel';
 
-const row = { games: 2, wins: 0, correct: 14, questions: 20, answered: 20, answerMs: 100_000, best: 1190 };
+const row = { game: 'pots' as const, games: 2, wins: 0, correct: 14, questions: 20, answered: 20, answerMs: 100_000, best: 1190 };
 const rowsOf = () => screen.getAllByRole('listitem').map(li => li.textContent);
 const summary = () => ['Games', 'Wins', 'Right', 'Answer time'].map(label => within(screen.getByText(label).parentElement!).getByText(/^[\d–]/, { selector: '.stat-num' }).textContent);
 
@@ -11,7 +11,7 @@ describe('the statistics of the quizzes', () => {
   it('Brain Bowl: games with friends and solo games by length', () => {
     render(<TriviaStatsPanel own range="all" onRangeChange={vi.fn()} stats={[
       { ...row, soloCount: 10 },
-      { soloCount: null, games: 1, wins: 1, correct: 9, questions: 12, answered: 10, answerMs: 80_000, best: 1480 },
+      { game: 'pots', soloCount: null, games: 1, wins: 1, correct: 9, questions: 12, answered: 10, answerMs: 80_000, best: 1480 },
     ]} />);
     expect(summary()).toEqual(['3', '1', '72%', '6.0 s']);
     expect(rowsOf()).toEqual([
@@ -20,6 +20,16 @@ describe('the statistics of the quizzes', () => {
       'Solo, 15 questionsNot played–',
       'Solo, 20 questionsNot played–',
     ]);
+  });
+
+  it('Brain Bowl: Ten Bowls has a row of its own, and its bowls count as answers', () => {
+    render(<TriviaStatsPanel own range="all" onRangeChange={vi.fn()} stats={[
+      { ...row, soloCount: 10 },
+      { game: 'ten', soloCount: null, games: 1, wins: 0, correct: 6, questions: 8, answered: 8, answerMs: 40_000, best: 200 },
+      { game: 'ten', soloCount: 3, games: 1, wins: 0, correct: 3, questions: 4, answered: 4, answerMs: 20_000, best: 90 },
+    ]} />);
+    expect(rowsOf()[1]).toContain('Solo, 10 questions');
+    expect(rowsOf().at(-1)).toBe('Ten Bowls2 games, 75% right200');
   });
 
   it('the flag quiz: levels with solo records', () => {

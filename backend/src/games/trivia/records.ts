@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool';
+import type { TriviaGame } from '../../../../shared/trivia';
 import type { Seen } from './rules';
 
 // Trivia quiz: saving the results, solo records, and which questions the players have already had
@@ -23,17 +24,17 @@ export async function markSeen(userIds: number[], questionId: string) {
   );
 }
 
-export async function getSoloBest(userId: number, count: number): Promise<number | null> {
+export async function getSoloBest(userId: number, game: TriviaGame, count: number): Promise<number | null> {
   const result = await pool.query(
     `SELECT MAX(p.score)::int AS best FROM trivia_game_players p JOIN trivia_games g ON g.id = p.game_id
-      WHERE p.user_id = $1 AND g.solo AND g.question_count = $2`,
-    [userId, count]
+      WHERE p.user_id = $1 AND g.solo AND g.question_count = $2 AND g.game = $3`,
+    [userId, count, game]
   );
   return result.rows[0]?.best ?? null;
 }
 
 // The best solo results of the user and their friends for a length
-export async function getRecords(userId: number, count: number) {
+export async function getRecords(userId: number, game: TriviaGame, count: number) {
   const result = await pool.query(
     `WITH people AS (
        SELECT $1::int AS id
@@ -45,11 +46,11 @@ export async function getRecords(userId: number, count: number) {
        FROM people
        JOIN users u ON u.id = people.id
        JOIN trivia_game_players p ON p.user_id = u.id
-       JOIN trivia_games g ON g.id = p.game_id AND g.solo AND g.question_count = $2
+       JOIN trivia_games g ON g.id = p.game_id AND g.solo AND g.question_count = $2 AND g.game = $3
       GROUP BY u.id
       ORDER BY best DESC
       LIMIT 20`,
-    [userId, count]
+    [userId, count, game]
   );
   return result.rows.map(r => ({
     userId: r.id, username: r.username, avatarEmoji: r.avatar_emoji, avatarColor: r.avatar_color, avatarImage: r.avatar_image,
@@ -68,12 +69,12 @@ export interface SavedPlayer {
 }
 
 // One statement, so that a game is never saved without its players. Somebody may have deleted the account during the game.
-export async function saveGame(game: { roomCode: string; solo: boolean; count: number; winnerId: number | null }, players: SavedPlayer[]) {
+export async function saveGame(game: { roomCode: string; solo: boolean; game: TriviaGame; count: number; winnerId: number | null }, players: SavedPlayer[]) {
   const column = (key: keyof SavedPlayer) => players.map(p => p[key]);
   await pool.query(
     `WITH game AS (
-       INSERT INTO trivia_games (room_code, question_count, solo, winner_user_id)
-       VALUES ($1, $2, $3, (SELECT id FROM users WHERE id = $4)) RETURNING id
+       INSERT INTO trivia_games (room_code, question_count, solo, winner_user_id, game)
+       VALUES ($1, $2, $3, (SELECT id FROM users WHERE id = $4), $12) RETURNING id
      )
      INSERT INTO trivia_game_players (game_id, user_id, score, correct, closest, answered, answer_ms, placement)
      SELECT game.id, p.* FROM game, unnest($5::int[], $6::int[], $7::int[], $8::int[], $9::int[], $10::bigint[], $11::int[])
@@ -81,7 +82,7 @@ export async function saveGame(game: { roomCode: string; solo: boolean; count: n
       WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id)`,
     [
       game.roomCode, game.count, game.solo, game.winnerId,
-      column('userId'), column('score'), column('correct'), column('closest'), column('answered'), column('answerMs'), column('placement'),
+      column('userId'), column('score'), column('correct'), column('closest'), column('answered'), column('answerMs'), column('placement'), game.game,
     ]
   );
 }

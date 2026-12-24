@@ -5,7 +5,7 @@ import type { AnswerValue, Story, Throwable, Topic } from '../../../shared/trivi
 import { stepsOf } from '../components/trivia/revealTiming';
 import type {
   Clock, Pots, ShowEvent, ShowListener, Shown, Timed, TriviaChips, TriviaHand, TriviaOffer, TriviaOpening, TriviaOver, TriviaPlayer,
-  TriviaQuestion, TriviaReveal, TriviaRoomInfo, TriviaSnapshot, TriviaView,
+  TriviaQuestion, TriviaReveal, TriviaRoomInfo, TriviaSnapshot, TriviaTable, TriviaView,
 } from '../components/trivia/types';
 import type { ChatMessage } from '../constants/chat';
 import { useAuth } from '../context/AuthContext';
@@ -22,7 +22,7 @@ const TOGETHER_MS = 250;
 // A step that comes this much late is told to the server as a fault
 const BEHIND_MS = 2_000;
 
-type Parts = Pick<TriviaSnapshot, 'opening' | 'chips' | 'offer' | 'question' | 'reveal' | 'over'>;
+type Parts = Pick<TriviaSnapshot, 'opening' | 'chips' | 'offer' | 'question' | 'reveal' | 'table' | 'over'>;
 
 // A step may start in the future: then more time is left than the step lasts, because the host is still talking
 const clockOf = ({ timeMs, remainingMs }: Timed, sentAt: number): Clock => {
@@ -39,13 +39,16 @@ function timedOpening(o: TriviaOpening | null, sentAt: number): TriviaView['open
   return { ...o, clock: { opensAt, endsAt: Infinity, timeMs: 0 } };
 }
 
+const timedTable = (table: TriviaTable | null | undefined, sentAt: number, shownAt = sentAt): TriviaView['table'] =>
+  (table ? { ...table, clock: clockOf(table, sentAt), startedAt: shownAt - (table.over?.elapsedMs ?? 0) } : null);
+
 const shownOf = (players: readonly TriviaPlayer[]): Shown => Object.fromEntries(players.map(({ userId, score, streak, boost }) => [userId, { score, streak, boost }]));
 
 const parts = (p: Parts, sentAt: number) => ({
   opening: timedOpening(p.opening, sentAt), chips: timed(p.chips, sentAt), offer: timed(p.offer, sentAt), question: timed(p.question, sentAt),
-  reveal: p.reveal && { ...p.reveal, startedAt: sentAt - p.reveal.elapsedMs }, over: p.over,
+  reveal: p.reveal && { ...p.reveal, startedAt: sentAt - p.reveal.elapsedMs }, table: timedTable(p.table, sentAt), over: p.over,
 });
-const NOTHING = { opening: null, chips: null, offer: null, question: null, reveal: null, over: null };
+const NOTHING = { opening: null, chips: null, offer: null, question: null, reveal: null, table: null, over: null };
 
 // The connection to a trivia room and the state of the game. The show in the studio listens to the events one by one, and
 // everything else is drawn from the state.
@@ -200,6 +203,8 @@ export function useTriviaRoom(roomCode: string | undefined) {
       showPoints(r, arrival.due);
       update({ ...NOTHING, phase: 'reveal', reveal: { ...r, startedAt: arrival.due } }, { type: 'reveal' }, lateness(arrival));
     });
+    onStep('tv:table', ({ what, table }: { what: 'new' | 'move' | 'turn' | 'over'; table: TriviaTable }, arrival) =>
+      update({ ...NOTHING, phase: 'ten', table: timedTable(table, arrival.sentAt, arrival.due) }, { type: 'table', what }, lateness(arrival)));
     onStep('tv:over', (over: TriviaOver, arrival) => { stopTimers(); update({ ...NOTHING, phase: 'over', over }, { type: 'over' }, lateness(arrival)); });
     live.open();
     // Creating the socket is the state of an external system; it is stored so that the page can send messages

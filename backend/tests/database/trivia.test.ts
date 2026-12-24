@@ -58,13 +58,13 @@ describe('the trivia show in a real database', () => {
       const { triviaStats } = await ok(`/profile/me?range=${range}`, { token: host.token });
       expect(triviaStats).toHaveLength(2);
       expect(triviaStats).toEqual(expect.arrayContaining([
-        { soloCount: null, games: 1, wins: 1, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: expect.any(Number) },
-        { soloCount: 10, games: 1, wins: 0, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: first.standings[0].score },
+        { game: 'pots', soloCount: null, games: 1, wins: 1, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: expect.any(Number) },
+        { game: 'pots', soloCount: 10, games: 1, wins: 0, correct: 10, questions: 10, answered: 10, answerMs: expect.any(Number), best: first.standings[0].score },
       ]));
     }
     await pool.query("INSERT INTO friendships (requester_id, addressee_id, status) VALUES ($1, $2, 'accepted')", [host.id, friend.id]);
     expect(await ok(`/friends/${friend.id}/profile`, { token: host.token })).toMatchObject({
-      triviaHeadToHead: { games: 1, myWins: 1, theirWins: 0 }, triviaStats: [{ soloCount: null, games: 1, wins: 0, correct: 0, answered: 0, best: 0 }],
+      triviaHeadToHead: { games: 1, myWins: 1, theirWins: 0 }, triviaStats: [{ game: 'pots', soloCount: null, games: 1, wins: 0, correct: 0, answered: 0, best: 0 }],
     });
     expect((await ok('/trivia/records?count=10', { token: host.token })).records[0]).toMatchObject({ userId: host.id, best: first.standings[0].score, isMe: true });
     // What the host remembers of them, from the newest game to the oldest
@@ -75,5 +75,36 @@ describe('the trivia show in a real database', () => {
     // Nobody got the same question twice, although there were two games
     const seen = await pool.query('SELECT COUNT(*)::int AS questions, SUM(times)::int AS times FROM trivia_seen WHERE user_id = $1', [host.id]);
     expect(seen.rows[0]).toEqual({ questions: 20, times: 20 });
+  });
+
+  it('Ten Bowls alone: the records and the statistics are kept apart from the show with the pots', async () => {
+    Object.assign(TIMING, { ten: { first: 5_000, turn: 5_000, after: { right: 5, wrong: 5, stop: 5, slow: 5 } } });
+    const player = await member();
+    const socket = await open(player, '/trivia');
+    const { roomCode } = await socket.emitWithAck('tv:create', { solo: true });
+    await enter(socket, 'tv', roomCode);
+    const over = waitFor(socket, 'tv:over', () => true, 40_000);
+    // Two right ones and a stop at every table: 20 + 30 points
+    socket.on('tv:table', ({ what, table }: { what: string; table: { turn: number; opened: unknown[] } }) => {
+      if (what !== 'new' && what !== 'turn') return;
+      const { tables, index } = triviaRooms.get(roomCode)!;
+      const { options, question, opened } = tables[index]!;
+      if (table.opened.length === 2) socket.emit('tv:stop', { turn: table.turn });
+      else socket.emit('tv:open', { turn: table.turn, option: options.findIndex((o, i) => question.right.includes(o) && !opened.some(b => b.option === i)) });
+    });
+    socket.emit('tv:start', { settings: { game: 'ten', count: 3 } });
+    const result = await over;
+    socket.disconnect();
+    expect(result).toMatchObject({ game: 'ten', newRecord: true, standings: [{ score: 150 }] });
+    await vi.waitFor(async () => {
+      const { triviaStats } = await ok('/profile/me?range=all', { token: player.token });
+      expect(triviaStats).toEqual([{ game: 'ten', soloCount: 3, games: 1, wins: 0, correct: 6, questions: 6, answered: 6, answerMs: expect.any(Number), best: 150 }]);
+    }, { timeout: 5_000, interval: 200 });
+    const mine = async (query: string) => (await ok(`/trivia/records?${query}`, { token: player.token })).records.find((r: { isMe: boolean }) => r.isMe);
+    expect(await mine('game=ten&count=3')).toMatchObject({ best: 150 });
+    expect(await mine('game=ten&count=5')).toBeUndefined();
+    expect(await mine('count=10')).toBeUndefined();
+    const seen = await pool.query("SELECT COUNT(*)::int AS tables FROM trivia_seen WHERE user_id = $1 AND question_id LIKE 'ten-%'", [player.id]);
+    expect(seen.rows[0]).toEqual({ tables: 3 });
   });
 });

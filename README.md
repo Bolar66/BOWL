@@ -35,6 +35,8 @@ A mobile-first web app for playing quick real-time games with friends.
 **Brain Bowl (trivia)**
 - A quiz show in a 3D TV studio (three.js): each player stands behind a podium, and the host is a bowl that juggles the topics, speaks and reacts to the answers
 - Solo with records, or 2–6 players in a room; everyone picks a topic equally often
+- The host reads the questions and, if the room wants, the explanations of the answers, too. He also remembers the earlier games of the players in the room: who has beaten whom, and who is there for the first time
+- **Ten Bowls**, another game in the same studio: one question and ten answers, each on its own bowl, and four to seven of them are right. The players take turns to open one. The first right answer gives 20 points and every next one 10 more, a wrong one takes away the points of that question, and before each bowl a player may stop and keep them. 3, 5 or 8 questions out of 70, with records of their own
 - Between the questions the players can throw tomatoes, roses and confetti at each other and at the host
 - “Something wrong?” beside an answer reports the question with one tap; the reports of one evening come to the maintainer in one e-mail
 - The view behind the studio follows the time of the year: paper stars at Christmas, fireworks at New Year, northern lights in winter and a white night in summer (`?season=summer` in the address of a game shows another one)
@@ -228,7 +230,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 **Database:** a separate set of tests plays each game to the end against a real PostgreSQL and reads the statistics, the records and the account pages back through the API. It runs in CI after all migrations have been undone and run again. Locally it needs `TEST_DATABASE_URL`, a database that may be written to.
 
-- **Unit:** game rules for all four games, the guessing of the practice game (it beats a player with habits but not plain luck), the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
+- **Unit:** game rules for all four games, the guessing of the practice game (it beats a player with habits but not plain luck), the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions and the 70 of Ten Bowls in the right form, no duplicates, sources and an explanation for each), the rules of Ten Bowls, the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
 - **Integration:** full rock-paper-scissors, flag quiz, trivia and shuffleboard games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** Vitest and Testing Library tests in jsdom

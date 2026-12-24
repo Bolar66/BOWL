@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { TRIVIA_MAX_PLAYERS, roundsFor, type Topic, type TriviaSettings } from '../../../shared/trivia';
+import { TRIVIA_MAX_PLAYERS, questionsIn, type Topic, type TriviaSettings } from '../../../shared/trivia';
 import AudioSettingsSheet from '../components/AudioSettings';
 import BowlArt from '../components/BowlArt';
 import ChatSheet from '../components/ChatSheet';
@@ -57,6 +57,7 @@ export default function TriviaRoom() {
   const paused = !!room?.paused;
   const canGoOn = useGoOn(room?.paused ?? null);
   const solo = !!room?.solo;
+  const ten = room?.settings.game === 'ten';
   const isHost = !!room && room.hostId === user?.id;
 
   // The results come after the finale. Whoever joins later sees them at once.
@@ -131,7 +132,7 @@ export default function TriviaRoom() {
             <div className="solo-intro">
               <BowlArt pieces="trivia" />
               <h1 className="page-title">Play solo</h1>
-              <p className="muted">Just you and the host. Pick a topic, win its pot and set a record.</p>
+              <p className="muted">{ten ? 'Just you and the host. Find the right answers, stop in time and set a record.' : 'Just you and the host. Pick a topic, win its pot and set a record.'}</p>
             </div>
           ) : (
             <div className="lobby-people">
@@ -151,7 +152,7 @@ export default function TriviaRoom() {
                   {solo ? 'Start the show' : `Start the show (${present} ${present === 1 ? 'player' : 'players'})`}
                 </button>
               ) : (
-                <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName} to start {roundsFor(room.settings.count, Math.max(1, present))} questions</p>
+                <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName} to start {questionsIn(room.settings.game, room.settings.count, present)} questions</p>
               )}
             </div>
             <p className="sound-tip"><Icon name="sound" size={18} />Best with the sound on</p>
@@ -169,7 +170,7 @@ export default function TriviaRoom() {
         waitingFor={room?.paused ? room.players.filter(p => p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === user?.id ? 'you' : p.username)) : []}
         pausedByName={solo ? null : room?.paused?.byName ?? null}
         pausedByMe={!solo && room?.paused?.byName === user?.username}
-        rules={<TriviaRules solo={solo} />}
+        rules={<TriviaRules solo={solo} ten={ten} />}
         showChat={!solo}
         resumeNote={solo ? 'The clock has stopped and will go on from where it was.' : 'The clock has stopped for everyone and will go on from where it was.'}
         exitText={solo ? 'The game ends, and the result is not saved.' : 'The others go on without you. Your points stay in the result, and you can come back with the same room code.'}
@@ -182,7 +183,7 @@ export default function TriviaRoom() {
         onExit={leave}
       />
 
-      <TriviaGuide open={guideOpen && phase === 'lobby'} solo={solo} onClose={() => { markTriviaGuideSeen(); setGuideOpen(false); }} />
+      <TriviaGuide open={guideOpen && phase === 'lobby'} solo={solo} ten={ten} onClose={() => { markTriviaGuideSeen(); setGuideOpen(false); }} />
       <AudioSettingsSheet open={audioOpen} onClose={() => setAudioOpen(false)} host />
       <ChatSheet open={chat.isOpen} messages={chat.messages} myUserId={user?.id} onSend={message => socket?.emit('chat:send', message)} onClose={chat.close} />
     </div>

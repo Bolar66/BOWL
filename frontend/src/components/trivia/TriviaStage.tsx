@@ -5,7 +5,8 @@ import type { ShowListener } from './types';
 
 // The panel over the picture: is the player looking down at it, and how many pixels does it cover at the bottom, or from the
 // left edge when a card lies in the corner of a wide screen
-export interface Desk { open: boolean; covered: number; left: number }
+// table: the panel of Ten Bowls, which is there for the whole round
+export interface Desk { open: boolean; covered: number; left: number; table?: boolean }
 
 const GRAPHICS_BACK_MS = 4_000;
 

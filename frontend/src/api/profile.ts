@@ -1,3 +1,4 @@
+import type { TriviaGame } from '../../../shared/trivia';
 import { request } from './request';
 
 export interface Profile {
@@ -31,6 +32,7 @@ export interface FlagStatRow {
 }
 
 export interface TriviaStatRow {
+  game: TriviaGame;
   // The number of questions of the solo games in this row; null for the games with friends
   soloCount: number | null;
   games: number;
