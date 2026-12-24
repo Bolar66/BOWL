@@ -53,14 +53,14 @@ test('takes part in a knockout cup with two bots', async ({ page, guest }) => {
 
   // The draw decides whether the guest watches the first match or plays in the final after it
   const guess = page.getByRole('group', { name: 'Who goes through?' }).getByRole('button').first();
-  await expect(guess).toBeEnabled({ timeout: 20_000 }).catch(() => {});
+  const rock = page.getByRole('button', { name: /Rock/ });
+  await expect(guess.or(rock)).toBeVisible({ timeout: 30_000 });
   if (await guess.isVisible()) {
     await guess.click();
     await expect(guess).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText(/^You guessed (right!|wrong this time)$/)).toBeVisible({ timeout: 40_000 });
   } else {
-    const rock = page.getByRole('button', { name: /Rock/ });
-    await rock.click({ timeout: 20_000 });
+    await rock.click();
     await expect(page.locator('.proclamation')).toContainText(/through|Draw/, { timeout: 30_000 });
   }
 });
