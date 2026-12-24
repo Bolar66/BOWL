@@ -1,13 +1,14 @@
 import { pool } from '../../db/pool';
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
+import { neighbourCount } from './neighbours';
 import {
-  LEVEL_LABEL, checkAnswer, countryByCode, generateQuestions, scoreAnswer,
+  LEVEL_LABEL, checkAnswer, countryByCode, generateQuestions, hasOptions, rightOption, scoreAnswer,
   type Correctness, type Question,
 } from './quiz';
 import {
   FIRST_QUESTION_DELAY_MS, MAX_STREAK_BONUS, REVEAL_MS, SOLO_REVEAL_MS, STREAK_STEP,
-  broadcastRoom, ensureHost, imageToken, isRunning, publicQuestion, roomEmit, type Answer, type Room,
+  broadcastRoom, ensureHost, imageToken, isRunning, optionLabel, publicQuestion, roomEmit, type Answer, type Room,
 } from './rooms';
 import { connectedPlayers } from '../clock';
 import { clock } from './clock';
@@ -74,10 +75,10 @@ function nextQuestion(room: Room) {
 }
 
 function evaluate(q: Question, value: unknown): { correctness: Correctness; label: string } | null {
-  if (q.kind === 'choice' || q.kind === 'flagChoice') {
+  if (hasOptions(q)) {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value >= q.options!.length) return null;
     const picked = q.options![value]!;
-    return { correctness: picked === q.code ? 'full' : 'wrong', label: countryByCode(picked).en };
+    return { correctness: picked === rightOption(q) ? 'full' : 'wrong', label: optionLabel(picked) };
   }
   if (q.kind === 'trueFalse') {
     if (typeof value !== 'boolean') return null;
@@ -135,7 +136,9 @@ function revealQuestion(room: Room) {
     name: country.en,
     image: `/api/flags/img/${imageToken(q.code)}`,
     kind: q.kind,
-    correctOption: q.options ? q.options.indexOf(q.code) : null,
+    correctOption: q.options ? q.options.indexOf(rightOption(q)) : null,
+    // Only two of them were in the option
+    neighbours: q.kind === 'neighbours' ? neighbourCount(q.code) : null,
     truth: q.kind === 'trueFalse' ? q.claim === q.code : null,
     // How long the reveal stays up: the client shows it as a "next flag" bar
     nextInMs: room.solo ? SOLO_REVEAL_MS : REVEAL_MS,
@@ -163,7 +166,7 @@ function factFor(room: Room) {
   const hardest = ranked[0];
   if (!hardest) return null;
   const fallback = players.length > 1
-    ? `${hardest.country.en}: ${hardest.correct}/${players.length} knew this flag.`
+    ? `${hardest.country.en}: ${hardest.correct}/${players.length} knew ${hardest.q.kind === 'neighbours' ? 'its neighbours' : 'this flag'}.`
     : `A flag from ${hardest.country.continent}.`;
   return {
     code: hardest.q.code,

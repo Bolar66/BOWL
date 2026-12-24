@@ -9,6 +9,7 @@ export default function RevealStrip({ reveal, mine }: { reveal: FlagReveal; mine
   const verdict = { full: 'Correct!', half: 'Almost!', wrong: 'Wrong', none: 'Time’s up' }[result];
   let note: string | null = null;
   if (mine && mine.streak >= 2) note = `${mine.streak} right in a row${mine.streakBonus > 0 ? `, bonus +${mine.streakBonus}` : ''}`;
+  else if (reveal.neighbours && reveal.neighbours > 2) note = `${reveal.name} has ${reveal.neighbours} neighbours by land.`;
   else if (mine?.label && result !== 'full' && reveal.kind === 'write') note = `You answered: ${mine.label}`;
   return (
     <div className="flag-foot">

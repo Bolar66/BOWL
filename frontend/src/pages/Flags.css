@@ -204,6 +204,10 @@
 .flag-option.faded { opacity: 0.4; }
 .flag-option.removed { opacity: 0.18; box-shadow: none; transform: translateY(4px); }
 .option-mark { stroke-width: 3; }
+/* Two countries under each other. The mark is in the corner, so that the names keep their lines at the reveal. */
+.flag-option-name { display: block; }
+.kind-neighbours .flag-option { font-size: 15px; line-height: 1.2; }
+.kind-neighbours .flag-option .option-mark { position: absolute; top: 7px; right: 7px; width: 17px; height: 17px; }
 
 .kind-flagChoice > .flag-prompt { margin-block: auto; font-size: 18px; }
 .kind-flagChoice > .flag-prompt b { display: block; font-family: var(--font-display); font-size: 38px; line-height: 1.1; letter-spacing: -0.035em; margin-top: 4px; overflow-wrap: anywhere; }

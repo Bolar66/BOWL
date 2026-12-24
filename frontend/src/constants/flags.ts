@@ -22,4 +22,5 @@ export const EXTRAS: { value: Extra; label: string; text: string }[] = [
   { value: 'piece', label: 'Tiles', text: 'Tiles open up around the flag' },
   { value: 'mirror', label: 'Mirrored', text: 'The flag is mirrored or upside down' },
   { value: 'trueFalse', label: 'True or false', text: 'Is this the right flag?' },
+  { value: 'neighbours', label: 'Neighbours', text: 'Countries next to it' },
 ];

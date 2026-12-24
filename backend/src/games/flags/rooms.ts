@@ -8,6 +8,7 @@ import { clock } from './clock';
 import type { FlagPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
 import { connectedPlayers, type RoomWithClock } from '../clock';
+import { codesOf } from './neighbours';
 import { DEFAULT_EXTRAS, DEFAULT_HINTS, countryByCode, type Correctness, type Question, type QuizLevel } from './quiz';
 import { COUNTRIES } from './countries';
 import {
@@ -173,6 +174,9 @@ export function broadcastRoom(room: Room) {
   roomEmit(room, 'fq:room', roomInfo(room));
 }
 
+// An option in words: the name of a country, or of two neighbours. Some names have an "and" of their own.
+export const optionLabel = (option: string) => codesOf(option).map(code => countryByCode(code).en).join(' & ');
+
 export function publicQuestion(room: Room) {
   const q = room.questions[room.index];
   if (!q) return null;
@@ -183,8 +187,8 @@ export function publicQuestion(room: Room) {
     kind: q.kind,
     display: q.display,
     image: room.images.flag ? `/api/flags/img/${room.images.flag}` : null,
-    options: q.kind === 'choice'
-      ? q.options!.map(code => ({ label: countryByCode(code).en }))
+    options: q.kind === 'choice' || q.kind === 'neighbours'
+      ? q.options!.map(option => ({ label: optionLabel(option) }))
       : q.kind === 'flagChoice'
         ? room.images.options!.map(token => ({ image: `/api/flags/img/${token}` }))
         : null,

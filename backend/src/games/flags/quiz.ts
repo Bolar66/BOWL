@@ -1,11 +1,12 @@
 import { randomInt } from 'crypto';
 import { COUNTRIES, LOOKALIKES, type Country } from './countries';
+import { neighbourOptions } from './neighbours';
 import { LEVEL_EXTRAS, type Extra, type QuizLevel } from '../../../../shared/flags';
 
 export type { Extra, QuizLevel };
 
 // ---------- Levels ----------
-export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse';
+export type AnswerKind = 'choice' | 'write' | 'flagChoice' | 'trueFalse' | 'neighbours';
 // Difficulties: reveal = a pixelated flag sharpens, piece = tiles open up, mirror = mirror image. The ids
 // reveal and piece are kept so that saved settings still work.
 export type DisplayKind = 'normal' | 'reveal' | 'piece' | 'mirror';
@@ -39,9 +40,9 @@ const LEVELS: Record<QuizLevel, LevelConfig> = {
 
 export const DEFAULT_EXTRAS: Record<QuizLevel, Extra[]> = {
   tourist: [],
-  backpacker: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
+  backpacker: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'],
   globetrotter: ['reveal', 'piece', 'mirror'],
-  lottery: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
+  lottery: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'],
 };
 
 export const DEFAULT_HINTS: Record<QuizLevel, number> = { tourist: 0, backpacker: 3, globetrotter: 3, lottery: 3 };
@@ -55,6 +56,8 @@ export interface AnswerTimes {
 function timeFor(kind: AnswerKind, times: AnswerTimes): number {
   if (kind === 'write') return times.writeSeconds * 1000;
   if (kind === 'flagChoice') return (times.choiceSeconds + 2) * 1000;
+  // First the flag, and then four options of two names
+  if (kind === 'neighbours') return (times.choiceSeconds + 5) * 1000;
   if (kind === 'trueFalse') return Math.max(4, Math.round(times.choiceSeconds * 0.6)) * 1000;
   return times.choiceSeconds * 1000;
 }
@@ -165,8 +168,11 @@ export interface Question {
   code: string;
   kind: AnswerKind;
   display: DisplayKind;
-  // Options for multiple choice (country codes), with the correct one shuffled in
+  // Options for multiple choice, with the correct one shuffled in: country codes, or the neighbours of some country
+  // (neighbours.ts)
   options?: string[];
+  // The correct option, when it is not the country of the flag
+  right?: string;
   // True or false: asks "Is this the flag of <claim>?" (the flag is always code)
   claim?: string;
   timeMs: number;
@@ -225,10 +231,14 @@ function tierSequence(level: QuizLevel, count: number): (1 | 2 | 3 | 4)[] {
 }
 
 // Questions are drawn for the level, or in practice from the given flags (practiceCodes)
+// The options of the players, and the correct one of them
+export const rightOption = (q: Question) => q.right ?? q.code;
+export const hasOptions = (q: Question) => q.kind === 'choice' || q.kind === 'flagChoice' || q.kind === 'neighbours';
+
 export function generateQuestions(level: QuizLevel, count: number, extras: Extra[], times: AnswerTimes, practiceCodes?: string[]): Question[] {
   const config = LEVELS[level];
   const enabled = extras.filter(e => LEVEL_EXTRAS[level].includes(e));
-  const answerExtras = enabled.filter((e): e is 'flagChoice' | 'trueFalse' => e === 'flagChoice' || e === 'trueFalse');
+  const answerExtras = enabled.filter((e): e is 'flagChoice' | 'trueFalse' | 'neighbours' => e === 'flagChoice' || e === 'trueFalse' || e === 'neighbours');
   const displayExtras = enabled.filter((e): e is 'reveal' | 'piece' | 'mirror' => e === 'reveal' || e === 'piece' || e === 'mirror');
   const levelPool = COUNTRIES.filter(c => config.tierWeights[c.tier] > 0);
   // Wrong options for multiple choice come from the level's own flags and easier ones
@@ -249,14 +259,18 @@ export function generateQuestions(level: QuizLevel, count: number, extras: Extra
     used.add(country.code);
 
     let kind: AnswerKind = Math.random() < config.choiceShare ? 'choice' : 'write';
-    if (answerExtras.length && Math.random() < 0.3) kind = pick(answerExtras);
-    // The difficulties do not suit a question where the player picks a flag
-    const display: DisplayKind = kind !== 'flagChoice' && displayExtras.length && Math.random() < 0.3 ? pick(displayExtras) : 'normal';
+    // An island has no neighbours by land
+    const neighbours = answerExtras.includes('neighbours') ? neighbourOptions(country.code, optionPool, config.options) : null;
+    const suitable = answerExtras.filter(e => e !== 'neighbours' || neighbours);
+    if (suitable.length && Math.random() < 0.3) kind = pick(suitable);
+    // The difficulties do not suit a question where the player picks a flag, or needs more than the name of the country
+    const display: DisplayKind = kind !== 'flagChoice' && kind !== 'neighbours' && displayExtras.length && Math.random() < 0.3 ? pick(displayExtras) : 'normal';
 
     const question: Question = { code: country.code, kind, display, timeMs: timeFor(kind, times) + (display === 'mirror' ? MIRROR_EXTRA_MS : display !== 'normal' ? REVEAL_EXTRA_MS : 0) };
     if (kind === 'choice' || kind === 'flagChoice') {
       question.options = shuffle([country.code, ...distractors(country.code, optionPool, 3, config.options)]);
     }
+    if (kind === 'neighbours') Object.assign(question, neighbours);
     if (kind === 'trueFalse') {
       question.claim = Math.random() < 0.5 ? country.code : (distractors(country.code, optionPool, 1, config.options)[0] ?? country.code);
     }
@@ -275,5 +289,5 @@ export function letterHint(code: string): string {
 // The 50/50 hint: two wrong options are removed
 export function fiftyFiftyHint(question: Question): string[] {
   if (!question.options) return [];
-  return shuffle(question.options.filter(c => c !== question.code)).slice(0, 2);
+  return shuffle(question.options.filter(c => c !== rightOption(question))).slice(0, 2);
 }
