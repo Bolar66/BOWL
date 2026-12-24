@@ -15,8 +15,8 @@ import { parseRoomCode } from '../utils/validation';
 import { connectedPlayers, type RoomClock, type RoomWithClock } from './clock';
 import { findSavedRoom } from './savedRooms';
 
-// What a connection does in the same way in the flag quiz, the trivia show and shuffleboard: making, joining and leaving a
-// room, the settings, the start, the pause and the chat. Each game gives its own rules in a RoomGame, and adds its own
+// What a connection does in the same way in the flag quiz, the trivia show, shuffleboard and a knockout cup: making, joining
+// and leaving a room, the settings, the start, the pause and the chat. Each game gives its own rules in a RoomGame, and adds its own
 // messages.
 
 // Rate limit per connection (all messages together)
@@ -40,8 +40,8 @@ interface GameRoom<Player extends RoomPlayer, Settings> extends RoomWithClock<st
   emptySince: number | null;
 }
 
-// The messages that all these games have. Their names start with fq: in the flag quiz, tv: in the trivia show and sb: in
-// shuffleboard.
+// The messages that all these games have. Their names start with fq: in the flag quiz, tv: in the trivia show, sb: in
+// shuffleboard and ko: in a knockout cup.
 interface CommonPayloads<Settings> {
   join: { roomCode: string };
   leave: undefined;
@@ -54,11 +54,13 @@ interface CommonPayloads<Settings> {
 }
 
 export interface RoomGame<Payloads, Create, Settings, Player extends RoomPlayer, Room extends GameRoom<Player, Settings>> {
-  kind: 'flags' | 'trivia' | 'shuffleboard';
-  prefix: 'fq' | 'tv' | 'sb';
+  kind: 'flags' | 'trivia' | 'shuffleboard' | 'knockout';
+  prefix: 'fq' | 'tv' | 'sb' | 'ko';
   name: string;
   path: string;
   maxPlayers: number;
+  // Can somebody join a game that is running?
+  joinsLate?: boolean;
   schemas: Record<keyof Payloads, ZodType>;
   rooms: Map<string, Room>;
   clock: Pick<RoomClock<Room>, 'arrived' | 'checkAllReady' | 'goOnWithout' | 'pause' | 'setReady'>;
@@ -174,7 +176,7 @@ export function attachRooms<Payloads extends { 'chat:send': ChatInput }, Create,
       if (!room) { reject(roomNotFound(game.name)); return; }
       if (!existing) {
         if (room.solo && userId !== room.hostId) { reject('This is another player’s solo game'); return; }
-        if (game.isRunning(room)) { reject('The game is already running. Wait until it ends.'); return; }
+        if (game.isRunning(room) && !game.joinsLate) { reject('The game is already running. Wait until it ends.'); return; }
         if (room.players.size >= game.maxPlayers) { reject('The room is full'); return; }
         clearJoinAttempt(userId, game.kind, room.code);
       }

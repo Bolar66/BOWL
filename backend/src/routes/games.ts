@@ -4,7 +4,8 @@ import { createGameRow, getLatestGameByRoomCode } from '../db/gameQueries';
 import { rateLimit } from '../middleware/rateLimit';
 import { roomNotFound } from '../realtime/joinGuard';
 import { parseRoomCode } from '../utils/validation';
-import { getRoomJoinError } from '../games/kpsl/rooms';
+import { rooms as knockoutRooms } from '../games/knockout/rooms';
+import { getRoom, getRoomJoinError } from '../games/kpsl/rooms';
 import { allowRoomCreation, TOO_MANY_ROOMS_MESSAGE } from '../realtime/createGuard';
 
 const router = Router();
@@ -40,6 +41,9 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
 router.post('/:roomCode/join', joinLimit, authenticateToken, async (req: AuthRequest, res: Response) => {
   const roomCode = parseRoomCode(req.params.roomCode);
   if (!roomCode) return res.status(404).json({ error: roomNotFound('Rock Paper Scissors') });
+
+  // A knockout cup is joined with its code in the same place, and it has a room of its own kind
+  if (!getRoom(roomCode) && knockoutRooms.has(roomCode)) return res.json({ roomCode, knockout: true });
 
   try {
     const game = await getLatestGameByRoomCode(roomCode);

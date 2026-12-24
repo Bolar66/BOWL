@@ -4,7 +4,7 @@ import { BOT_LEVELS } from '../../../shared/shuffleboard';
 import { BOWLS } from '../../../shared/ten';
 import { THROWABLES, TOPICS, TRIVIA_GAMES } from '../../../shared/trivia';
 import type {
-  FlagClientPayloads, KpslClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
+  FlagClientPayloads, KnockoutClientPayloads, KpslClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
 } from '../../../shared/socketEvents';
 
 // Schemas for socket messages: every message from the browser is checked with these before its handler runs.
@@ -135,6 +135,26 @@ export const shuffleboardSchemas = {
   'sb:toLobby': noPayload,
   'chat:send': z.object(chat),
 } satisfies { [E in keyof ShuffleboardClientPayloads]: z.ZodType<ShuffleboardClientPayloads[E]> };
+
+const knockoutSettings = z.object({ mode: optional(z.enum(['classic', 'extended'])), wins: optional(z.number()) });
+const match = z.number().int().min(1).max(7);
+
+export const knockoutSchemas = {
+  'ko:create': noPayload,
+  'ko:join': z.object({ roomCode }),
+  'ko:leave': noPayload,
+  'ko:settings': z.object({ settings: knockoutSettings.catch({}) }),
+  'ko:start': z.object({ settings: optional(knockoutSettings) }),
+  'ko:guess': z.object({ match, side: z.union([z.literal(0), z.literal(1)]) }),
+  'ko:pick': z.object({ match, round: z.number().int().min(1), symbol: z.string().max(16) }),
+  'ko:addBot': noPayload,
+  'ko:removeBot': z.object({ userId: z.number().int() }),
+  'ko:pause': noPayload,
+  'ko:ready': z.object({ ready: z.boolean() }),
+  'ko:goOn': noPayload,
+  'ko:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof KnockoutClientPayloads]: z.ZodType<KnockoutClientPayloads[E]> };
 
 // The shared check: returns the checked data or null (the message is dropped)
 export function parsePayload<S extends z.ZodType>(schema: S, payload: unknown): z.output<S> | null {

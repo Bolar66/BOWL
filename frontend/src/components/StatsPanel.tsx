@@ -107,6 +107,16 @@ export default function StatsPanel({ stats, range, onRangeChange, own, loading }
         onChange={setOpponentView}
       />
 
+      {stats.knockout && stats.knockout.cups > 0 && (
+        <section className="card">
+          <div className="section-head">
+            <h2>Knockout</h2>
+            <span className="faint">{stats.knockout.won} of {stats.knockout.cups} {stats.knockout.cups === 1 ? 'cup' : 'cups'} won</span>
+          </div>
+          {stats.knockout.guesses > 0 && <p className="muted">{own ? 'You guessed' : 'Guessed'} {stats.knockout.right} of {stats.knockout.guesses} matches right while watching.</p>}
+        </section>
+      )}
+
       <section className="card">
         <div className="section-head">
           <h2>{own ? 'Your picks' : 'Picks'}</h2>

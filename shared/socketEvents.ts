@@ -1,5 +1,6 @@
 import type { LobbySettings, Mode } from './kpsl';
 import type { QuizLevel, QuizSettings } from './flags';
+import type { KnockoutSettings, Side } from './knockout';
 import type { Shot, ShuffleboardSettings } from './shuffleboard';
 import type { AnswerValue, Throwable, Topic, TriviaSettings } from './trivia';
 
@@ -91,6 +92,25 @@ export interface ShuffleboardClientPayloads {
   'chat:send': ChatInput;
 }
 
+// A knockout cup of rock-paper-scissors (the /knockout namespace). A connection belongs to one room, as in the quizzes.
+export interface KnockoutClientPayloads {
+  'ko:create': undefined;
+  'ko:join': { roomCode: string };
+  'ko:leave': undefined;
+  'ko:settings': { settings: Partial<KnockoutSettings> };
+  'ko:start': { settings?: Partial<KnockoutSettings> };
+  // Who goes through. The number of the match tells which one the player saw.
+  'ko:guess': { match: number; side: Side };
+  'ko:pick': { match: number; round: number; symbol: string };
+  'ko:addBot': undefined;
+  'ko:removeBot': { userId: number };
+  'ko:pause': undefined;
+  'ko:ready': { ready: boolean };
+  'ko:goOn': undefined;
+  'ko:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
 // Socket.IO event maps (socket.emit checks the name and content of a message against these)
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
@@ -111,6 +131,11 @@ export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create
 export type ShuffleboardClientEvents = Omit<EventsOf<ShuffleboardClientPayloads>, 'sb:create'> & {
   'sb:create': (payload: ShuffleboardClientPayloads['sb:create'], ack: (res: RoomCreated) => void) => void;
   'sb:time': AskTime;
+};
+
+export type KnockoutClientEvents = Omit<EventsOf<KnockoutClientPayloads>, 'ko:create'> & {
+  'ko:create': (payload: object, ack: (res: RoomCreated) => void) => void;
+  'ko:time': AskTime;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default

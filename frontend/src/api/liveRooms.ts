@@ -5,13 +5,16 @@ import { LIVE_OPTIONS } from '../hooks/liveConnection';
 import { AuthError, NO_ANSWER, NO_CONNECTION } from './request';
 
 // These games make their rooms over the socket connection
-const EVENTS = { flags: 'fq:create', trivia: 'tv:create', shuffleboard: 'sb:create' } as const;
+const EVENTS = { flags: 'fq:create', trivia: 'tv:create', shuffleboard: 'sb:create', knockout: 'ko:create' } as const;
 interface Options {
   flags: FlagClientPayloads['fq:create'];
   trivia: TriviaClientPayloads['tv:create'];
   shuffleboard: ShuffleboardClientPayloads['sb:create'];
+  knockout: Record<string, never>;
 }
 export type LiveGame = keyof Options;
+// The games that have a front page of their own
+export type MenuGame = Exclude<LiveGame, 'knockout'>;
 const PATIENCE_MS = 8_000;
 
 // Creates a room on the server and returns its code

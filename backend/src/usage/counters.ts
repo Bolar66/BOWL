@@ -10,12 +10,14 @@ export type KpslPlayKind = 'friends' | 'bots' | 'practice';
 export type FlagPlayKind = 'friends' | 'solo' | 'practice';
 export type TriviaPlayKind = 'friends' | 'solo';
 export type ShuffleboardPlayKind = 'friends' | 'solo';
+export type KnockoutPlayKind = 'friends' | 'bots';
 
 export type UsageMetric =
   | `kpsl_${'started' | 'finished'}_${KpslPlayKind}`
   | `flags_${'started' | 'finished'}_${FlagPlayKind}`
   | `trivia_${'started' | 'finished'}_${TriviaPlayKind}`
   | `shuffleboard_${'started' | 'finished'}_${ShuffleboardPlayKind}`
+  | `knockout_${'started' | 'finished'}_${KnockoutPlayKind}`
   | `daily_${'started' | 'finished'}_solo`
   | 'account_guest'
   | 'account_registered';

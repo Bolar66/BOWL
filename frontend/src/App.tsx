@@ -31,6 +31,7 @@ const TriviaMenu = lazyPage(() => import('./pages/TriviaMenu'));
 const TriviaRoom = lazyPage(() => import('./pages/TriviaRoom'));
 const ShuffleboardMenu = lazyPage(() => import('./pages/ShuffleboardMenu'));
 const ShuffleboardRoom = lazyPage(() => import('./pages/ShuffleboardRoom'));
+const Knockout = lazyPage(() => import('./pages/Knockout'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -167,6 +168,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <OneRoom><ShuffleboardRoom /></OneRoom>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/knockout/:roomCode"
+          element={
+            <ProtectedRoute>
+              <OneRoom><Knockout /></OneRoom>
             </ProtectedRoute>
           }
         />

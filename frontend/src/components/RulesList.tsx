@@ -5,7 +5,8 @@ import { SYMBOLS_BY_MODE, SYMBOL_INFO, rulesForMode, type GameMode } from '../co
 
 // One row for each hand. In the bigger mode a hand beats two others, and both are in the same sentence:
 // "Paper covers rock and disproves Spock". A repeated verb is said once.
-export default function RulesList({ mode }: { mode: GameMode }) {
+// Many players can win the same round at a table, but not in a knockout match
+export default function RulesList({ mode, tiebreaker = true }: { mode: GameMode; tiebreaker?: boolean }) {
   const rules = rulesForMode(mode);
   return (
     <div className={`rules ${mode}`}>
@@ -29,7 +30,7 @@ export default function RulesList({ mode }: { mode: GameMode }) {
           );
         })}
       </ul>
-      <p className="rules-note">If several players reach the target in the same round, they play a tiebreaker for the win.</p>
+      {tiebreaker && <p className="rules-note">If several players reach the target in the same round, they play a tiebreaker for the win.</p>}
     </div>
   );
 }
