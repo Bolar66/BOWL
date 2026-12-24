@@ -4,7 +4,8 @@ import type { ShuffleboardPlayKind } from '../../usage/counters';
 import type { ChatMessage } from '../../utils/chat';
 import { generateRoomCode } from '../../utils/roomCode';
 import {
-  BOT_LEVELS, SHUFFLEBOARD_PLAYERS, TARGETS, type ShuffleboardResult, type ShuffleboardSettings, type TableState, type Tally, type Team, type TurnClock,
+  BOT_LEVELS, newTable, newTallies, SHUFFLEBOARD_PLAYERS, TARGETS,
+  type ShuffleboardResult, type ShuffleboardSettings, type TableState, type Tally, type TurnClock,
 } from '../../../../shared/shuffleboard';
 import { connectedPlayers, type RoomWithClock } from '../clock';
 import { keepRooms } from '../savedRooms';
@@ -113,11 +114,6 @@ export function publicTurn(room: Room): TurnClock | null {
   const { startedAt, timeMs } = room.turn;
   return { index: room.table.index, timeMs, remainingMs: Math.max(0, timeMs - ((room.paused?.at ?? Date.now()) - startedAt)) };
 }
-
-// The throws of a room are numbered from one game to the next, so that a late message never belongs to a wrong game
-export const newTable = (first: Team, index: number): TableState => ({ index, round: 1, first, team: first, stones: [], score: [0, 0] });
-const newTally = (): Tally => ({ best: 0, knocked: 0, hangers: 0 });
-export const newTallies = (): [Tally, Tally] => [newTally(), newTally()];
 
 // Over a restart of the server
 keepRooms('shuffleboard', {

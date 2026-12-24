@@ -1,6 +1,6 @@
 import { createPractice, type Hand, type PlayingStyle, type PracticeReply } from '../../../shared/mind';
 import { record } from '../xray/log';
-import { AuthError, NO_ANSWER, NO_CONNECTION, request } from './request';
+import { AuthError, isLostOnTheWay, request } from './request';
 
 // The bowl of the practice game. It is on the server, or in the browser when there is no connection: the game is the same,
 // but only the server can save the result.
@@ -13,7 +13,6 @@ export interface Opponent {
 
 const RETRIES = 3;
 const RETRY_MS = 1200;
-const lostOnTheWay = (err: unknown) => err instanceof Error && (err.message === NO_CONNECTION || err.message === NO_ANSWER);
 
 export async function meetTheBowl(token: string): Promise<Opponent> {
   try {
@@ -27,14 +26,14 @@ export async function meetTheBowl(token: string): Promise<Opponent> {
         record('/practice', false, 'POST /practice/hand', reply);
         return reply;
       } catch (err) {
-        if (!left || !lostOnTheWay(err)) throw err;
+        if (!left || !isLostOnTheWay(err)) throw err;
         await new Promise(done => setTimeout(done, RETRY_MS));
         return play(round, hand, left - 1);
       }
     };
     return { seal, best, offline: false, play: (round, hand) => play(round, hand) };
   } catch (err) {
-    if (err instanceof AuthError || !lostOnTheWay(err)) throw err;
+    if (err instanceof AuthError || !isLostOnTheWay(err)) throw err;
     const practice = await createPractice();
     return { seal: practice.seal, best: null, offline: true, play: (_round, hand) => practice.play(hand) };
   }

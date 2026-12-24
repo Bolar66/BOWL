@@ -5,6 +5,7 @@ import type { ShuffleboardClientEvents, UntypedEvents } from '../../../shared/so
 import type { TableEvent, TableEventListener, TableRoomInfo, TableRoomView, TableSnapshot, TurnTime } from '../components/shuffleboard/types';
 import type { ChatMessage } from '../constants/chat';
 import { useAuth } from '../context/AuthContext';
+import { OFFLINE_ROOM, offlineTable } from '../offline/table';
 import { liveConnection } from './liveConnection';
 import { keepSteady, type Sent } from './steadyConnection';
 
@@ -13,8 +14,11 @@ export type ShuffleboardSocket = Socket<UntypedEvents, ShuffleboardClientEvents>
 // The connection to a shuffleboard room and the state of the game. The server counts a throw at once, and the 3D table
 // shows it in its own time, so the table listens to the events one by one.
 export function useShuffleboardRoom(roomCode: string | undefined) {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
   const signedIn = !!token;
+  // Without a connection the player sits at a table inside the browser
+  const latestUser = useRef(user);
+  useEffect(() => { latestUser.current = user; }, [user]);
   const [socket, setSocket] = useState<ShuffleboardSocket | null>(null);
   const [view, setView] = useState<TableRoomView | null>(null);
   // The chat so far; null until the room has been joined
@@ -36,7 +40,8 @@ export function useShuffleboardRoom(roomCode: string | undefined) {
 
   useEffect(() => {
     if (!signedIn || !roomCode) return;
-    const live = liveConnection('/shuffleboard', logout);
+    const me = latestUser.current;
+    const live = roomCode === OFFLINE_ROOM && me ? offlineTable({ ...me, userId: me.id }) : liveConnection('/shuffleboard', logout);
     const s: ShuffleboardSocket = live.socket;
     const joinRoom = () => { s.emit('sb:join', { roomCode }); };
     const steady = keepSteady(s, (silence, answer) => { s.timeout(silence).emit('sb:time', answer); }, joinRoom);

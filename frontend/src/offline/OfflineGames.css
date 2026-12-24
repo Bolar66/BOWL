@@ -1,0 +1,24 @@
+/* The games that need no connection, on the screen that tells about it */
+.offline-games { display: flex; justify-content: center; gap: 12px; width: min(100%, 460px); margin-top: 14px; }
+.offline-game {
+  flex: 1 1 0;
+  max-width: 224px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 12px 18px;
+  border: none;
+  border-radius: 24px;
+  background: var(--piece);
+  box-shadow: inset 0 1px 0 var(--piece-light), 0 5px 0 var(--piece-edge);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.offline-game .bowl-art { width: min(100%, 132px); }
+.offline-game b { margin-top: 10px; font-family: var(--font-display); font-size: 19px; letter-spacing: -0.02em; line-height: 1.15; }
+.offline-game span { margin-top: 4px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+@media (hover: hover) { .offline-game:hover { background: var(--piece-hover); } }
+.offline-game:active { transform: translateY(4px); box-shadow: inset 0 1px 0 var(--piece-light), 0 1px 0 var(--piece-edge); }
+@media (max-height: 480px) { .offline-games { margin-top: 4px; } .offline-game { padding-block: 10px 12px; } .offline-game .bowl-art { width: 92px; } }

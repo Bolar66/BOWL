@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chooseShot, think } from '../../src/games/shuffleboard/bot';
+import { think } from '../../../shared/otto';
+import { chooseShot } from '../../src/games/shuffleboard/bot';
 import {
   BOT_LEVELS, count, isPossible, PHYSICS, play, settle, speedFor, stoneOf, stopsAt, TABLE, throwOf, WEIGHTS, worthOf, type Shot, type Stone, type Team,
 } from '../../../shared/shuffleboard';

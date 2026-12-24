@@ -23,6 +23,8 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import { useRoomChat } from '../hooks/useRoomChat';
 import { useShuffleboardRoom } from '../hooks/useShuffleboardRoom';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { rememberTable } from '../offline/ready';
+import { OFFLINE_ROOM } from '../offline/table';
 import './Lobby.css';
 import './Room.css';
 import './Flags.css';
@@ -57,7 +59,7 @@ export default function ShuffleboardRoom() {
   const running = room?.phase === 'playing';
   useWakeLock(running);
 
-  useEffect(() => { prepareSounds({ music: false }); }, []);
+  useEffect(() => { prepareSounds({ music: false }); rememberTable(); }, []);
   useEffect(() => { setMusic(playing ? null : 'menu'); }, [playing]);
   useEffect(() => {
     setMusicMuffled(paused);
@@ -102,7 +104,7 @@ export default function ShuffleboardRoom() {
         <TableView
           view={view} myId={user.id} playing={playing} connected={connected} subscribe={subscribe} actions={actions} tools={tools} bubbles={chat.bubbles}
           over={over && celebrated === over && (
-            <TableOver over={over} room={view.room} me={teamOf(view.room, user.id)} isHost={isHost} hostName={hostName} friendHere={everybodyHere} onReplay={start} onSettings={() => socket?.emit('sb:toLobby')} onExit={leave} />
+            <TableOver over={over} room={view.room} me={teamOf(view.room, user.id)} isHost={isHost} hostName={hostName} friendHere={everybodyHere} saved={room?.roomCode !== OFFLINE_ROOM} onReplay={start} onSettings={() => socket?.emit('sb:toLobby')} onExit={leave} />
           )}
         />
       )}

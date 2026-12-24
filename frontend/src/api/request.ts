@@ -6,6 +6,8 @@ export class AuthError extends Error {}
 // What the player is told instead of the words of the browser, such as "Failed to fetch"
 export const NO_CONNECTION = 'No connection to the server. Check your internet and try again.';
 export const NO_ANSWER = 'The server isn’t answering right now. Try again in a moment.';
+// The server did not get the message, or its answer was lost
+export const isLostOnTheWay = (err: unknown) => err instanceof Error && (err.message === NO_CONNECTION || err.message === NO_ANSWER);
 
 interface RequestOptions {
   token?: string;

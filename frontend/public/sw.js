@@ -8,6 +8,8 @@
 const CACHE = 'kpsl-v1';
 const SHELL_KEY = '/';
 const NETWORK_TIMEOUT_MS = 3500;
+// A hashed file is always the same, whichever way it is asked for
+const SAME_FILE = { ignoreVary: true };
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -25,7 +27,7 @@ async function pruneAssets(cache, html) {
   const used = new Set([...html.matchAll(/\/assets\/[^"')\s]+/g)].map(m => m[0]));
   for (const path of [...used]) {
     if (!path.endsWith('.js')) continue;
-    const response = (await cache.match(path)) ?? (await fetch(path).catch(() => null));
+    const response = (await cache.match(path, SAME_FILE)) ?? (await fetch(path).catch(() => null));
     if (!response?.ok) continue;
     const script = await response.clone().text();
     for (const m of script.matchAll(/["'`](?:assets\/|\.\/)([\w.-]+\.(?:js|css))["'`]/g)) used.add(`/assets/${m[1]}`);
@@ -45,7 +47,7 @@ async function handleNavigation(request) {
     }
     return response;
   });
-  const cached = await cache.match(SHELL_KEY);
+  const cached = await cache.match(SHELL_KEY, SAME_FILE);
   if (!cached) return network;
   const timeout = new Promise(resolve => setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS));
   try {
@@ -57,7 +59,7 @@ async function handleNavigation(request) {
 
 async function handleAsset(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  const cached = await cache.match(request, SAME_FILE);
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) cache.put(request, response.clone());
@@ -74,6 +76,17 @@ self.addEventListener('fetch', (event) => {
   } else if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/flags/')) {
     event.respondWith(handleAsset(request));
   }
+});
+
+// The app tells which of its files were loaded before this worker was in charge, so that it opens without a connection too
+self.addEventListener('message', (event) => {
+  const paths = (event.data?.keep ?? []).filter(path => typeof path === 'string' && path.startsWith('/assets/'));
+  if (paths.length === 0) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    if (!(await cache.match(SHELL_KEY, SAME_FILE))) await cache.add(SHELL_KEY);
+    await Promise.all(paths.map(path => handleAsset(new Request(path))));
+  })().catch(() => { /* the rest comes the next time */ }));
 });
 
 // A push notification from the server: { title, body, url, tag }
