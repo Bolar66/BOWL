@@ -219,6 +219,100 @@
   .tv-say.beside { max-width: calc(38vw - 32px); padding: 8px 12px; font-size: 14px; }
 }
 
+/* ---------- Ten Bowls ----------
+   A table with ten bowls upside down. The answer is written on the bowl, and what is under it tells if it is right. */
+.ten { display: grid; grid-template-columns: minmax(0, 1fr); animation: tv-rise 0.38s backwards; }
+.ten-panel { position: relative; padding: 16px 14px 12px; border-radius: 24px; overflow: hidden; background: #14170F; box-shadow: 0 0 0 3px #3A4130; pointer-events: auto; transition: box-shadow 0.25s; }
+.ten.mine .ten-panel { box-shadow: 0 0 0 3px #D4FF3A; }
+.ten-panel > .tv-clock { position: absolute; inset: 0 0 auto; height: 6px; border-radius: 0; }
+.ten-panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.ten-panel h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+.ten-count { flex: none; padding-top: 3px; font-size: 14px; line-height: 1.2; color: var(--text-2); }
+.ten-count b { font: 700 18px/1 var(--font-display); color: #D4FF3A; font-variant-numeric: tabular-nums; }
+
+/* Everyone at the table, on its edge */
+.ten-seats { display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0 20px; list-style: none; }
+.ten-seats li { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border-radius: 12px 12px 0 0; background: #23281C; font: 700 15px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ten-seats li.me { background: #F3F5EA; color: #12150C; }
+.ten-seats li.turn { background: #D4FF3A; color: #12150C; }
+.ten-seats li.out { opacity: 0.55; }
+.ten-seats li.safe :last-of-type { color: inherit; }
+.ten-seats b { display: flex; }
+/* A full table on a phone: everyone has an equal share of the edge, and the check mark is on the corner */
+@media (max-width: 700px) {
+  .ten-seats.many { gap: 3px; padding: 0 12px; }
+  .ten-seats.many li { position: relative; flex: 0 1 76px; min-width: 0; justify-content: center; gap: 3px; padding: 0 3px; font-size: 13px; }
+  .ten-seats.many .safe > .icon { position: absolute; top: -7px; right: -2px; padding: 2px; border-radius: 50%; background: #D4FF3A; color: #12150C; }
+}
+
+.ten-bowls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 10px; }
+.on-air .ten-bowl { position: relative; height: 46px; padding: 0; background: none; color: #12150C; font: 700 15px/1.08 var(--font-display); perspective: 400px; }
+.ten-plate, .ten-lid { position: absolute; inset: 0; display: grid; place-items: center; padding: 2px 10px; overflow-wrap: anywhere; text-wrap: balance; }
+.ten-plate { border-radius: 23px; background: #0B0D08; color: transparent; }
+.ten-lid { border-radius: 24px 24px 7px 7px; background: #CDD2BF; box-shadow: inset 0 -4px 0 #A9AF99; transition: background 0.25s, box-shadow 0.25s; }
+.ten-lid::before { content: ''; position: absolute; top: -5px; left: calc(50% - 16px); width: 32px; height: 6px; border-radius: 3px 3px 0 0; background: #A9AF99; }
+.ten.mine .ten-lid { background: #F3F5EA; box-shadow: inset 0 -4px 0 #C9CEB8; }
+.ten.mine .ten-lid::before { background: #C9CEB8; }
+.ten.mine .ten-bowl:active:not(:disabled) .ten-lid { transform: translateY(2px); }
+@media (hover: hover) { .ten.mine .ten-bowl:hover:not(:disabled) .ten-lid { transform: translateY(-3px); } }
+.on-air .ten.mine .ten-bowl .ten-lid { transition: transform 0.12s, background 0.25s; }
+.ten-bowl.lifting { z-index: 1; }
+.on-air .ten .ten-bowl.lifting .ten-lid { background: #F3F5EA; box-shadow: inset 0 -4px 0 #C9CEB8, 0 0 0 3px #D4FF3A; animation: ten-shake 0.9s both; }
+.ten-bowl.open .ten-lid { visibility: hidden; opacity: 0; animation: ten-lift 0.42s cubic-bezier(0.3, 0, 0.7, 1); }
+.ten-bowl.open .ten-plate { color: #9BA18C; box-shadow: inset 0 0 0 2px #2B3024; }
+.ten-bowl.right .ten-plate { background: #D4FF3A; color: #12150C; box-shadow: none; }
+.ten-bowl.wrong:not(.rest) .ten-plate { background: #FF6B5E; color: #12150C; box-shadow: none; }
+/* The right ones that nobody opened */
+.ten-bowl.right.rest .ten-plate { background: #0B0D08; color: #D4FF3A; box-shadow: inset 0 0 0 3px #D4FF3A; }
+.ten-bowl.rest .ten-lid { animation-delay: calc(var(--i) * 45ms); animation-fill-mode: backwards; }
+.ten-finder { position: absolute; top: -8px; right: -4px; border-radius: 50%; box-shadow: 0 0 0 2px #14170F; }
+@keyframes ten-shake { 0%, 100% { rotate: 0deg; } 15%, 55%, 85% { rotate: -2.5deg; } 35%, 70% { rotate: 2.5deg; } 100% { translate: 0 -7px; } }
+@keyframes ten-lift { from { visibility: visible; opacity: 1; translate: 0 -7px; } to { visibility: visible; opacity: 0; translate: 14px -46px; rotate: 24deg; } }
+
+.ten-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-top: 12px; }
+.ten-foot p { margin: 0; font-size: 15px; line-height: 1.3; }
+.ten-foot b { display: block; font: 700 17px/1.2 var(--font-display); }
+.ten-foot p span { color: var(--text-2); }
+.on-air .ten-stop { flex: none; min-height: 46px; padding: 0 16px; border-radius: 14px; background: #D4FF3A; color: #12150C; box-shadow: 0 4px 0 #86A81B; font: 700 16px var(--font-display); }
+.on-air .ten-stop:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #86A81B; }
+.ten-fact p { font-weight: 500; text-wrap: pretty; }
+.ten-fact .report { color: var(--text-2); }
+
+@media (max-width: 959px) and (max-height: 700px) and (orientation: portrait) {
+  .ten-panel { padding: 13px 12px 8px; }
+  .ten-panel header { margin-bottom: 12px; }
+  .ten-panel h2 { font-size: 17px; }
+  .on-air .ten-bowl { height: 38px; font-size: 14px; }
+  .ten-bowls { gap: 11px 9px; }
+  .ten-seats li { height: 30px; }
+  .ten-foot { margin-top: 8px; min-height: 44px; }
+  .ten-foot p { font-size: 14px; }
+}
+/* Wide: two rows of five */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
+  .tv-choice:has(.ten) { max-width: 960px; }
+  .ten-bowls { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) and (min-height: 521px) {
+  .ten-panel { padding: 20px 20px 14px; }
+  .ten-panel header { margin-bottom: 20px; }
+  .ten-panel h2 { font-size: 24px; }
+  .on-air .ten-bowl { height: 58px; font-size: 17px; }
+  .ten-bowls { gap: 16px 12px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ten-panel { padding: 12px 12px 7px; border-radius: 18px; }
+  .ten-panel header { margin-bottom: 11px; }
+  .ten-panel h2 { font-size: 17px; }
+  .ten-seats li { height: 28px; }
+  .on-air .ten-bowl { height: 40px; font-size: 14px; }
+  .ten-bowls { gap: 11px 8px; }
+  .ten-foot { min-height: 40px; margin-top: 7px; }
+  .on-air .ten-stop { min-height: 38px; }
+  .ten-foot p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .on-air .ten .ten-bowl .ten-lid { animation: none; } }
+
 /* ---------- Without the studio ---------- */
 .on-air.flat { background: #0B0D09; }
 .flat-show { position: absolute; inset: 76px 16px auto; max-width: 560px; margin: 0 auto; display: grid; gap: 14px; justify-items: center; text-align: center; animation: tv-rise 0.3s; }
@@ -238,19 +332,32 @@
 .trivia-room:not(.show-on) > :not(.tv-studio, .overlay) { position: relative; }
 .trivia-settings { display: flex; flex-direction: column; gap: 14px; }
 .trivia-settings .faint { margin: 0; }
+.game-seg { flex: 0 1 220px; }
+.trivia-settings .text-btn { flex: none; white-space: nowrap; }
+.trivia-settings .game-tagline { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); }
 .explain-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 2px 4px; border: none; background: none; text-align: left; cursor: pointer; }
 .explain-toggle:disabled { cursor: default; }
 .explain-toggle b { display: block; font-size: 15px; font-weight: 600; }
 .explain-toggle small { font-size: 13px; color: var(--text-2); }
 .explain-toggle .switch { flex: none; }
-/* A low phone: the lobby fits without scrolling */
-@media (max-height: 700px) and (max-width: 700px) {
-  .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
-  .explain-toggle small { display: none; }
+/* The lobby fits without scrolling. What the game is about is told only where there is room: alone the text above the
+   settings tells it, and the guide always. */
+.solo-lobby .game-tagline { display: none; }
+@media (max-width: 700px), (max-height: 520px) { .trivia-settings .game-tagline { display: none; } }
+@media (max-height: 800px) and (max-width: 700px), (max-height: 520px) {
+  .explain-toggle small, .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
+  .trivia-settings.card { padding: 12px 16px; }
+  .trivia-settings { gap: 10px; }
+  .trivia-settings .big-choices button { min-height: 56px; padding: 5px 8px; }
+  .trivia-settings .big-choices b { font-size: 22px; }
 }
 /* A guest has one line more than the host. The bottom of the page already tells who starts the game. */
-@media (max-height: 700px) and (max-width: 959px) { .trivia-settings.readonly .faint { display: none; } }
-@media (max-height: 600px) and (max-width: 700px) { .room-lobby .sound-tip { display: none; } }
+@media (max-height: 800px) and (max-width: 959px) { .trivia-settings.readonly .faint { display: none; } }
+@media (max-height: 600px) and (max-width: 700px) {
+  .trivia-room .room-lobby .sound-tip { display: none; }
+  .trivia-room .player-bowl { max-width: 260px; margin-inline: auto; }
+  .trivia-room .solo-intro .bowl-art { width: 17dvh; }
+}
 .trivia-room .solo-lobby .lobby-setup { flex: none; }
 .sound-tip { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
 

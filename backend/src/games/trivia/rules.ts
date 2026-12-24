@@ -33,6 +33,13 @@ export interface Seen {
   times: number;
 }
 
+// Those of the list with the smallest number
+export function least<Q>(from: readonly Q[], count: (q: Q) => number): Q[] {
+  const counts = from.map(count);
+  const lowest = Math.min(...counts);
+  return from.filter((_q, i) => counts[i] === lowest);
+}
+
 // The most important thing is that the question is new. In this order:
 //   1. it has not been asked in this room (when the whole topic has been used, it starts again)
 //   2. as few of the players as possible have had it before, and as few times as possible
@@ -45,13 +52,9 @@ export function drawQuestion(
   random: Random = secureRandom,
 ): TriviaQuestion {
   if (questions.length === 0) throw new Error('A topic without questions');
-  const least = (from: readonly TriviaQuestion[], count: (s: Seen) => number) => {
-    const counts = from.map(q => count(seen.get(q.id) ?? { players: 0, times: 0 }));
-    const lowest = Math.min(...counts);
-    return from.filter((_q, i) => counts[i] === lowest);
-  };
+  const known = (q: TriviaQuestion) => seen.get(q.id) ?? { players: 0, times: 0 };
   const unused = questions.filter(q => !used.has(q.id));
-  const newest = least(least(unused.length > 0 ? unused : questions, s => s.players), s => s.times);
+  const newest = least(least(unused.length > 0 ? unused : questions, q => known(q).players), q => known(q).times);
   const wanted = newest.filter(q => q.kind === kind);
   return pickOne(wanted.length > 0 ? wanted : newest, random);
 }

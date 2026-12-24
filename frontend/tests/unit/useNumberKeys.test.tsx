@@ -33,6 +33,13 @@ describe('useNumberKeys', () => {
     expect(first).not.toHaveBeenCalled();
   });
 
+  it('0 is the tenth choice', async () => {
+    const tenth = vi.fn();
+    render(<Keys actions={[...Array<null>(9).fill(null), tenth]} />);
+    await userEvent.keyboard('0');
+    expect(tenth).toHaveBeenCalledOnce();
+  });
+
   it('does nothing while disabled', async () => {
     const first = vi.fn();
     render(<Keys actions={[first]} enabled={false} />);

@@ -101,7 +101,7 @@ describe('saving a game in a real database', () => {
     const [me, gone] = [(await guest()).id, await deleted()];
     const result = (userId: number, placement: number) => ({ userId, score: 100, correct: 3, half: 1, closest: 1, answered: 5, answerMs: 9_000, placement });
     await saveFlagGame({ roomCode: 'DBTS', level: 'easy', count: 5, solo: false, winnerId: gone }, [result(gone, 1), result(me, 2)]);
-    await saveTriviaGame({ roomCode: 'DBTS', count: 5, solo: false, winnerId: gone }, [result(gone, 1), result(me, 2)]);
+    await saveTriviaGame({ roomCode: 'DBTS', game: 'pots', count: 5, solo: false, winnerId: gone }, [result(gone, 1), result(me, 2)]);
     for (const game of ['flag', 'trivia']) {
       expect(await rows(
         `SELECT p.user_id, p.score, p.correct, p.answered, p.answer_ms::int, p.placement, g.winner_user_id

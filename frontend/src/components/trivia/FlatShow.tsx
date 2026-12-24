@@ -23,7 +23,7 @@ const POT_TEXT: Record<AnsweredQuestion['pot']['outcome'], string> = {
 
 // The game without the studio, for devices that cannot show 3D graphics: the same things in words
 export default function FlatShow({ view, myId, peeking }: { view: TriviaView; myId: number; peeking: boolean }) {
-  const { phase, room, opening, chips, offer, question, reveal, over } = view;
+  const { phase, room, opening, chips, offer, question, reveal, table, over } = view;
   const scores = room.players.length > 1 && <Strip players={room.players} shown={view.shown} answered={[]} myId={myId} />;
   const story = view.starting?.story;
   const nameFor = (userId: number) => (userId === myId ? null : nameOf(userId));
@@ -54,6 +54,8 @@ export default function FlatShow({ view, myId, peeking }: { view: TriviaView; my
     return <div className="flat-show"><h2>{picked ? <><TopicIcon topic={picked} size={44} />{TOPIC_INFO[picked].name}, pot {offer.pots[picked]}</> : offer.chooserId === myId ? 'Choose a topic' : `${nameOf(offer.chooserId)} is choosing a topic`}</h2>{scores}</div>;
   }
   if (question) return <div className="flat-show"><h2>{question.text}</h2></div>;
+  // The panel tells everything
+  if (table) return <div className="flat-show">{scores}</div>;
   if (reveal) {
     const takers = reveal.results.filter(r => r.pot > 0);
     return (

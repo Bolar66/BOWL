@@ -8,6 +8,7 @@ import { chipsDone, dropChip } from './chipPhase';
 import { clock } from './clock';
 import { backToLobby, isRunning, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
 import { answerOpening } from './openingPhase';
+import { currentTable, openAt, stopTurn } from './ten/phase';
 import {
   MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, handOf, roomEmit, roomInfo, rooms, sanitizeSettings,
   setNamespace, type Player, type Room,
@@ -38,6 +39,7 @@ export function attachTrivia(namespace: Namespace) {
     const throws = new TokenBucket(4, 0.7);
     on('tv:throw', ({ to, what }) => inRoom(room => {
       if (!isRunning(room) || room.paused || room.phase === 'question' || room.phase === 'opening' || to === userId) return;
+      if (room.phase === 'ten' && currentTable(room)?.turnId === to) return;
       if (to !== HOST_ID && !room.players.get(to)?.sockets.size) return;
       if (throws.take()) roomEmit(room, 'tv:thrown', { from: userId, to, what });
     }));
@@ -45,6 +47,8 @@ export function attachTrivia(namespace: Namespace) {
     on('tv:chip', (chip) => inRoom(room => dropChip(room, userId, chip)));
     on('tv:chipsDone', () => inRoom(room => chipsDone(room, userId)));
     on('tv:pickTopic', ({ topic, boost }) => inRoom(room => pickTopic(room, userId, topic, boost)));
+    on('tv:open', ({ turn, option }) => inRoom(room => openAt(room, userId, turn, option)));
+    on('tv:stop', ({ turn }) => inRoom(room => stopTurn(room, userId, turn)));
     on('tv:answer', ({ index, value }) => inRoom(room => submitAnswer(room, userId, index, value)));
   });
 }

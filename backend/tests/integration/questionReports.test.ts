@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { QUESTIONS } from '../../src/games/trivia/questions';
 import { sendReports } from '../../src/games/trivia/reports';
+import { TEN_QUESTIONS } from '../../src/games/trivia/ten/questions';
 import { startServer, tokenFor } from './helpers';
 import { defaultQuery, poolMock } from './mocks';
 
@@ -57,6 +58,12 @@ it('the reports of one player come in one e-mail', async () => {
   expect([to, subject]).toEqual(['maintainer@example.com', 'BOWL feedback: 2 questions reported (Ville)']);
   expect(text).toContain(first!.sources[0]);
   expect(text).toContain(second!.text);
+});
+
+it('a question of Ten Bowls can be reported, too', async () => {
+  const { id, text } = TEN_QUESTIONS[0]!;
+  expect((await report({ question: id, reason: 'answer' })).status).toBe(200);
+  expect([...saved.values()]).toEqual([`Wrong answer: “${text}” (${id})`]);
 });
 
 it('only a real question can be reported, with a known reason, and only by a player', async () => {

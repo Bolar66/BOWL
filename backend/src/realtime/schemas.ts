@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
 import { BOT_LEVELS } from '../../../shared/shuffleboard';
-import { THROWABLES, TOPICS } from '../../../shared/trivia';
+import { BOWLS } from '../../../shared/ten';
+import { THROWABLES, TOPICS, TRIVIA_GAMES } from '../../../shared/trivia';
 import type {
   FlagClientPayloads, KpslClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
 } from '../../../shared/socketEvents';
@@ -91,7 +92,7 @@ export const flagSchemas = {
   'chat:send': z.object(chat),
 } satisfies { [E in keyof FlagClientPayloads]: z.ZodType<FlagClientPayloads[E]> };
 
-const triviaSettings = z.object({ count: optional(z.number()), explain: optional(z.boolean()) });
+const triviaSettings = z.object({ game: optional(z.enum(TRIVIA_GAMES)), count: optional(z.number()), explain: optional(z.boolean()) });
 
 export const triviaSchemas = {
   'tv:create': z.object({ solo: optional(z.boolean()) }),
@@ -105,6 +106,8 @@ export const triviaSchemas = {
   'tv:pickTopic': z.object({ topic: z.enum(TOPICS), boost: optional(z.boolean()) }),
   // The form of the answer depends on the question, and is checked against it in games/trivia/kinds.ts
   'tv:answer': z.object({ index: z.number().int(), value: z.union([z.number(), z.boolean(), z.array(z.number().int()).max(6)]) }),
+  'tv:open': z.object({ turn: z.number().int(), option: z.number().int().min(0).max(BOWLS - 1) }),
+  'tv:stop': z.object({ turn: z.number().int() }),
   'tv:throw': z.object({ to: z.number().int(), what: z.enum(THROWABLES) }),
   'tv:pause': noPayload,
   'tv:ready': z.object({ ready: z.boolean() }),

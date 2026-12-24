@@ -154,3 +154,41 @@ export const StreaksArt = () => (
     {BOOST_ROWS.map(({ length, value }) => <li key={length}><Streak length={length} /><p><b>{length} right in a row</b> give a boost of {value}</p></li>)}
   </ul>
 );
+
+// ---------- Ten Bowls ----------
+// A bowl upside down, 56 wide. The origin is in the middle of its rim.
+const Lid = ({ x, y, turn = 0 }: { x: number; y: number; turn?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+    <rect x="-9" y="-33" width="18" height="7" rx="2.500" fill="#C3C8B4" />
+    <path d="M-28 0c0-18 9-28 20-28H8c11 0 20 10 20 28Z" fill="#F3F5EA" /><rect x="-30" y="-4" width="60" height="7" rx="3.500" fill="#D9DDCB" />
+  </g>
+);
+const Plate = ({ x, y, right }: { x: number; y: number; right: boolean }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <ellipse rx="29" ry="9" fill={right ? '#D4FF3A' : '#FF6B5E'} />
+    <path d={right ? 'm-7-1 5 4L8-5' : 'M-5-4 5 4M5-4-5 4'} fill="none" stroke="#14170F" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
+
+export const BowlsArt = () => (
+  <Picture>
+    <Studio />
+    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => {
+      const [x, y] = [38 + (i % 5) * 66, i < 5 ? 86 : 162];
+      if (i === 1 || i === 8) return <Plate key={i} x={x} y={y} right />;
+      if (i === 5) return <Plate key={i} x={x} y={y} right={false} />;
+      return i === 3 ? <g key={i}><Plate x={x} y={y} right /><Lid x={x + 6} y={y - 24} turn={-14} /></g> : <Lid key={i} x={x} y={y} />;
+    })}
+  </Picture>
+);
+
+export const DareArt = () => (
+  <Picture>
+    <rect width="170" height="200" fill="#D4FF3A" /><rect x="170" width="170" height="200" fill="#23291C" />
+    <text x="16" y="30" className="guide-heading" fill="#14170F">You stop</text>
+    <text x="324" y="30" className="guide-heading end" fill="#F3F5EA">You dare</text>
+    <Podium x={85} y={182} color="#FFB36B" name="You" score="+90" />
+    <Lid x={228} y={92} /><Plate x={294} y={92} right={false} />
+    <Podium x={255} y={182} color="#FFB36B" name="You" score="+140?" />
+  </Picture>
+);

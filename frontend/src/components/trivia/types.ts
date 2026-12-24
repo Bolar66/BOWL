@@ -1,10 +1,11 @@
 import type { AvatarData } from '../Avatar';
 import type { ChatMessage } from '../../constants/chat';
-import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, RivalStory, Stick, Story, Throwable, Topic, TriviaSettings } from '../../../../shared/trivia';
+import type { OpenedBowl, Seat, TableMove } from '../../../../shared/ten';
+import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, RivalStory, Stick, Story, Throwable, Topic, TriviaGame, TriviaSettings } from '../../../../shared/trivia';
 
 // What the server sends in the trivia quiz (backend/src/games/trivia/rooms.ts and game.ts)
 
-export type TriviaPhase = 'lobby' | 'starting' | 'opening' | 'order' | 'chips' | 'topic' | 'question' | 'reveal' | 'over';
+export type TriviaPhase = 'lobby' | 'starting' | 'opening' | 'order' | 'chips' | 'topic' | 'question' | 'reveal' | 'ten' | 'over';
 export type Pots = Record<Topic, number>;
 
 export interface TriviaPlayer extends AvatarData {
@@ -95,7 +96,8 @@ export interface AnsweredQuestion {
   // The number of the question in the question bank. An older server does not tell it.
   id?: string;
   topic: Topic;
-  kind: QuestionKind;
+  // ten = a table of Ten Bowls
+  kind: QuestionKind | 'ten';
   text: string;
   options: string[] | null;
   stick: Stick | null;
@@ -110,6 +112,7 @@ export interface AnsweredQuestion {
 }
 
 export interface TriviaReveal extends AnsweredQuestion {
+  kind: QuestionKind;
   boosts: { userId: number; value: number }[];
   alone: boolean;
   last: boolean;
@@ -118,6 +121,32 @@ export interface TriviaReveal extends AnsweredQuestion {
   nextInMs: number;
   // How long ago the reveal began
   elapsedMs: number;
+}
+
+// A table of Ten Bowls
+export interface TriviaTable extends Timed {
+  index: number;
+  total: number;
+  topic: Topic;
+  text: string;
+  options: string[];
+  // In the order of the turns
+  seats: Seat[];
+  opened: OpenedBowl[];
+  turnId: number | null;
+  // The number of the turn
+  turn: number;
+  move: TableMove | null;
+  // The host tells the rules first
+  first: boolean;
+  // How many of the ten are right, and what the next one is worth
+  right: number;
+  worth: number;
+  // The end of the table: the answers that were not found, too
+  over: {
+    id: string; solution: number[]; fact: string; sources: string[];
+    alone: boolean; last: boolean; explainMs: number; nextInMs: number; elapsedMs: number;
+  } | null;
 }
 
 export interface TriviaStanding extends AvatarData {
@@ -129,6 +158,8 @@ export interface TriviaStanding extends AvatarData {
 }
 
 export interface TriviaOver {
+  // An older server does not tell the game
+  game?: TriviaGame;
   standings: TriviaStanding[];
   summary: AnsweredQuestion[];
   count: number;
@@ -147,6 +178,7 @@ export interface TriviaSnapshot extends TriviaRoomInfo {
   offer: TriviaOffer | null;
   question: TriviaQuestion | null;
   reveal: TriviaReveal | null;
+  table?: TriviaTable | null;
   over: TriviaOver | null;
   myAnswer: AnswerValue | null;
   hand: TriviaHand;
@@ -173,6 +205,8 @@ export interface TriviaView {
   question: (TriviaQuestion & { clock: Clock }) | null;
   // The reveal and when it came
   reveal: (TriviaReveal & { startedAt: number }) | null;
+  // A table of Ten Bowls, and when its latest message came
+  table: (TriviaTable & { clock: Clock; startedAt: number }) | null;
   over: TriviaOver | null;
   hand: TriviaHand;
   // The player's own answer, and who has answered the question or the contest
@@ -186,6 +220,8 @@ export interface TriviaView {
 export type ShowEvent =
   | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'story' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
   | { type: 'openingAnswered' | 'answered' | 'chipHidden' | 'chipsDone'; userId: number }
+  // new = a new table, move = somebody opened a bowl or stopped, turn = the next player, over = the end of the table
+  | { type: 'table'; what: 'new' | 'move' | 'turn' | 'over' }
   | { type: 'thrown'; from: number; to: number; what: Throwable }
   | { type: 'chipDropped'; userId: number; topic: Topic; value: number; pots: Pots }
   | { type: 'topicPicked'; topic: Topic; byUserId: number | null; boost: number; pot: number; voice?: string };

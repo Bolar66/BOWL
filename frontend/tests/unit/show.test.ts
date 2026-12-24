@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { voiceOf } from '../../../shared/speech';
-import type { AnswerValue, QuestionKind } from '../../../shared/trivia';
+import { LIFT_MS, tableSteps, type TableMove } from '../../../shared/ten';
+import type { AnswerValue, QuestionKind, TriviaGame } from '../../../shared/trivia';
 import type { Pots, ShowEvent, TriviaQuestion, TriviaReveal, TriviaResult, TriviaView } from '../../src/components/trivia/types';
 import { stepsOf } from '../../src/components/trivia/revealTiming';
 import { answerScreen, questionScreen, verdict } from '../../src/studio/answers';
@@ -25,8 +26,8 @@ const POTS: Pots = { finland: 40, world: 60, history: 0, science: 100, culture: 
 
 function viewOf(change: Partial<TriviaView> = {}, players = [player(VILLE, 'Ville'), player(AINO, 'Aino')]): TriviaView {
   return {
-    room: { roomCode: 'ABCD', hostId: VILLE, solo: players.length === 1, phase: 'lobby', settings: { count: 10, explain: true }, players, paused: null },
-    phase: 'lobby', starting: null, opening: null, chips: null, offer: null, question: null, reveal: null, over: null,
+    room: { roomCode: 'ABCD', hostId: VILLE, solo: players.length === 1, phase: 'lobby', settings: { game: 'pots', count: 10, explain: true }, players, paused: null },
+    phase: 'lobby', starting: null, opening: null, chips: null, offer: null, question: null, reveal: null, table: null, over: null,
     hand: { secrets: [20, 40, 60], hidden: [] }, myAnswer: null, answered: [],
     shown: Object.fromEntries(players.map(p => [p.userId, { score: p.score, streak: 0, boost: 0 }])), ...change,
   };
@@ -50,7 +51,8 @@ let bubble: HTMLElement;
 let show: ReturnType<typeof createShow>;
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 let alone = false;
-const tell = (event: ShowEvent, view: TriviaView, late = 0) => { alone = view.room.solo; show.listener(event, view, late); };
+let game: TriviaGame = 'pots';
+const tell = (event: ShowEvent, view: TriviaView, late = 0) => { alone = view.room.solo; game = view.room.settings.game; show.listener(event, view, late); };
 const lastTitle = () => fake.titles().at(-1);
 
 beforeEach(() => {
@@ -66,7 +68,7 @@ afterEach(() => {
   show.stop();
   vi.useRealTimers();
   // Whatever the host says has been loaded beforehand for this kind of a game
-  const loaded: string[] = linesFor(alone);
+  const loaded: string[] = linesFor(alone, game);
   expect(sound.said.filter(line => !/^[qe]\//.test(line) && !loaded.includes(line))).toEqual([]);
 });
 
@@ -276,6 +278,100 @@ describe('the show', () => {
     await pass(3_000);
     expect(uncaught.mock.calls).toEqual([]);
     process.off('unhandledRejection', uncaught);
+  });
+});
+
+describe('the show at a table of Ten Bowls', () => {
+  type Table = NonNullable<TriviaView['table']>;
+  const over = { id: 'ten-food-japan', solution: [0, 1], fact: 'Pho is from Vietnam.', sources: [], alone: false, last: false, explainMs: 0, nextInMs: 9_000, elapsedMs: 0 };
+  const steps = tableSteps({ alone: false, last: false, letters: over.fact.length, explainMs: 2_000 });
+  function tableView(change: Partial<Table> = {}, players = [player(VILLE, 'Ville'), player(AINO, 'Aino')]): TriviaView {
+    const view = viewOf({}, players);
+    return {
+      ...view, phase: 'ten', room: { ...view.room, phase: 'ten', settings: { ...view.room.settings, game: 'ten', count: 3 } },
+      table: {
+        index: 0, total: 3, topic: 'food', text: 'Which of these foods are Japanese?', options: ['Udon', 'Ramen', 'Pho'], right: 2, opened: [], first: false, turn: 1, turnId: VILLE, worth: 20, move: null, over: null,
+        seats: players.map(p => ({ userId: p.userId, points: 0, state: 'in' as const })), timeMs: 20_000, remainingMs: 20_000, clock: clock(0, 20_000), startedAt: performance.now(), ...change,
+      },
+    };
+  }
+  const moved = (move: TableMove, right: boolean) => tableView({ turnId: null, move, opened: move.option === null ? [] : [{ option: move.option, right, userId: move.userId }] });
+
+  it('the host reads the question, and the rules at the first table', async () => {
+    tell({ type: 'table', what: 'new' }, tableView({ first: true, clock: clock(16_000, 25_000) }));
+    await pass(15_000);
+    expect(sound.said).toEqual([voiceOf('Which of these foods are Japanese?'), 'ten-rules-1', 'ten-rules-2']);
+    expect(lastTitle()).toBe('Which of these foods are Japanese?');
+    await pass(1_500);
+    expect(lastTitle()).toBe('0 of 2 found');
+    // The last third of the time
+    await pass(20_000);
+    expect(sound.mood).toBe('hurry');
+  });
+
+  it('the big screen tells only after a moment whether the answer was right', async () => {
+    tell({ type: 'table', what: 'move' }, moved({ kind: 'right', userId: AINO, option: 0, points: 20 }, true));
+    await pass(LIFT_MS - 100);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Udon' });
+    expect(fake.screens.at(-1)).not.toHaveProperty('win');
+    await pass(200);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Udon', win: true, sub: '+20' });
+    tell({ type: 'table', what: 'move' }, moved({ kind: 'wrong', userId: AINO, option: 2, points: -90 }, false));
+    await pass(LIFT_MS + 100);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Pho', lose: true, sub: '−90' });
+    expect(sound.said.at(-1)).toBe('ten-wrong-3');
+  });
+
+  it('stopping, and running out of time', async () => {
+    tell({ type: 'table', what: 'move' }, moved({ kind: 'stop', userId: VILLE, option: null, points: 50 }, false));
+    await pass(300);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'You stop', sub: '50 points are safe' });
+    expect(sound.said.at(-1)).toMatch(/^ten-stop-/);
+    // The host finishes the sentence
+    await pass(3_000);
+    tell({ type: 'table', what: 'move' }, moved({ kind: 'slow', userId: AINO, option: null, points: 0 }, false));
+    await pass(300);
+    expect(fake.screens.at(-1)).toMatchObject({ title: 'Time is up', sub: 'No points this time' });
+    expect(sound.said.at(-1)).toBe('time-up');
+  });
+
+  it('at the end the points are counted, and the explanation is asked for only then', async () => {
+    tell({ type: 'table', what: 'new' }, tableView());
+    await pass(2_000);
+    expect(sound.asked.filter(file => file.startsWith('e/'))).toEqual([]);
+    tell({ type: 'table', what: 'over' }, tableView({
+      turnId: null, opened: [{ option: 0, right: true, userId: VILLE }, { option: 1, right: true, userId: AINO }],
+      seats: [{ userId: VILLE, points: 20, state: 'safe' }, { userId: AINO, points: 30, state: 'safe' }], over: { ...over, explainMs: 2_000 },
+    }));
+    await pass(steps.rest + 100);
+    expect(fake.screens.at(-1)).toMatchObject({ title: '2 of 2', sub: 'Every one was found!', win: true });
+    await pass(steps.standings!);
+    expect(sound.said).toEqual(expect.arrayContaining(['ten-all', voiceOf(over.fact, 'e')]));
+    expect(sound.said.indexOf('ten-all')).toBeLessThan(sound.said.indexOf(voiceOf(over.fact, 'e')));
+    expect(fake.studio.cast.list().map(c => c.who.score)).toEqual([30]);
+  });
+
+  it('alone, joining in the middle, and a cut at any moment', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const uncaught = vi.fn();
+    process.on('unhandledRejection', uncaught);
+    const me = [player(VILLE, 'Ville')];
+    for (const after of [0, 300, 1_000, 6_000]) {
+      tell({ type: 'table', what: 'new' }, tableView({ first: true, clock: clock(9_000, 25_000) }, me));
+      await pass(after);
+      tell({ type: 'sync' }, tableView({}, me));
+      await pass(after);
+      tell({ type: 'table', what: 'turn' }, tableView({}, me));
+      await pass(after);
+      tell({ type: 'table', what: 'over' }, tableView({ turnId: null, over: { ...over, alone: true, last: true } }, me));
+      await pass(after);
+      tell({ type: 'sync' }, tableView({ turnId: null, over: { ...over, alone: true, last: true } }, me));
+      await pass(after);
+    }
+    expect(error.mock.calls).toEqual([]);
+    expect(uncaught.mock.calls).toEqual([]);
+    process.off('unhandledRejection', uncaught);
+    error.mockRestore();
   });
 });
 

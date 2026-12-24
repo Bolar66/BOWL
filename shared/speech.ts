@@ -20,6 +20,8 @@ export const LINE_MS = {
   'streak-5': 2840, 'streak-other': 2310, 'secret-open': 2670, 'pot-mine': 1590, 'pot-theirs': 1620,
   'pot-i-steal': 2870, 'pot-stolen': 2240, 'pot-kept': 4040, 'pot-kept-last': 2870, 'lead-me': 1230, 'lead-new': 1210,
   'win-me': 4160, 'win-other': 2070, 'win-tie': 1880, 'topic-finland': 800, 'topic-world': 1020, 'topic-history': 750,
+  'ten-rules-1': 3820, 'ten-rules-2': 5810, 'ten-rules-me': 6010, 'ten-right-1': 1570, 'ten-right-2': 2050, 'ten-right-3': 2740,
+  'ten-wrong-1': 2380, 'ten-wrong-2': 2410, 'ten-wrong-3': 2980, 'ten-stop-1': 2000, 'ten-stop-2': 2360, 'ten-rest': 1880, 'ten-all': 2290,
   'topic-science': 850, 'topic-culture': 750, 'topic-sport': 800, 'topic-food': 990,
 } as const;
 

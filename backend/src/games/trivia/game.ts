@@ -17,19 +17,20 @@ import {
   broadcastRoom, currentRound, ensureHost, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
 } from './rooms';
 import { closingStory, loadPast, openingStory, storyKey } from './stories';
+import { dealTable, endTable, isTen, nextTurn as nextTurnAtTable, passAbsent, playedTable, publicTable, turnRunsOut } from './ten/phase';
 import { explanationMs, readingMs, TIMING } from './timing';
 import { nextTurn, thereAndBack } from './turns';
 
 // Trivia quiz: the course of a game. Start → the contest for the first turn → chips → topic → question → reveal → chips
 // → … → results. The contest and the chips are in openingPhase.ts and chipPhase.ts; a player alone has neither.
 
-const RUNNING = ['starting', 'opening', 'order', 'chips', 'topic', 'question', 'reveal'];
+const RUNNING = ['starting', 'opening', 'order', 'chips', 'topic', 'question', 'reveal', 'ten'];
 export const isRunning = (room: Room) => RUNNING.includes(room.phase);
 
 clock.define({
   steps: {
     openShow, turnGreen, settleOpening, beginTurns, endChips, openTopics, askQuestion, showNextClue, revealQuestion, nextRound,
-    drawTopic: (room) => pickTopic(room, null, null),
+    drawTopic: (room) => pickTopic(room, null, null), turnRunsOut, nextTurn: nextTurnAtTable, endTable,
   },
   isRunning,
   paused: broadcastRoom,
@@ -52,6 +53,7 @@ export function stopWaiting(room: Room) {
   endChipsIfReady(room);
   if (room.offer && !presentIds(room).has(room.offer.chooserId)) pickTopic(room, null, null);
   revealIfAllAnswered(room);
+  passAbsent(room);
 }
 
 // What a player needs to draw the current view, when joining, coming back or after a pause
@@ -62,6 +64,7 @@ export function stateOfPhase(room: Room) {
     offer: room.phase === 'topic' ? publicOffer(room) : null,
     question: room.phase === 'question' ? publicQuestion(room) : null,
     reveal: room.phase === 'reveal' ? publicReveal(room) : null,
+    table: room.phase === 'ten' ? publicTable(room) : null,
     over: room.phase === 'over' ? room.lastOver : null,
   };
 }
@@ -76,9 +79,10 @@ export function startGame(room: Room) {
   clock.stop(room);
   forgetAbsentPlayers(room);
   const ids = [...room.players.keys()];
+  const ten = isTen(room);
   const count = roundsFor(room.settings.count, ids.length);
   Object.assign(room, {
-    phase: 'starting', plan: planKinds(count), index: -1, opening: null, order: ids, turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [],
+    phase: 'starting', plan: ten ? [] : planKinds(count), index: -1, opening: null, order: ten ? shuffle(ids) : ids, tables: [], tableEnd: null, turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [],
     chips: null, next: null, rounds: [], lastReveal: null, lastOver: null,
   });
   for (const p of room.players.values()) {
@@ -121,7 +125,9 @@ async function remember(room: Room, ids: number[]) {
 }
 
 function openShow(room: Room) {
-  if (room.order.length > 1) startOpening(room);
+  // In Ten Bowls the first turn is drawn, because it goes around anyway
+  if (isTen(room)) nextRound(room);
+  else if (room.order.length > 1) startOpening(room);
   else beginTurns(room);
 }
 
@@ -136,6 +142,12 @@ function beginTurns(room: Room) {
 const isAlone = (room: Room) => room.players.size === 1;
 
 function nextRound(room: Room) {
+  if (isTen(room)) {
+    if (room.index + 1 >= room.settings.count) { void finishGame(room); return; }
+    room.index += 1;
+    dealTable(room);
+    return;
+  }
   if (!nextTurn(room.turns, presentIds(room))) { void finishGame(room); return; }
   room.index += 1;
   // A player alone has nobody to hide chips from, and would always be the fastest and the last one
@@ -355,13 +367,16 @@ async function finishGame(room: Room) {
   // The timer can run the questions out after everyone has left; that is not a finished game
   const abandoned = connectedPlayers(room).length === 0;
   // The host may start the next game while the database is answering, so this game's rounds are kept here
-  const { rounds } = room;
+  const { rounds, tables } = room;
+  const ten = isTen(room);
+  const summary = ten ? tables.map((_, i) => playedTable(room, i)) : rounds.map((round, i) => answeredQuestion(room, round, i));
+  const count = summary.length;
   if (!abandoned) countUsage(`trivia_finished_${room.playKind ?? 'solo'}`);
 
   const ranked = rank([...room.players.values()]);
   const standings = ranked.map(({ userId, username, avatarEmoji, avatarColor, avatarImage, score, correct, closest, placement }) => ({
     userId, username, avatarEmoji, avatarColor, avatarImage, score, correct, closest, placement,
-    bestTopic: bestTopic(rounds.map(r => ({ topic: r.question.topic, points: r.results.get(userId)?.points ?? 0 }))),
+    bestTopic: bestTopic(summary.map(q => ({ topic: q.topic, points: q.results.find(r => r.userId === userId)?.points ?? 0 }))),
   }));
   const winners = standings.filter(s => s.placement === 1);
   const top = standings[0];
@@ -371,16 +386,17 @@ async function finishGame(room: Room) {
   let newRecord = false;
   if (room.solo && top) {
     try {
-      previousBest = await getSoloBest(top.userId, rounds.length);
+      previousBest = await getSoloBest(top.userId, room.settings.game, count);
       newRecord = top.score > (previousBest ?? 0);
     } catch (err) { logger.error({ err }, 'fetching the trivia record failed'); }
   }
 
-  if (room.phase === 'over' && room.rounds === rounds) {
+  if (room.phase === 'over' && room.rounds === rounds && room.tables === tables) {
     room.lastOver = {
       standings,
-      summary: rounds.map((round, i) => answeredQuestion(room, round, i)),
-      count: rounds.length,
+      game: ten ? 'ten' : 'pots',
+      summary,
+      count,
       newRecord,
       previousBest,
       story: ranked.length > 1 && winners.length === 1 ? closingStory(room.past, top!.userId, ranked.slice(1).map(p => p.userId)) : null,
@@ -394,7 +410,8 @@ async function finishGame(room: Room) {
     await saveGame({
       roomCode: room.code,
       solo: room.solo,
-      count: rounds.length,
+      game: ten ? 'ten' : 'pots',
+      count,
       winnerId: ranked.length > 1 && winners.length === 1 ? top.userId : null,
     }, ranked);
   } catch (err) { logger.error({ err }, 'saving the trivia game failed'); }
@@ -403,7 +420,7 @@ async function finishGame(room: Room) {
 export function backToLobby(room: Room) {
   clock.stop(room);
   forgetAbsentPlayers(room);
-  Object.assign(room, { phase: 'lobby', offer: null, rounds: [], index: -1 });
+  Object.assign(room, { phase: 'lobby', offer: null, rounds: [], tables: [], index: -1 });
   for (const p of room.players.values()) p.score = 0;
   broadcastRoom(room);
 }

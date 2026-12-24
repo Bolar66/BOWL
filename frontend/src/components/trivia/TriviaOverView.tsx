@@ -9,7 +9,14 @@ import { answerText, sourceName } from './answerText';
 import ReportQuestion from './ReportQuestion';
 import { triviaResult } from './triviaResult';
 import TopicIcon from './TopicIcon';
-import type { TriviaOver, TriviaPlayer } from './types';
+import type { AnsweredQuestion, TriviaOver, TriviaPlayer } from './types';
+
+// Ten Bowls: what the player opened
+function foundText({ solution }: AnsweredQuestion, mine: AnsweredQuestion['results'][number] | undefined): string {
+  const right = ((mine?.value ?? []) as number[]).filter(i => (solution as number[]).includes(i)).length;
+  const wrong = ((mine?.value ?? []) as number[]).length > right;
+  return `You found ${right}${wrong ? ' and then opened a wrong one' : ''} (+${mine?.points ?? 0})`;
+}
 
 // The end of the game: the result, and the questions with their answers, facts and sources
 export default function TriviaOverView({ over, players, myUserId, isHost, hostName, onReplay, onSettings, onExit }: {
@@ -19,6 +26,7 @@ export default function TriviaOverView({ over, players, myUserId, isHost, hostNa
   const compact = useMedia(COMPACT);
   const { title, winners, alone } = triviaResult(over, myUserId);
   const me = over.standings.find(s => s.userId === myUserId);
+  const ten = over.game === 'ten';
   const left = (userId: number) => userId !== myUserId && !players.some(p => p.userId === userId && p.connected);
 
   const questions = (
@@ -32,10 +40,10 @@ export default function TriviaOverView({ over, players, myUserId, isHost, hostNa
             <div>
               <p className="trivia-asked">{q.text}{q.kind === 'clues' && q.clues && <span> {q.clues.join(' ')}</span>}</p>
               <p className="trivia-answer">{answerText(q, q.solution)}</p>
-              <p className="muted">
+              {ten ? <p className="muted">{foundText(q, mine)}</p> : <p className="muted">
                 {mine?.correct ? 'You knew it' : mine?.value === null || !mine ? 'You didn’t answer' : `You answered: ${answerText(q, mine.value)}`}
                 {mine ? ` (+${mine.points + mine.pot})` : ''}{!alone && `. ${knew}/${q.results.length} knew it.`}
-              </p>
+              </p>}
               {q.fact && <p className="trivia-fact">{q.fact}</p>}
               <p className="trivia-sources">{q.sources.length > 1 ? 'Sources' : 'Source'}: {q.sources.map((url, i) => <span key={url}>{i > 0 && ', '}<a href={url} target="_blank" rel="noreferrer">{sourceName(url)}</a></span>)}</p>
               {q.id && <ReportQuestion id={q.id} />}
@@ -51,7 +59,7 @@ export default function TriviaOverView({ over, players, myUserId, isHost, hostNa
       <section className="flag-over-head">
         <BowlArt pieces="trivia" drop heroes={winners} />
         <h1>{title}</h1>
-        {me && <p className="muted">{me.correct}/{over.count} right{me.bestTopic && `, best topic: ${TOPIC_INFO[me.bestTopic].name}`}</p>}
+        {me && <p className="muted">{ten ? `${me.correct} right ${me.correct === 1 ? 'answer' : 'answers'} found` : `${me.correct}/${over.count} right`}{me.bestTopic && `, best topic: ${TOPIC_INFO[me.bestTopic].name}`}</p>}
         {alone && over.newRecord && <span className="record-badge"><Icon name="trophy" />New record</span>}
         {alone && !over.newRecord && over.previousBest !== null && <p className="muted">Your record is {over.previousBest.toLocaleString('en-GB')}</p>}
       </section>

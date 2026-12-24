@@ -1,4 +1,5 @@
 import type { Line } from '../../../shared/speech';
+import type { TriviaGame } from '../../../shared/trivia';
 
 // What the host says. Each line has been recorded beforehand (public/voice), and its text is in the bubble. The names of
 // the players and the points are only in the text, because the voice cannot know them.
@@ -57,6 +58,20 @@ export const LINES: Readonly<Record<Line, string>> = {
   'boost-me': 'You raise the stakes! I love it.',
   'boost-other': 'The stakes just went up!',
 
+  'ten-rules-1': 'Ten bowls, and ten answers. But only some of them are right!',
+  'ten-rules-2': 'Take turns to open one, or stop and keep your points. Open a wrong one, and they are gone!',
+  'ten-rules-me': 'Open as many as you dare, and stop to keep your points. Open a wrong one, and they are gone!',
+  'ten-right-1': 'Yes, that one is right!',
+  'ten-right-2': 'Right! It’s getting hot in here.',
+  'ten-right-3': 'Right! And the next one is worth even more.',
+  'ten-wrong-1': 'Oh no! All those points, gone!',
+  'ten-wrong-2': 'Ouch! That was the wrong bowl.',
+  'ten-wrong-3': 'Oh dear. So many points, and all of them gone!',
+  'ten-stop-1': 'Smart! Those points are safe.',
+  'ten-stop-2': 'A wise bowl knows when it is full.',
+  'ten-rest': 'Let’s see what you left on the table.',
+  'ten-all': 'You found them all! What a table!',
+
   closest: 'The closest guess gets 50 extra points.',
   'pick-right': 'Pick all the right ones. But careful, a wrong one costs you!',
   order: 'Put them in the right order!',
@@ -107,8 +122,12 @@ export const LINES: Readonly<Record<Line, string>> = {
 };
 
 // The lines that only one kind of a game needs: a player who plays alone never hears of chips, stealing or the lead
-const ALONE = /^(solo-|pick-solo-)/;
-const TOGETHER = /^(welcome|story-|last-round|opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|boost-other|closest|near|locked-|nobody-knew|everybody-knew|streak-other|pot-theirs|pot-i-steal|pot-stolen|lead-|win-)/;
+const ALONE = /^(solo-|pick-solo-|ten-rules-me)/;
+const TOGETHER = /^(welcome|story-|last-round|opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|boost-other|closest|near|locked-|nobody-knew|everybody-knew|streak-other|pot-theirs|pot-i-steal|pot-stolen|lead-|win-|ten-rules-2)/;
+// Neither game needs the lines of the other. The first words and the end of the show are the same.
+const OF_TEN = /^ten-/;
+const OF_POTS = /^(opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|pick-|too-slow|boost-|closest|order|clue|true-false|locked-|partly|near|exact|nobody-knew|everybody-knew|streak-|pot-)/;
 
 // In the order in which the first game needs them
-export const linesFor = (alone: boolean) => (Object.keys(LINES) as Line[]).filter(line => !(alone ? TOGETHER : ALONE).test(line));
+export const linesFor = (alone: boolean, game: TriviaGame = 'pots') =>
+  (Object.keys(LINES) as Line[]).filter(line => !(alone ? TOGETHER : ALONE).test(line) && !(game === 'ten' ? OF_POTS : OF_TEN).test(line));

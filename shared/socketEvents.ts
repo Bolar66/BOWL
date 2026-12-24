@@ -59,6 +59,9 @@ export interface TriviaClientPayloads {
   'tv:chipsDone': undefined;
   'tv:pickTopic': { topic: Topic; boost?: boolean };
   'tv:answer': { index: number; value: AnswerValue };
+  // Ten Bowls: opening a bowl or stopping. The number of the turn tells which turn the player saw.
+  'tv:open': { turn: number; option: number };
+  'tv:stop': { turn: number };
   // At another player, or at the host (0)
   'tv:throw': { to: number; what: Throwable };
   'tv:pause': undefined;
