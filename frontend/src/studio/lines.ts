@@ -103,3 +103,10 @@ export const LINES: Readonly<Record<Line, string>> = {
   'topic-sport': 'Sport!',
   'topic-food': 'Food and drink!',
 };
+
+// The lines that only one kind of a game needs: a player who plays alone never hears of chips, stealing or the lead
+const ALONE = /^(solo-|pick-solo-)/;
+const TOGETHER = /^(welcome|last-round|opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|boost-other|closest|near|locked-|nobody-knew|everybody-knew|streak-other|pot-theirs|pot-i-steal|pot-stolen|lead-|win-)/;
+
+// In the order in which the first game needs them
+export const linesFor = (alone: boolean) => (Object.keys(LINES) as Line[]).filter(line => !(alone ? TOGETHER : ALONE).test(line));

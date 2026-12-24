@@ -6,7 +6,7 @@ import type { AnswerMark, Correctness, FlagOver, FlagPlayer, FlagQuestion, FlagR
 import { setMusicMuffled } from '../constants/audioEngine';
 import type { ChatMessage } from '../constants/chat';
 import type { QuizSettings } from '../constants/flags';
-import { setMusic } from '../constants/music';
+import { prepareSounds, setMusic } from '../constants/music';
 import { haptic } from '../constants/players';
 import { crowdFx, flagFx, sfx } from '../constants/sound';
 import { useAuth } from '../context/AuthContext';
@@ -173,6 +173,7 @@ export function useFlagRoom(roomCode: string | undefined) {
   const isHost = !!room && room.hostId === user?.id;
   const solo = !!room?.solo;
 
+  useEffect(() => { prepareSounds({ music: true }); }, []);
   // Game music during the questions, calmer in the lobby and at the end; turned down during a pause
   useEffect(() => {
     setMusic(phase === 'question' || phase === 'reveal' || phase === 'starting' ? 'game' : 'menu');

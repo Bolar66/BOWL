@@ -3,7 +3,7 @@ import type { TriviaView } from '../../components/trivia/types';
 import { questionScreen } from '../answers';
 import type { Crew } from '../crew';
 import { pick } from '../parts';
-import { loadLine, setMood, studioFx } from '../sound';
+import { loadLines, setMood, studioFx } from '../sound';
 import { aside } from '../talk';
 
 // A question whose recording is not known here
@@ -19,7 +19,7 @@ export function questionScenes(crew: Crew) {
   function question(v: TriviaView) {
     const q = v.question!;
     const { clock } = q;
-    aside(loadLine(voiceOf(q.text)));
+    aside(loadLines([voiceOf(q.text)]));
     begin(async s => {
       balls.putAway();
       cast.rest();

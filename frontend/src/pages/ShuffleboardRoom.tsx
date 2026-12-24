@@ -15,7 +15,7 @@ import TableRules from '../components/shuffleboard/TableRules';
 import TableSettings from '../components/shuffleboard/TableSettings';
 import TableView from '../components/shuffleboard/TableView';
 import { teamOf } from '../components/shuffleboard/types';
-import { setMusic } from '../constants/music';
+import { prepareSounds, setMusic } from '../constants/music';
 import { setMusicMuffled } from '../constants/audioEngine';
 import { useAuth } from '../context/AuthContext';
 import { useGoOn } from '../hooks/useGoOn';
@@ -57,6 +57,7 @@ export default function ShuffleboardRoom() {
   const running = room?.phase === 'playing';
   useWakeLock(running);
 
+  useEffect(() => { prepareSounds({ music: false }); }, []);
   useEffect(() => { setMusic(playing ? null : 'menu'); }, [playing]);
   useEffect(() => {
     setMusicMuffled(paused);

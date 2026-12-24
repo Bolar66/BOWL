@@ -7,7 +7,7 @@ import type { LobbySettings } from '../components/RoomLobby';
 import { SMOKE_DURATION_MS } from '../components/SmokeEffect';
 import { duckMusic, setMusicMuffled } from '../constants/audioEngine';
 import type { ChatMessage } from '../constants/chat';
-import { setMusic, setMusicHazy } from '../constants/music';
+import { prepareSounds, setMusic, setMusicHazy } from '../constants/music';
 import { haptic } from '../constants/players';
 import { HIT_MS } from '../constants/reveal';
 import { missedText, type MissedRound } from '../constants/roundStatus';
@@ -458,6 +458,7 @@ export function useKpslRoom({ socket, roomCode, user }: {
 
   // The more intense track plays during a game, and the menu music in the waiting room and at the end
   const musicInGame = gameActive && !gameOver;
+  useEffect(() => { prepareSounds({ music: true }); }, []);
   useEffect(() => {
     setMusic(musicInGame ? 'game' : 'menu');
   }, [musicInGame]);

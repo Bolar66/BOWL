@@ -42,6 +42,7 @@ A mobile-first web app for playing quick real-time games with friends.
 - Every topic has a pot that grows until somebody picks it. The picker wins it with a good answer; otherwise those who knew steal it
 - The server remembers which questions each player has had, and gives a room the ones its players have seen least
 - Every device follows the clock of the server, so the show runs at the same time for everyone; one that falls behind catches up, and a connection that has died is made again
+- A first solo game downloads about 2.2 MB, the music and the voice included: a sound is loaded only when the game can need it, never when it is turned off, and the browser keeps it for a month
 - The studio loads only when a game room is opened, lowers its picture quality on a slow device, and has a plain version for devices without WebGL
 
 **Shuffleboard**

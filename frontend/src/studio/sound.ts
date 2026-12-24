@@ -224,7 +224,9 @@ const clips = new Map<string, Promise<ArrayBuffer | null>>();
 const LATE_MS = 800;
 const AT_ONCE = 4;
 
-export function loadLine(file: string): Promise<ArrayBuffer | null> {
+const voiceIsOn = () => { const { muted, voice } = getAudioSettings(); return !muted && voice > 0; };
+
+function loadLine(file: string): Promise<ArrayBuffer | null> {
   let clip = clips.get(file);
   if (!clip) {
     clip = fetch(`/voice/${file}.mp3`)
@@ -236,8 +238,10 @@ export function loadLine(file: string): Promise<ArrayBuffer | null> {
   return clip;
 }
 
-// Loads a few lines at a time, so that they do not slow the game itself down
+// Loads a few lines at a time, so that they do not slow the game itself down. Somebody who has turned the host off does not
+// download the lines; if the voice is turned on later, they are loaded when they are said.
 export async function loadLines(files: readonly string[]) {
+  if (!voiceIsOn()) return;
   const left = [...files];
   const loadNext = async () => { for (let file = left.shift(); file; file = left.shift()) await loadLine(file); };
   await Promise.all(Array.from({ length: AT_ONCE }, loadNext));
@@ -257,8 +261,7 @@ export function stopSpeaking() {
 export async function speak(file: string): Promise<number | null> {
   stopSpeaking();
   const mine = turn;
-  const { muted, voice } = getAudioSettings();
-  if (muted || voice === 0) return null;
+  if (!voiceIsOn()) return null;
   const data = await Promise.race([loadLine(file), new Promise<null>(done => { setTimeout(() => done(null), LATE_MS); })]);
   const r = getRig();
   if (!data || !r || r.a.state !== 'running' || mine !== turn) return null;

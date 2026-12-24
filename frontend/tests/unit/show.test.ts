@@ -3,16 +3,16 @@ import type { AnswerValue, QuestionKind } from '../../../shared/trivia';
 import type { Pots, ShowEvent, TriviaQuestion, TriviaReveal, TriviaResult, TriviaView } from '../../src/components/trivia/types';
 import { stepsOf } from '../../src/components/trivia/revealTiming';
 import { answerScreen, questionScreen, verdict } from '../../src/studio/answers';
-import { LINES } from '../../src/studio/lines';
+import { LINES, linesFor } from '../../src/studio/lines';
 import { createShow } from '../../src/studio/show';
 import type { Person } from '../../src/studio/screen';
 import { fakeStudio } from './fakeStudio';
 
 // What the host said, and the mood of the music
-const sound = vi.hoisted(() => ({ said: [] as string[], mood: null as string | null }));
+const sound = vi.hoisted(() => ({ said: [] as string[], loaded: [] as string[], mood: null as string | null }));
 vi.mock('../../src/studio/sound', () => ({
   speak: async (file: string) => { sound.said.push(file); return 800; },
-  stopSpeaking: () => {}, loadLine: async () => {}, loadLines: async () => {},
+  stopSpeaking: () => {}, loadLines: async (files: string[]) => { if (files.length > 1) sound.loaded = files; },
   setMood: (mood: string | null) => { sound.mood = mood; },
   studioFx: new Proxy({}, { get: () => () => {} }),
 }));
@@ -48,7 +48,8 @@ let fake: ReturnType<typeof fakeStudio>;
 let bubble: HTMLElement;
 let show: ReturnType<typeof createShow>;
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const tell = (event: ShowEvent, view: TriviaView, late = 0) => show.listener(event, view, late);
+let alone = false;
+const tell = (event: ShowEvent, view: TriviaView, late = 0) => { alone = view.room.solo; show.listener(event, view, late); };
 const lastTitle = () => fake.titles().at(-1);
 
 beforeEach(() => {
@@ -59,9 +60,24 @@ beforeEach(() => {
   show = createShow(fake.studio, bubble, VILLE);
   tell({ type: 'sync' }, viewOf());
 });
-afterEach(() => { show.stop(); vi.useRealTimers(); });
+afterEach(() => {
+  show.stop();
+  vi.useRealTimers();
+  // Whatever the host says has been loaded beforehand for this kind of a game
+  const loaded: string[] = linesFor(alone);
+  expect(sound.said.filter(line => !line.startsWith('q/') && !loaded.includes(line))).toEqual([]);
+});
 
 describe('the show', () => {
+  it('loads only the lines that this kind of a game needs', () => {
+    expect(sound.loaded).toEqual(linesFor(false));
+    expect(linesFor(false)).toContain('chips-first');
+    expect(linesFor(false)).not.toContain('solo-start');
+    expect(linesFor(true)).toContain('solo-start');
+    expect(linesFor(true)).not.toContain('chips-first');
+    expect(linesFor(true).length).toBeLessThan(Object.keys(LINES).length * 0.6);
+  });
+
   it('starts with a welcome, and does not play the same start twice', async () => {
     const starting = { inMs: 9_000, first: true };
     const view = viewOf({ phase: 'starting', starting });
