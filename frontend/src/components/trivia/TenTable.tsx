@@ -18,11 +18,15 @@ const STATE: Record<Seat['state'], string> = { in: 'plays', safe: 'has stopped',
 export default function TenTable({ table, players, myId, paused, onOpen, onStop }: {
   table: Table; players: TriviaPlayer[]; myId: number; paused: boolean; onOpen: (option: number) => void; onStop: () => void;
 }) {
-  const { options, opened, seats, move, over, clock, startedAt, turnId } = table;
+  const { options, opened, move, over, clock, startedAt, turnId } = table;
   const isOpen = useReached(clock.opensAt, paused);
   // The bowl of the latest move is lifted slowly
   const lifting = move && move.option !== null && turnId === null && !over ? move.option : null;
   const lifted = useReached(lifting === null ? null : startedAt + LIFT_MS, false) || lifting === null;
+  // Until then the points above stay as they were, and do not tell what is under it
+  const [before, setBefore] = useState(table.seats);
+  if (lifted && before !== table.seats) setBefore(table.seats);
+  const seats = lifted ? table.seats : before;
   const restSeen = useReached(over && startedAt + 300, false);
   // The own choice is seen at once. A new state from the server gives a new clock, and then it is possible to choose again.
   const [sent, setSent] = useState<{ clock: Clock; option: number | null } | null>(null);
