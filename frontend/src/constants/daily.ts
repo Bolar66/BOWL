@@ -2,22 +2,23 @@ import type { Credit } from '../../../shared/daily';
 
 export const DAILY_NAME = 'Daily Bowl';
 
-// Remembers on this device that today is done, so that the front page can tell it without asking the server
+// Remembers on this device that today is done, so that the front page can tell it without asking the server. Somebody else may
+// log in on the same device.
 const KEY = 'daily';
-interface Done { day: string; credits: Credit[] }
+interface Done { day: string; userId: number; credits: Credit[] }
 
-export function rememberDaily(day: string, credits: Credit[]) {
-  try { localStorage.setItem(KEY, JSON.stringify({ day, credits })); } catch { /* the front page only shows less */ }
+export function rememberDaily(userId: number, day: string, credits: Credit[]) {
+  try { localStorage.setItem(KEY, JSON.stringify({ day, userId, credits } satisfies Done)); } catch { /* the front page only shows less */ }
 }
 
 // The same day as on the server: it changes at midnight in Finland
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const today = (now = new Date()) => day.format(now);
 
-export function dailyDone(): Credit[] | null {
+export function dailyDone(userId: number | undefined): Credit[] | null {
   try {
     const done = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Done | null;
-    return done?.day === today() && Array.isArray(done.credits) ? done.credits : null;
+    return done?.day === today() && done.userId === userId && Array.isArray(done.credits) ? done.credits : null;
   } catch { return null; }
 }
 

@@ -7,8 +7,8 @@ import DailyStrip from '../../src/components/daily/DailyStrip';
 import { today, untilText } from '../../src/constants/daily';
 import Daily from '../../src/pages/Daily';
 
-const { call, logout } = vi.hoisted(() => ({ call: vi.fn(), logout: vi.fn() }));
-vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', user: { id: 1, username: 'Aino' }, logout }) }));
+const { call, logout, user } = vi.hoisted(() => ({ call: vi.fn(), logout: vi.fn(), user: { id: 1, username: 'Aino' } }));
+vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', user, logout }) }));
 vi.mock('../../src/api/request', async original => ({ ...await original<object>(), request: call }));
 
 const choice = { kind: 'choice' as const, stick: null, ends: null, image: null, options: ['Ten', 'Eleven', 'Twelve', 'Dozen'] };
@@ -19,6 +19,7 @@ let given: DailyAnswer[];
 
 beforeEach(() => {
   localStorage.clear();
+  user.id = 1;
   given = [];
   call.mockReset().mockImplementation(async (path: string, { body }: { body?: { value: number } }) => {
     if (path === '/daily/answer') { given.push(reply(body!.value)); return given[given.length - 1]; }
@@ -64,4 +65,30 @@ it('goes on from the task where the player stopped', async () => {
 
 it('tells the time to the next bowl in hours and minutes', () => {
   expect([1, 59_000, 60_000 * 59.5, 3_600_000, 3_600_000 * 5.2].map(untilText)).toEqual(['1 min', '1 min', '1 h 0 min', '1 h 0 min', '5 h 12 min']);
+});
+
+it('the front page does not show the result of somebody else who used the same device', async () => {
+  given = tasks.map(() => reply(2));
+  await open();
+  user.id = 2;
+  render(<MemoryRouter><DailyStrip /></MemoryRouter>);
+  expect(screen.queryByRole('link', { name: /right today/ })).toBeNull();
+});
+
+it('the result can be asked for again when it did not come', async () => {
+  given = tasks.slice(1).map(() => reply(2));
+  await open();
+  const server = call.getMockImplementation()!;
+  call.mockImplementation(async (path: string, options: object) => {
+    if (path !== '/daily/answer') throw new Error(NO_CONNECTION);
+    return server(path, options);
+  });
+  await press('Twelve');
+  // The answer itself got through
+  expect(screen.queryByRole('alert')).toBeNull();
+  await press('See the result');
+  expect(screen.getByRole('alert').textContent).toBe(NO_CONNECTION);
+  call.mockImplementation(server);
+  await press('Try again');
+  expect(screen.getByRole('heading', { name: 'A perfect bowl!' })).toBeTruthy();
 });
