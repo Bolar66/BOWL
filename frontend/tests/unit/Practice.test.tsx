@@ -27,6 +27,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+// Whole games are played here, with real pauses for the seals
+vi.setConfig({ testTimeout: 20_000 });
+
 // The seals are counted by the real cryptography of Node, outside the fake clock
 const realTimeout = globalThis.setTimeout;
 const breath = () => new Promise(done => realTimeout(done, 8));

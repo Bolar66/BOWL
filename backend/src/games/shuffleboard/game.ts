@@ -1,14 +1,12 @@
 import { randomInt } from 'crypto';
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
-import {
-  count, isPossible, other, play, WEIGHTS, type ShuffleboardResult, type Shot, type Team, type Thrown,
-} from '../../../../shared/shuffleboard';
+import { isPossible, newTable, newTallies, resultOf, throwOn, WEIGHTS, type Shot, type Team } from '../../../../shared/shuffleboard';
 import { connectedPlayers } from '../clock';
 import { chooseShot } from './bot';
 import { clock, TIMING } from './clock';
 import { saveGame } from './records';
-import { broadcastRoom, ensureHost, newTable, newTallies, publicTurn, roomEmit, rooms, type Player, type Room } from './rooms';
+import { broadcastRoom, ensureHost, publicTurn, roomEmit, rooms, type Player, type Room } from './rooms';
 
 // Shuffleboard: the course of a game. A turn is one throw. The server counts it to the end at once and tells everybody, and
 // the devices show the slide in their own time. When the device of the next player has shown it, the clock of the turn starts.
@@ -132,33 +130,11 @@ function ottoThrows(room: Room) {
 }
 
 function throwWeight(room: Room, shot: Shot, byOtto: boolean) {
-  const { table, tally, settings } = room;
-  const { index, team } = table;
-  const { stones, knocked, hanger } = play(table.stones, team, shot);
-  tally[team].knocked += knocked;
-  if (hanger !== null) tally[stones[hanger]!.team].hangers += 1;
-
-  const thrown: Thrown = { index, team, shot, byOtto, stones, round: null, next: null };
-  const last = stones.length === WEIGHTS * 2;
-  let over = false;
-  if (!last) room.table = { ...table, index: index + 1, team: other(team), stones };
-  else {
-    const { team: scorer, points } = count(stones);
-    const score: [number, number] = [...table.score];
-    if (scorer !== null) {
-      score[scorer] += points;
-      tally[scorer].best = Math.max(tally[scorer].best, points);
-    }
-    over = Math.max(...score) >= settings.target;
-    // Whoever scores begins the next round. If nobody does, the last weight goes to the other side.
-    const first = scorer ?? other(table.first);
-    thrown.round = { team: scorer, points };
-    room.table = { index: index + 1, round: table.round + (over ? 0 : 1), first, team: first, stones: over ? stones : [], score };
-  }
-  thrown.next = over ? null : room.table;
+  const { thrown, table, tally } = throwOn(room.table, room.tally, shot, room.settings.target, byOtto);
+  Object.assign(room, { table, tally });
   roomEmit(room, 'sb:thrown', thrown);
-  if (over) finishGame(room);
-  else openTurn(room);
+  if (thrown.next) openTurn(room);
+  else finishGame(room);
 }
 
 // ---------- The end ----------
@@ -166,16 +142,15 @@ function finishGame(room: Room) {
   clock.stop(room);
   room.phase = 'over';
   room.turn = null;
-  const { score, round } = room.table;
-  const winner: Team = score[0] > score[1] ? 0 : 1;
-  const over: ShuffleboardResult = { winner, score, rounds: round, tally: room.tally };
+  const over = resultOf(room.table, room.tally);
+  const { winner, score, rounds } = over;
   room.lastOver = over;
   countUsage(`shuffleboard_finished_${room.playKind ?? 'solo'}`);
   broadcastRoom(room);
   roomEmit(room, 'sb:over', over);
 
   saveGame(
-    { roomCode: room.code, target: room.settings.target, solo: room.solo, level: room.solo ? room.settings.level : null, winnerId: room.teams[winner], rounds: round },
+    { roomCode: room.code, target: room.settings.target, solo: room.solo, level: room.solo ? room.settings.level : null, winnerId: room.teams[winner], rounds },
     room.teams.flatMap((userId, team) => {
       const { best, knocked, hangers } = room.tally[team as Team];
       return userId === null ? [] : [{ userId, points: score[team as Team], best, knocked, hangers, placement: team === winner ? 1 : 2 }];

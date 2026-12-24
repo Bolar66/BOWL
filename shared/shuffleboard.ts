@@ -309,6 +309,38 @@ export interface Thrown {
   next: TableState | null;
 }
 
+// The throws are numbered from one game to the next, so that a late message never belongs to a wrong game
+export const newTable = (first: Team, index: number): TableState => ({ index, round: 1, first, team: first, stones: [], score: [0, 0] });
+const newTally = (): Tally => ({ best: 0, knocked: 0, hangers: 0 });
+export const newTallies = (): [Tally, Tally] => [newTally(), newTally()];
+
+// What a throw does to the game: the throw as the players hear of it, the next table, and what the sides have done so far
+export function throwOn(table: TableState, before: readonly [Tally, Tally], shot: Shot, target: number, byOtto: boolean): { thrown: Thrown; table: TableState; tally: [Tally, Tally] } {
+  const { index, team } = table;
+  const { stones, knocked, hanger } = play(table.stones, team, shot);
+  const tally: [Tally, Tally] = [{ ...before[0] }, { ...before[1] }];
+  tally[team].knocked += knocked;
+  if (hanger !== null) tally[stones[hanger]!.team].hangers += 1;
+  if (stones.length < WEIGHTS * 2) {
+    const next = { ...table, index: index + 1, team: other(team), stones };
+    return { thrown: { index, team, shot, byOtto, stones, round: null, next }, table: next, tally };
+  }
+
+  const { team: scorer, points } = count(stones);
+  const score: [number, number] = [...table.score];
+  if (scorer !== null) {
+    score[scorer] += points;
+    tally[scorer].best = Math.max(tally[scorer].best, points);
+  }
+  const over = Math.max(...score) >= target;
+  // Whoever scores begins the next round. If nobody does, the last weight goes to the other side.
+  const first = scorer ?? other(table.first);
+  const next = { index: index + 1, round: table.round + (over ? 0 : 1), first, team: first, stones: over ? stones : [], score };
+  return { thrown: { index, team, shot, byOtto, stones, round: { team: scorer, points }, next: over ? null : next }, table: next, tally };
+}
+
+export const resultOf = ({ score, round }: TableState, tally: [Tally, Tally]): ShuffleboardResult => ({ winner: score[0] > score[1] ? 0 : 1, score, rounds: round, tally });
+
 export interface TurnClock {
   index: number;
   timeMs: number;

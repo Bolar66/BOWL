@@ -6,14 +6,14 @@ import BowlArt from './BowlArt';
 import Icon from './Icon';
 import JoinRoomForm from './JoinRoomForm';
 import { createLiveRoom, type LiveGame } from '../api/liveRooms';
-import { AuthError } from '../api/request';
+import { AuthError, isLostOnTheWay } from '../api/request';
 import { useAuth } from '../context/AuthContext';
 import { usePageTitle } from '../hooks/usePageTitle';
 import '../pages/Lobby.css';
 import '../pages/Flags.css';
 
 // The front page of a game: a room for friends, a solo game and joining with a code. Every game gives only its own texts.
-export default function GameMenu({ kind, path, title, lead, roomText, soloText, records }: {
+export default function GameMenu({ kind, path, title, lead, roomText, soloText, records, offline }: {
   kind: LiveGame;
   path: string;
   title: string;
@@ -21,6 +21,8 @@ export default function GameMenu({ kind, path, title, lead, roomText, soloText, 
   roomText: ReactNode;
   soloText: string;
   records?: ReactNode;
+  // The address of a solo game that needs no connection
+  offline?: string;
 }) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -36,6 +38,7 @@ export default function GameMenu({ kind, path, title, lead, roomText, soloText, 
       navigate(`${path}/${await createLiveRoom(kind, token, { solo })}`);
     } catch (err) {
       if (err instanceof AuthError) { logout(); return; }
+      if (solo && offline && isLostOnTheWay(err)) { navigate(offline); return; }
       setError(err instanceof Error ? err.message : 'Something went wrong');
       setBusy(null);
     }

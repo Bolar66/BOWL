@@ -473,6 +473,10 @@ button { font: inherit; color: inherit; }
 .feedback-text { min-height: 110px; resize: vertical; font: inherit; line-height: 1.4; padding-top: 10px; }
 .feedback-done { align-self: center; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 
+/* A page that could not be loaded without a connection */
+.missing-page { min-height: 70dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.missing-page .muted { max-width: 320px; margin: 0 0 8px; }
+
 /* ---------- Server wake-up ---------- */
 .server-wake {
   position: fixed;

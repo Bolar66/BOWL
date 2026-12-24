@@ -7,6 +7,7 @@ import { MotionConfig } from 'framer-motion';
 import App from './App';
 import { setupInstall } from './constants/install';
 import { watchFaults } from './monitoring/faults';
+import { isLooking } from './offline/ready';
 import './constants/theme';
 // The fonts are loaded from our own server (not Google's servers → no IP addresses sent to a third party)
 import '@fontsource/inter/400.css';
@@ -23,6 +24,7 @@ setupInstall();
 // After a new release, the old page files of a tab that was left open have been removed from the server. If
 // loading a page fails for that reason, the app is reloaded once to the latest version.
 window.addEventListener('vite:preloadError', (event) => {
+  if (isLooking() || !navigator.onLine) return;
   // At most once in half a minute, so that a broken connection does not reload the page in a loop
   const last = Number(sessionStorage.getItem('reloadedForUpdateAt') ?? 0);
   if (Date.now() - last < 30_000) return;

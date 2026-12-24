@@ -3,10 +3,12 @@ import Avatar from '../Avatar';
 import { playerOf, type TableRoomInfo } from './types';
 
 // The end of the game, on top of the table where the winner is still celebrated
-export default function TableOver({ over, room, me, isHost, hostName, friendHere, onReplay, onSettings, onExit }: {
+export default function TableOver({ over, room, me, isHost, hostName, friendHere, saved, onReplay, onSettings, onExit }: {
   over: ShuffleboardResult; room: TableRoomInfo; me: Team; isHost: boolean; hostName: string;
   // A new game needs the friend
   friendHere: boolean;
+  // Only the server can save a game
+  saved: boolean;
   onReplay: () => void; onSettings: () => void; onExit: () => void;
 }) {
   const won = over.winner === me;
@@ -23,6 +25,7 @@ export default function TableOver({ over, room, me, isHost, hostName, friendHere
           <div><dt>You knocked off</dt><dd>{mine.knocked}</dd></div>
           <div><dt>Your {mine.hangers === 1 ? 'hanger' : 'hangers'}</dt><dd>{mine.hangers}</dd></div>
         </dl>
+        {!saved && <p className="faint">You played without a connection, so this game is not saved.</p>}
         {!isHost ? (
           <p className="waiting-host"><span className="dot-pulse" /> Waiting for {hostName} to start a new game</p>
         ) : friendHere ? (

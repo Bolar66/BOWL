@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect } from 'react';
+import { Fragment, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { setMusic } from './constants/music';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -6,30 +6,31 @@ import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
 import { isRoomPath } from './constants/roomPath';
+import { lazyPage } from './offline/lazyPage';
 import XRayKey from './xray/XRayKey';
 
 // Pages are loaded only when they are opened: the first load has only the shell of the app and the page being
 // opened, and e.g. the game rooms with their animations are fetched when a game is entered.
-const Register = lazy(() => import('./pages/Register'));
-const Login = lazy(() => import('./pages/Login'));
-const Lobby = lazy(() => import('./pages/Lobby'));
-const GameHub = lazy(() => import('./pages/GameHub'));
-const Practice = lazy(() => import('./pages/Practice'));
-const Daily = lazy(() => import('./pages/Daily'));
-const Room = lazy(() => import('./pages/Room'));
-const Profile = lazy(() => import('./pages/Profile'));
-const Privacy = lazy(() => import('./pages/Privacy'));
-const About = lazy(() => import('./pages/About'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
-const Friends = lazy(() => import('./pages/Friends'));
-const PlayerProfile = lazy(() => import('./pages/PlayerProfile'));
-const FlagMenu = lazy(() => import('./pages/FlagMenu'));
-const FlagRoom = lazy(() => import('./pages/FlagRoom'));
-const TriviaMenu = lazy(() => import('./pages/TriviaMenu'));
-const TriviaRoom = lazy(() => import('./pages/TriviaRoom'));
-const ShuffleboardMenu = lazy(() => import('./pages/ShuffleboardMenu'));
-const ShuffleboardRoom = lazy(() => import('./pages/ShuffleboardRoom'));
+const Register = lazyPage(() => import('./pages/Register'));
+const Login = lazyPage(() => import('./pages/Login'));
+const Lobby = lazyPage(() => import('./pages/Lobby'));
+const GameHub = lazyPage(() => import('./pages/GameHub'));
+const Practice = lazyPage(() => import('./pages/Practice'));
+const Daily = lazyPage(() => import('./pages/Daily'));
+const Room = lazyPage(() => import('./pages/Room'));
+const Profile = lazyPage(() => import('./pages/Profile'));
+const Privacy = lazyPage(() => import('./pages/Privacy'));
+const About = lazyPage(() => import('./pages/About'));
+const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
+const VerifyEmail = lazyPage(() => import('./pages/VerifyEmail'));
+const Friends = lazyPage(() => import('./pages/Friends'));
+const PlayerProfile = lazyPage(() => import('./pages/PlayerProfile'));
+const FlagMenu = lazyPage(() => import('./pages/FlagMenu'));
+const FlagRoom = lazyPage(() => import('./pages/FlagRoom'));
+const TriviaMenu = lazyPage(() => import('./pages/TriviaMenu'));
+const TriviaRoom = lazyPage(() => import('./pages/TriviaRoom'));
+const ShuffleboardMenu = lazyPage(() => import('./pages/ShuffleboardMenu'));
+const ShuffleboardRoom = lazyPage(() => import('./pages/ShuffleboardRoom'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();

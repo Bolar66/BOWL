@@ -265,6 +265,7 @@
   .table-over-box { max-width: 460px; gap: 6px; }
   .table-over .avatar-img { display: none; }
   .table-over h1 { font-size: 28px; }
+  .table-over .faint { font-size: 13px; line-height: 1.2; }
 }
 @media (prefers-reduced-motion: reduce) {
   .table-demo svg, .table-demo u, .table-sign span, .score-face, .score-says, .table-over, .table-over-box { animation: none !important; }

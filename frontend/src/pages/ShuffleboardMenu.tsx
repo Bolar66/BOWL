@@ -10,6 +10,7 @@ export default function ShuffleboardMenu() {
       lead="A long waxed table in 3D. Slide your weights as near the far end as you dare, and knock the others off."
       roomText="Create a room for two"
       soloText="Against Otto, the bot"
+      offline="/shuffleboard/offline"
     />
   );
 }
