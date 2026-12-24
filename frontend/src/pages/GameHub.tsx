@@ -7,6 +7,7 @@ import BowlLogo from '../components/BowlLogo';
 import FeedbackSheet from '../components/FeedbackSheet';
 import InstallHint from '../components/InstallHint';
 import WhatsNew from '../components/WhatsNew';
+import DailyStrip from '../components/daily/DailyStrip';
 import { hasUnseenWhatsNew } from '../constants/whatsNew';
 import { SHOW_NAME } from '../constants/trivia';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -31,7 +32,10 @@ export default function GameHub() {
       <WhatsNew open={whatsNewOpen && !movedOpen} onClose={() => setWhatsNewOpen(false)} />
 
       <main className="lobby-main hub">
-        <h1 className="page-title">What shall we play{user && <span className="hub-name">, {user.username}</span>}?</h1>
+        <div className="hub-head">
+          <h1 className="page-title">What shall we play{user && <span className="hub-name">, {user.username}</span>}?</h1>
+          <DailyStrip />
+        </div>
 
         <InstallHint />
 

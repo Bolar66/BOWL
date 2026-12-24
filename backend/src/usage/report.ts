@@ -34,6 +34,7 @@ const GAMES: { title: string; kinds: { label: string; started: UsageMetric; fini
       { label: 'against the bot', started: 'shuffleboard_started_solo', finished: 'shuffleboard_finished_solo' },
     ],
   },
+  { title: 'Daily Bowl', kinds: [{ label: 'the five of the day', started: 'daily_started_solo', finished: 'daily_finished_solo' }] },
 ];
 
 const percent = (part: number, whole: number) => (whole === 0 ? '-' : `${Math.round((part / whole) * 100)} %`);

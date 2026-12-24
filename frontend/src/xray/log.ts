@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 // The latest messages between this device and the server, for the X-ray (XRay.tsx). They are only kept in the memory of the
 // page, and nothing is here that the browser has not received or sent anyway.
 
-export type Channel = '' | '/flags' | '/trivia' | '/shuffleboard' | '/practice';
+export type Channel = '' | '/flags' | '/trivia' | '/shuffleboard' | '/practice' | '/daily';
 export interface Message { id: number; at: number; channel: Channel; out: boolean; name: string; data: unknown }
 
 const KEPT = 300;

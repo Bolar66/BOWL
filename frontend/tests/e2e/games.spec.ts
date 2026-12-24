@@ -39,6 +39,18 @@ test('practises against the bowl, which has locked its hand before the pick', as
   }
 });
 
+test('answers the first task of the Daily Bowl, and only once', async ({ page, guest }) => {
+  expect(guest).toMatch(/^E2E/);
+  await page.getByRole('link', { name: /Daily Bowl/ }).click();
+  await expect(page).toHaveURL(/\/daily$/);
+  await expect(page.getByRole('img', { name: 'The flag of the question' })).toBeVisible();
+  await page.locator('.daily-answers .tv-opt').first().click();
+  await expect(page.getByText(/^(Right|Not this time)$/)).toBeVisible();
+  // Loading the page again does not give a second try
+  await page.reload();
+  await expect(page.getByText('2 of 5')).toBeVisible();
+});
+
 test('answers a question in the solo flag quiz', async ({ page, guest }) => {
   expect(guest).toMatch(/^E2E/);
   await page.goto('/flag-quiz');

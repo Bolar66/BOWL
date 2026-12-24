@@ -159,7 +159,7 @@ function Clues({ clues }: { clues: string[] }) {
 }
 
 export function QuestionAnswer({ question, myAnswer, onAnswer, paused }: {
-  question: TriviaQuestion & { clock: Clock }; myAnswer: AnswerValue | null; onAnswer: (value: AnswerValue) => void; paused: boolean;
+  question: Pick<TriviaQuestion, 'kind' | 'options' | 'stick' | 'ends' | 'clues'> & { clock: Clock }; myAnswer: AnswerValue | null; onAnswer: (value: AnswerValue) => void; paused: boolean;
 }) {
   const { kind, options, clock } = question;
   if (kind === 'trueFalse') return <TrueFalseAnswer locked={myAnswer as boolean | null} onAnswer={onAnswer} />;

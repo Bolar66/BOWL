@@ -44,6 +44,10 @@ A mobile-first web app for playing quick real-time games with friends.
 - Every device follows the clock of the server, so the show runs at the same time for everyone; one that falls behind catches up, and a connection that has died is made again
 - The studio loads only when a game room is opened, lowers its picture quality on a slow device, and has a plain version for devices without WebGL
 
+**Daily Bowl**
+- The same five tasks for everyone each day: a flag, four options, a measuring stick, pick the right ones and put in order. One try at each, and nothing comes again for weeks
+- The result can be shared as five coloured squares that tell nothing about the answers, and friends see each other’s results after their own last answer
+
 **Shuffleboard**
 - Table shuffleboard in 3D (three.js) for two players, or against Otto the bot on three levels: four weights each, and only the side nearest the far end scores
 - The physics is shared code that uses only operations with the same result everywhere, so the server and both devices count the same path for every throw, down to the last bit. The server decides, and a device sends only how the weight left the hand
