@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { openXRay } from '../xray/open';
 import './Lobby.css';
 import './Profile.css';
 
@@ -34,6 +35,12 @@ export default function About() {
           <p className="muted">
             The <Link to="/privacy">privacy page</Link> tells how personal data is handled. Terms updated {TERMS_UPDATED}.
           </p>
+        </section>
+
+        <section className="card">
+          <h2>X-ray</h2>
+          <p>See what the server really sends to your browser during a game, and check that the right answer comes only when the question is over. With a keyboard, press X on any page.</p>
+          <button className="text-btn" onClick={openXRay}>Open the X-ray</button>
         </section>
 
         <section className="card">

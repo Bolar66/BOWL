@@ -1,4 +1,5 @@
 import { createPractice, type Hand, type PlayingStyle, type PracticeReply } from '../../../shared/mind';
+import { record } from '../xray/log';
 import { AuthError, NO_ANSWER, NO_CONNECTION, request } from './request';
 
 // The bowl of the practice game. It is on the server, or in the browser when there is no connection: the game is the same,
@@ -17,10 +18,14 @@ const lostOnTheWay = (err: unknown) => err instanceof Error && (err.message === 
 export async function meetTheBowl(token: string): Promise<Opponent> {
   try {
     const { game, seal, best } = await request<{ game: string; seal: string | null; best: Opponent['best'] }>('/practice', { token, method: 'POST' });
+    record('/practice', false, 'POST /practice', { game, seal, best });
     // The server gives the same answer to the same hand, so a hand can be sent again
     const play = async (round: number, hand: Hand, left = RETRIES): Promise<PracticeReply> => {
       try {
-        return await request<PracticeReply>('/practice/hand', { token, method: 'POST', body: { game, round, hand } });
+        record('/practice', true, 'POST /practice/hand', { game, round, hand });
+        const reply = await request<PracticeReply>('/practice/hand', { token, method: 'POST', body: { game, round, hand } });
+        record('/practice', false, 'POST /practice/hand', reply);
+        return reply;
       } catch (err) {
         if (!left || !lostOnTheWay(err)) throw err;
         await new Promise(done => setTimeout(done, RETRY_MS));
