@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import type { Line } from '../../../../shared/speech';
-import { BALL_STICK } from '../../../../shared/trivia';
+import { BALL_STICK, storyLine } from '../../../../shared/trivia';
 import type { TriviaView } from '../../components/trivia/types';
 import type { Crew } from '../crew';
 import { nameOf } from '../screen';
 import { setMood, studioFx } from '../sound';
+import { openingText } from '../story';
 import { aside } from '../talk';
 
 // The start of the show, and the contest for the first turn
 
 export function startScenes(crew: Crew) {
-  const { studio, memory, people, person, alone, names, begin, look, applause, celebrate, closeUp } = crew;
+  const { studio, memory, people, person, alone, names, nameFor, begin, look, applause, celebrate, closeUp } = crew;
   const { cue, set, boards, host, balls, cast } = studio;
 
   function opensShow(v: TriviaView) {
     const { inMs, first } = v.starting ?? { inMs: 0, first: false };
     const quick = !first || alone();
     memory.opened = v.starting;
+    memory.story = null;
     begin(async s => {
       memory.lastChooser = null;
       balls.putAway();
@@ -49,6 +51,8 @@ export function startScenes(crew: Crew) {
       if (inMs < 3000) return;
       look('host');
       await s.say(alone() ? 'solo-start' : first ? 'welcome' : 'welcome-back');
+      // It came from the server while the show opened
+      if (memory.story) await s.say(storyLine(memory.story), openingText(memory.story, nameFor));
       look('studio');
     });
   }

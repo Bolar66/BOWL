@@ -1,6 +1,6 @@
-import { helpLines, said, saidOne, voiceOf } from '../../../../shared/speech';
+import { helpLines, nameOfText, said, saidOne } from '../../../../shared/speech';
 import type { OpeningKind, QuestionKind } from '../../../../shared/trivia';
-import { QUESTION_MS } from './questions/speech';
+import { FACT_MS, QUESTION_MS } from './questions/speech';
 
 // How long the players have for each kind of question. The clues share their time evenly.
 const ANSWER_MS: Record<QuestionKind, number> = {
@@ -19,6 +19,8 @@ export const TIMING = {
   start: 4_300 + said('welcome') + 1_200,
   again: 3_000 + said('welcome-back') + 1_000,
   soloStart: 2_100 + said('solo-start') + 900,
+  // A story of the earlier games comes along if the database answers before the host has said welcome
+  story: 2_500,
   // The host tells about the opening contest first
   openingIntro: { guess: said('opener', 'open-guess') + 300, buzzer: said('opener', 'open-buzz') + 300, luck: 0 } as Record<OpeningKind, number>,
   // The contest itself: looking into the bowl, guessing the balls, the wait before the green light (drawn between the
@@ -65,6 +67,9 @@ export const TIMING = {
 // From the moment the question appears to the moment it can be answered. The host tells what to do after reading it.
 export function readingMs(text: string, kind: QuestionKind, first: boolean, alone: boolean): number {
   const { before, letter, after } = TIMING.read;
-  const reading = QUESTION_MS[voiceOf(text).replace('q/', '')] ?? text.length * letter;
+  const reading = QUESTION_MS[nameOfText(text)] ?? text.length * letter;
   return (before + reading + after + said(...helpLines(kind, first, alone))) * TIMING.readingPace;
 }
+
+// How long the host reads the explanation of an answer aloud. Without a recording it is only on the card.
+export const explanationMs = (fact: string | undefined) => (fact ? FACT_MS[nameOfText(fact)] ?? 0 : 0);

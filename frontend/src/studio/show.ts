@@ -51,6 +51,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
         SCENES[v.phase]?.(v);
         return;
       }
+      case 'story': crew.memory.story = v.starting?.story ?? null; return;
       case 'starting': takePeople(v, true); start.opensShow(v); return;
       case 'lobby': takePeople(v, true); end.rests(v); return;
       case 'opening': start.opening(v); return;

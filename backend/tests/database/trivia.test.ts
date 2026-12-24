@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { pool } from '../../src/db/pool';
 import { solutionOf } from '../../src/games/trivia/kinds';
 import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
+import { loadPast } from '../../src/games/trivia/stories';
 import { TIMING } from '../../src/games/trivia/timing';
 import { waitFor } from '../integration/helpers';
 import { enter, guest, member, ok, open, useRealServer, type Account } from './helpers';
@@ -66,6 +67,11 @@ describe('the trivia show in a real database', () => {
       triviaHeadToHead: { games: 1, myWins: 1, theirWins: 0 }, triviaStats: [{ soloCount: null, games: 1, wins: 0, correct: 0, answered: 0, best: 0 }],
     });
     expect((await ok('/trivia/records?count=10', { token: host.token })).records[0]).toMatchObject({ userId: host.id, best: first.standings[0].score, isMe: true });
+    // What the host remembers of them, from the newest game to the oldest
+    expect(await loadPast([host.id, friend.id])).toEqual([
+      { solo: true, players: new Map([[host.id, { placement: 1, score: first.standings[0].score }]]) },
+      { solo: false, players: new Map([[host.id, { placement: 1, score: expect.any(Number) }], [friend.id, { placement: 2, score: 0 }]]) },
+    ]);
     // Nobody got the same question twice, although there were two games
     const seen = await pool.query('SELECT COUNT(*)::int AS questions, SUM(times)::int AS times FROM trivia_seen WHERE user_id = $1', [host.id]);
     expect(seen.rows[0]).toEqual({ questions: 20, times: 20 });

@@ -1,6 +1,6 @@
 import type { AvatarData } from '../Avatar';
 import type { ChatMessage } from '../../constants/chat';
-import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, Stick, Throwable, Topic, TriviaSettings } from '../../../../shared/trivia';
+import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, RivalStory, Stick, Story, Throwable, Topic, TriviaSettings } from '../../../../shared/trivia';
 
 // What the server sends in the trivia quiz (backend/src/games/trivia/rooms.ts and game.ts)
 
@@ -113,6 +113,8 @@ export interface TriviaReveal extends AnsweredQuestion {
   boosts: { userId: number; value: number }[];
   alone: boolean;
   last: boolean;
+  // How long the host reads the explanation aloud, or 0
+  explainMs: number;
   nextInMs: number;
   // How long ago the reveal began
   elapsedMs: number;
@@ -132,6 +134,8 @@ export interface TriviaOver {
   count: number;
   newRecord: boolean;
   previousBest: number | null;
+  // What the win means after the earlier games
+  story: RivalStory | null;
 }
 
 // The player's own secret chips: what is left, and where the others are hidden
@@ -162,7 +166,7 @@ export interface TriviaView {
   room: TriviaRoomInfo;
   phase: TriviaPhase;
   // How long the opening of the show lasts, and whether it is the first game of the room
-  starting: { inMs: number; first: boolean } | null;
+  starting: { inMs: number; first: boolean; story?: Story } | null;
   opening: (TriviaOpening & { clock: Clock }) | null;
   chips: (TriviaChips & { clock: Clock }) | null;
   offer: (TriviaOffer & { clock: Clock }) | null;
@@ -180,7 +184,7 @@ export interface TriviaView {
 // What happened. The studio plays its show from these; "sync" means that the state came at once, after joining in the
 // middle of a game, a lost connection or a pause.
 export type ShowEvent =
-  | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
+  | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'story' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
   | { type: 'openingAnswered' | 'answered' | 'chipHidden' | 'chipsDone'; userId: number }
   | { type: 'thrown'; from: number; to: number; what: Throwable }
   | { type: 'chipDropped'; userId: number; topic: Topic; value: number; pots: Pots }

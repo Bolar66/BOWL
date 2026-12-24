@@ -6,7 +6,7 @@ import type { QuestionKind } from './trivia';
 // How long the recorded lines last in milliseconds (frontend/public/voice). A test compares these with the files.
 export const LINE_MS = {
   welcome: 4760, 'welcome-back': 2670, 'solo-start': 2890, 'solo-last': 2460, 'solo-end': 2550, 'solo-record': 2700,
-  'last-round': 2910, opener: 2120, 'open-guess': 2720, 'open-guess-now': 1790, 'open-answer': 2600,
+  'story-rivals': 3100, 'story-new': 2500, 'last-round': 2910, opener: 2120, 'open-guess': 2720, 'open-guess-now': 1790, 'open-answer': 2600,
   'open-buzz': 3320, 'buzz-early': 2550, 'open-luck': 2360, 'start-me': 3150, 'start-other': 4020, 'rules-1': 5530,
   'rules-2': 4930, 'chips-first': 8890, 'chips-1': 1550, 'chips-2': 1570, 'chip-fast-me': 3320, 'chip-last-me': 3560,
   'chip-last-other': 3200, 'secret-1': 2430, 'secret-2': 1570, 'my-turn-1': 2050, 'my-turn-2': 3030,
@@ -44,10 +44,11 @@ export function helpLines(kind: QuestionKind, first: boolean, alone: boolean): L
   return [];
 }
 
-// The recorded question has a name that is made from its text (FNV-1a). If a text is changed later, its old recording is
-// not found, so the host never reads a wrong question.
-export function voiceOf(text: string): string {
+// A recorded question (q) or explanation of an answer (e) has a name that is made from its text (FNV-1a). If a text is
+// changed later, its old recording is not found, so the host never reads a wrong one.
+export const nameOfText = (text: string) => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return `q/${(hash >>> 0).toString(16).padStart(8, '0')}`;
-}
+  return (hash >>> 0).toString(16).padStart(8, '0');
+};
+export const voiceOf = (text: string, folder: 'q' | 'e' = 'q') => `${folder}/${nameOfText(text)}`;

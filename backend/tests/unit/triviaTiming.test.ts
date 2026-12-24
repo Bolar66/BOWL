@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { LINE_MS, said, saidOne, voiceOf, type Line } from '../../../shared/speech';
 import { potSuspenseMs, revealSteps, SECRETS_FOUND_MS, VERDICT_MS, type PotOutcome } from '../../../shared/trivia';
 import { QUESTIONS } from '../../src/games/trivia/questions';
-import { QUESTION_MS } from '../../src/games/trivia/questions/speech';
-import { readingMs, TIMING } from '../../src/games/trivia/timing';
+import { FACT_MS, QUESTION_MS } from '../../src/games/trivia/questions/speech';
+import { explanationMs, readingMs, TIMING } from '../../src/games/trivia/timing';
 
 const VOICE = path.join(__dirname, '../../../frontend/public/voice');
 const nameOf = (file: string) => file.replace('.mp3', '');
@@ -22,6 +22,32 @@ describe('the lengths of the recordings', () => {
   it('knows every recorded question', () => {
     expect(recordings(path.join(VOICE, 'q')).map(nameOf).sort()).toEqual(Object.keys(QUESTION_MS).sort());
     for (const [name, ms] of Object.entries(QUESTION_MS)) expect(Math.abs(ms - lengthOf(path.join(VOICE, 'q', `${name}.mp3`), 40)), name).toBeLessThan(20);
+  });
+});
+
+describe('the explanations of the answers', () => {
+  const facts = Object.values(QUESTIONS).flat().flatMap(q => q.fact ?? []);
+  it('knows every recorded explanation, and there is one for nearly every question', () => {
+    expect(recordings(path.join(VOICE, 'e')).map(nameOf).sort()).toEqual(Object.keys(FACT_MS).sort());
+    for (const [name, ms] of Object.entries(FACT_MS)) expect(Math.abs(ms - lengthOf(path.join(VOICE, 'e', `${name}.mp3`), 40)), name).toBeLessThan(20);
+    const spoken = facts.filter(fact => explanationMs(fact) > 0);
+    expect(spoken).toHaveLength(Object.keys(FACT_MS).length);
+    expect(spoken.length / facts.length).toBeGreaterThan(0.95);
+    expect(explanationMs(undefined)).toBe(0);
+  });
+
+  it('are heard to the end, and nothing else is said on top of them', () => {
+    const pot = { kind: 'choice' as const, last: false, outcome: 'won' as const, secrets: 0 };
+    for (const alone of [true, false]) for (const potSize of [0, 100]) for (const boosts of [0, 1]) {
+      const plain = revealSteps({ ...pot, alone, potSize, boosts, fact: 100 });
+      const aloud = revealSteps({ ...pot, alone, potSize, boosts, fact: 100, explainMs: 7_000 });
+      expect(plain.explain).toBeNull();
+      // After the verdict of the host, whichever it is
+      expect(aloud.explain!).toBeGreaterThanOrEqual(aloud.answer + VERDICT_MS + saidOne('partly', 'nobody-knew', 'wrong-1'));
+      for (const next of [aloud.players, aloud.boost, aloud.pot, aloud.standings, aloud.end]) if (next !== null) expect(next).toBeGreaterThanOrEqual(aloud.explain! + 7_000);
+      // The show gets longer by no more than the time that it takes to say it
+      expect(aloud.end - plain.end).toBeLessThanOrEqual(7_000 + 450);
+    }
   });
 });
 

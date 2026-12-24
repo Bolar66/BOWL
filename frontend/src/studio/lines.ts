@@ -6,6 +6,8 @@ import type { Line } from '../../../shared/speech';
 export const LINES: Readonly<Record<Line, string>> = {
   welcome: 'Good evening, and welcome to Brain Bowl! I’m your host. And yes, I am a bowl.',
   'welcome-back': 'Welcome back to Brain Bowl! Shall we go again?',
+  'story-rivals': 'Wait, I remember you! This is going to be interesting.',
+  'story-new': 'And we have a new face tonight. Be nice!',
   'solo-start': 'Just you and me tonight. Let’s see what you know!',
   'solo-last': 'This is the last question. Make it count!',
   'solo-end': 'And that’s our show! Thank you for playing.',
@@ -106,7 +108,7 @@ export const LINES: Readonly<Record<Line, string>> = {
 
 // The lines that only one kind of a game needs: a player who plays alone never hears of chips, stealing or the lead
 const ALONE = /^(solo-|pick-solo-)/;
-const TOGETHER = /^(welcome|last-round|opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|boost-other|closest|near|locked-|nobody-knew|everybody-knew|streak-other|pot-theirs|pot-i-steal|pot-stolen|lead-|win-)/;
+const TOGETHER = /^(welcome|story-|last-round|opener|open-|buzz-early|start-|rules-|chip|secret-|my-turn-|again-|their-turn-|boost-other|closest|near|locked-|nobody-knew|everybody-knew|streak-other|pot-theirs|pot-i-steal|pot-stolen|lead-|win-)/;
 
 // In the order in which the first game needs them
 export const linesFor = (alone: boolean) => (Object.keys(LINES) as Line[]).filter(line => !(alone ? TOGETHER : ALONE).test(line));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Avatar from '../Avatar';
+import { openingText } from '../../studio/story';
 import { listNames, ordinal, SHOW_NAME, TOPIC_INFO } from '../../constants/trivia';
 import { answerText } from './answerText';
 import Strip from './Strip';
@@ -24,6 +25,8 @@ const POT_TEXT: Record<AnsweredQuestion['pot']['outcome'], string> = {
 export default function FlatShow({ view, myId, peeking }: { view: TriviaView; myId: number; peeking: boolean }) {
   const { phase, room, opening, chips, offer, question, reveal, over } = view;
   const scores = room.players.length > 1 && <Strip players={room.players} shown={view.shown} answered={[]} myId={myId} />;
+  const story = view.starting?.story;
+  const nameFor = (userId: number) => (userId === myId ? null : nameOf(userId));
   const nameOf = (userId: number | null) => (userId === myId ? 'You' : room.players.find(p => p.userId === userId)?.username ?? 'The bowl');
 
   if (opening?.order) {
@@ -70,6 +73,7 @@ export default function FlatShow({ view, myId, peeking }: { view: TriviaView; my
     <div className="flat-show">
       <h2>{SHOW_NAME}</h2>
       {phase === 'starting' && <div className="flat-faces">{room.players.map(p => <Avatar key={p.userId} player={p} size={56} />)}</div>}
+      {story && <p>{openingText(story, nameFor)}</p>}
     </div>
   );
 }

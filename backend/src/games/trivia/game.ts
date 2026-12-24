@@ -1,7 +1,7 @@
 import { countUsage } from '../../usage/counters';
 import { logger } from '../../utils/logger';
-import { voiceOf } from '../../../../shared/speech';
-import { revealSteps, roundsFor, SECRET_CHIPS, TOPICS, type AnswerValue, type Topic } from '../../../../shared/trivia';
+import { said, voiceOf } from '../../../../shared/speech';
+import { revealSteps, roundsFor, SECRET_CHIPS, storyLine, TOPICS, type AnswerValue, type Topic } from '../../../../shared/trivia';
 import { QUESTIONS } from './questions';
 import { connectedPlayers } from '../clock';
 import { endChips, endChipsIfReady, startChips } from './chipPhase';
@@ -16,7 +16,8 @@ import { getSoloBest, loadSeen, markSeen, saveGame } from './records';
 import {
   broadcastRoom, currentRound, ensureHost, presentIds, publicChips, publicOffer, publicOpening, publicQuestion, roomEmit, type Room, type Round,
 } from './rooms';
-import { readingMs, TIMING } from './timing';
+import { closingStory, loadPast, openingStory, storyKey } from './stories';
+import { explanationMs, readingMs, TIMING } from './timing';
 import { nextTurn, thereAndBack } from './turns';
 
 // Trivia quiz: the course of a game. Start → the contest for the first turn → chips → topic → question → reveal → chips
@@ -90,6 +91,8 @@ export function startGame(room: Room) {
     .then(seen => { room.seen = seen; })
     .catch(err => logger.error({ err }, 'fetching the seen trivia questions failed'));
 
+  if (ids.length > 1) void remember(room, ids);
+
   room.games += 1;
   room.playKind = ids.length > 1 ? 'friends' : 'solo';
   countUsage(`trivia_started_${room.playKind}`);
@@ -98,6 +101,23 @@ export function startGame(room: Room) {
   const inMs = ids.length === 1 ? TIMING.soloStart : first ? TIMING.start : TIMING.again;
   roomEmit(room, 'tv:starting', { inMs, first });
   clock.schedule(room, 'openShow', inMs);
+}
+
+// The host looks at the notes while the show opens. A story makes the opening longer by its line.
+async function remember(room: Room, ids: number[]) {
+  const [order, startedAt] = [room.order, Date.now()];
+  room.past = [];
+  try {
+    const past = await loadPast(ids);
+    if (room.order !== order) return;
+    room.past = past;
+    if (room.phase !== 'starting' || Date.now() - startedAt > TIMING.story) return;
+    const story = openingStory(past, ids, room.told);
+    if (!story) return;
+    room.told.add(storyKey(story));
+    clock.extend(room, said(storyLine(story)) * TIMING.readingPace);
+    roomEmit(room, 'tv:story', story);
+  } catch (err) { logger.error({ err }, 'fetching the earlier trivia games failed'); }
 }
 
 function openShow(room: Room) {
@@ -303,11 +323,13 @@ function revealQuestion(room: Room) {
   }
   const boosts = rewardFullAnswers(room, new Map([...round.answers].filter(([userId]) => isFull(round.results.get(userId), kind, alone))));
   const last = !nextTurn(room.turns, presentIds(room));
-  const steps = revealSteps({ kind, alone, last, potSize: round.pot, outcome: round.potResult.outcome, secrets: opened.length, boosts: boosts.length, fact: round.question.fact?.length });
+  const { fact } = round.question;
+  const explainMs = room.settings.explain ? explanationMs(fact) : 0;
+  const steps = revealSteps({ kind, alone, last, potSize: round.pot, outcome: round.potResult.outcome, secrets: opened.length, boosts: boosts.length, fact: fact?.length, explainMs });
   const nextInMs = steps.end * TIMING.revealPace;
   room.phase = 'reveal';
   room.startedAt = Date.now();
-  room.lastReveal = { ...answeredQuestion(room, round, room.index), boosts, alone, last, nextInMs };
+  room.lastReveal = { ...answeredQuestion(room, round, room.index), boosts, alone, last, explainMs, nextInMs };
   broadcastRoom(room);
   roomEmit(room, 'tv:reveal', publicReveal(room));
   clock.schedule(room, 'nextRound', nextInMs);
@@ -361,6 +383,7 @@ async function finishGame(room: Room) {
       count: rounds.length,
       newRecord,
       previousBest,
+      story: ranked.length > 1 && winners.length === 1 ? closingStory(room.past, top!.userId, ranked.slice(1).map(p => p.userId)) : null,
     };
     broadcastRoom(room);
     roomEmit(room, 'tv:over', room.lastOver);
