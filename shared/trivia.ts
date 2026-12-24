@@ -2,7 +2,7 @@
 // server and the user interface. The names and pictures of the topics are in the frontend. The questions and their
 // answers are only on the server.
 
-import { said, saidOne } from './speech';
+import { BREATH_MS, said, saidOne } from './speech';
 
 export const TOPICS = ['finland', 'world', 'history', 'science', 'culture', 'sport', 'food'] as const;
 export type Topic = (typeof TOPICS)[number];
@@ -22,6 +22,8 @@ export type AnswerValue = number | number[] | boolean;
 
 export interface TriviaSettings {
   count: number;
+  // The host reads the explanation of the answer aloud. The show waits for it.
+  explain: boolean;
 }
 
 // The lengths that can be chosen: short, normal and long. The server accepts only these, and the settings view shows
@@ -55,6 +57,18 @@ export const SECRET_CHIPS: readonly number[] = [20, 40, 60];
 // they choose themselves
 export const BOOSTS: Readonly<Record<number, number>> = { 3: 60, 5: 100 };
 
+// What the host remembers of the earlier games of the players in the room. The names and the numbers are only in the text.
+export type RivalStory =
+  // streak = wins in a row over the other player, even = as many wins for both, revenge = a win after many defeats in a row
+  | { kind: 'streak' | 'even' | 'revenge'; winnerId: number; loserId: number; count: number }
+  // The latest game was decided by a few points
+  | { kind: 'close'; winnerId: number; loserId: number; points: number };
+export type Story =
+  | RivalStory
+  // The first show of one player
+  | { kind: 'new'; userId: number };
+export const storyLine = (story: Story): 'story-new' | 'story-rivals' => (story.kind === 'new' ? 'story-new' : 'story-rivals');
+
 // The course of a reveal in milliseconds from its start. The server waits this long before it goes on, and the studio in
 // the browser shows each part at its time, so the two always agree. Every part lasts at least as long as its line.
 export interface RevealSteps {
@@ -62,6 +76,8 @@ export interface RevealSteps {
   answer: number;
   // The explanation of the answer comes on the page, and stays there to the end
   fact: number;
+  // The host starts to read the explanation aloud
+  explain: number | null;
   // The view turns from the big screen to the players
   players: number;
   // Someone gets a boost from a streak
@@ -89,14 +105,18 @@ const VERDICTS = ['right-1', 'right-2', 'right-3', 'partly', 'near', 'exact', 'w
 // How long a text of this many letters takes to read
 const readingOf = (letters: number) => (letters > 0 ? 1_500 + letters * 50 : 0);
 
-export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boosts, fact: letters = 0 }: {
-  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; outcome: PotOutcome; secrets: number; boosts: number; fact?: number;
+// fact = the letters of the explanation, explainMs = how long the host reads it aloud (0 = not at all)
+export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boosts, fact: letters = 0, explainMs = 0 }: {
+  kind: QuestionKind; alone: boolean; last: boolean; potSize: number; outcome: PotOutcome; secrets: number; boosts: number; fact?: number; explainMs?: number;
 }): RevealSteps {
   const answer = (alone ? 1_400 : 1_900) + (kind === 'number' ? 1_600 : 0);
   const fact = answer + 800;
   // A list of things takes longer to read than one answer
   const reading = (alone ? 2_800 : 3_400) + (kind === 'order' || kind === 'pick' ? 1_200 : 0);
-  const seen = Math.max(answer + reading + (alone ? 1_200 : 1_800), answer + VERDICT_MS + saidOne(...VERDICTS));
+  const verdictOver = answer + VERDICT_MS + saidOne(...VERDICTS);
+  const explain = explainMs > 0 ? verdictOver : null;
+  const toldAll = verdictOver + (explainMs > 0 ? explainMs + BREATH_MS : 0);
+  const seen = Math.max(answer + reading + (alone ? 1_200 : 1_800), toldAll);
   // An empty pot is not worth a show
   const played = potSize > 0 || secrets > 0;
   const prizeLines = outcome === 'won' ? saidOne('pot-mine', 'pot-theirs') : outcome === 'stolen' ? saidOne('pot-i-steal', 'pot-stolen') : said(potLine(outcome, last));
@@ -117,7 +137,7 @@ export function revealSteps({ kind, alone, last, potSize, outcome, secrets, boos
     return start;
   };
   const [boost, pot, prize, standings] = [next(lengths.boost), next(lengths.pot), next(lengths.prize), next(lengths.standings)];
-  return { answer, fact, players: answer + reading + extra, boost, pot, prize, standings, end: time };
+  return { answer, fact, explain, players: (explain === null ? answer + reading : toldAll) + extra, boost, pot, prize, standings, end: time };
 }
 
 // What the host says when nobody gets the pot

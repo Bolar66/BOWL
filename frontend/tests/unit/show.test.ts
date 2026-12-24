@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { voiceOf } from '../../../shared/speech';
 import type { AnswerValue, QuestionKind } from '../../../shared/trivia';
 import type { Pots, ShowEvent, TriviaQuestion, TriviaReveal, TriviaResult, TriviaView } from '../../src/components/trivia/types';
 import { stepsOf } from '../../src/components/trivia/revealTiming';
@@ -9,10 +10,10 @@ import type { Person } from '../../src/studio/screen';
 import { fakeStudio } from './fakeStudio';
 
 // What the host said, and the mood of the music
-const sound = vi.hoisted(() => ({ said: [] as string[], loaded: [] as string[], mood: null as string | null }));
+const sound = vi.hoisted(() => ({ said: [] as string[], loaded: [] as string[], asked: [] as string[], mood: null as string | null }));
 vi.mock('../../src/studio/sound', () => ({
   speak: async (file: string) => { sound.said.push(file); return 800; },
-  stopSpeaking: () => {}, loadLines: async (files: string[]) => { if (files.length > 1) sound.loaded = files; },
+  stopSpeaking: () => {}, loadLines: async (files: string[]) => { sound.asked.push(...files); if (files.length > 1) sound.loaded = files; },
   setMood: (mood: string | null) => { sound.mood = mood; },
   studioFx: new Proxy({}, { get: () => () => {} }),
 }));
@@ -24,7 +25,7 @@ const POTS: Pots = { finland: 40, world: 60, history: 0, science: 100, culture: 
 
 function viewOf(change: Partial<TriviaView> = {}, players = [player(VILLE, 'Ville'), player(AINO, 'Aino')]): TriviaView {
   return {
-    room: { roomCode: 'ABCD', hostId: VILLE, solo: players.length === 1, phase: 'lobby', settings: { count: 10 }, players, paused: null },
+    room: { roomCode: 'ABCD', hostId: VILLE, solo: players.length === 1, phase: 'lobby', settings: { count: 10, explain: true }, players, paused: null },
     phase: 'lobby', starting: null, opening: null, chips: null, offer: null, question: null, reveal: null, over: null,
     hand: { secrets: [20, 40, 60], hidden: [] }, myAnswer: null, answered: [],
     shown: Object.fromEntries(players.map(p => [p.userId, { score: p.score, streak: 0, boost: 0 }])), ...change,
@@ -40,7 +41,7 @@ const result = (userId: number, value: AnswerValue | null, points: number, more:
   ({ userId, value, points, bonus: 0, correct: points > 0, closest: false, pot: 0, ...more });
 const REVEAL: TriviaReveal = {
   index: 0, topic: 'world', kind: 'choice', text: 'A question', options: ['a', 'b', 'c', 'd'], stick: null, ends: null, clues: null, solution: 1, values: null,
-  fact: null, sources: [], pot: { size: 60, chooserId: VILLE, outcome: 'stolen', secrets: [] }, boosts: [], alone: false, last: false, nextInMs: 9_000, elapsedMs: 0,
+  fact: null, sources: [], pot: { size: 60, chooserId: VILLE, outcome: 'stolen', secrets: [] }, boosts: [], alone: false, last: false, explainMs: 0, nextInMs: 9_000, elapsedMs: 0,
   results: [result(VILLE, 0, 0), result(AINO, 1, 140, { pot: 60 })],
 };
 
@@ -55,6 +56,7 @@ const lastTitle = () => fake.titles().at(-1);
 beforeEach(() => {
   vi.useFakeTimers();
   sound.said.length = 0;
+  sound.asked.length = 0;
   fake = fakeStudio();
   bubble = document.createElement('div');
   show = createShow(fake.studio, bubble, VILLE);
@@ -65,7 +67,7 @@ afterEach(() => {
   vi.useRealTimers();
   // Whatever the host says has been loaded beforehand for this kind of a game
   const loaded: string[] = linesFor(alone);
-  expect(sound.said.filter(line => !line.startsWith('q/') && !loaded.includes(line))).toEqual([]);
+  expect(sound.said.filter(line => !/^[qe]\//.test(line) && !loaded.includes(line))).toEqual([]);
 });
 
 describe('the show', () => {
@@ -90,6 +92,41 @@ describe('the show', () => {
     await pass(9_000);
     expect(sound.said).toEqual(['welcome']);
     expect(lastTitle()).toBe('Brain Bowl');
+  });
+
+  it('the host reads the explanation after the verdict, and its recording is not asked for before the answers are in', async () => {
+    const fact = 'It is a good answer.';
+    const name = voiceOf(fact, 'e');
+    tell({ type: 'question' }, viewOf({ phase: 'question', question: { ...QUESTION, clock: clock(2_000, 15_000) } as TriviaView['question'] }));
+    await pass(3_000);
+    expect(sound.asked).not.toContain(name);
+    const reveal = { ...REVEAL, fact, explainMs: 4_000, startedAt: performance.now() } as TriviaView['reveal'];
+    tell({ type: 'reveal' }, viewOf({ phase: 'reveal', reveal }));
+    expect(sound.asked).toContain(name);
+    await pass(5_000);
+    expect(sound.said).not.toContain(name);
+    await pass(3_000);
+    expect(sound.said.at(-1)).toBe(name);
+  });
+
+  it('the host tells what the notes say about the players, and what the win means', async () => {
+    const starting = { inMs: 13_000, first: false };
+    tell({ type: 'starting' }, viewOf({ phase: 'starting', starting }));
+    await pass(1_000);
+    tell({ type: 'story' }, viewOf({ phase: 'starting', starting: { ...starting, story: { kind: 'streak', winnerId: AINO, loserId: VILLE, count: 4 } } }));
+    await pass(9_000);
+    expect(sound.said).toEqual(['welcome-back', 'story-rivals']);
+    expect(bubble.textContent).toBe('Aino has beaten you four times in a row. What about tonight?');
+    const standings = [{ ...player(VILLE, 'Ville'), placement: 1, score: 300 }, { ...player(AINO, 'Aino'), placement: 2, score: 200 }];
+    tell({ type: 'over' }, viewOf({ phase: 'over', over: { standings, summary: [], count: 10, newRecord: false, previousBest: null, story: { kind: 'revenge', winnerId: VILLE, loserId: AINO, count: 4 } } as unknown as TriviaView['over'] }));
+    await pass(2_000);
+    expect(sound.said.at(-1)).toBe('win-me');
+    expect(bubble.textContent).toBe('You win! At last, after four defeats in a row against Aino!');
+    // The story of one show is not told in the next one
+    sound.said.length = 0;
+    tell({ type: 'starting' }, viewOf({ phase: 'starting', starting: { ...starting } }));
+    await pass(9_000);
+    expect(sound.said).toEqual(['welcome-back']);
   });
 
   it('things fly to the other players, to the host and to the player, but not to somebody who is not there', () => {
@@ -183,7 +220,7 @@ describe('the show', () => {
 
   it('ends with the winner', async () => {
     const standing = (userId: number, username: string, score: number, placement: number) => ({ userId, username, score, placement, correct: 5, closest: 0, bestTopic: null });
-    const over = { standings: [standing(AINO, 'Aino', 900, 1), standing(VILLE, 'Ville', 700, 2)], summary: [], count: 10, newRecord: false, previousBest: null };
+    const over = { standings: [standing(AINO, 'Aino', 900, 1), standing(VILLE, 'Ville', 700, 2)], summary: [], count: 10, newRecord: false, previousBest: null, story: null };
     tell({ type: 'over' }, viewOf({ phase: 'over', over }));
     await pass(3_000);
     expect(fake.screens.at(-1)).toMatchObject({ title: 'Aino wins!', sub: '900 points' });

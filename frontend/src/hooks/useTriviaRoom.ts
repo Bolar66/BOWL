@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { TriviaClientEvents, UntypedEvents } from '../../../shared/socketEvents';
-import type { AnswerValue, Throwable, Topic } from '../../../shared/trivia';
+import type { AnswerValue, Story, Throwable, Topic } from '../../../shared/trivia';
 import { stepsOf } from '../components/trivia/revealTiming';
 import type {
   Clock, Pots, ShowEvent, ShowListener, Shown, Timed, TriviaChips, TriviaHand, TriviaOffer, TriviaOpening, TriviaOver, TriviaPlayer,
@@ -156,6 +156,10 @@ export function useTriviaRoom(roomCode: string | undefined) {
     onStep('tv:starting', (starting: { inMs: number; first: boolean }, arrival) => {
       stopTimers();
       update({ ...NOTHING, phase: 'starting', starting, answered: [], myAnswer: null, hand: { secrets: [], hidden: [] } }, { type: 'starting' }, lateness(arrival));
+    });
+    onNews('tv:story', (story: Story) => {
+      const { starting } = latest.current ?? {};
+      if (starting) update({ starting: { ...starting, story } }, { type: 'story' });
     });
     onNews('tv:hand', (hand: TriviaHand) => update({ hand }));
     onStep('tv:opening', (o: TriviaOpening, arrival) => update({ ...NOTHING, phase: 'opening', opening: timedOpening(o, arrival.sentAt), answered: [], myAnswer: null }, { type: 'opening' }, lateness(arrival)));

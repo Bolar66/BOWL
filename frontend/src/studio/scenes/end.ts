@@ -1,16 +1,17 @@
 import type { TriviaView } from '../../components/trivia/types';
 import type { Crew } from '../crew';
 import { setMood } from '../sound';
+import { closingText } from '../story';
 import { aside } from '../talk';
 
 // The end of the show, and the rest behind the lobby, the results and a pause
 
 export function endScenes(crew: Crew) {
-  const { studio, talk, myId, people, me, alone, begin, look, findLeader, crown, applause, celebrate, closeUp } = crew;
+  const { studio, talk, myId, people, me, alone, nameFor, begin, look, findLeader, crown, applause, celebrate, closeUp } = crew;
   const { cue, set, boards, host, balls, cast } = studio;
 
   function ends(v: TriviaView) {
-    const { standings: list, newRecord } = v.over!;
+    const { standings: list, newRecord, story } = v.over!;
     begin(async s => {
       for (const p of people) p.score = list.find(x => x.userId === p.userId)?.score ?? p.score;
       cast.rest();
@@ -37,7 +38,7 @@ export function endScenes(crew: Crew) {
       const c = tie ? undefined : cast.find(first?.userId ?? null);
       winners.forEach(w => { const winner = cast.find(w.userId); if (winner) { celebrate(winner, 5000); winner.spin = Math.PI * 4; } });
       if (c) closeUp(c); else look('studio');
-      await s.say(tie ? 'win-tie' : won ? 'win-me' : 'win-other', tie || won ? undefined : `And the winner is ${first?.username}! What a night!`);
+      await s.say(tie ? 'win-tie' : won ? 'win-me' : 'win-other', tie ? undefined : story ? closingText(story, nameFor) : won ? undefined : `And the winner is ${first?.username}! What a night!`);
       await s.wait(300);
       cue.gaze = null;
       look('studio');

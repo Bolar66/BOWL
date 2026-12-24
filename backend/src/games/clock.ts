@@ -112,6 +112,12 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
       course!.paused(room);
     },
 
+    // The present step lasts longer after all
+    extend(room: Room, ms: number) {
+      if (room.paused) room.paused.remainingMs += ms;
+      else if (room.scheduled) schedule(room, room.scheduled.step, room.scheduled.dueAt - Date.now() + ms);
+    },
+
     checkAllReady,
 
     // A player is ready to go on after a pause, or not after all

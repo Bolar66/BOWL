@@ -109,3 +109,7 @@ export const QUESTION_MS: Readonly<Record<string, number>> = {
   'f9c8208c': 1590, 'fa1deff7': 2980, 'fa5388e3': 2140, 'fc7a4553': 3150, 'fc86c68c': 3920, 'fcbba4ba': 2860,
   'fd0a6af9': 2600, 'fd13246f': 2640, 'fd590b46': 2760, 'ff5adb07': 2260, 'ffd70607': 2360, 'ffd7f4d8': 3000,
 };
+
+// The same for the explanations of the answers
+export const FACT_MS: Readonly<Record<string, number>> = {
+};

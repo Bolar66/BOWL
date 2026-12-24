@@ -1,4 +1,4 @@
-import type { Topic } from '../../../shared/trivia';
+import type { Story, Topic } from '../../../shared/trivia';
 import type { Desk } from '../components/trivia/TriviaStage';
 import type { TriviaView } from '../components/trivia/types';
 import { listNames } from '../constants/trivia';
@@ -22,6 +22,9 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
   const me = () => person(myId);
   const alone = () => people.length === 1;
   const names = (ids: readonly number[]) => listNames(ids.map(id => person(id)).filter(p => !!p).map(p => (p.me ? 'you' : p.username))).replace(/^y(?=ou)/, 'Y');
+
+  // For a story: null is the player who is looking. Somebody may have left.
+  const nameFor = (userId: number) => { const p = person(userId); return p?.me ? null : p?.username ?? 'somebody'; };
 
   // ---------- Where the player looks ----------
   let base: View = 'studio';
@@ -105,12 +108,12 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
   }
 
   return {
-    studio, talk, myId, people, person, me, alone, names, look, setDesk, begin, redrawFaces, findLeader, crown, takePeople, setRound,
+    studio, talk, myId, people, person, me, alone, names, nameFor, look, setDesk, begin, redrawFaces, findLeader, crown, takePeople, setRound,
     applause, celebrate, closeUp,
     leader: () => leader,
     setLate(ms: number) { late = ms; },
     // What the scenes remember of each other: who chose last, and which start of a show has been played
-    memory: { lastChooser: null as number | null, opened: null as TriviaView['starting'] },
+    memory: { lastChooser: null as number | null, opened: null as TriviaView['starting'], story: null as Story | null },
     // The player chose a topic by tapping its ball
     onCatch: null as ((topic: Topic) => void) | null,
   };

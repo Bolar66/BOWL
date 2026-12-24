@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { voiceOf } from '../../../../shared/speech';
 import { potLine, potSuspenseMs, SECRETS_FOUND_MS, SECRET_CHIP_MS, VERDICT_MS, type RevealSteps, type Topic } from '../../../../shared/trivia';
 import { stepsOf } from '../../components/trivia/revealTiming';
 import type { TriviaReveal, TriviaView } from '../../components/trivia/types';
 import { answerScreen, verdict } from '../answers';
 import type { Crew } from '../crew';
 import { IN_BOWL } from '../host';
-import { setMood, studioFx } from '../sound';
+import { loadLines, setMood, studioFx } from '../sound';
 import { SCREEN } from '../stageSet';
 import { aside, type Scene } from '../talk';
 
@@ -156,6 +157,9 @@ export function revealScenes(crew: Crew) {
       const state = answerScreen(r, people);
       balls.putAway();
       set.own.setLamp(false);
+      // Only now: before the answers are in, the name of the recording would tell what the answer is
+      const explanation = r.fact && steps.explain !== null ? voiceOf(r.fact, 'e') : null;
+      if (explanation) aside(loadLines([explanation]));
       cue.tense = true;
       setMood(null);
       look('screen');
@@ -183,6 +187,11 @@ export function revealScenes(crew: Crew) {
       const [line, text] = verdict(r, myId, alone());
       await at(steps.answer + VERDICT_MS);
       aside(s.say(line, text));
+      if (explanation) {
+        await at(steps.explain!);
+        look('host');
+        aside(s.read(explanation, r.explainMs));
+      }
       await at(steps.players);
       look('studio');
       if (steps.boost !== null) {

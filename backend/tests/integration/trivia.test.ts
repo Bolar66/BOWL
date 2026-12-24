@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import { solutionOf } from '../../src/games/trivia/kinds';
 import { rooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
-import { voiceOf } from '../../../shared/speech';
+import { said, voiceOf } from '../../../shared/speech';
 import { SECRET_CHIPS, TOPICS, type AnswerValue, type OpeningKind, type QuestionKind } from '../../../shared/trivia';
 import { closeAllSockets, connectAs, expectNoEvent, sleep, startServer, tokenFor, waitFor } from './helpers';
 import { countedUsage, defaultQuery, poolMock } from './mocks';
@@ -92,6 +92,43 @@ async function playGame(sockets: Socket[], count: number, answerOf: (player: num
 }
 
 const saved = () => poolMock.query.mock.calls.filter(([sql]) => /INSERT INTO trivia_games/.test(sql)).map(([, params]) => params as any[]);
+
+describe('trivia quiz: what the host remembers', () => {
+  // Matti (2) has won the latest games of the two
+  const past = (games: number) => Array.from({ length: games }, (_, i) => [1, 2].map(id => ({ id: 100 - i, solo: false, user_id: id, placement: 3 - id, score: id * 100 }))).flat();
+  const remembers = (games: number) => poolMock.query.mockImplementation(async (sql: string, params?: unknown[]) =>
+    (/SELECT g\.id, g\.solo/.test(sql) ? { rows: past(games), rowCount: games * 2 } : defaultQuery(sql, params)));
+
+  it('the opening waits for the story, and the end tells what the win means', async () => {
+    remembers(3);
+    Object.assign(TIMING, { start: 60, again: 60, readingPace: 0.1 });
+    const { host, guest, roomCode } = await twoPlayers();
+    const story = waitFor(guest, 'tv:story');
+    const opening = waitFor(guest, 'tv:opening');
+    const from = Date.now();
+    const game = playGame([host, guest], 10, (player, index) => (player === 0 ? rightAnswer : wrongAnswer)(roomCode, index));
+    expect(await story).toMatchObject({ kind: 'streak', winnerId: 2, loserId: 1, count: 3 });
+    await opening;
+    expect(Date.now() - from).toBeGreaterThan(60 + said('story-rivals') * 0.1 - 20);
+    TIMING.readingPace = 0;
+    expect((await game).over.story).toEqual({ kind: 'revenge', winnerId: 1, loserId: 2, count: 3 });
+  });
+
+  it('a slow database does not make the players wait', async () => {
+    Object.assign(TIMING, { start: 60, story: 20 });
+    poolMock.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+      if (!/SELECT g\.id, g\.solo/.test(sql)) return defaultQuery(sql, params);
+      await new Promise(done => { setTimeout(done, 40); });
+      return { rows: past(4), rowCount: 8 };
+    });
+    const { host, guest } = await twoPlayers();
+    const quiet = expectNoEvent(guest, 'tv:story', 200);
+    const opening = waitFor(guest, 'tv:opening');
+    host.emit('tv:start', {});
+    await opening;
+    await quiet;
+  });
+});
 
 describe('trivia quiz: a whole game', () => {
   it('two players play ten questions from the start to the saved result', async () => {

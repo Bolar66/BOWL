@@ -15,6 +15,7 @@ import type { GivenAnswer, Result } from './kinds';
 import type { Placed } from './opening';
 import { emptyPots, type PotResult, type Pots, type SecretChip } from './pots';
 import type { Seen } from './rules';
+import type { PastGame } from './stories';
 import { TIMING } from './timing';
 import { turnsToCome } from './turns';
 
@@ -132,6 +133,9 @@ export interface Room extends RoomWithClock<Step> {
   // Questions asked in this room, also in the earlier games, and how familiar the questions are to the players
   used: Set<string>;
   seen: Map<string, Seen>;
+  // The earlier games of the players, from the newest to the oldest, and the stories that the host has told of them
+  past: PastGame[];
+  told: Set<string>;
   chat: ChatMessage[];
   lastReveal: object | null;
   lastOver: object | null;
@@ -173,7 +177,7 @@ export function destroyRoom(room: Room) {
 
 // Only values from the allowed list are accepted; anything else is ignored
 export function sanitizeSettings(input: Partial<TriviaSettings>, current: TriviaSettings): TriviaSettings {
-  return { count: TRIVIA_COUNTS.includes(input.count as number) ? input.count! : current.count };
+  return { count: TRIVIA_COUNTS.includes(input.count as number) ? input.count! : current.count, explain: input.explain ?? current.explain };
 }
 
 export const presentIds = (room: Room): ReadonlySet<number> => new Set(connectedPlayers(room).map(p => p.userId));
@@ -275,7 +279,7 @@ export function publicQuestion(room: Room) {
 
 // Over a restart of the server
 keepRooms('trivia', {
-  version: 1,
+  version: 2,
   freeze: () => {
     const frozen = [...rooms.values()].filter(room => connectedPlayers(room).length > 0).map(room => ({ code: room.code, state: clock.freeze(room) }));
     rooms.clear();
@@ -299,8 +303,8 @@ export function createRoom(hostId: number, solo: boolean): Room {
   let code = generateRoomCode();
   while (rooms.has(code)) code = generateRoomCode();
   const room: Room = {
-    code, hostId, solo, settings: { count: TRIVIA_COUNTS[0]! }, phase: 'lobby', players: new Map(), games: 0, plan: [], index: -1,
-    opening: null, openingsLeft: [], order: [], turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [], chips: null, next: null, rounds: [], startedAt: 0, used: new Set(), seen: new Map(), chat: [], lastReveal: null, lastOver: null,
+    code, hostId, solo, settings: { count: TRIVIA_COUNTS[0]!, explain: true }, phase: 'lobby', players: new Map(), games: 0, plan: [], index: -1,
+    opening: null, openingsLeft: [], order: [], turns: [], offer: null, pots: emptyPots(), hidden: [], earned: [], chips: null, next: null, rounds: [], startedAt: 0, used: new Set(), seen: new Map(), past: [], told: new Set(), chat: [], lastReveal: null, lastOver: null,
     emptySince: Date.now(), scheduled: null, paused: null,
   };
   rooms.set(code, room);

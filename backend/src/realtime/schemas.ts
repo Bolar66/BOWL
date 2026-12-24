@@ -91,7 +91,7 @@ export const flagSchemas = {
   'chat:send': z.object(chat),
 } satisfies { [E in keyof FlagClientPayloads]: z.ZodType<FlagClientPayloads[E]> };
 
-const triviaSettings = z.object({ count: optional(z.number()) });
+const triviaSettings = z.object({ count: optional(z.number()), explain: optional(z.boolean()) });
 
 export const triviaSchemas = {
   'tv:create': z.object({ solo: optional(z.boolean()) }),

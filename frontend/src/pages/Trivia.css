@@ -238,9 +238,15 @@
 .trivia-room:not(.show-on) > :not(.tv-studio, .overlay) { position: relative; }
 .trivia-settings { display: flex; flex-direction: column; gap: 14px; }
 .trivia-settings .faint { margin: 0; }
+.explain-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 2px 4px; border: none; background: none; text-align: left; cursor: pointer; }
+.explain-toggle:disabled { cursor: default; }
+.explain-toggle b { display: block; font-size: 15px; font-weight: 600; }
+.explain-toggle small { font-size: 13px; color: var(--text-2); }
+.explain-toggle .switch { flex: none; }
 /* A low phone: the lobby fits without scrolling */
 @media (max-height: 700px) and (max-width: 700px) {
   .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
+  .explain-toggle small { display: none; }
 }
 /* A guest has one line more than the host. The bottom of the page already tells who starts the game. */
 @media (max-height: 700px) and (max-width: 959px) { .trivia-settings.readonly .faint { display: none; } }
