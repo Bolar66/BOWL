@@ -62,8 +62,11 @@ export function getFriendProfile(token: string, userId: number, range: StatsRang
   }>(token, `/${userId}/profile?range=${range}`);
 }
 
+// Where the invite was shown. An invite right after another one is not sent, so nothing is told of it.
+export type Reached = 'app' | 'phone' | 'nowhere';
+
 export function inviteFriend(token: string, userId: number, roomCode: string) {
-  return call<{ ok: true; throttled?: boolean }>(token, `/${userId}/invite`, 'POST', { roomCode });
+  return call<{ ok: true; throttled?: boolean; reached?: Reached }>(token, `/${userId}/invite`, 'POST', { roomCode });
 }
 
 // A friend code is shown as K7M-4QX

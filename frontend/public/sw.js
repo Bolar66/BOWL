@@ -85,6 +85,8 @@ self.addEventListener('push', (event) => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: data.tag,
+    // A new invite from the same friend replaces the old one, and must still be heard
+    renotify: !!data.tag,
     data: { url: data.url || '/' },
   }));
 });

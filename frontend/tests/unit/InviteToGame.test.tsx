@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InviteToGameSheet from '../../src/components/InviteToGameSheet';
-import { useInviteOnArrival, withInvite } from '../../src/hooks/useInviteOnArrival';
 
 const api = vi.hoisted(() => ({ createGame: vi.fn(), createLiveRoom: vi.fn(), inviteFriend: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', logout: vi.fn() }) }));
@@ -58,20 +57,5 @@ describe('inviting a friend to a game', () => {
     await press(/Brain Bowl/);
     expect(place()).toContain('/trivia/CCCC');
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('the invite is sent once, when you are in the room yourself', async () => {
-    const Room = ({ here }: { here: boolean }) => { useInviteOnArrival('CCCC', here); return <Place />; };
-    const page = (here: boolean) => (
-      <MemoryRouter initialEntries={[{ pathname: '/trivia/CCCC', ...withInvite(5) }]}>
-        <Routes><Route path="/trivia/:roomCode" element={<Room here={here} />} /></Routes>
-      </MemoryRouter>
-    );
-    const { rerender } = render(page(false));
-    expect(api.inviteFriend).not.toHaveBeenCalled();
-    await act(async () => { rerender(page(true)); });
-    await act(async () => { rerender(page(true)); });
-    expect(api.inviteFriend).toHaveBeenCalledExactlyOnceWith('token', 5, 'CCCC');
-    expect(place()).toBe('/trivia/CCCC null');
   });
 });

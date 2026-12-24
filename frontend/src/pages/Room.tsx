@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
 import { useKpslRoom, type GameOverReason } from '../hooks/useKpslRoom';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { usePageTitle } from '../hooks/usePageTitle';
 import KpslTopbar from '../components/KpslTopbar';
 import KpslGameView from '../components/KpslGameView';
@@ -35,11 +34,10 @@ export default function Room() {
   const location = useLocation();
   const room = useKpslRoom({ socket, roomCode, user });
   useWakeLock(room.inGame);
-  const { players, mode, winsRequired, chat, amInRoom } = room;
+  const { players, mode, winsRequired, chat } = room;
   const [audioOpen, setAudioOpen] = useState(false);
   usePageTitle('Rock Paper Scissors');
 
-  useInviteOnArrival(roomCode, amInRoom);
 
   // "Play against a bot" in the menu: the bot is added once, when the room is ready
   const { addBot: wantsBot } = (location.state ?? {}) as { addBot?: boolean };

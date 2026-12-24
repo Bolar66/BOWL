@@ -52,14 +52,14 @@ describe('accounts in a real database', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
-      expect((await invite(flagRoom)).data).toEqual({ ok: true });
+      expect((await invite(flagRoom)).data).toEqual({ ok: true, reached: 'app' });
       later(4_000);
       expect((await invite(flagRoom)).data).toEqual({ ok: true, throttled: true });
-      expect((await invite(triviaRoom)).data).toEqual({ ok: true });
+      expect((await invite(triviaRoom)).data).toEqual({ ok: true, reached: 'app' });
       // Going back and forth between two rooms does not get past the pause
       expect((await invite(flagRoom)).data).toEqual({ ok: true, throttled: true });
       later(16_000);
-      expect((await invite(triviaRoom)).data).toEqual({ ok: true });
+      expect((await invite(triviaRoom)).data).toEqual({ ok: true, reached: 'app' });
     } finally {
       vi.useRealTimers();
     }

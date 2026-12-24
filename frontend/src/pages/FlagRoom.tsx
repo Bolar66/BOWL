@@ -24,7 +24,6 @@ import FlagSettingsPanel from '../components/flags/FlagSettingsPanel';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useFlagRoom } from '../hooks/useFlagRoom';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useInviteOnArrival } from '../hooks/useInviteOnArrival';
 import { LEVEL_BY_VALUE } from '../constants/flags';
 import './Lobby.css';
 import './Room.css';
@@ -46,7 +45,6 @@ export default function FlagRoom() {
   const [practiceError, setPracticeError] = useState('');
   const openingPractice = useRef(false);
   usePageTitle('Flag Quiz');
-  useInviteOnArrival(roomCode, !!room);
   useWakeLock(phase === 'question' || phase === 'reveal' || phase === 'starting');
 
   const me = room?.players.find(p => p.userId === user?.id);
