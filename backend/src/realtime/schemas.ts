@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
+import { BOT_LEVELS } from '../../../shared/shuffleboard';
 import { TOPICS } from '../../../shared/trivia';
-import type { FlagClientPayloads, KpslClientPayloads, TriviaClientPayloads } from '../../../shared/socketEvents';
+import type {
+  FlagClientPayloads, KpslClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
+} from '../../../shared/socketEvents';
 
 // Schemas for socket messages: every message from the browser is checked with these before its handler runs.
 // A message of the wrong shape (e.g. a symbol as a number, or a missing room code) is dropped completely, so
@@ -108,6 +111,26 @@ export const triviaSchemas = {
   'tv:toLobby': noPayload,
   'chat:send': z.object(chat),
 } satisfies { [E in keyof TriviaClientPayloads]: z.ZodType<TriviaClientPayloads[E]> };
+
+const shuffleboardSettings = z.object({ target: optional(z.number()), level: optional(z.enum(BOT_LEVELS)) });
+// The numbers of a throw. Their limits come from the table and are checked in the game.
+const thousandths = z.number().int().min(-20_000).max(20_000);
+
+export const shuffleboardSchemas = {
+  'sb:create': z.object({ solo: optional(z.boolean()) }),
+  'sb:join': z.object({ roomCode }),
+  'sb:leave': noPayload,
+  'sb:settings': z.object({ settings: shuffleboardSettings.catch({}) }),
+  'sb:start': z.object({ settings: optional(shuffleboardSettings) }),
+  'sb:throw': z.object({ index: z.number().int(), shot: z.tuple([thousandths, thousandths, thousandths, thousandths, thousandths]) }),
+  'sb:aim': z.object({ x: thousandths, y: thousandths }),
+  'sb:shown': z.object({ index: z.number().int().min(0) }),
+  'sb:pause': noPayload,
+  'sb:ready': z.object({ ready: z.boolean() }),
+  'sb:goOn': noPayload,
+  'sb:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof ShuffleboardClientPayloads]: z.ZodType<ShuffleboardClientPayloads[E]> };
 
 // The shared check: returns the checked data or null (the message is dropped)
 export function parsePayload<S extends z.ZodType>(schema: S, payload: unknown): z.output<S> | null {

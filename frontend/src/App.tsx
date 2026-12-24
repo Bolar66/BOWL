@@ -25,6 +25,8 @@ const FlagMenu = lazy(() => import('./pages/FlagMenu'));
 const FlagRoom = lazy(() => import('./pages/FlagRoom'));
 const TriviaMenu = lazy(() => import('./pages/TriviaMenu'));
 const TriviaRoom = lazy(() => import('./pages/TriviaRoom'));
+const ShuffleboardMenu = lazy(() => import('./pages/ShuffleboardMenu'));
+const ShuffleboardRoom = lazy(() => import('./pages/ShuffleboardRoom'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -129,6 +131,22 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <OneRoom><TriviaRoom /></OneRoom>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/shuffleboard"
+          element={
+            <ProtectedRoute>
+              <ShuffleboardMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/shuffleboard/:roomCode"
+          element={
+            <ProtectedRoute>
+              <OneRoom><ShuffleboardRoom /></OneRoom>
             </ProtectedRoute>
           }
         />

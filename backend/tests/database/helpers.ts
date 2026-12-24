@@ -75,7 +75,7 @@ export async function open(account: Account, namespace = ''): Promise<Socket> {
   await new Promise<void>((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); });
   return socket;
 }
-export async function enter(socket: Socket, prefix: 'fq' | 'tv', roomCode: string) {
+export async function enter(socket: Socket, prefix: 'fq' | 'tv' | 'sb', roomCode: string) {
   const state = waitFor(socket, `${prefix}:state`);
   socket.emit(`${prefix}:join`, { roomCode });
   await state;

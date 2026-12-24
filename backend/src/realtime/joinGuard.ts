@@ -13,7 +13,7 @@ export const roomNotFound = (game: string) =>
   `Room not found in ${game}. Check the code, and that your friend picked the same game. The room may also have closed already.`;
 export const TOO_MANY_CODES_MESSAGE = 'Too many wrong room codes. Wait 10 minutes and try again.';
 
-type Game = 'kpsl' | 'flags' | 'trivia';
+type Game = 'kpsl' | 'flags' | 'trivia' | 'shuffleboard';
 
 const attempts = new Map<number, { codes: Set<string>; resetAt: number; logged: boolean }>();
 

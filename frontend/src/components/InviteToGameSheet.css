@@ -1,21 +1,21 @@
-/* The posters of the game menu in a dialog: lower, one under another in every size */
-.sheet .mini-posters { display: flex; flex: none; flex-direction: column; gap: 14px; max-height: none; padding-bottom: 5px; }
-.mini-posters .poster { display: flex; align-items: center; flex: none; width: 100%; height: 104px; min-height: 0; padding: 0; border: 0; border-radius: 24px; font: inherit; text-align: left; cursor: pointer; }
-.mini-posters .poster .poster-text { max-width: 56%; gap: 6px; padding: 0 0 0 20px; }
-.mini-posters .poster .poster-title { font-size: 24px; }
+/* The posters of the game menu in a dialog: lower, two by two in every size */
+.sheet .mini-posters { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; flex: none; gap: 14px; max-height: none; padding-bottom: 5px; }
+.mini-posters .poster { display: block; width: 100%; height: 164px; min-height: 0; padding: 0; border: 0; border-radius: 24px; box-shadow: 0 5px 0 var(--edge); font: inherit; text-align: left; cursor: pointer; }
+.mini-posters .poster .poster-text { max-width: none; gap: 5px; padding: 14px 8px 0 14px; }
+.mini-posters .poster .poster-title { font-size: clamp(18px, 5.4vw, 21px); }
 .mini-posters .poster .poster-sub { font-size: 14px; }
-.mini-posters .poster .bowl-art { right: 14px; bottom: -22px; width: 124px; translate: none; }
+.mini-posters .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -20px; width: 112px; }
 /* The room is being opened: the others step back */
 .mini-posters .poster:disabled { cursor: default; }
 .mini-posters .poster:disabled:not([aria-busy="true"]) { opacity: 0.4; }
 .invite-to { overflow-wrap: anywhere; text-wrap: balance; }
 .invite-to b { color: var(--text); font-weight: 600; }
-/* A phone on its side: the three posters fit on the screen next to each other */
+/* A phone on its side: the posters fit on the screen next to each other */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
-  .sheet:has(.mini-posters) { max-width: 620px; gap: 12px; padding: 18px 20px 12px; }
-  .sheet .mini-posters { flex-direction: row; }
-  .mini-posters .poster { flex: 1 1 0; align-items: flex-start; height: 160px; }
-  .mini-posters .poster .poster-text { max-width: none; gap: 4px; padding: 14px 10px 0 16px; }
-  .mini-posters .poster .poster-title { font-size: 18px; }
-  .mini-posters .poster .bowl-art { right: 50%; translate: 50% 0; width: 104px; }
+  .sheet:has(.mini-posters) { max-width: 680px; gap: 12px; padding: 18px 20px 12px; }
+  .sheet .mini-posters { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .mini-posters .poster { height: 160px; }
+  .mini-posters .poster .poster-text { gap: 4px; padding: 14px 6px 0 12px; }
+  .mini-posters .poster .poster-title { font-size: clamp(15px, 2.6vw, 18px); }
+  .mini-posters .poster .bowl-art { width: 100px; }
 }

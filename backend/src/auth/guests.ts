@@ -21,7 +21,11 @@ export async function purgeUnusedGuests(): Promise<void> {
 
 // Games whose every player has been deleted. A game that is just being made may not have its players yet.
 export async function purgeGamesWithoutPlayers(): Promise<void> {
-  for (const [games, players] of [['games', 'game_players'], ['flag_games', 'flag_game_players'], ['trivia_games', 'trivia_game_players']]) {
+  const tables = [
+    ['games', 'game_players'], ['flag_games', 'flag_game_players'], ['trivia_games', 'trivia_game_players'],
+    ['shuffleboard_games', 'shuffleboard_game_players'],
+  ];
+  for (const [games, players] of tables) {
     await pool.query(
       `DELETE FROM ${games} g WHERE created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM ${players} p WHERE p.game_id = g.id)`
     );

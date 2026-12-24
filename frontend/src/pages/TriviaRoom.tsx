@@ -130,7 +130,7 @@ export default function TriviaRoom() {
       ) : phase === 'lobby' ? (
         <main className={`room-lobby ${solo ? 'solo-lobby' : ''}`}>
           {solo ? (
-            <div className="trivia-solo">
+            <div className="solo-intro">
               <BowlArt pieces="trivia" />
               <h1 className="page-title">Play solo</h1>
               <p className="muted">Just you and the host. Pick a topic, win its pot and set a record.</p>

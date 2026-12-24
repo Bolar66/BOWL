@@ -38,6 +38,13 @@ A mobile-first web app for playing quick real-time games with friends.
 - Every device follows the clock of the server, so the show runs at the same time for everyone; one that falls behind catches up, and a connection that has died is made again
 - The studio loads only when a game room is opened, lowers its picture quality on a slow device, and has a plain version for devices without WebGL
 
+**Shuffleboard**
+- Table shuffleboard in 3D (three.js) for two players, or against Otto the bot on three levels: four weights each, and only the side nearest the far end scores
+- The physics is shared code that uses only operations with the same result everywhere, so the server and both devices count the same path for every throw, down to the last bit. The server decides, and a device sends only how the weight left the hand
+- The board is hollow like a real one, weights slow down and curve with their spin, and hits are counted at the exact moment of contact
+- The camera knows how a throw will end before it is shown, so it can slow down for a close one and replay the best ones. The other player is seen aiming with a hand of their own
+- A turn lasts 30 seconds. If the time runs out or a player leaves, Otto throws for them
+
 **Social**
 - Accounts or instant guest play (a guest can later add a password and keep their stats)
 - Friends via friend codes, online status, game invites, public profiles with statistics
@@ -64,8 +71,8 @@ flowchart LR
         Static["Static site<br/>bowl-weur.onrender.com<br/>CDN, CSP headers"]
         subgraph API["Node.js server · kpsl-peli.onrender.com"]
             REST["Express REST API<br/>/api/auth, /profile, /friends,<br/>/games, /flags, /trivia,<br/>/push, /feedback"]
-            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/flags · /trivia · /presence"]
-            Games["Game modules<br/>games/kpsl · games/flags<br/>games/trivia · rooms in memory"]
+            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/flags · /trivia<br/>/shuffleboard · /presence"]
+            Games["Game modules<br/>games/kpsl · games/flags<br/>games/trivia · games/shuffleboard<br/>rooms in memory"]
         end
     end
 
@@ -135,6 +142,7 @@ backend/
     games/kpsl/    rock-paper-scissors: rules, rounds, rooms, socket handlers
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     games/trivia/  trivia show: question bank, kinds of tasks, pots, chips, turns, rooms, socket handlers
+    games/shuffleboard/  shuffleboard: the bot, turns and their clock, results, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
     monitoring/    faults in the browsers of the players, alerts to the maintainer
     security/      security event log
@@ -148,6 +156,7 @@ frontend/
   public/          service worker, manifest, flag images, music, the voice of the trivia host
   src/             pages, components, hooks, contexts
   src/studio/      the 3D studio of the trivia show: host, podiums, screens, camera and sounds
+  src/table/       the 3D table of shuffleboard: aiming, slides, hands, camera, replays and sounds
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
 shared/            game rules, setting limits and socket message types used by both
@@ -201,17 +210,17 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 **Database:** a separate set of tests plays each game to the end against a real PostgreSQL and reads the statistics, the records and the account pages back through the API. It runs in CI after all migrations have been undone and run again. Locally it needs `TEST_DATABASE_URL`, a database that may be written to.
 
-- **Unit:** game rules for all three games, the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
-- **Integration:** full rock-paper-scissors, flag quiz and trivia games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
+- **Unit:** game rules for all four games, the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
+- **Integration:** full rock-paper-scissors, flag quiz, trivia and shuffleboard games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** Vitest and Testing Library tests in jsdom
 
 - Logic: round announcements, the seats around the table for 2 to 4 players, the pile of hands after a round, the title and winners of a quiz result, the rules table (every hand beats exactly half of the others and every pair is decided once), win explanations, chat emoji
-- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room (also late messages, a dead connection and a return from the background) and the chat shared by all games, tested with a fake socket and no UI
+- Hooks: the rock-paper-scissors room (joining, picks, countdown, streaks, game over), the trivia room (also late messages, a dead connection and a return from the background), the shuffleboard room (a throw is sent again if the connection broke on the way) and the chat shared by all games, tested with a fake socket and no UI
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, throws a weight in shuffleboard, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests

@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Modal from './Modal';
 import BowlArt from './BowlArt';
 import Icon, { type IconName } from './Icon';
-import { SHOW_NAME } from '../constants/trivia';
 import { markWhatsNewSeen } from '../constants/whatsNew';
 
 const token = (icon: IconName) => <span className="token-art"><Icon name={icon} size={42} /></span>;
@@ -11,10 +10,10 @@ const token = (icon: IconName) => <span className="token-art"><Icon name={icon} 
 // Only the newest things: what has been in the app for a while is found without this
 const SLIDES = [
   {
-    art: <BowlArt pieces="trivia" />,
-    title: `New game: ${SHOW_NAME}`,
-    text: 'A trivia show in a 3D TV studio, for 1–6 players. Pick a topic, win its pot and steal the pots that others miss.',
-    tip: 'Turn the sound on: the host speaks, and the audience cheers for you.',
+    art: <BowlArt pieces="shuffleboard" />,
+    title: 'New game: Shuffleboard',
+    text: 'A long waxed table in 3D, for two or against Otto the bot. Slide your weights as near the far end as you dare, and knock the others off.',
+    tip: 'A weight that hangs over the end is worth 4 points. Try the spin when something is in the way.',
   },
   {
     art: token('door'),

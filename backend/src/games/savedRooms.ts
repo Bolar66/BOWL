@@ -6,7 +6,7 @@ import { logger } from '../utils/logger';
 // Rooms live in memory. When the server stops, the rooms that somebody is in are written to the database, and the devices of
 // the players connect again by themselves. The next server takes a room from the database when its first player comes back.
 
-export type GameName = 'kpsl' | 'flags' | 'trivia';
+export type GameName = 'kpsl' | 'flags' | 'trivia' | 'shuffleboard';
 
 interface Keeper {
   // Change this when a room saved by the previous release would not work any more. Such a room is not brought back.

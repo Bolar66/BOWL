@@ -14,6 +14,34 @@ export const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random()
 export const shuffle = <T,>(list: readonly T[]) => list.map(value => ({ value, key: Math.random() })).sort((a, b) => a.key - b.key).map(x => x.value);
 // Moves a value towards another, equally fast on every device
 export const toward = (now: number, goal: number, rate: number, dt: number) => now + (goal - now) * (1 - Math.exp(-rate * dt));
+// The same for the camera, which also starts softly, like on a crane. It takes about the given time in seconds.
+export function glide(now: THREE.Vector3, speed: THREE.Vector3, goal: THREE.Vector3, time: number, dt: number) {
+  const o = 2 / time;
+  const x = o * dt;
+  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const c = now[axis] - goal[axis];
+    const s = (speed[axis] + o * c) * dt;
+    speed[axis] = (speed[axis] - o * s) * e;
+    now[axis] = goal[axis] + (c + s) * e;
+  }
+}
+
+// Gives back the memory of the graphics card
+export function closePicture(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+  scene.traverse(object => {
+    const { geometry, material } = object as Partial<THREE.Mesh>;
+    geometry?.dispose();
+    for (const m of Array.isArray(material) ? material : material ? [material] : []) {
+      (m as THREE.MeshBasicMaterial).map?.dispose();
+      m.dispose();
+    }
+  });
+  scene.environment?.dispose();
+  renderer.dispose();
+  renderer.forceContextLoss();
+  renderer.domElement.remove();
+}
 
 export const mat = (color: string, roughness = 0.55, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });

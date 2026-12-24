@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { allRooms } from '../../src/games/kpsl/rooms';
 import { rooms as flagRooms } from '../../src/games/flags/rooms';
+import { rooms as shuffleboardRooms } from '../../src/games/shuffleboard/rooms';
 import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
 import { pool } from '../../src/db/pool';
 import { saveRooms } from '../../src/games/savedRooms';
+import { speedFor, throwOf, type Thrown } from '../../../shared/shuffleboard';
 import { expectNoEvent, waitFor } from '../integration/helpers';
 import { guest, ok, open, useRealServer, type Account } from './helpers';
 
@@ -18,7 +20,7 @@ useRealServer();
 async function restart(sockets: Socket[], ...codes: string[]) {
   expect(await saveRooms({ crashed: false })).toBeGreaterThanOrEqual(codes.length);
   sockets.forEach(s => s.disconnect());
-  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...[...allRooms()].map(r => r.code)];
+  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...shuffleboardRooms.keys(), ...[...allRooms()].map(r => r.code)];
   for (const code of codes) expect(inMemory).not.toContain(code);
 }
 async function comeBack(accounts: Account[], namespace: string, join: string, state: string, roomCode: string) {
@@ -71,6 +73,29 @@ describe('a restart of the server in the middle of a game', () => {
     const asked = waitFor(sockets[0]!, 'tv:question');
     sockets.forEach(s => s.emit('tv:pickTopic', { topic: offer.topics[0] }));
     expect(await asked).toMatchObject({ index: 0, topic: offer.topics[0] });
+  });
+
+  it('shuffleboard goes on with the same weights, points and turn', async () => {
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/shuffleboard')));
+    const { roomCode } = await before[0]!.emitWithAck('sb:create', { solo: false });
+    for (const socket of before) { const state = waitFor(socket, 'sb:state'); socket.emit('sb:join', { roomCode }); await state; }
+    const begun = waitFor(before[0]!, 'sb:started');
+    before[0]!.emit('sb:start', { settings: { target: 15 } });
+    const { table } = await begun;
+    const shot = throwOf(0.5, 5, 0, speedFor(20), 2);
+    const told = waitFor<Thrown>(before[0]!, 'sb:thrown');
+    before[table.team]!.emit('sb:throw', { index: table.index, shot });
+    const { next } = await told;
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/shuffleboard', 'sb:join', 'sb:state', roomCode);
+    expect(states[0]).toMatchObject({ phase: 'playing', settings: { target: 15 }, table: next });
+    expect(shuffleboardRooms.get(roomCode)!.table).toEqual(next);
+    await waitFor(sockets[0]!, 'sb:resumed');
+    const again = waitFor<Thrown>(sockets[0]!, 'sb:thrown');
+    sockets[next!.team]!.emit('sb:throw', { index: next!.index, shot });
+    expect(await again).toMatchObject({ index: next!.index, team: next!.team, byOtto: false });
   });
 
   it('rock-paper-scissors starts the interrupted round again, and the wins are kept', async () => {

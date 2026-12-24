@@ -2,7 +2,7 @@ import type { Namespace } from 'socket.io';
 import { triviaSchemas } from '../../realtime/schemas';
 import type { TriviaClientPayloads } from '../../../../shared/socketEvents';
 import type { TriviaSettings } from '../../../../shared/trivia';
-import { attachQuiz } from '../quizConnection';
+import { attachRooms } from '../roomConnection';
 import { chipsDone, dropChip } from './chipPhase';
 import { clock } from './clock';
 import { backToLobby, isRunning, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
@@ -13,13 +13,13 @@ import {
 } from './rooms';
 
 // Trivia quiz (the /trivia namespace): socket events from the client. The same engine runs solo games (a room for
-// one) and multiplayer. What is the same in both quizzes is in quizConnection.ts. The handlers check permissions and call
+// one) and multiplayer. What is the same in both quizzes is in roomConnection.ts. The handlers check permissions and call
 // the functions in game.ts.
 
 export function attachTrivia(namespace: Namespace) {
   setNamespace(namespace);
 
-  attachQuiz<TriviaClientPayloads, TriviaClientPayloads['tv:create'], TriviaSettings, Player, Room>(namespace, {
+  attachRooms<TriviaClientPayloads, TriviaClientPayloads['tv:create'], TriviaSettings, Player, Room>(namespace, {
     kind: 'trivia', prefix: 'tv', name: 'Brain Bowl', path: '/trivia', maxPlayers: MAX_PLAYERS, schemas: triviaSchemas,
     rooms, clock, isRunning, ensureHost, roomInfo, broadcastRoom, sanitizeSettings, startGame, backToLobby, stopWaiting,
     createRoom: (userId, { solo }) => createRoom(userId, !!solo),

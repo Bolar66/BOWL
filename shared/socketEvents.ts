@@ -1,5 +1,6 @@
 import type { LobbySettings, Mode } from './kpsl';
 import type { QuizLevel, QuizSettings } from './flags';
+import type { Shot, ShuffleboardSettings } from './shuffleboard';
 import type { AnswerValue, Topic, TriviaSettings } from './trivia';
 
 // The socket messages that the browser sends to the server, and their content. The frontend sends messages
@@ -65,6 +66,26 @@ export interface TriviaClientPayloads {
   'chat:send': ChatInput;
 }
 
+// Shuffleboard (the /shuffleboard namespace). A connection belongs to one room, as in the quizzes.
+export interface ShuffleboardClientPayloads {
+  'sb:create': { solo?: boolean };
+  'sb:join': { roomCode: string };
+  'sb:leave': undefined;
+  'sb:settings': { settings: Partial<ShuffleboardSettings> };
+  'sb:start': { settings?: Partial<ShuffleboardSettings> };
+  // The number of the throw, and the throw itself
+  'sb:throw': { index: number; shot: Shot };
+  // Where the hand holds the weight before the throw, in thousandths
+  'sb:aim': { x: number; y: number };
+  // The device has shown everything before the throw with this number
+  'sb:shown': { index: number };
+  'sb:pause': undefined;
+  'sb:ready': { ready: boolean };
+  'sb:goOn': undefined;
+  'sb:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
 // Socket.IO event maps (socket.emit checks the name and content of a message against these)
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
@@ -81,6 +102,10 @@ export type FlagClientEvents = Omit<EventsOf<FlagClientPayloads>, 'fq:create'> &
 export type TriviaClientEvents = Omit<EventsOf<TriviaClientPayloads>, 'tv:create'> & {
   'tv:create': (payload: TriviaClientPayloads['tv:create'], ack: (res: RoomCreated) => void) => void;
   'tv:time': AskTime;
+};
+export type ShuffleboardClientEvents = Omit<EventsOf<ShuffleboardClientPayloads>, 'sb:create'> & {
+  'sb:create': (payload: ShuffleboardClientPayloads['sb:create'], ack: (res: RoomCreated) => void) => void;
+  'sb:time': AskTime;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default

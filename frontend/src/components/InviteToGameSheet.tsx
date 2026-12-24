@@ -2,24 +2,26 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Modal from './Modal';
 import BowlArt from './BowlArt';
-import type { StatsGame } from './GameSwitch';
 import { useAuth } from '../context/AuthContext';
 import { createGame } from '../api/games';
-import { createQuizRoom } from '../api/quizRooms';
+import { createLiveRoom, type LiveGame } from '../api/liveRooms';
 import { AuthError } from '../api/request';
 import { SHOW_NAME } from '../constants/trivia';
 import { withInvite } from '../hooks/useInviteOnArrival';
 import { MAX_PLAYERS as KPSL_MAX } from '../../../shared/kpsl';
 import { MAX_PLAYERS as FLAGS_MAX } from '../../../shared/flags';
 import { TRIVIA_MAX_PLAYERS } from '../../../shared/trivia';
+import { SHUFFLEBOARD_PLAYERS } from '../../../shared/shuffleboard';
 import '../pages/Lobby.css';
 import './InviteToGameSheet.css';
 
+type Game = 'kpsl' | LiveGame;
 // open makes a new room and gives its address
-const GAMES: { game: StatsGame; name: string; players: string; open: (token: string) => Promise<string> }[] = [
+const GAMES: { game: Game; name: string; players: string; open: (token: string) => Promise<string> }[] = [
   { game: 'kpsl', name: 'Rock Paper Scissors', players: `2–${KPSL_MAX} players`, open: async token => `/room/${(await createGame(token, 'classic', 3)).room_code}` },
-  { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createQuizRoom('flags', token, { solo: false })}` },
-  { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createQuizRoom('trivia', token, { solo: false })}` },
+  { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createLiveRoom('flags', token, { solo: false })}` },
+  { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createLiveRoom('trivia', token, { solo: false })}` },
+  { game: 'shuffleboard', name: 'Shuffleboard', players: `${SHUFFLEBOARD_PLAYERS} players`, open: async token => `/shuffleboard/${await createLiveRoom('shuffleboard', token, { solo: false })}` },
 ];
 
 // "Invite to a game" in the friend list and in a friend's profile: the game is picked here, and the friend is invited when
@@ -27,7 +29,7 @@ const GAMES: { game: StatsGame; name: string; players: string; open: (token: str
 export default function InviteToGameSheet({ friend, onClose }: { friend: { id: number; username: string } | null; onClose: () => void }) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
-  const [opening, setOpening] = useState<StatsGame | null>(null);
+  const [opening, setOpening] = useState<Game | null>(null);
   const [error, setError] = useState('');
 
   function close() {

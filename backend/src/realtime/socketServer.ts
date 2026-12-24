@@ -4,16 +4,18 @@ import { authenticateSocket, type AuthedSocket } from './socketAuth';
 import { attachPresence, userConnected, userDisconnected } from './presence';
 import { attachFlagQuiz } from '../games/flags/handlers';
 import { attachKpsl } from '../games/kpsl/handlers';
+import { attachShuffleboard } from '../games/shuffleboard/handlers';
 import { attachTrivia } from '../games/trivia/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
 import { onTokensRevoked } from '../auth/tokens';
 import { limitConnections } from './connectionLimit';
 
 // Real-time connections. Every namespace requires a login (JWT):
-// /          rock-paper-scissors
-// /flags     flag quiz
-// /trivia    trivia quiz
-// /presence  app-wide presence and notices (invites, friend requests)
+// /              rock-paper-scissors
+// /flags         flag quiz
+// /trivia        trivia quiz
+// /shuffleboard  shuffleboard
+// /presence      app-wide presence and notices (invites, friend requests)
 export function createSocketServer(httpServer: HttpServer): Server {
   // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
   // connection opened by another site cannot use the visitor's account. Game messages are small: 16 kB is
@@ -48,7 +50,11 @@ export function createSocketServer(httpServer: HttpServer): Server {
   triviaNs.use(authenticateSocket);
   attachTrivia(triviaNs);
 
+  const shuffleboardNs = io.of('/shuffleboard');
+  shuffleboardNs.use(authenticateSocket);
+  attachShuffleboard(shuffleboardNs);
+
   attachKpsl(io.of('/'));
-  for (const ns of [io.of('/'), flagsNs, triviaNs, presenceNs]) limitConnections(ns);
+  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, presenceNs]) limitConnections(ns);
   return io;
 }

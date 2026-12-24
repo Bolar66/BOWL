@@ -8,7 +8,7 @@ import { CLEANUP_EVERY_MS, FIRST_CLEANUP_MS, startCleanUps } from '../../src/db/
 import { logger } from '../../src/utils/logger';
 
 const cleaned = () => query.mock.calls.map(([sql]) => /DELETE FROM (\w+)/.exec(sql as string)?.[1]);
-const TABLES = ['sessions', 'users', 'games', 'flag_games', 'trivia_games', 'email_verifications', 'password_resets', 'security_events', 'saved_rooms', 'client_faults', 'friend_requests'];
+const TABLES = ['sessions', 'users', 'games', 'flag_games', 'trivia_games', 'shuffleboard_games', 'email_verifications', 'password_resets', 'security_events', 'saved_rooms', 'client_faults', 'friend_requests'];
 
 beforeEach(() => { vi.useFakeTimers(); query.mockReset().mockResolvedValue({ rows: [], rowCount: 0 }); });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
