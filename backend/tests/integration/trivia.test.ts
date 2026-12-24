@@ -15,6 +15,9 @@ vi.mock('../../src/games/trivia/questions', async () => ({ QUESTIONS: (await imp
 const NS = '/trivia';
 const REAL_TIMING = structuredClone(TIMING);
 
+// The same player makes more rooms here than one may in ten minutes. The limit has its own tests (unit/createGuard.test.ts).
+vi.mock('../../src/realtime/createGuard', async load => ({ ...await load<object>(), allowRoomCreation: () => true }));
+
 let url: string;
 let close: () => Promise<void>;
 
