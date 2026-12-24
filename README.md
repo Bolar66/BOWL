@@ -124,6 +124,8 @@ The app treats the browser as untrusted. Highlights:
 
 The threat model, all protections and the known limitations are in [SECURITY.md](SECURITY.md).
 
+`cd backend && npm run attack` tries to cheat a server that it starts on your own computer, in twelve ways: a late answer, playing for somebody else, guessing room codes, a forged login, a message of 5 MB and others. It prints which protection stopped each one and in which file it is.
+
 ## Tech stack
 
 | Part | Technologies |
@@ -162,9 +164,10 @@ frontend/
   src/table/       the 3D table of shuffleboard: aiming, slides, hands, camera, replays and sounds
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
+backend/scripts/   the attack and the load test, only for a server on your own computer
 shared/            game rules, setting limits and socket message types used by both
 docs/adr/          architecture decision records
-docs/              screenshots for this README
+docs/              screenshots for this README, the bug diary and the result of the load test
 render.yaml        both Render services
 SECURITY.md
 ```
@@ -240,6 +243,14 @@ On every pull request and every change to `main`, GitHub Actions runs:
 
 CodeQL scans the same changes, and the whole code weekly. All three CI jobs must pass before a pull request can be merged into `main`.
 
+### Load
+
+`cd backend && npm run load` starts a server on your own computer and fills it with bots that play the Flag Quiz, Brain Bowl and Shuffleboard. A room that stops playing counts as a failure.
+
+![7,000 games at the same time on one computer, with 95 % of the answers in 3 ms. The free service of the app would run out of processor time at about 3,000 games and of memory at about 5,000.](docs/load-test.svg)
+
+The database and the network are left out, and a core of a free cloud service is slower than the one of the test computer. The real limit of the free service is therefore lower than the lines in the picture.
+
 ## Deployment
 
 `render.yaml` is a Render Blueprint with two services built from `main`:
@@ -255,6 +266,7 @@ Both are deployed after a change to `main`, when the checks of the merged versio
 - **One issue, one branch, one pull request.** The [template](.github/pull_request_template.md) carries the Definition of Done: tests, a browser check, server-side validation, no secrets and updated documentation.
 - **Small steps to `main`:** pull requests are squash-merged after CI passes, and `main` is deployed as soon as the same checks have passed there.
 - **Decisions** that are expensive to change are written down in [docs/adr](docs/adr/README.md).
+- **Bugs that taught something** are in the [bug diary](docs/bug-diary.md): what went wrong, how it was found and which test stops it now.
 - **Measuring:** `cd backend && npm run stats` shows which games are played, with whom and how many are played to the end, and what has broken in browsers (`npm run stats -- 7` for the last week).
 
 ## How this was built

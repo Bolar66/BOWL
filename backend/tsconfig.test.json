@@ -5,5 +5,5 @@
     "rootDir": "..",
     "noEmit": true
   },
-  "include": ["src/**/*", "tests/**/*", "../shared/**/*"]
+  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "../shared/**/*"]
 }

@@ -16,6 +16,8 @@
     "test:watch": "vitest",
     "test:database": "vitest run --config vitest.database.config.mts",
     "stats": "tsx src/usage/cli.ts",
+    "attack": "tsx scripts/attack.ts",
+    "load": "tsx scripts/load.ts",
     "migrate:up": "node-pg-migrate up --no-lock",
     "migrate:down": "node-pg-migrate down"
   },
