@@ -254,6 +254,8 @@ function answeredQuestion(room: Room, round: Round, index: number) {
   const { question: q, options } = round;
   return {
     index,
+    // For telling that something is wrong with the question
+    id: q.id,
     topic: q.topic,
     kind: q.kind,
     text: q.text,

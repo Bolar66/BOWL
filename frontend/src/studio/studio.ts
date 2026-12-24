@@ -8,6 +8,7 @@ import { closePicture, forgetHaze, glide, toward } from './parts';
 import { createSharpness } from './sharpness';
 import { beatAt } from './sound';
 import { createStageSet, SCREEN } from './stageSet';
+import { createThrowing } from './throwing';
 
 // The 3D studio of the trivia show, seen with the player's own eyes from behind their podium. This module owns the
 // picture and the camera; what happens in the studio is decided in show.ts.
@@ -44,6 +45,9 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   const balls = createBalls(scene, host);
   const cast = createContestants(scene);
   const updateSpotlight = createSpotlight(scene);
+  // Where the player stands and catches things
+  const ownHand = () => new THREE.Vector3(0, 1.7, set.own.group.position.z - 0.2);
+  const throwing = createThrowing(scene, camera, host, ownHand);
 
   // ---------- The size of the picture ----------
   let [width, height] = [1, 1];
@@ -251,6 +255,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     updateSpotlight(frame);
     dropBoard(frame);
     set.update(frame);
+    throwing.update(frame);
     moveBubble(dt);
     renderer.render(scene, camera);
   }
@@ -291,8 +296,8 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
       last = performance.now();
       request = requestAnimationFrame(picture);
     },
-    // Where the player stands and catches things
-    ownHand: () => new THREE.Vector3(0, 1.7, set.own.group.position.z - 0.2),
+    ownHand,
+    throwing,
     // The boards change their size with the number of players
     placeBoards,
     // The answers and the choices are in a panel over the picture

@@ -137,3 +137,12 @@ export interface Stick extends NumberFormat {
   max: number;
   step: number;
 }
+
+// What a player can say about a question that has something wrong in it
+export const REPORT_REASONS = { answer: 'Wrong answer', unclear: 'Unclear question', typo: 'Spelling mistake' };
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+// What the players can throw at each other, and at the host, between the questions
+export const THROWABLES = ['tomato', 'rose', 'confetti'] as const;
+export type Throwable = (typeof THROWABLES)[number];
+export const HOST_ID = 0;

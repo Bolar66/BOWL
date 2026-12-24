@@ -6,6 +6,7 @@ import ResultList from '../ResultList';
 import { TOPIC_INFO } from '../../constants/trivia';
 import { COMPACT, useMedia } from '../../hooks/useMedia';
 import { answerText, sourceName } from './answerText';
+import ReportQuestion from './ReportQuestion';
 import { triviaResult } from './triviaResult';
 import TopicIcon from './TopicIcon';
 import type { TriviaOver, TriviaPlayer } from './types';
@@ -37,6 +38,7 @@ export default function TriviaOverView({ over, players, myUserId, isHost, hostNa
               </p>
               {q.fact && <p className="trivia-fact">{q.fact}</p>}
               <p className="trivia-sources">{q.sources.length > 1 ? 'Sources' : 'Source'}: {q.sources.map((url, i) => <span key={url}>{i > 0 && ', '}<a href={url} target="_blank" rel="noreferrer">{sourceName(url)}</a></span>)}</p>
+              {q.id && <ReportQuestion id={q.id} />}
             </div>
           </li>
         );

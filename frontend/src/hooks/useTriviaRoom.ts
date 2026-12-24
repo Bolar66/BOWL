@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { TriviaClientEvents, UntypedEvents } from '../../../shared/socketEvents';
-import type { AnswerValue, Topic } from '../../../shared/trivia';
+import type { AnswerValue, Throwable, Topic } from '../../../shared/trivia';
 import { stepsOf } from '../components/trivia/revealTiming';
 import type {
   Clock, Pots, ShowEvent, ShowListener, Shown, Timed, TriviaChips, TriviaHand, TriviaOffer, TriviaOpening, TriviaOver, TriviaPlayer,
@@ -164,6 +164,7 @@ export function useTriviaRoom(roomCode: string | undefined) {
       if (opening) update({ opening: { ...opening, green: true } }, { type: 'green' });
     });
     onNews('tv:openingAnswered', ({ userId }: { userId: number }) => update({ answered: [...(latest.current?.answered ?? []), userId] }, { type: 'openingAnswered', userId }));
+    onNews('tv:thrown', ({ from, to, what }: { from: number; to: number; what: Throwable }) => update({}, { type: 'thrown', from, to, what }));
     onStep('tv:order', (o: TriviaOpening, arrival) => update({ ...NOTHING, phase: 'order', opening: timedOpening(o, arrival.sentAt) }, { type: 'order' }, lateness(arrival)));
     onStep('tv:chips', (c: TriviaChips, arrival) => { stopTimers(); update({ ...NOTHING, phase: 'chips', chips: timed(c, arrival.sentAt) }, { type: 'chips' }, lateness(arrival)); });
     onNews('tv:chipDropped', ({ userId, topic, value, pots, timeMs, remainingMs }: Timed & { userId: number; topic: Topic; value: number; pots: Pots }, { sentAt }) => {

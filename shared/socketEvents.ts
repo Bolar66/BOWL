@@ -1,7 +1,7 @@
 import type { LobbySettings, Mode } from './kpsl';
 import type { QuizLevel, QuizSettings } from './flags';
 import type { Shot, ShuffleboardSettings } from './shuffleboard';
-import type { AnswerValue, Topic, TriviaSettings } from './trivia';
+import type { AnswerValue, Throwable, Topic, TriviaSettings } from './trivia';
 
 // The socket messages that the browser sends to the server, and their content. The frontend sends messages
 // with these types (the compiler checks the name and the fields), and the server checks every incoming
@@ -59,6 +59,8 @@ export interface TriviaClientPayloads {
   'tv:chipsDone': undefined;
   'tv:pickTopic': { topic: Topic; boost?: boolean };
   'tv:answer': { index: number; value: AnswerValue };
+  // At another player, or at the host (0)
+  'tv:throw': { to: number; what: Throwable };
   'tv:pause': undefined;
   'tv:ready': { ready: boolean };
   'tv:goOn': undefined;
