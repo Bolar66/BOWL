@@ -2,30 +2,30 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Modal from './Modal';
 import BowlArt from './BowlArt';
-import Icon, { type IconName } from './Icon';
+import DailyBowl from './daily/DailyBowl';
+import Icon from './Icon';
+import { today } from '../constants/daily';
 import { markWhatsNewSeen } from '../constants/whatsNew';
-
-const token = (icon: IconName) => <span className="token-art"><Icon name={icon} size={42} /></span>;
 
 // Only the newest things: what has been in the app for a while is found without this
 const SLIDES = [
   {
-    art: <BowlArt pieces="shuffleboard" />,
-    title: 'New game: Shuffleboard',
-    text: 'A long waxed table in 3D, for two or against Otto the bot. Slide your weights as near the far end as you dare, and knock the others off.',
-    tip: 'A weight that hangs over the end is worth 4 points. Try the spin when something is in the way.',
+    art: <BowlArt pieces="kpsl" />,
+    title: 'Rock Paper Scissors for a crowd',
+    text: 'Knockout is a cup for 3–8: two play, and the others guess who goes through. On your own, try Beat the Bowl. It learns how you play.',
+    tip: 'Too few of you for a cup? Add bots.',
   },
   {
-    art: token('door'),
-    title: 'A break doesn’t end the game',
-    text: 'If your connection drops or you close the app, join again with the same room code. Your place and your points are waiting.',
-    tip: 'Is somebody missing after a pause? The others can go on after 30 seconds.',
+    art: <BowlArt pieces="trivia" />,
+    title: 'Brain Bowl: Ten Bowls',
+    text: 'One question, ten answers. Each right one is worth more than the one before, and a wrong one takes it all away.',
+    tip: 'The host now reads the explanations aloud, too. You can turn that off in the lobby.',
   },
   {
-    art: token('mail'),
-    title: 'Invite straight to a game',
-    text: 'Press “Invite to a game” in your friend list and pick a game. Your friend gets a notification that leads straight to your room.',
-    tip: 'Turn on notifications at the bottom of the Friends page. On an iPhone they work when BOWL is on the home screen.',
+    art: <DailyBowl date={String(Number(today().slice(8)))} credits={[]} still />,
+    title: 'The Daily Bowl',
+    text: 'Five tasks a day, the same for everyone, and one try at each. Share your result as five squares, and compare it with your friends.',
+    tip: 'It is at the top of the front page, above the games.',
   },
 ];
 
