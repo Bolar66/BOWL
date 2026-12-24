@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPractice, PRACTICE_ROUNDS, type Hand, type PracticeReply } from '../../../shared/mind';
-import { NO_CONNECTION } from '../../src/api/request';
+import { NO_CONNECTION, Refused } from '../../src/api/request';
 import Practice from '../../src/pages/Practice';
 
 const { logout, call } = vi.hoisted(() => ({ logout: vi.fn(), call: vi.fn() }));
@@ -93,10 +93,31 @@ it('sends a hand again when the answer was lost, and gives the hands back when i
   await settle(1300);
   expect(screen.getByText('Seal opened, the hand is the same')).toBeTruthy();
   await settle(1600);
-  call.mockRejectedValue(new Error('This practice game is over. Start a new one.'));
+  call.mockRejectedValue(new Refused('Something went wrong', 500));
   await pick('Rock');
-  expect(screen.getByRole('alert').textContent).toBe('This practice game is over. Start a new one.');
+  expect(screen.getByRole('alert').textContent).toBe('Something went wrong');
   call.mockReset().mockImplementation(answer);
   await pick('Paper');
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('goes back to the start when the server no longer has the game', async () => {
+  await open();
+  const answer = call.getMockImplementation()!;
+  call.mockRejectedValue(new Refused('This practice game is over. Start a new one.', 409));
+  await pick('Rock');
+  expect(screen.getByRole('alert').textContent).toBe('This practice game is over. Start a new one.');
+  call.mockReset().mockImplementation(answer);
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await settle();
+  expect(screen.getByText(`Round 1 of ${PRACTICE_ROUNDS}`)).toBeTruthy();
+});
+
+it('shows the hand that was counted, when the player picks another one after an error', async () => {
+  await open();
+  const counted = practice.play('rock');
+  call.mockRejectedValueOnce(new Refused('Something went wrong', 500)).mockImplementation(async () => counted);
+  await pick('Rock');
+  await pick('Paper');
+  expect(document.querySelector('.practice-card.mine')!.textContent).toMatch(/Rock/);
 });

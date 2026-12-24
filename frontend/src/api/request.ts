@@ -2,6 +2,11 @@ import { API_URL } from '../config';
 
 // The login has expired or is invalid; the caller should log the user out
 export class AuthError extends Error {}
+// The server got the request and said no. status is the number of the answer, e.g. 409 when the thing is over.
+export class Refused extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
 
 // What the player is told instead of the words of the browser, such as "Failed to fetch"
 export const NO_CONNECTION = 'No connection to the server. Check your internet and try again.';
@@ -38,6 +43,6 @@ export async function request<T>(path: string, { token, method = 'GET', body, fa
   // When the server is down, the host answers with a web page of its own
   const data = await res.json().catch(() => null) as (T & { error?: string }) | null;
   if (data === null) throw new Error(NO_ANSWER);
-  if (!res.ok) throw new Error(data.error || failed);
+  if (!res.ok) throw new Refused(data.error || failed, res.status);
   return data;
 }
