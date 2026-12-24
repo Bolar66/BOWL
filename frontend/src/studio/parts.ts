@@ -102,7 +102,7 @@ export function roundPatch(ball: number, size: number) {
 }
 
 let haze: THREE.CanvasTexture | null = null;
-function hazeTexture() {
+export function hazeTexture() {
   if (haze) return haze;
   const picture = drawing(256, 256, (g, w) => {
     const f = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
