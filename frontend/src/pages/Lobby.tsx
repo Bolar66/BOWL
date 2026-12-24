@@ -6,12 +6,15 @@ import { AuthError } from '../api/request';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import BowlArt from '../components/BowlArt';
+import BowlFace from '../components/BowlFace';
+import Icon from '../components/Icon';
 import JoinRoomForm from '../components/JoinRoomForm';
 import Modal from '../components/Modal';
 import RulesList from '../components/RulesList';
 import { COMPACT, useMedia } from '../hooks/useMedia';
 import { usePageTitle } from '../hooks/usePageTitle';
 import './Lobby.css';
+import './Practice.css';
 
 // The front page of rock-paper-scissors: a room of one's own, or joining a friend's room
 export default function Lobby() {
@@ -90,6 +93,12 @@ export default function Lobby() {
               {busy === 'bot' ? 'Creating…' : 'Play against a bot'}
             </button>
           </section>
+
+          <button className="setup-open practice-open" onClick={() => navigate('/rps/practice')}>
+            <BowlFace mood="sly" />
+            <span className="disclosure-text"><b>Beat the Bowl</b><span>It learns how you play</span></span>
+            <Icon name="next" />
+          </button>
 
           <JoinRoomForm onJoin={handleJoin} disabled={busy !== null} joining={busy === 'join'} />
         </div>

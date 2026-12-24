@@ -13,6 +13,7 @@ const Register = lazy(() => import('./pages/Register'));
 const Login = lazy(() => import('./pages/Login'));
 const Lobby = lazy(() => import('./pages/Lobby'));
 const GameHub = lazy(() => import('./pages/GameHub'));
+const Practice = lazy(() => import('./pages/Practice'));
 const Room = lazy(() => import('./pages/Room'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Privacy = lazy(() => import('./pages/Privacy'));
@@ -83,6 +84,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Lobby />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rps/practice"
+          element={
+            <ProtectedRoute>
+              <Practice />
             </ProtectedRoute>
           }
         />

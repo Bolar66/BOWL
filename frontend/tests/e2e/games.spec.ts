@@ -24,6 +24,21 @@ test('plays a round of rock-paper-scissors against a bot', async ({ page, guest 
   if (await winner.isVisible()) await expect(winner).toContainText(/You win!|Round winner/);
 });
 
+test('practises against the bowl, which has locked its hand before the pick', async ({ page, guest }) => {
+  expect(guest).toMatch(/^E2E/);
+  await page.goto('/rps');
+  await page.getByRole('button', { name: /Beat the Bowl/ }).click();
+  await expect(page).toHaveURL(/\/rps\/practice$/);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  for (const [i, hand] of ['Rock', 'Paper'].entries()) {
+    await expect(page.getByText(`Round ${i + 1} of 30`)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/^Its hand is locked/)).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(hand) }).click();
+    // The browser has opened the seal itself
+    await expect(page.getByText('Seal opened, the hand is the same')).toBeVisible({ timeout: 20_000 });
+  }
+});
+
 test('answers a question in the solo flag quiz', async ({ page, guest }) => {
   expect(guest).toMatch(/^E2E/);
   await page.goto('/flag-quiz');

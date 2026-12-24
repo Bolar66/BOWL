@@ -11,6 +11,7 @@ import friendRoutes from './routes/friends';
 import pushRoutes from './routes/push';
 import flagRoutes from './routes/flags';
 import triviaRoutes from './routes/trivia';
+import practiceRoutes from './routes/practice';
 import pictureRoutes from './routes/pictures';
 import faultRoutes from './routes/faults';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
@@ -61,6 +62,7 @@ app.use('/api/friends', friendRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/flags', flagRoutes);
 app.use('/api/trivia', triviaRoutes);
+app.use('/api/practice', practiceRoutes);
 app.use('/api/pictures', pictureRoutes);
 app.use('/api/faults', faultRoutes);
 

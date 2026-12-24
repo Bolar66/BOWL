@@ -27,7 +27,7 @@ export default function Privacy() {
             <li><b>Your username</b> and, if you have created an account, <b>your password</b> as a hash (bcrypt). Nobody can read the password itself.</li>
             <li><b>Your email address</b>, if you add one: it is used only for resetting your password, and others can’t see it. A new address is taken into use only when you open the confirmation link sent to it; an unconfirmed address is deleted after 24 hours.</li>
             <li><b>A profile picture</b>, if you add one (an emoji, a colour or your own picture).</li>
-            <li><b>Game data:</b> the games you have played, your picks in each round and the stats counted from them. The trivia game also remembers which questions you have already had, so that you get new ones.</li>
+            <li><b>Game data:</b> the games you have played, your picks in each round, and the stats and habits counted from them. The trivia game also remembers which questions you have already had, so that you get new ones.</li>
             <li><b>Friends:</b> your friend code, friendships and friend requests. A declined request is remembered for 30 days, so that it can’t be sent again right away. Your friends see your public profile (bio, cover picture, stats) and whether you are online or in a game.</li>
             <li><b>Notifications</b>, if you turn them on: the browser’s push subscription, which delivers game invites and friend requests to your phone. You can turn them off at any time.</li>
             <li><b>Feedback</b>, if you send any: the message, your username, and the type of your browser and device for finding faults. It is deleted with your account. The maintainer also gets it by email, and deletes that copy if you ask.</li>
