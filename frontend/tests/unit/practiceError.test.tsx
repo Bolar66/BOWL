@@ -5,7 +5,7 @@ import FlagRoom from '../../src/pages/FlagRoom';
 
 vi.hoisted(() => { window.matchMedia = (() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })) as never; });
 const { create } = vi.hoisted(() => ({ create: vi.fn() }));
-vi.mock('../../src/api/quizRooms', () => ({ createQuizRoom: create }));
+vi.mock('../../src/api/liveRooms', () => ({ createLiveRoom: create }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', user: { id: 1, username: 'Aino' }, logout: () => {} }) }));
 vi.mock('../../src/components/flags/FlagGameOverView', () => ({ default: ({ onPractice }: { onPractice: (codes: string[]) => void }) => <button onClick={() => onPractice(['fi'])}>Practise</button> }));
 vi.mock('../../src/hooks/useFlagRoom', () => ({ useFlagRoom: () => ({

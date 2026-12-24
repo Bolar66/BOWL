@@ -1,7 +1,7 @@
 import type { Namespace } from 'socket.io';
 import { flagSchemas } from '../../realtime/schemas';
 import type { FlagClientPayloads } from '../../../../shared/socketEvents';
-import { attachQuiz } from '../quizConnection';
+import { attachRooms } from '../roomConnection';
 import { clock } from './clock';
 import { backToLobby, startGame, stopWaiting, submitAnswer } from './game';
 import { fiftyFiftyHint, letterHint } from './quiz';
@@ -11,13 +11,13 @@ import {
 } from './rooms';
 
 // Flag quiz (the /flags namespace): socket events from the client. The same engine runs solo games (a room
-// for one) and multiplayer. What is the same in both quizzes is in quizConnection.ts. The handlers check permissions and
+// for one) and multiplayer. What is the same in both quizzes is in roomConnection.ts. The handlers check permissions and
 // call the functions in game.ts.
 
 export function attachFlagQuiz(namespace: Namespace) {
   setNamespace(namespace);
 
-  attachQuiz<FlagClientPayloads, FlagClientPayloads['fq:create'], Settings, Player, Room>(namespace, {
+  attachRooms<FlagClientPayloads, FlagClientPayloads['fq:create'], Settings, Player, Room>(namespace, {
     kind: 'flags', prefix: 'fq', name: 'Flag Quiz', path: '/flag-quiz', maxPlayers: MAX_PLAYERS, schemas: flagSchemas,
     rooms, clock, isRunning, ensureHost, roomInfo, broadcastRoom, sanitizeSettings, startGame, backToLobby, stopWaiting,
     createRoom: (userId, { solo, level, practice }) => {

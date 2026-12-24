@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQuizRoom } from '../../src/api/quizRooms';
+import { createLiveRoom } from '../../src/api/liveRooms';
 import { AuthError, NO_ANSWER, NO_CONNECTION, request } from '../../src/api/request';
 
 // A socket that the test drives: what the page asked, and how the connection answers
@@ -53,7 +53,7 @@ describe('requests to the server', () => {
 });
 
 describe('making a quiz room', () => {
-  const start = () => { const room = createQuizRoom('flags', 't', { solo: true }); return { room, socket: sockets.at(-1)! }; };
+  const start = () => { const room = createLiveRoom('flags', 't', { solo: true }); return { room, socket: sockets.at(-1)! }; };
 
   it('gives the code of the room and closes the connection', async () => {
     const { room, socket } = start();

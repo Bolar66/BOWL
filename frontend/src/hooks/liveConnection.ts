@@ -19,7 +19,7 @@ export interface LiveConnection {
 }
 
 // loginEnded: the server no longer accepts the login of this device
-export function liveConnection(namespace: '' | '/presence' | '/flags' | '/trivia', loginEnded: () => void): LiveConnection {
+export function liveConnection(namespace: '' | '/presence' | '/flags' | '/trivia' | '/shuffleboard', loginEnded: () => void): LiveConnection {
   let used: string | null = null;
   let retries = 0;
   let connectedAt = 0;

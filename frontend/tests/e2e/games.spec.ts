@@ -73,3 +73,27 @@ test('picks a topic and answers in the trivia show', async ({ page, guest }) => 
   await expect(page.locator('.tv-card p, .tv-flat-fact')).toHaveText(/\S.{30,}/, { timeout: 15_000 });
   await expect(page.getByText('2/10')).toBeVisible({ timeout: 40_000 });
 });
+
+test('throws a weight against the bot in shuffleboard', async ({ page, guest }) => {
+  expect(guest).toMatch(/^E2E/);
+  await page.goto('/shuffleboard');
+  await page.getByRole('button', { name: /Play solo/ }).click();
+  await expect(page).toHaveURL(/\/shuffleboard\/[A-Z0-9]{4}$/);
+  await page.getByRole('button', { name: 'Start the game' }).click();
+
+  // The table takes a moment to appear without a graphics card. Then a pull back throws the weight.
+  const spin = page.getByRole('slider');
+  await expect(spin).toBeEnabled({ timeout: 40_000 });
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height * 0.66);
+  await page.mouse.down();
+  await page.mouse.move(width / 2, height * 0.66 + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect(spin).toBeDisabled();
+  await expect(page.getByRole('img', { name: '3 weights left' }).first()).toBeVisible({ timeout: 30_000 });
+
+  // The pause stops the table, and the rules are there
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Rules' }).click();
+  await expect(page.getByText('One that hangs over the end is worth 4.')).toBeVisible();
+});

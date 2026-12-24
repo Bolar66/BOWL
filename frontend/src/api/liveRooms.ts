@@ -1,16 +1,21 @@
 import { io } from 'socket.io-client';
-import type { FlagClientPayloads, RoomCreated, TriviaClientPayloads } from '../../../shared/socketEvents';
+import type { FlagClientPayloads, RoomCreated, ShuffleboardClientPayloads, TriviaClientPayloads } from '../../../shared/socketEvents';
 import { SERVER_URL } from '../config';
 import { LIVE_OPTIONS } from '../hooks/liveConnection';
 import { AuthError, NO_ANSWER, NO_CONNECTION } from './request';
 
-// The quiz games make their rooms over the socket connection
-const EVENTS = { flags: 'fq:create', trivia: 'tv:create' } as const;
-interface Options { flags: FlagClientPayloads['fq:create']; trivia: TriviaClientPayloads['tv:create'] }
+// These games make their rooms over the socket connection
+const EVENTS = { flags: 'fq:create', trivia: 'tv:create', shuffleboard: 'sb:create' } as const;
+interface Options {
+  flags: FlagClientPayloads['fq:create'];
+  trivia: TriviaClientPayloads['tv:create'];
+  shuffleboard: ShuffleboardClientPayloads['sb:create'];
+}
+export type LiveGame = keyof Options;
 const PATIENCE_MS = 8_000;
 
 // Creates a room on the server and returns its code
-export function createQuizRoom<Game extends keyof Options>(game: Game, token: string, options: Options[Game]): Promise<string> {
+export function createLiveRoom<Game extends LiveGame>(game: Game, token: string, options: Options[Game]): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = io(`${SERVER_URL}/${game}`, { ...LIVE_OPTIONS, auth: { token } });
     const end = (finish: () => void) => { clearTimeout(timer); socket.disconnect(); finish(); };

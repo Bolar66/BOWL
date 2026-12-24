@@ -9,7 +9,7 @@ import PlayerBowl from '../components/PlayerBowl';
 import RoomInvite from '../components/RoomInvite';
 import RoomTools from '../components/RoomTools';
 import { useAuth } from '../context/AuthContext';
-import { createQuizRoom } from '../api/quizRooms';
+import { createLiveRoom } from '../api/liveRooms';
 import { AuthError } from '../api/request';
 import ChatSheet from '../components/ChatSheet';
 import PauseMenu from '../components/PauseMenu';
@@ -58,7 +58,7 @@ export default function FlagRoom() {
     openingPractice.current = true;
     setPracticeError('');
     try {
-      const code = await createQuizRoom('flags', token, { solo: true, practice: codes });
+      const code = await createLiveRoom('flags', token, { solo: true, practice: codes });
       navigate(`/flag-quiz/${code}`);
     } catch (err) {
       if (err instanceof AuthError) logout();

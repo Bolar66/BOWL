@@ -238,18 +238,8 @@
 .trivia-room:not(.show-on) > :not(.tv-studio, .overlay) { position: relative; }
 .trivia-settings { display: flex; flex-direction: column; gap: 14px; }
 .trivia-settings .faint { margin: 0; }
-.trivia-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.trivia-lengths button { display: grid; justify-items: center; gap: 1px; min-height: 72px; padding: 10px 8px; border: none; border-radius: 16px; background: var(--well); color: var(--text-2); cursor: pointer; font-family: var(--font-body); font-size: 14px; }
-.trivia-lengths b { font: 700 26px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
-.trivia-lengths button.active { background: var(--chosen); color: var(--chosen-ink); box-shadow: 0 4px 0 var(--chosen-edge); }
-.trivia-lengths button:disabled { cursor: default; }
-.readonly .trivia-lengths button:not(.active) { opacity: 0.55; }
-.trivia-solo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; text-align: center; }
-.trivia-solo .bowl-art { width: min(230px, 30dvh); --bowl: var(--rim); }
-.trivia-solo p { margin: 0; max-width: 34ch; }
 /* A low phone: the lobby fits without scrolling */
 @media (max-height: 700px) and (max-width: 700px) {
-  .trivia-solo .bowl-art { width: 23dvh; }
   .room-lobby:not(.solo-lobby) .sound-tip { display: none; }
 }
 /* A guest has one line more than the host. The bottom of the page already tells who starts the game. */

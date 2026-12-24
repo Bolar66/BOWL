@@ -59,6 +59,14 @@ export default function GameHub() {
             </span>
             <BowlArt pieces="trivia" />
           </Link>
+
+          <Link to="/shuffleboard" className="poster poster-shuffleboard">
+            <span className="poster-text">
+              <b className="poster-title">Shuffleboard</b>
+              <span className="poster-sub">A long waxed table, <span className="together">1–2 players</span></span>
+            </span>
+            <BowlArt pieces="shuffleboard" />
+          </Link>
         </div>
 
         <div className="hub-links">

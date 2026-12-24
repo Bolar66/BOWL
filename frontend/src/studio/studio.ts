@@ -4,7 +4,8 @@ import { createBoards } from './boards';
 import { createContestants, createSpotlight } from './contestants';
 import { createCue, type Frame } from './cue';
 import { createHost, HOST_PLACE } from './host';
-import { forgetHaze, toward } from './parts';
+import { closePicture, forgetHaze, glide, toward } from './parts';
+import { createSharpness } from './sharpness';
 import { beatAt } from './sound';
 import { createStageSet, SCREEN } from './stageSet';
 
@@ -18,19 +19,6 @@ const LOW_HEIGHT = 520;
 const MOST_TURN = 0.62;
 
 const { clamp } = THREE.MathUtils;
-
-// Starts and stops softly, like a camera on a crane
-function glide(now: THREE.Vector3, speed: THREE.Vector3, goal: THREE.Vector3, time: number, dt: number) {
-  const o = 2 / time;
-  const x = o * dt;
-  const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-  for (const axis of ['x', 'y', 'z'] as const) {
-    const c = now[axis] - goal[axis];
-    const s = (speed[axis] + o * c) * dt;
-    speed[axis] = (speed[axis] - o * s) * e;
-    now[axis] = goal[axis] + (c + s) * e;
-  }
-}
 
 // Throws an error if the device cannot show 3D graphics
 export function createStudio(container: HTMLElement, bubble: HTMLElement) {
@@ -69,37 +57,14 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   // How far a card in the left corner reaches from the edge (a wide screen)
   let left = 0;
 
-  // Phones differ a lot: the picture gets a little coarser if the device cannot keep up
-  let sharpness = Math.min(window.devicePixelRatio, 2);
-  let slow = { ms: 0, pictures: 0 };
-  // The latest cut. If it did not help, the phone only limits the pictures (an iPhone that saves its battery shows 30 a
-  // second), and the picture is made sharp again for good.
-  let cut: { mean: number; from: number } | null = null;
-  let settled = false;
-  function keepUp(ms: number) {
-    // The page was in the background
-    if (ms > 250 || settled) return;
-    slow.ms += ms;
-    if (++slow.pictures < 90) return;
-    const mean = slow.ms / slow.pictures;
-    slow = { ms: 0, pictures: 0 };
-    if (mean <= 24) return;
-    if (cut && mean > cut.mean * 0.92) {
-      sharpness = cut.from;
-      settled = true;
-    } else if (sharpness > 0.8) {
-      cut = { mean, from: sharpness };
-      sharpness = Math.max(0.8, sharpness - 0.3);
-    } else return;
-    resize();
-  }
+  const sharpness = createSharpness();
 
   function resize() {
     width = Math.max(1, container.clientWidth);
     height = Math.max(1, container.clientHeight);
     wide = width / height > 1;
     low = height <= LOW_HEIGHT;
-    renderer.setPixelRatio(sharpness);
+    renderer.setPixelRatio(sharpness.ratio);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     baseFov = wide ? 50 : Math.min(76, 58 + (height / width - 1) * 14);
@@ -274,7 +239,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   let request = 0;
   function picture(now: number) {
     request = requestAnimationFrame(picture);
-    keepUp(now - last);
+    if (sharpness.keepUp(now - last)) resize();
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const beat = beatAt(now);
@@ -342,18 +307,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     dispose() {
       cancelAnimationFrame(request);
       observer.disconnect();
-      scene.traverse(object => {
-        const { geometry, material } = object as Partial<THREE.Mesh>;
-        geometry?.dispose();
-        for (const m of Array.isArray(material) ? material : material ? [material] : []) {
-          (m as THREE.MeshBasicMaterial).map?.dispose();
-          m.dispose();
-        }
-      });
-      scene.environment?.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      canvas.remove();
+      closePicture(renderer, scene);
     },
   };
 }

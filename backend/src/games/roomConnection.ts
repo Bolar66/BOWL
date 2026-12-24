@@ -15,20 +15,21 @@ import { parseRoomCode } from '../utils/validation';
 import { connectedPlayers, type RoomClock, type RoomWithClock } from './clock';
 import { findSavedRoom } from './savedRooms';
 
-// What a connection does in the same way in the flag quiz and in the trivia show: making, joining and leaving a room, the
-// settings, the start, the pause and the chat. Each game gives its own rules in a Quiz, and adds its own messages.
+// What a connection does in the same way in the flag quiz, the trivia show and shuffleboard: making, joining and leaving a
+// room, the settings, the start, the pause and the chat. Each game gives its own rules in a RoomGame, and adds its own
+// messages.
 
 // Rate limit per connection (all messages together)
 const EVENT_BURST = 30;
 const EVENTS_PER_SECOND = 15;
 
-interface QuizPlayer extends Avatar {
+interface RoomPlayer extends Avatar {
   userId: number;
   username: string;
   sockets: Set<string>;
 }
 
-interface QuizRoom<Player extends QuizPlayer, Settings> extends RoomWithClock<string> {
+interface GameRoom<Player extends RoomPlayer, Settings> extends RoomWithClock<string> {
   code: string;
   hostId: number;
   solo: boolean;
@@ -39,7 +40,8 @@ interface QuizRoom<Player extends QuizPlayer, Settings> extends RoomWithClock<st
   emptySince: number | null;
 }
 
-// The messages that both games have. In the flag quiz their names start with fq: and in the trivia show with tv:
+// The messages that all these games have. Their names start with fq: in the flag quiz, tv: in the trivia show and sb: in
+// shuffleboard.
 interface CommonPayloads<Settings> {
   join: { roomCode: string };
   leave: undefined;
@@ -51,9 +53,9 @@ interface CommonPayloads<Settings> {
   toLobby: undefined;
 }
 
-export interface Quiz<Payloads, Create, Settings, Player extends QuizPlayer, Room extends QuizRoom<Player, Settings>> {
-  kind: 'flags' | 'trivia';
-  prefix: 'fq' | 'tv';
+export interface RoomGame<Payloads, Create, Settings, Player extends RoomPlayer, Room extends GameRoom<Player, Settings>> {
+  kind: 'flags' | 'trivia' | 'shuffleboard';
+  prefix: 'fq' | 'tv' | 'sb';
   name: string;
   path: string;
   maxPlayers: number;
@@ -69,7 +71,7 @@ export interface Quiz<Payloads, Create, Settings, Player extends QuizPlayer, Roo
   startGame: (room: Room) => void;
   backToLobby: (room: Room) => void;
   // The score and the rest of a player who joins for the first time
-  newPlayer: (room: Room) => Omit<Player, keyof QuizPlayer>;
+  newPlayer: (room: Room) => Omit<Player, keyof RoomPlayer>;
   // What a player who joins or comes back needs to draw the present view, on top of roomInfo
   stateFor: (room: Room, player: Player) => object;
   // Somebody left: go on, if they were the only one waited for
@@ -78,20 +80,20 @@ export interface Quiz<Payloads, Create, Settings, Player extends QuizPlayer, Roo
 
 type Handler<Data> = (data: Data) => unknown;
 
-export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, Settings, Player extends QuizPlayer, Room extends QuizRoom<Player, Settings>>(
+export function attachRooms<Payloads extends { 'chat:send': ChatInput }, Create, Settings, Player extends RoomPlayer, Room extends GameRoom<Player, Settings>>(
   namespace: Namespace,
-  quiz: Quiz<Payloads, Create, Settings, Player, Room>,
+  game: RoomGame<Payloads, Create, Settings, Player, Room>,
   ownMessages: (
     on: <E extends keyof Payloads>(event: E, handler: Handler<Payloads[E]>) => void,
     connection: { userId: number; room: () => Room | null },
   ) => void,
 ) {
-  const { rooms, clock, prefix } = quiz;
+  const { rooms, clock, prefix } = game;
 
   addRoomResolvers({
-    name: quiz.name,
-    path: (roomCode) => `${quiz.path}/${roomCode}`,
-    inGame: (userId) => [...rooms.values()].some(r => quiz.isRunning(r) && !!r.players.get(userId)?.sockets.size),
+    name: game.name,
+    path: (roomCode) => `${game.path}/${roomCode}`,
+    inGame: (userId) => [...rooms.values()].some(r => game.isRunning(r) && !!r.players.get(userId)?.sockets.size),
     isInRoom: (userId, roomCode) => !!rooms.get(roomCode)?.players.has(userId),
   });
 
@@ -105,11 +107,11 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
     const receive = (event: string, handler: (data: unknown, ack?: (res: unknown) => void) => unknown) => {
       socket.on(event, async (data: unknown, ack?: (res: unknown) => void) => {
         if (!bucket.take()) return;
-        const result = quiz.schemas[event as keyof Payloads].safeParse(data);
+        const result = game.schemas[event as keyof Payloads].safeParse(data);
         if (!result.success) {
           logger.debug({ event, userId }, 'invalid socket message dropped');
           // The code comes from the address of the page, and a copied link may have something extra in it
-          if (event === `${prefix}:join`) socket.emit(`${prefix}:joinRejected`, { message: roomNotFound(quiz.name) });
+          if (event === `${prefix}:join`) socket.emit(`${prefix}:joinRejected`, { message: roomNotFound(game.name) });
           return;
         }
         // The device joins again by itself, but everything else is done by the player
@@ -117,7 +119,7 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
         try {
           await handler(result.data, typeof ack === 'function' ? ack : undefined);
         } catch (err) {
-          logger.error({ err }, `${quiz.kind} quiz ${event}`);
+          logger.error({ err }, `${game.kind} ${event}`);
           socket.emit(`${prefix}:error`, { message: 'Server error. Please try again.' });
         }
       });
@@ -140,41 +142,41 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
       // possible
       if (room.phase === 'lobby') room.players.delete(userId);
       if (connectedPlayers(room).length === 0) room.emptySince = Date.now();
-      quiz.ensureHost(room);
-      quiz.broadcastRoom(room);
+      game.ensureHost(room);
+      game.broadcastRoom(room);
       // Nobody waits for a player who left
       clock.checkAllReady(room);
-      quiz.stopWaiting(room);
+      game.stopWaiting(room);
     };
 
     tellTime(socket, `${prefix}:time`, bucket);
 
     receive(`${prefix}:create`, async (wishes, ack) => {
       if (!allowRoomCreation(userId)) { ack?.({ error: TOO_MANY_ROOMS_MESSAGE }); return; }
-      ack?.({ roomCode: (await quiz.createRoom(userId, wishes as Create)).code });
+      ack?.({ roomCode: (await game.createRoom(userId, wishes as Create)).code });
     });
 
     common('join', async ({ roomCode }) => {
       const reject = (message: string) => socket.emit(`${prefix}:joinRejected`, { message });
       const code = parseRoomCode(roomCode);
-      if (code && !rooms.has(code)) await findSavedRoom(quiz.kind, code);
+      if (code && !rooms.has(code)) await findSavedRoom(game.kind, code);
       // Nobody is let in on a connection that closed while the database was asked
       if (!socket.connected) return;
       const room = code ? rooms.get(code) : undefined;
       const existing = room?.players.get(userId);
       // Against guessing room codes (realtime/joinGuard.ts). A player who is already in the room may always come
       // back.
-      if (code && !existing && !allowJoinAttempt(userId, quiz.kind, code)) {
+      if (code && !existing && !allowJoinAttempt(userId, game.kind, code)) {
         reject(TOO_MANY_CODES_MESSAGE);
         socket.disconnect(true);
         return;
       }
-      if (!room) { reject(roomNotFound(quiz.name)); return; }
+      if (!room) { reject(roomNotFound(game.name)); return; }
       if (!existing) {
         if (room.solo && userId !== room.hostId) { reject('This is another player’s solo game'); return; }
-        if (quiz.isRunning(room)) { reject('The game is already running. Wait until it ends.'); return; }
-        if (room.players.size >= quiz.maxPlayers) { reject('The room is full'); return; }
-        clearJoinAttempt(userId, quiz.kind, room.code);
+        if (game.isRunning(room)) { reject('The game is already running. Wait until it ends.'); return; }
+        if (room.players.size >= game.maxPlayers) { reject('The room is full'); return; }
+        clearJoinAttempt(userId, game.kind, room.code);
       }
       if (currentRoom && currentRoom !== room) leaveCurrent();
       currentRoom = room;
@@ -182,18 +184,18 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
       // The place in the room is taken before the database is asked for the picture: two players cannot take the last one, and
       // a connection that closes meanwhile frees it like any other
       const player = existing ?? {
-        userId, username: socket.username!, ...NO_AVATAR, sockets: new Set<string>(), ...quiz.newPlayer(room),
+        userId, username: socket.username!, ...NO_AVATAR, sockets: new Set<string>(), ...game.newPlayer(room),
       } as Player;
       player.sockets.add(socket.id);
       player.username = socket.username!;
       room.players.set(userId, player);
       room.emptySince = null;
-      quiz.ensureHost(room);
+      game.ensureHost(room);
       Object.assign(player, await getAvatar(userId));
       // The connection may have closed or moved to another room while the picture was fetched
       if (currentRoom !== room) return;
-      socket.emit(`${prefix}:state`, { ...quiz.roomInfo(room), ...quiz.stateFor(room, player), chat: room.chat, at: Date.now() });
-      socket.to(room.code).emit(`${prefix}:room`, quiz.roomInfo(room));
+      socket.emit(`${prefix}:state`, { ...game.roomInfo(room), ...game.stateFor(room, player), chat: room.chat, at: Date.now() });
+      socket.to(room.code).emit(`${prefix}:room`, game.roomInfo(room));
       clock.arrived(room, userId);
     });
 
@@ -203,20 +205,20 @@ export function attachQuiz<Payloads extends { 'chat:send': ChatInput }, Create, 
     common('settings', ({ settings }) => {
       const room = currentRoom;
       if (!room || room.hostId !== userId || room.phase !== 'lobby') return;
-      room.settings = quiz.sanitizeSettings(settings, room.settings);
-      quiz.broadcastRoom(room);
+      room.settings = game.sanitizeSettings(settings, room.settings);
+      game.broadcastRoom(room);
     });
 
     common('start', ({ settings }) => {
       const room = currentRoom;
-      if (!room || room.hostId !== userId || quiz.isRunning(room)) return;
-      if (settings) room.settings = quiz.sanitizeSettings(settings, room.settings);
-      quiz.startGame(room);
+      if (!room || room.hostId !== userId || game.isRunning(room)) return;
+      if (settings) room.settings = game.sanitizeSettings(settings, room.settings);
+      game.startGame(room);
     });
 
     common('toLobby', () => {
       const room = currentRoom;
-      if (room && room.hostId === userId && room.phase === 'over') quiz.backToLobby(room);
+      if (room && room.hostId === userId && room.phase === 'over') game.backToLobby(room);
     });
 
     // Pause: anyone can stop the game; it goes on when everyone present is ready

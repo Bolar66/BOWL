@@ -7,7 +7,7 @@ import TriviaMenu from '../../src/pages/TriviaMenu';
 const api = vi.hoisted(() => ({ flags: vi.fn(), trivia: vi.fn(), create: vi.fn() }));
 vi.mock('../../src/api/flags', () => ({ getFlagRecords: api.flags }));
 vi.mock('../../src/api/trivia', () => ({ getTriviaRecords: api.trivia }));
-vi.mock('../../src/api/quizRooms', () => ({ createQuizRoom: api.create }));
+vi.mock('../../src/api/liveRooms', () => ({ createLiveRoom: api.create }));
 vi.mock('../../src/context/AuthContext', async () => { const logout = vi.fn(); return { useAuth: () => ({ token: 't', user: { id: 1, username: 'Ville' }, logout }) }; });
 vi.mock('../../src/hooks/useMedia', () => ({ COMPACT_OR_LOW: '', useMedia: () => false }));
 vi.mock('../../src/components/AppHeader', () => ({ default: () => null }));

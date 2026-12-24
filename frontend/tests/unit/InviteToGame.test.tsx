@@ -4,15 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InviteToGameSheet from '../../src/components/InviteToGameSheet';
 import { useInviteOnArrival, withInvite } from '../../src/hooks/useInviteOnArrival';
 
-const api = vi.hoisted(() => ({ createGame: vi.fn(), createQuizRoom: vi.fn(), inviteFriend: vi.fn() }));
+const api = vi.hoisted(() => ({ createGame: vi.fn(), createLiveRoom: vi.fn(), inviteFriend: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', logout: vi.fn() }) }));
 vi.mock('../../src/api/games', () => ({ createGame: api.createGame }));
-vi.mock('../../src/api/quizRooms', () => ({ createQuizRoom: api.createQuizRoom }));
+vi.mock('../../src/api/liveRooms', () => ({ createLiveRoom: api.createLiveRoom }));
 vi.mock('../../src/api/friends', () => ({ inviteFriend: api.inviteFriend }));
 
 beforeEach(() => {
   api.createGame.mockReset().mockResolvedValue({ room_code: 'AAAA' });
-  api.createQuizRoom.mockReset().mockImplementation(async (game: string) => (game === 'flags' ? 'BBBB' : 'CCCC'));
+  api.createLiveRoom.mockReset().mockImplementation(async (game: string) => (game === 'flags' ? 'BBBB' : 'CCCC'));
   api.inviteFriend.mockReset().mockResolvedValue({ ok: true });
 });
 
@@ -36,18 +36,18 @@ describe('inviting a friend to a game', () => {
     openSheet();
     await press(game);
     expect(place()).toBe(`${address} {"inviteFriendId":5}`);
-    expect(api.createGame.mock.calls.length + api.createQuizRoom.mock.calls.length).toBe(1);
+    expect(api.createGame.mock.calls.length + api.createLiveRoom.mock.calls.length).toBe(1);
   });
 
   it('a room for friends is asked for, not a solo game', async () => {
     openSheet();
     await press(/Flag Quiz/);
-    expect(api.createQuizRoom).toHaveBeenCalledWith('flags', 'token', { solo: false });
+    expect(api.createLiveRoom).toHaveBeenCalledWith('flags', 'token', { solo: false });
   });
 
   it('while a room is being opened nothing else can be pressed, and a failure can be tried again', async () => {
     let fail: (error: Error) => void = () => {};
-    api.createQuizRoom.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    api.createLiveRoom.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
     const onClose = openSheet();
     await press(/Brain Bowl/);
     expect(screen.getByRole('button', { name: /Brain Bowl/ }).textContent).toContain('Opening a room…');

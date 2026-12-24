@@ -1,0 +1,271 @@
+/* ---------- Shuffleboard ----------
+   The table fills the screen and has its own dark colours in both themes. Everything else is on top of it. */
+.table-view {
+  --bg: #0B0D09; --text: #F3F5EA; --text-2: #B4B9A7; --accent: #D4FF3A; --accent-ink: #12150C; --accent-edge: #86A81B; --accent-text: #D4FF3A;
+  --piece: #2B3024; --piece-hover: #343A2C; --piece-edge: #171A12; --piece-light: rgba(255, 255, 255, 0.07);
+  --team-0: #FF7A0F; --team-1: #1E86F5;
+  --pop: cubic-bezier(0.3, 1.4, 0.5, 1);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0B0D09;
+  color: var(--text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.table-view.resting { visibility: hidden; }
+.table-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.table-room:not(.playing) > :not(.table-view, .overlay) { position: relative; }
+.table-room .conn-banner, .table-room .room-alert { z-index: 8; }
+.table-room.playing .conn-banner, .table-room.playing .room-alert { position: fixed; top: 100px; width: min(92vw, 420px); background: #2A1A00; color: #FFB547; }
+
+/* ---------- The top: the sides and their points ---------- */
+.table-top {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 0;
+  transition: opacity 0.2s;
+}
+.table-top > .icon-btn:disabled { visibility: hidden; }
+.table-scores { display: flex; gap: 8px; }
+.score-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-width: 70px;
+  padding: 6px 9px 7px;
+  border-radius: 15px;
+  background: rgba(31, 35, 26, 0.9);
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.score-card.turn { background: var(--accent); color: var(--accent-ink); transform: translateY(3px); }
+.score-card.away .score-who { opacity: 0.5; }
+.score-who { display: flex; align-items: center; gap: 6px; max-width: 104px; font-size: 13px; font-weight: 600; }
+.score-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-face { display: grid; flex: none; }
+.score-face.glad { animation: face-glad 0.7s var(--pop); }
+.score-face.hurt { animation: face-hurt 0.55s; }
+@keyframes face-glad {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-9px) rotate(-14deg) scale(1.25); }
+  55% { transform: translateY(0) rotate(9deg); }
+  75% { transform: translateY(-4px); }
+}
+@keyframes face-hurt {
+  0%, 100% { transform: none; }
+  15%, 55% { transform: translateX(-5px) rotate(-12deg); }
+  35%, 75% { transform: translateX(5px) rotate(12deg); }
+}
+.score-points { display: inline-block; font: 700 25px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.score-left { display: flex; gap: 3px; height: 7px; }
+.score-left i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.team-0 .score-left i { background: var(--team-0); }
+.team-1 .score-left i { background: var(--team-1); }
+.score-left i.gone { background: rgba(128, 136, 110, 0.4); box-shadow: none; }
+.turn-time { position: absolute; left: 10px; right: 10px; bottom: -8px; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(243, 245, 234, 0.25); }
+.turn-time i { display: block; height: 100%; border-radius: 3px; background: var(--text); transform-origin: 0 50%; }
+.score-says {
+  quotes: none;
+  position: absolute;
+  z-index: 7;
+  top: calc(100% + 13px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 8px 13px 9px;
+  border-radius: 14px;
+  background: #F3F5EA;
+  box-shadow: 0 4px 0 #A3A895;
+  color: #14170F;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 50% 0;
+  animation: say 0.22s var(--pop);
+}
+.score-says::before { content: ""; position: absolute; left: 50%; top: -6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 3px; background: inherit; transform: rotate(45deg); }
+@keyframes say { from { transform: translateY(-8px) scale(0.6); opacity: 0; } }
+/* The chat of a friend opens below the card */
+.score-bubble { position: absolute; z-index: 8; top: calc(100% + 34px); left: 50%; color: var(--text); }
+
+/* ---------- The small picture from above, and the gauge of the power ---------- */
+.table-above { position: absolute; top: 116px; right: 13px; width: 104px; height: 123px; border-radius: 13px; box-shadow: 0 0 0 3px #F3F5EA, 0 6px 0 2px #A3A895; pointer-events: none; transition: opacity 0.25s; }
+.table-above.off, .table-gauge.off, .near .table-gauge { opacity: 0; }
+.table-gauge { position: absolute; top: 122px; left: 18px; width: 14px; height: min(32dvh, 260px); border-radius: 7px; background: rgba(15, 18, 11, 0.88); box-shadow: 0 0 0 2px rgba(243, 245, 234, 0.22); pointer-events: none; transition: opacity 0.25s; }
+.table-gauge u { position: absolute; left: 0; right: 0; background: var(--accent); }
+/* The places of the lines on the gauge (onGauge in table/aim.ts) */
+.table-gauge u:nth-of-type(1) { bottom: 37.6%; height: 33.1%; opacity: 0.35; }
+.table-gauge u:nth-of-type(2) { bottom: 70.7%; height: 6.1%; opacity: 0.65; }
+.table-gauge u:nth-of-type(3) { bottom: 76.8%; height: 6.1%; }
+.table-gauge b { position: absolute; left: 23px; font: 700 13px/1 var(--font-display); transform: translateY(50%); text-shadow: 0 1px 4px #000; }
+.table-gauge b:nth-of-type(1) { bottom: 60.5%; }
+.table-gauge b:nth-of-type(2) { bottom: 73.7%; }
+.table-gauge b:nth-of-type(3) { bottom: 79.9%; }
+.table-gauge i { position: absolute; left: -6px; right: -6px; bottom: 0; height: 6px; margin-bottom: -3px; border-radius: 3px; background: #F3F5EA; box-shadow: 0 0 0 2px #0B0D09; }
+
+/* ---------- A hand shows how to throw ---------- */
+.table-demo { position: absolute; z-index: 4; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
+.table-demo[hidden] { display: none; }
+.table-demo svg { position: absolute; left: -19px; top: -6px; width: 58px; height: 58px; fill: #F3F5EA; stroke: #14170F; stroke-width: 1.3; stroke-linejoin: round; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); animation: demo-flick 2.3s cubic-bezier(0.6, 0, 0.75, 0.6) infinite; }
+.table-demo u { position: absolute; left: -7px; bottom: 0; width: 14px; height: 16dvh; border-radius: 7px; background: linear-gradient(to top, transparent, var(--accent)); transform-origin: 50% 100%; animation: demo-streak 2.3s cubic-bezier(0.6, 0, 0.75, 0.6) infinite; }
+.table-demo.back svg { animation-name: demo-pull; }
+.table-demo.back u { top: 0; bottom: auto; height: 12dvh; transform-origin: 50% 0; background: linear-gradient(transparent, var(--accent)); }
+@keyframes demo-flick {
+  0% { transform: translateY(0) scale(1.15); opacity: 0; }
+  16% { transform: translateY(0) scale(1.15); opacity: 1; }
+  26% { transform: translateY(0) scale(1); }
+  58% { transform: translateY(-16dvh); opacity: 1; }
+  70%, 100% { transform: translateY(-19dvh) scale(1.15); opacity: 0; }
+}
+@keyframes demo-pull {
+  0% { transform: translateY(0) scale(1.15); opacity: 0; }
+  16% { transform: translateY(0) scale(1.15); opacity: 1; }
+  26% { transform: translateY(0) scale(1); }
+  58%, 72% { transform: translateY(12dvh); opacity: 1; }
+  84%, 100% { transform: translateY(12dvh) scale(1.15); opacity: 0; }
+}
+@keyframes demo-streak {
+  0%, 26% { transform: scaleY(0); opacity: 1; }
+  58% { transform: scaleY(1); opacity: 1; }
+  80%, 100% { transform: scaleY(1); opacity: 0; }
+}
+
+/* ---------- Signs and numbers ---------- */
+.table-labels { position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+.table-labels span { position: absolute; top: 0; left: 0; font: 700 42px/1 var(--font-display); color: var(--accent); text-shadow: 0 2px 0 #14170F, 0 0 12px rgba(0, 0, 0, 0.8); }
+.table-sign { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(136px + env(safe-area-inset-bottom)); margin: 0; padding: 0 20px; display: flex; justify-content: center; text-align: center; font: 700 23px/1.15 var(--font-display); letter-spacing: -0.02em; pointer-events: none; }
+.table-sign.middle { top: 43%; bottom: auto; }
+.table-sign small { display: block; margin-top: 3px; color: #C9CFB8; font: 500 15px/1.35 var(--font-body); letter-spacing: 0; }
+.table-sign .plain { max-width: 340px; padding: 11px 18px 12px; border-radius: 16px; background: rgba(11, 13, 9, 0.88); overflow-wrap: anywhere; animation: sign-pop 0.26s var(--pop); }
+.table-sign .mine, .table-sign .theirs {
+  max-width: 100%;
+  padding: 15px 26px 18px;
+  border-radius: 22px;
+  background: var(--accent);
+  box-shadow: 0 7px 0 var(--accent-edge), 0 18px 34px rgba(0, 0, 0, 0.4);
+  color: #14170F;
+  font-size: clamp(34px, 11vw, 58px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  transform: rotate(-3deg);
+  animation: sign-shout 0.42s var(--pop);
+}
+.table-sign .theirs { background: #F3F5EA; box-shadow: 0 7px 0 #A3A895, 0 18px 34px rgba(0, 0, 0, 0.4); }
+.table-sign .mine small, .table-sign .theirs small { margin-top: 7px; color: #14170F; font: 600 15px/1.2 var(--font-body); }
+@keyframes sign-pop { 0% { transform: scale(0.7); opacity: 0; } 70% { transform: scale(1.05); } 100% { transform: none; opacity: 1; } }
+@keyframes sign-shout { 0% { transform: rotate(9deg) scale(0.3); opacity: 0; } 60% { transform: rotate(-6deg) scale(1.12); opacity: 1; } 100% { transform: rotate(-3deg) scale(1); } }
+/* From near the weight is in the middle of the picture, so the sign is below it */
+.near .table-sign:not(.middle) { bottom: max(7dvh, 34px); }
+
+/* ---------- The controls: a slider for the spin ---------- */
+.table-controls { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; width: 100%; max-width: 420px; margin: 0 auto; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); isolation: isolate; pointer-events: none; transition: opacity 0.2s; }
+.table-controls::before { content: ""; position: absolute; z-index: -1; inset: -16px -100vw 0; background: linear-gradient(transparent, rgba(11, 13, 9, 0.82) 55%); }
+.table-controls.wait { opacity: 0; }
+.table-controls label { display: grid; gap: 3px; font-size: 13px; font-weight: 500; text-shadow: 0 1px 5px #000; }
+.table-controls input { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.table-controls.wait input { pointer-events: none; }
+.table-controls input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #2D3226; }
+.table-controls input::-moz-range-track { height: 8px; border-radius: 4px; background: #2D3226; }
+.table-controls input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 3px 0 var(--accent-edge); }
+.table-controls input::-moz-range-thumb { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 3px 0 var(--accent-edge); }
+.table-controls input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.table-controls em { display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 3px; color: var(--text-2); }
+.table-controls em svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.table-controls s { width: 3px; height: 8px; border-radius: 2px; background: currentColor; opacity: 0.6; }
+.table-controls s:nth-of-type(3) { height: 14px; opacity: 1; }
+
+/* ---------- Tense moments and replays ---------- */
+.table-view::after { content: ""; position: absolute; z-index: 3; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(6, 7, 4, 0.86)); opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+.table-view.tense::after { opacity: 1; }
+.table-bars { position: absolute; z-index: 9; inset: 0; overflow: hidden; pointer-events: none; }
+.table-bars::before, .table-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 11dvh; background: #0B0D09; transition: transform 0.3s ease-out; }
+.table-bars::before { top: 0; transform: translateY(-100%); }
+.table-bars::after { bottom: 0; transform: translateY(100%); }
+.replay .table-bars::before, .replay .table-bars::after { transform: none; }
+.table-bars span { position: absolute; z-index: 1; left: 50%; bottom: calc(5.5dvh - 12px); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; font: 700 19px/24px var(--font-display); opacity: 0; transition: opacity 0.2s; }
+.table-bars span::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: recording 1s infinite alternate; }
+@keyframes recording { to { opacity: 0.25; } }
+.replay .table-bars span { opacity: 1; }
+.replay .table-top, .replay .table-sign { opacity: 0; }
+
+/* ---------- The results. The chat and the sound stay on top of them. ---------- */
+.table-over { position: absolute; z-index: 5; inset: 0; display: grid; place-items: end center; padding: 22px 22px max(22px, env(safe-area-inset-bottom)); background: linear-gradient(transparent 22%, rgba(6, 7, 4, 0.9) 62%); animation: over-fade 0.4s; }
+.table-over-box { width: 100%; max-width: 360px; display: grid; justify-items: center; gap: 10px; text-align: center; animation: over-rise 0.45s ease-out; }
+.table-over h1 { font-size: 42px; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.table-over p { margin: 0; color: var(--text-2); }
+.table-over dl { display: flex; gap: 22px; margin: 2px 0 6px; }
+.table-over dl div { display: flex; flex-direction: column-reverse; align-items: center; }
+.table-over dd { margin: 0; font: 700 27px/1.1 var(--font-display); color: var(--accent); }
+.table-over dt { font-size: 13px; color: var(--text-2); }
+.table-over .over-tools { width: 100%; }
+@keyframes over-fade { from { opacity: 0; } }
+@keyframes over-rise { from { transform: translateY(40px); opacity: 0; } }
+
+/* ---------- Lobby and rules ---------- */
+.table-settings { display: flex; flex-direction: column; gap: 14px; }
+.table-settings .faint { margin: 0; }
+.table-room .solo-lobby .lobby-setup { flex: none; }
+.table-rules { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: var(--text-2); font-size: 15px; line-height: 1.36; }
+.table-rules li::marker { color: var(--accent-text); font-weight: 700; }
+/* The shape of the board, drawn much steeper than it is */
+.table-shape { margin: 7px 0 1px; }
+.table-shape svg { display: block; width: 100%; max-width: 292px; }
+.table-shape figcaption { margin-top: 3px; font-size: 13px; }
+.table-drift { stroke: var(--accent-line); }
+@media (hover: none) { .table-keys { display: none; } }
+
+/* ---------- Sizes ---------- */
+@media (min-width: 760px) and (min-height: 560px) {
+  .table-above { top: 96px; right: 28px; width: 198px; height: 234px; }
+  .table-gauge { top: 118px; left: 32px; height: min(320px, 42dvh); }
+  .table-sign { bottom: 132px; font-size: 28px; }
+}
+/* A wide screen: the far end of the table is at the top in the middle, so the cards are beside it */
+@media (min-aspect-ratio: 1/1) {
+  .table-top { max-width: none; grid-template-columns: auto 1fr auto; padding-inline: 20px; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .table-above { width: 80px; height: 95px; }
+  .table-over .avatar-img { display: none; }
+  .table-rules { gap: 6px; font-size: 14px; line-height: 1.32; }
+}
+@media (max-width: 350px) {
+  .table-top { gap: 5px; padding-inline: 8px; }
+  .table-scores { gap: 5px; }
+  .score-card { min-width: 60px; padding-inline: 6px; }
+  .score-who { max-width: 66px; }
+  .table-above { top: 104px; right: 9px; width: 68px; height: 80px; }
+  .table-gauge { top: 104px; left: 12px; }
+  .table-rules { gap: 5px; padding-left: 19px; font-size: 13.5px; line-height: 1.3; }
+  .table-over dl { gap: 14px; }
+}
+/* A phone on its side */
+@media (max-height: 500px) and (orientation: landscape) {
+  .score-card { grid-template-columns: auto auto; column-gap: 10px; padding: 5px 10px; }
+  .score-left { grid-column: 1 / 3; }
+  .table-above { top: 78px; }
+  .table-gauge { top: 78px; height: 170px; }
+  .table-controls { right: auto; left: 14px; max-width: 230px; margin: 0; padding: 0 0 max(12px, env(safe-area-inset-bottom)); }
+  .table-controls::before { display: none; }
+  .table-sign, .table-sign.middle, .near .table-sign { top: auto; left: 56%; bottom: 14px; font-size: 18px; }
+  .table-sign .mine, .table-sign .theirs { padding: 10px 18px 12px; font-size: 32px; }
+  .table-over { padding-bottom: 12px; background: linear-gradient(rgba(6, 7, 4, 0.4), rgba(6, 7, 4, 0.92) 45%); }
+  .table-over-box { max-width: 460px; gap: 6px; }
+  .table-over .avatar-img { display: none; }
+  .table-over h1 { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table-demo svg, .table-demo u, .table-sign span, .score-face, .score-says, .table-over, .table-over-box { animation: none !important; }
+}

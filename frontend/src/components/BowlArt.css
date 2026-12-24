@@ -33,5 +33,14 @@
 .art-topic circle { fill: #FBFCF6; stroke: rgba(20, 23, 15, 0.22); stroke-width: 1; }
 .art-topic.lime circle { fill: #D4FF3A; }
 .art-topic path { fill: none; stroke: #12150C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The weights of the shuffleboard table */
+.art-weight { display: block; width: 47cqw; height: auto; filter: drop-shadow(0 1.5cqw 0 rgba(20, 23, 15, 0.4)); --cap: #FF7A0F; --cap-side: #C9560A; }
+.art-weight.blue { --cap: #1E86F5; --cap-side: #1461B8; }
+.art-steel { fill: #8E979B; }
+.art-groove { fill: #646C70; }
+.art-steel-top { fill: #DDE3E5; }
+.art-cap { fill: var(--cap-side); }
+.art-cap-top { fill: var(--cap); }
+.art-mark { fill: #F3F5EA; }
 .art-ring { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; border: 5cqw solid var(--accent); }
 

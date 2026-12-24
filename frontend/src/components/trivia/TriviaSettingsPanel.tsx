@@ -12,7 +12,7 @@ export default function TriviaSettingsPanel({ settings, players, editable, hostN
         <h2>Questions</h2>
         <button className="text-btn" onClick={onRules}>How to play</button>
       </div>
-      <div className="trivia-lengths" role="radiogroup" aria-label="Questions">
+      <div className="big-choices" role="radiogroup" aria-label="Questions">
         {TRIVIA_COUNTS.map((count, i) => {
           const rounds = roundsFor(count, Math.max(1, players));
           return (

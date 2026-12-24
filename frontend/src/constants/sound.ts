@@ -20,7 +20,7 @@ function audio(): { a: AudioContext; out: AudioNode } | null {
 }
 
 // A single tone: the frequency can glide (from → to), and the volume fades softly
-function tone(from: number, to: number, duration: number, { type = 'sine', volume = 0.15, delay = 0 }: {
+export function tone(from: number, to: number, duration: number, { type = 'sine', volume = 0.15, delay = 0 }: {
   type?: OscillatorType; volume?: number; delay?: number;
 } = {}) {
   const au = audio();
@@ -230,6 +230,10 @@ export const crowdFx = {
   gameWin() {
     void playCrowd('applause', { volume: 0.55, maxSeconds: 4.2 });
     void playCrowd('cheer1', { volume: 0.6, delay: 0.1 });
+  },
+  // Something went well in the middle of a game
+  cheer(volume: number) {
+    void playCrowd(randomCheer(), { volume, rate: vary() });
   },
   // Losing the game: short, polite applause for the winner
   gameLose() {
