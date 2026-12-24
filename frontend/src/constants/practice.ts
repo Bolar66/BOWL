@@ -25,7 +25,7 @@ export const firstLine = (): Line => ({ text: pick(FIRST) });
 export const waitingLine = (sure: boolean): Line => ({ text: pick(sure ? SURE : LEARNING) });
 
 export const moodAfter: Record<Outcome, Mood> = { loss: 'glad', win: 'sad', draw: 'sly' };
-export function lineAfter(mine: Hand, { outcome, guess }: PracticeReply): Line {
+export function lineAfter({ mine, outcome, guess }: PracticeReply): Line {
   if (outcome === 'draw') return { text: pick(['Same thought!', 'Great minds.', 'A draw. Again!']) };
   if (outcome === 'loss') {
     if (guess?.hand !== mine) return { text: pick(['Lucky me!', 'I’ll take it.']) };

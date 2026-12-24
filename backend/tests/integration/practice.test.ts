@@ -48,12 +48,13 @@ it('the hand of the bowl is told only after the hand of the player', async () =>
   expect(Object.keys(begun).sort()).toEqual(['best', 'game', 'seal']);
   expect(begun.seal).toMatch(/^[0-9a-f]{64}$/);
   const reply = await (await post('/hand', { game: begun.game, round: 1, hand: 'rock' })).json() as PracticeReply;
-  expect(Object.keys(reply).sort()).toEqual(['end', 'guess', 'hand', 'outcome', 'round', 'salt', 'seal']);
+  expect(Object.keys(reply).sort()).toEqual(['end', 'guess', 'hand', 'mine', 'outcome', 'round', 'salt', 'seal']);
 });
 
 it('a hand cannot be changed after the answer, and rounds cannot be skipped', async () => {
   const { game } = await start();
-  const first = await (await post('/hand', { game, round: 1, hand: 'rock' })).json();
+  const first = await (await post('/hand', { game, round: 1, hand: 'rock' })).json() as PracticeReply;
+  expect(first.mine).toBe('rock');
   expect(await (await post('/hand', { game, round: 1, hand: 'paper' })).json()).toEqual(first);
   expect((await post('/hand', { game, round: 3, hand: 'rock' })).status).toBe(409);
   expect((await post('/hand', { game, round: 2, hand: 'rock' })).status).toBe(200);

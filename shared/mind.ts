@@ -151,6 +151,8 @@ const hexOf = (bytes: Uint8Array) => [...bytes].map(b => b.toString(16).padStart
 
 export interface PracticeReply {
   round: number;
+  // The hand of the player that was counted. If its answer was lost on the way, the player may have picked another one after it.
+  mine: Hand;
   // The hand of the bowl, and the salt that opens its seal
   hand: Hand;
   salt: string;
@@ -185,7 +187,7 @@ export async function createPractice(random: () => number = Math.random) {
       if (!over) locked = await lock();
       const count = (what: Outcome) => moves.filter(m => m.outcome === what).length;
       return {
-        round: moves.length, hand, salt, outcome, guess, seal: over ? null : locked.seal,
+        round: moves.length, mine, hand, salt, outcome, guess, seal: over ? null : locked.seal,
         end: over ? { won: count('win'), lost: count('loss'), habits: habitsOf([moves]).slice(0, 2) } : null,
       };
     },

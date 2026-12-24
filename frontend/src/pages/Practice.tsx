@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PRACTICE_ROUNDS, sealOf, type Hand, type Outcome, type PracticeEnd, type PracticeReply } from '../../../shared/mind';
 import { meetTheBowl, type Opponent } from '../api/practice';
-import { AuthError } from '../api/request';
+import { AuthError, Refused } from '../api/request';
 import AudioSettingsSheet from '../components/AudioSettings';
 import BowlFace, { type Mood } from '../components/BowlFace';
 import HabitList from '../components/HabitList';
@@ -79,7 +79,8 @@ export default function Practice() {
     try {
       reply = await opponent.play(results.length + 1, mine);
     } catch (err) {
-      setGame(game);
+      // The server has forgotten the game, e.g. after a long break. The first page has the button for a new one.
+      setGame(err instanceof Refused && err.status === 409 ? null : game);
       failed(err);
       return;
     }
@@ -87,9 +88,9 @@ export default function Practice() {
     const opened = seal && await sealOf(reply.hand, reply.salt);
     const honest = seal && opened ? opened === seal : null;
     const now = [...results, reply.outcome];
-    setGame({ ...game, results: now, duel: { mine, reply, honest } });
+    setGame({ ...game, results: now, duel: { mine: reply.mine, reply, honest } });
     setMood(moodAfter[reply.outcome]);
-    setLine(lineAfter(mine, reply));
+    setLine(lineAfter(reply));
     sfx.flip();
     if (reply.outcome === 'win') sfx.win(); else if (reply.outcome === 'loss') sfx.lose(); else sfx.draw();
     next.current = setTimeout(() => {
@@ -121,14 +122,15 @@ export default function Practice() {
       </header>
 
       {game && (
-        <div className="practice-score">
+        <section className="practice-score" aria-label="Score">
           <div><b>{count('win')}</b><span>You</span></div>
           <div className="practice-rounds" aria-hidden="true">{Array.from({ length: PRACTICE_ROUNDS }, (_, i) => <i key={i} className={game.results[i] ?? ''} />)}</div>
           <div><b>{count('loss')}</b><span>Bowl</span></div>
-        </div>
+        </section>
       )}
 
       <main className={`practice-main ${end ? 'over' : ''}`}>
+        {playing && <h1 className="sr-only">{TITLE}</h1>}
         <div className="practice-scene">
           <p key={line.text} className="practice-says" aria-live="polite">{line.text}{line.small && <small>{line.small}</small>}</p>
           <div className="practice-bowl">
