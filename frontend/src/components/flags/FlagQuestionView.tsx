@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import Icon from '../Icon';
 import KeyHint from '../KeyHint';
@@ -43,6 +43,8 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
   const removed = hint?.index === question.index ? hint.removed ?? [] : [];
   const letters = hint?.index === question.index ? hint.letters : undefined;
   const mine = shown?.results.find(r => r.userId === myUserId);
+  const named = question.kind === 'choice' || question.kind === 'neighbours';
+  const hasOptions = named || question.kind === 'flagChoice';
 
   // The field is focused as soon as the question is drawn, so typing can start at once. On a touch screen the
   // game has its own keyboard, and inputMode="none" keeps the keyboard of the phone closed; a keyboard that
@@ -57,12 +59,12 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
   // Keys: 1–4 for the options, 1 and 2 for true or false. In a typed question the field gets the keys itself.
   const keyActions = question.kind === 'trueFalse'
     ? [() => onAnswer(true), () => onAnswer(false)]
-    : question.kind === 'choice' || question.kind === 'flagChoice'
+    : hasOptions
       ? question.options!.map((_, i) => (removed.includes(i) ? null : () => onAnswer(i)))
       : [];
   useNumberKeys(keyActions, !locked);
 
-  const canFifty = (question.kind === 'choice' || question.kind === 'flagChoice') && hintsLeft > 0 && removed.length === 0 && !locked;
+  const canFifty = hasOptions && hintsLeft > 0 && removed.length === 0 && !locked;
   const canLetters = question.kind === 'write' && hintsLeft > 0 && !letters && !locked;
 
   // The colour of an option at the reveal
@@ -115,6 +117,8 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
               <p className="flag-letters"><span className="sr-only">Hint: </span>{letters}</p>
             ) : question.kind === 'trueFalse' ? (
               <p className="flag-prompt">Is this the flag of {needsArticle(question.name!) && 'the '}<b>{question.name}</b>?</p>
+            ) : question.kind === 'neighbours' ? (
+              <p className="flag-prompt">{question.options![0]!.label!.includes(' & ') ? 'Which are its neighbours by land?' : 'Which is its neighbour by land?'}</p>
             ) : (
               <p className="flag-prompt">{question.kind === 'choice' ? 'Which country’s flag is this?' : touch && answered ? 'Answer locked in' : 'Type the name of the country'}</p>
             )}
@@ -122,11 +126,11 @@ export default function FlagQuestionView({ question, reveal, myUserId, marks, an
         </>
       )}
 
-      {question.kind === 'choice' && (
+      {named && (
         <div className="flag-options">
           {question.options!.map((o, i) => (
             <button key={i} className={`flag-option ${optionState(i)}`} disabled={locked || removed.includes(i)} onClick={() => onAnswer(i)} aria-keyshortcuts={String(i + 1)}>
-              <span>{o.label}</span>
+              <span>{o.label!.split(' & ').map((name, n) => <Fragment key={name}>{n > 0 && <span className="sr-only"> and </span>}<span className="flag-option-name">{name}</span></Fragment>)}</span>
               <OptionMark state={optionState(i)} />
               <KeyHint k={i + 1} />
             </button>

@@ -4,20 +4,20 @@
 
 export type QuizLevel = 'tourist' | 'backpacker' | 'globetrotter' | 'lottery';
 // Difficulties and question types: flagChoice = pick the flag, reveal = a pixelated flag sharpens, piece =
-// tiles open up, mirror = mirror image, trueFalse = is this the right flag
-export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'mirror' | 'trueFalse';
+// tiles open up, mirror = mirror image, trueFalse = is this the right flag, neighbours = which countries are next to it
+export type Extra = 'flagChoice' | 'reveal' | 'piece' | 'mirror' | 'trueFalse' | 'neighbours';
 
 export const QUIZ_LEVELS: QuizLevel[] = ['tourist', 'backpacker', 'globetrotter', 'lottery'];
-export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'];
+export const EXTRAS: Extra[] = ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'];
 
 export const isQuizLevel = (value: unknown): value is QuizLevel => QUIZ_LEVELS.includes(value as QuizLevel);
 
 // Which extras can be chosen at a level (the hardest level has no multiple choice)
 export const LEVEL_EXTRAS: Record<QuizLevel, Extra[]> = {
-  tourist: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
-  backpacker: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
+  tourist: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'],
+  backpacker: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'],
   globetrotter: ['reveal', 'piece', 'mirror'],
-  lottery: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse'],
+  lottery: ['flagChoice', 'reveal', 'piece', 'mirror', 'trueFalse', 'neighbours'],
 };
 
 export interface QuizSettings {

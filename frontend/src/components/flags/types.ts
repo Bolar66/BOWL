@@ -15,7 +15,7 @@ export interface FlagPlayer {
 export interface FlagQuestion {
   index: number;
   total: number;
-  kind: 'choice' | 'write' | 'flagChoice' | 'trueFalse';
+  kind: 'choice' | 'write' | 'flagChoice' | 'trueFalse' | 'neighbours';
   display: 'normal' | 'reveal' | 'piece' | 'mirror';
   image: string | null;
   options: { label?: string; image?: string }[] | null;
@@ -44,6 +44,8 @@ export interface FlagReveal {
   kind: FlagQuestion['kind'];
   correctOption: number | null;
   truth: boolean | null;
+  // How many neighbours the country has in all, if the question was about them
+  neighbours: number | null;
   results: RevealResult[];
   // How long the reveal is shown before the next flag
   nextInMs?: number;

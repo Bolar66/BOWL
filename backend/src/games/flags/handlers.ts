@@ -4,7 +4,7 @@ import type { FlagClientPayloads } from '../../../../shared/socketEvents';
 import { attachRooms } from '../roomConnection';
 import { clock } from './clock';
 import { backToLobby, startGame, stopWaiting, submitAnswer } from './game';
-import { fiftyFiftyHint, letterHint } from './quiz';
+import { fiftyFiftyHint, hasOptions, letterHint } from './quiz';
 import {
   isQuizLevel, MAX_PLAYERS, MAX_PRACTICE, VALID_CODES, broadcastRoom, createRoom, ensureHost, isRunning,
   playerSockets, publicQuestion, roomInfo, rooms, sanitizeSettings, setNamespace, type Player, type Room, type Settings,
@@ -51,7 +51,7 @@ export function attachFlagQuiz(namespace: Namespace) {
       if (player.hintsLeft <= 0 || player.usedHints.has(type)) return;
       let payload: Record<string, unknown> | null = null;
       if (type === 'letters' && q.kind === 'write') payload = { letters: letterHint(q.code) };
-      if (type === 'fifty' && (q.kind === 'choice' || q.kind === 'flagChoice')) {
+      if (type === 'fifty' && hasOptions(q)) {
         payload = { removed: fiftyFiftyHint(q).map(code => q.options!.indexOf(code)) };
       }
       if (!payload) return;

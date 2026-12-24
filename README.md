@@ -26,6 +26,7 @@ A mobile-first web app for playing quick real-time games with friends.
 **Flag Quiz**
 - Solo or with friends, four difficulty levels from well-known flags to typing the country name
 - Typed answers count in English and in Finnish, with a small spelling mistake forgiven for half the points
+- Geography too: some questions show a flag and ask which countries are its neighbours by land
 - Optional effects that make a question harder: a pixelated flag that sharpens, tiles that open across the flag, or a mirrored flag
 - Optional hints, personal records per level and length, and a practice round for missed flags
 

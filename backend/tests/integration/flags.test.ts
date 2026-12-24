@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import type { Question } from '../../src/games/flags/quiz';
-import { countryByCode } from '../../src/games/flags/quiz';
+import { countryByCode, hasOptions, rightOption } from '../../src/games/flags/quiz';
 import { clock } from '../../src/games/flags/clock';
 import { rooms } from '../../src/games/flags/rooms';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
@@ -9,6 +9,8 @@ import { countedUsage, generatedQuestions, poolMock } from './mocks';
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
+// A question that the next game begins with
+const next = vi.hoisted(() => ({ first: null as Question | null }));
 // The draw is real; the test only sees which questions were drawn
 vi.mock('../../src/games/flags/quiz', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/games/flags/quiz')>();
@@ -17,6 +19,8 @@ vi.mock('../../src/games/flags/quiz', async (importOriginal) => {
     ...actual,
     generateQuestions: (...args: Parameters<typeof actual.generateQuestions>) => {
       const qs = actual.generateQuestions(...args);
+      if (next.first) qs[0] = next.first;
+      next.first = null;
       generatedQuestions.push(qs);
       return qs;
     },
@@ -35,12 +39,12 @@ afterAll(async () => close());
 const NS = '/flags';
 
 function correctValue(q: Question): unknown {
-  if (q.kind === 'choice' || q.kind === 'flagChoice') return q.options!.indexOf(q.code);
+  if (hasOptions(q)) return q.options!.indexOf(rightOption(q));
   if (q.kind === 'trueFalse') return q.claim === q.code;
   return countryByCode(q.code).en;
 }
 function wrongValue(q: Question): unknown {
-  if (q.kind === 'choice' || q.kind === 'flagChoice') return q.options!.findIndex(c => c !== q.code);
+  if (hasOptions(q)) return q.options!.findIndex(c => c !== rightOption(q));
   if (q.kind === 'trueFalse') return q.claim !== q.code;
   return 'Not a country';
 }
@@ -212,6 +216,30 @@ describe('flag quiz: course of a game', () => {
 
     const state = await join(host, roomCode);
     expect(state.myAnswered).toBe(false);
+  });
+
+  it('neighbours: the flag and four pairs of countries, and the reveal tells how many there are', async () => {
+    const host = await connectAs(url, 1, 'Ville', NS);
+    const roomCode = await createRoom(host, { level: 'lottery' });
+    const guest = await connectAs(url, 2, 'Matti', NS);
+    await join(guest, roomCode);
+    next.first = { code: 'de', kind: 'neighbours', display: 'normal', options: ['es+pt', 'dk+pl', 'ua+md', 'ba+hr'], right: 'dk+pl', timeMs: 15_000 };
+    const question = waitFor(guest, 'fq:question');
+    host.emit('fq:start', {});
+    const seen = await question;
+    expect(seen).toMatchObject({ kind: 'neighbours', name: null, image: expect.stringMatching(/^\/api\/flags\/img\//) });
+    expect(seen.options.map((o: { label: string }) => o.label)).toEqual(['Spain & Portugal', 'Denmark & Poland', 'Ukraine & Moldova', 'Bosnia and Herzegovina & Croatia']);
+    // Nothing tells the right one before the reveal
+    expect(JSON.stringify(seen)).not.toMatch(/dk|"de"|right|Germany/);
+    const hint = waitFor(host, 'fq:hint');
+    host.emit('fq:hint', { index: 0, type: 'fifty' });
+    expect((await hint).removed).not.toContain(1);
+    const reveal = waitFor(guest, 'fq:reveal');
+    host.emit('fq:answer', { index: 0, value: 1 });
+    guest.emit('fq:answer', { index: 0, value: 3 });
+    const { results, ...told } = await reveal;
+    expect(told).toMatchObject({ name: 'Germany', correctOption: 1, neighbours: 9 });
+    expect(results).toEqual([expect.objectContaining({ userId: 1, correctness: 'full' }), expect.objectContaining({ userId: 2, correctness: 'wrong', label: 'Bosnia and Herzegovina & Croatia' })]);
   });
 
   it('a player who leaves during a pause is not waited for after it', async () => {
