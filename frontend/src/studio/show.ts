@@ -1,14 +1,14 @@
 import type { Topic } from '../../../shared/trivia';
 import type { ShowEvent, ShowListener, TriviaView } from '../components/trivia/types';
 import { createCrew } from './crew';
-import { LINES } from './lines';
+import { linesFor } from './lines';
 import { HOST_ID } from '../../../shared/trivia';
 import { endScenes } from './scenes/end';
 import { questionScenes } from './scenes/question';
 import { revealScenes } from './scenes/reveal';
 import { startScenes } from './scenes/start';
 import { topicsScenes } from './scenes/topics';
-import { loadLine, loadLines, setMood } from './sound';
+import { loadLines, setMood } from './sound';
 import type { Studio } from './studio';
 import { aside } from './talk';
 
@@ -30,8 +30,13 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
     question: question.question, reveal: reveal.revealed, over: end.ends,
   };
 
+  let loading = false;
   const listener: ShowListener = (event: ShowEvent, v, lateness) => {
     crew.setLate(lateness);
+    if (!loading) {
+      loading = true;
+      aside(loadLines(linesFor(v.room.solo)));
+    }
     switch (event.type) {
       case 'people': takePeople(v, false); return;
       case 'paused': end.rests(v); return;
@@ -64,7 +69,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
         return;
       }
       case 'topicPicked':
-        if (event.voice) aside(loadLine(event.voice));
+        if (event.voice) aside(loadLines([event.voice]));
         topics.topicPicked(v, event.topic, event.byUserId, event.boost, event.pot); return;
       case 'question': question.question(v); return;
       case 'clue': question.clue(v); return;
@@ -72,9 +77,6 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       case 'over': end.ends(v); return;
     }
   };
-
-  // The lines are loaded in the order in which the first game needs them
-  aside(loadLines(Object.keys(LINES)));
 
   return {
     listener,

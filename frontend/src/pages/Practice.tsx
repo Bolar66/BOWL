@@ -10,7 +10,7 @@ import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 import PickButtons from '../components/PickButtons';
 import RoomTools from '../components/RoomTools';
-import { setMusic } from '../constants/music';
+import { prepareSounds, setMusic } from '../constants/music';
 import { firstLine, lastLine, lineAfter, moodAfter, waitingLine, type Line } from '../constants/practice';
 import { sfx } from '../constants/sound';
 import { SYMBOL_INFO } from '../constants/symbols';
@@ -44,6 +44,7 @@ export default function Practice() {
   usePageTitle(TITLE);
 
   const playing = !!game && !game.end;
+  useEffect(() => { prepareSounds({ music: true }); }, []);
   useEffect(() => { setMusic(playing ? 'game' : 'menu'); }, [playing]);
   useEffect(() => () => clearTimeout(next.current), []);
 

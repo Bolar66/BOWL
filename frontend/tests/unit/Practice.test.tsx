@@ -8,7 +8,7 @@ import Practice from '../../src/pages/Practice';
 const { logout, call } = vi.hoisted(() => ({ logout: vi.fn(), call: vi.fn() }));
 vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ token: 'token', user: { id: 1, username: 'Aino' }, logout }) }));
 vi.mock('../../src/api/request', async original => ({ ...await original<object>(), request: call }));
-vi.mock('../../src/constants/music', () => ({ setMusic: () => {} }));
+vi.mock('../../src/constants/music', () => ({ setMusic: () => {}, prepareSounds: () => {} }));
 
 // A server that plays by the same rules, and may open the wrong seal
 let practice: Awaited<ReturnType<typeof createPractice>>;

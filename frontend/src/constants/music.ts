@@ -1,13 +1,14 @@
-import { getAudioContext, musicOutput, onAudioRecreated, setMusicMuffled, unlockAudioOnFirstGesture } from './audioEngine';
+import { getAudioContext, getAudioSettings, musicOutput, onAudioRecreated, setMusicMuffled, subscribeAudioSettings, unlockAudioOnFirstGesture } from './audioEngine';
 import { preloadCrowd } from './sound';
 
 // Background music (CC0, OpenGameArt): calm lo-fi in the menus, more intense lo-fi techno in a game. The
-// tracks are normalised to the same loudness (−20 LUFS), so the change does not jump.
+// tracks are normalised to the same loudness (−20 LUFS), so the change does not jump. Browsers keep the files for a month:
+// a track that changes needs a new file name.
 export type MusicTrack = 'menu' | 'game';
 
 const TRACKS: Record<MusicTrack, string> = {
-  menu: '/music/menu-lofi-again.mp3',
-  game: '/music/game-kuia.mp3',
+  menu: '/music/menu-lofi-again-96.mp3',
+  game: '/music/game-kuia-112.mp3',
 };
 const CROSSFADE_SECONDS = 1.6;
 
@@ -15,6 +16,10 @@ const buffers = new Map<MusicTrack, Promise<AudioBuffer | null>>();
 let wanted: MusicTrack | null = null;
 let playing: { track: MusicTrack; source: AudioBufferSourceNode; gain: GainNode } | null = null;
 let unlocked = false;
+// What a game will need soon
+const soon = { music: false, crowd: false };
+
+const musicIsOn = () => { const { muted, music } = getAudioSettings(); return !muted && music > 0; };
 
 function load(track: MusicTrack): Promise<AudioBuffer | null> {
   let p = buffers.get(track);
@@ -53,7 +58,8 @@ async function switchTo(track: MusicTrack | null) {
     old.gain.gain.setTargetAtTime(0, a.currentTime, CROSSFADE_SECONDS / 4);
     old.source.stop(a.currentTime + CROSSFADE_SECONDS * 1.5);
   }
-  if (!track) return;
+  // Somebody who has turned the music off does not download it
+  if (!track || !musicIsOn()) return;
 
   const buffer = await load(track);
   // The wanted track may have changed during the load
@@ -82,11 +88,28 @@ export function setMusic(track: MusicTrack | null) {
 unlockAudioOnFirstGesture(() => {
   unlocked = true;
   void switchTo(wanted);
-  // Both tracks are loaded in the background beforehand, so that the change at the start of a game is instant
-  void load('menu');
-  void load('game');
-  preloadCrowd();
+  loadSoon();
 });
+// The sounds may be turned on later
+subscribeAudioSettings(() => {
+  if (!unlocked) return;
+  void switchTo(wanted);
+  loadSoon();
+});
+
+function loadSoon() {
+  const { muted, sfx } = getAudioSettings();
+  if (soon.music && musicIsOn()) void load('game');
+  if (soon.crowd && !muted && sfx > 0) preloadCrowd();
+}
+
+// The sounds of a game are loaded when the player is in its room, so that they are ready when the game starts, and a
+// visit to the menus stays light. The trivia show and the shuffleboard have no music of their own here.
+export function prepareSounds({ music }: { music: boolean }) {
+  soon.crowd = true;
+  if (music) soon.music = true;
+  if (unlocked) loadSoon();
+}
 
 // Hidden surprise: the music slows down and fades for a moment, as if everything went into slow motion
 export function setMusicHazy(hazy: boolean) {

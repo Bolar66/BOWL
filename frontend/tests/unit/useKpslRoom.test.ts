@@ -13,7 +13,7 @@ vi.mock('../../src/constants/sound', () => {
   });
   return { sfx: effects(), crowdFx: effects() };
 });
-vi.mock('../../src/constants/music', () => ({ setMusic: vi.fn(), setMusicHazy: vi.fn() }));
+vi.mock('../../src/constants/music', () => ({ setMusic: vi.fn(), setMusicHazy: vi.fn(), prepareSounds: vi.fn() }));
 vi.mock('../../src/constants/audioEngine', () => ({ duckMusic: vi.fn(), setMusicMuffled: vi.fn() }));
 
 const player = (userId: number, username: string, isHost = false) =>

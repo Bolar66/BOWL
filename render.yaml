@@ -102,7 +102,14 @@ services:
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
-      # The recordings of the trivia host are loaded once in an evening, not again for every line
+      # The recordings are the biggest part of what a player downloads, so they are loaded once in a month. A sound that
+      # changes needs a new file name.
       - path: /voice/*
         name: Cache-Control
-        value: public, max-age=86400
+        value: public, max-age=2592000
+      - path: /music/*
+        name: Cache-Control
+        value: public, max-age=2592000
+      - path: /sfx/*
+        name: Cache-Control
+        value: public, max-age=2592000
