@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
 import { isRoomPath } from './constants/roomPath';
+import XRayKey from './xray/XRayKey';
 
 // Pages are loaded only when they are opened: the first load has only the shell of the app and the page being
 // opened, and e.g. the game rooms with their animations are fetched when a game is entered.
@@ -194,6 +195,7 @@ function App() {
             <AppRoutes />
           </PresenceProvider>
           <ServerWake />
+          <XRayKey />
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>

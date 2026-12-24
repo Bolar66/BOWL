@@ -1,6 +1,7 @@
 import { io, type ManagerOptions, type Socket, type SocketOptions } from 'socket.io-client';
 import { SERVER_URL } from '../config';
 import { currentToken } from '../context/authStorage';
+import { record } from '../xray/log';
 
 // The connections that stay open while the app is used: the rooms of the games, and the notices of the app. They can share
 // one connection to the server, so all of them have the same options.
@@ -29,6 +30,12 @@ export function liveConnection(namespace: '' | '/presence' | '/flags' | '/trivia
     // The token is read for every connection: a renewed one does not interrupt a game
     auth: (cb) => { used = currentToken(); cb({ token: used }); },
   });
+  // The X-ray shows the messages of the games, without the questions about what time it is
+  if (namespace !== '/presence') {
+    const keep = (out: boolean) => (name: string, data: unknown) => { if (!name.endsWith(':time')) record(namespace, out, name, data); };
+    socket.onAny(keep(false));
+    socket.onAnyOutgoing(keep(true));
+  }
   const tryAgain = () => {
     clearTimeout(retry);
     retry = setTimeout(() => socket.connect(), Math.min(RETRY_MS * 2 ** retries, LONGEST_RETRY_MS));

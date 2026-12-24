@@ -49,6 +49,9 @@ A mobile-first web app for playing quick real-time games with friends.
 - The camera knows how a throw will end before it is shown, so it can slow down for a close one and replay the best ones. The other player is seen aiming with a hand of their own
 - A turn lasts 30 seconds. If the time runs out or a player leaves, Otto throws for them
 
+**X-ray**
+- Press X during a game to see the messages that the server really sends. The panel looks for the right answer in them, and tells which message brought it and how long after the question ([`xray/log.ts`](frontend/src/xray/log.ts))
+
 **Social**
 - Accounts or instant guest play (a guest can later add a password and keep their stats)
 - Friends via friend codes, online status, game invites, public profiles with statistics

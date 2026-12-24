@@ -29,6 +29,9 @@ export class FakeSocket {
     return this;
   };
 
+  onAny = () => this;
+  onAnyOutgoing = () => this;
+
   emit = (event: string, payload?: unknown) => {
     this.sent.push({ event, payload });
     return this;
