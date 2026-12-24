@@ -34,6 +34,7 @@ A mobile-first web app for playing quick real-time games with friends.
 **Brain Bowl (trivia)**
 - A quiz show in a 3D TV studio (three.js): each player stands behind a podium, and the host is a bowl that juggles the topics, speaks and reacts to the answers
 - Solo with records, or 2–6 players in a room; everyone picks a topic equally often
+- The view behind the studio follows the time of the year: paper stars at Christmas, fireworks at New Year, northern lights in winter and a white night in summer (`?season=summer` in the address of a game shows another one)
 - 700 questions in seven topics, each stored with its sources and a short explanation of the answer, and six kinds of tasks: four options, a measuring stick, put in order, pick the right ones, clues, and true or false
 - Every topic has a pot that grows until somebody picks it. The picker wins it with a good answer; otherwise those who knew steal it
 - The server remembers which questions each player has had, and gives a room the ones its players have seen least

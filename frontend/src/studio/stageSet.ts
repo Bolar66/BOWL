@@ -3,6 +3,7 @@ import type { Frame } from './cue';
 import { PAWN } from './contestants';
 import { beam, BONE, drawing, glow, halo, LIME, mat, mesh, random, roundBox, toward } from './parts';
 import { paintScreen, paintWipe, SCREEN_SIZE, type ScreenState } from './screen';
+import { createSeason, seasonNow } from './seasons';
 
 // The set of the studio: the floor, the big screen, the lights, the audience and the player's own podium
 
@@ -210,6 +211,7 @@ export function createStageSet(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     return b;
   });
 
+  const updateSeason = createSeason(scene, seasonNow(), calm);
   const screen = createBigScreen(scene, calm);
   const moveAudience = createAudience(scene);
   const confetti = createConfetti(scene, calm);
@@ -239,6 +241,7 @@ export function createStageSet(scene: THREE.Scene, renderer: THREE.WebGLRenderer
       screen.light.material.opacity = tense ? 0.04 : 0.12 + cheer * 0.08 + pulse * 0.02;
       screen.update();
       confetti.update(frame);
+      updateSeason(frame);
     },
   };
 }
