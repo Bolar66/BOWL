@@ -63,7 +63,7 @@ test('two players answer the same flag, and one comes back after closing the pag
 
 test('two players throw in turn at the same table', async ({ page: host, guest, friend }) => {
   // Slow without a graphics card: a throw is shown from beginning to end
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await host.goto('/shuffleboard');
   await host.getByRole('button', { name: 'Create a room' }).click();
   await expect(host).toHaveURL(/\/shuffleboard\/[A-Z0-9]{4}$/);
@@ -73,13 +73,13 @@ test('two players throw in turn at the same table', async ({ page: host, guest, 
 
   // The draw tells who begins. The other one sees the weight go, and has the next turn.
   const spin = (page: Page) => page.getByRole('slider');
-  await expect.poll(async () => (await spin(host).isEnabled()) || (await spin(visitor).isEnabled()), { timeout: 40_000 }).toBe(true);
+  await expect.poll(async () => (await spin(host).isEnabled()) || (await spin(visitor).isEnabled()), { timeout: 80_000 }).toBe(true);
   const [first, second] = (await spin(host).isEnabled()) ? [host, visitor] : [visitor, host];
   await first.keyboard.press('ArrowUp');
   await first.keyboard.press('Enter');
   await expect(first.getByRole('img', { name: '3 weights left' })).toBeVisible({ timeout: 20_000 });
   await expect(second.getByRole('img', { name: '3 weights left' })).toBeVisible({ timeout: 30_000 });
-  await expect(spin(second)).toBeEnabled({ timeout: 40_000 });
+  await expect(spin(second)).toBeEnabled({ timeout: 60_000 });
 
   // The bot plays for the one who leaves
   await second.goto('/games');

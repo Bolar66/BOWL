@@ -24,7 +24,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // The computer that runs the tests has no graphics card, so every pixel of the 3D games is drawn by the processor. At
+    // the density of the real screen the games would draw four times as many of them.
+    { name: 'mobile', use: { ...devices['Pixel 7'], deviceScaleFactor: 1 } },
     // The engine of Safari: every browser of an iPhone uses it
     { name: 'iphone', use: { ...devices['iPhone 14'], channel: undefined } },
   ],
