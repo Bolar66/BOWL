@@ -1,14 +1,15 @@
 import type { Namespace } from 'socket.io';
 import { triviaSchemas } from '../../realtime/schemas';
 import type { TriviaClientPayloads } from '../../../../shared/socketEvents';
-import type { TriviaSettings } from '../../../../shared/trivia';
+import { HOST_ID, type TriviaSettings } from '../../../../shared/trivia';
+import { TokenBucket } from '../../realtime/tokenBucket';
 import { attachRooms } from '../roomConnection';
 import { chipsDone, dropChip } from './chipPhase';
 import { clock } from './clock';
 import { backToLobby, isRunning, pickTopic, startGame, stateOfPhase, stopWaiting, submitAnswer } from './game';
 import { answerOpening } from './openingPhase';
 import {
-  MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, handOf, roomInfo, rooms, sanitizeSettings,
+  MAX_PLAYERS, broadcastRoom, createRoom, currentRound, ensureHost, handOf, roomEmit, roomInfo, rooms, sanitizeSettings,
   setNamespace, type Player, type Room,
 } from './rooms';
 
@@ -33,6 +34,13 @@ export function attachTrivia(namespace: Namespace) {
     // Runs only when the player is in a room
     const inRoom = (action: (room: Room) => unknown) => { const room = currentRoom(); if (room) action(room); };
 
+    // Something is thrown at another player or at the host. Nobody is disturbed while they think.
+    const throws = new TokenBucket(4, 0.7);
+    on('tv:throw', ({ to, what }) => inRoom(room => {
+      if (!isRunning(room) || room.paused || room.phase === 'question' || room.phase === 'opening' || to === userId) return;
+      if (to !== HOST_ID && !room.players.get(to)?.sockets.size) return;
+      if (throws.take()) roomEmit(room, 'tv:thrown', { from: userId, to, what });
+    }));
     on('tv:openingAnswer', ({ value }) => inRoom(room => answerOpening(room, userId, value)));
     on('tv:chip', (chip) => inRoom(room => dropChip(room, userId, chip)));
     on('tv:chipsDone', () => inRoom(room => chipsDone(room, userId)));

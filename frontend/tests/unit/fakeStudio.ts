@@ -14,12 +14,13 @@ export function fakeStudio() {
   const screens: ScreenState[] = [];
   const crowned: (Person | null)[] = [];
   const up = new Set<Topic>();
+  const thrown: { target: unknown; what: string }[] = [];
   const topics = Object.fromEntries(TOPICS.map(topic => [topic, { topic, look: false, pot: 0, ...{ group: FIELDS.group(), tag: FIELDS.tag() }, setPot(pot: number) { this.pot = pot; } }]));
   let contestants: { who: Person }[] = [];
   const show = (state: ScreenState) => { screens.push(state); };
   const studio = {
     cue, wide: true, calm: true, onGrab: null as ((x: number, y: number) => void) | null,
-    freshBubble() {}, setCovered() {}, placeBoards() {}, ownHand: () => new THREE.Vector3(),
+    freshBubble() {}, setCovered() {}, placeBoards() {}, ownHand: () => new THREE.Vector3(), throwing: { fling: (_from: THREE.Vector3, target: unknown, what: string) => { thrown.push({ target, what }); } },
     toPage: (p: THREE.Vector3) => ({ x: p.x, y: p.y }),
     host: { hide() {}, enter() {}, feel() {}, squeeze() {} },
     set: { screen: { set: show, wipe: show, redraw() {} }, own: { setLamp() {} }, confetti: { fire() {} } },
@@ -40,5 +41,5 @@ export function fakeStudio() {
       crownTo() {}, rest() {}, hop() {}, lock() {}, handOf: () => new THREE.Vector3(),
     },
   };
-  return { studio: studio as unknown as Studio, cue, screens, crowned, up, topics, titles: () => screens.map(s => s.title).filter(t => t !== undefined) };
+  return { studio: studio as unknown as Studio, cue, screens, crowned, up, topics, thrown, titles: () => screens.map(s => s.title).filter(t => t !== undefined) };
 }

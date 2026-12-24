@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { answerText } from './answerText';
+import ReportQuestion from './ReportQuestion';
 import TopicIcon from './TopicIcon';
 import type { AnsweredQuestion } from './types';
 
@@ -12,6 +13,7 @@ export default function AnswerCard({ question, ref }: { question: AnsweredQuesti
       <span className="tv-card-topic"><TopicIcon topic={question.topic} size={20} /></span>
       {!list && <b>{answerText(question, question.solution)}</b>}
       <p>{question.fact}</p>
+      {question.id && <ReportQuestion key={question.id} id={question.id} />}
     </aside>
   );
 }

@@ -166,6 +166,8 @@ export const studioFx = {
   land: effect((r, at) => { tone(r, r.fx, 40, at, 0.2, { type: 'sine', volume: 0.7, slide: -9 }); noise(r, r.fx, at, 0.12, 420, 0.8, 0.5); }),
   whoosh: effect((r, at) => { for (let i = 0; i < 9; i++) noise(r, r.fx, at + i * 0.035, 0.09, 500 + i * 330, 1.6, 0.06 + i * 0.022); }),
   grab: effect((r, at) => { tone(r, r.fx, 60, at, 0.1, { type: 'square', volume: 0.1, slide: 12 }); noise(r, r.fx, at, 0.12, 3000, 1, 0.3); }),
+  fling: effect((r, at) => { for (let i = 0; i < 6; i++) noise(r, r.fx, at + i * 0.045, 0.09, 700 + i * 260, 2, 0.05 + i * 0.02); }),
+  splat: effect((r, at) => { noise(r, r.fx, at, 0.16, 900, 0.7, 0.55); noise(r, r.fx, at + 0.05, 0.22, 420, 1, 0.4); tone(r, r.fx, 45, at, 0.18, { type: 'sine', volume: 0.45, slide: -12 }); }),
   // A drum roll of the given length in milliseconds
   roll: effect((r, at, ms: number) => { const length = ms / 1000; for (let x = 0; x < length; x += 0.045) noise(r, r.fx, at + x, 0.06, 210, 1.2, 0.25 + (0.5 * x) / length); }),
   hit: effect((r, at) => { noise(r, r.fx, at, 0.9, 5200, 0.4, 0.35, 'highpass'); tone(r, r.fx, 33, at, 0.5, { type: 'sine', volume: 0.7, slide: -6 }); }),

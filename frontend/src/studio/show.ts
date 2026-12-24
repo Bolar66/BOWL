@@ -2,6 +2,7 @@ import type { Topic } from '../../../shared/trivia';
 import type { ShowEvent, ShowListener, TriviaView } from '../components/trivia/types';
 import { createCrew } from './crew';
 import { LINES } from './lines';
+import { HOST_ID } from '../../../shared/trivia';
 import { endScenes } from './scenes/end';
 import { questionScenes } from './scenes/question';
 import { revealScenes } from './scenes/reveal';
@@ -15,7 +16,7 @@ import { aside } from './talk';
 // decides what happens and when, and each of its messages starts a scene (scenes/).
 
 export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
-  const { set, host, cast } = studio;
+  const { set, host, cast, throwing } = studio;
   const crew = createCrew(studio, bubble, myId);
   const { takePeople } = crew;
   const start = startScenes(crew);
@@ -56,6 +57,12 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       case 'chipHidden': topics.chipHidden(event.userId); return;
       case 'topics': takePeople(v, true); topics.topics(v); return;
       case 'chipsDone': return;
+      case 'thrown': {
+        const thrower = cast.find(event.from);
+        const target = event.to === HOST_ID ? 'host' : event.to === myId ? null : cast.find(event.to);
+        if (target !== undefined) throwing.fling(thrower ? cast.handOf(thrower) : studio.ownHand(), target, event.what);
+        return;
+      }
       case 'topicPicked':
         if (event.voice) aside(loadLine(event.voice));
         topics.topicPicked(v, event.topic, event.byUserId, event.boost, event.pot); return;

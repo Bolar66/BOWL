@@ -534,6 +534,49 @@ describe('trivia quiz: clues', () => {
   });
 });
 
+describe('trivia quiz: throwing things', () => {
+  it('everyone sees what flies between the questions, and nothing flies while a question is open', async () => {
+    const { host, guest, roomCode } = await twoPlayers();
+    // Not in the lobby
+    const quiet = expectNoEvent(host, 'tv:thrown', 80);
+    guest.emit('tv:throw', { to: 1, what: 'tomato' });
+    await quiet;
+    TIMING.start = 300;
+    const starting = waitFor(host, 'tv:starting');
+    host.emit('tv:start', {});
+    await starting;
+    const seen = waitFor(host, 'tv:thrown');
+    guest.emit('tv:throw', { to: 1, what: 'tomato' });
+    expect(await seen).toMatchObject({ from: 2, to: 1, what: 'tomato' });
+    const atHost = waitFor(host, 'tv:thrown');
+    guest.emit('tv:throw', { to: 0, what: 'rose' });
+    expect(await atHost).toMatchObject({ from: 2, to: 0, what: 'rose' });
+    // Not at oneself, at a stranger, or something that does not exist
+    const nothing = expectNoEvent(host, 'tv:thrown', 80);
+    for (const wrong of [{ to: 2, what: 'rose' }, { to: 99, what: 'rose' }, { to: 1, what: 'brick' }]) guest.emit('tv:throw', wrong);
+    await nothing;
+    for (const phase of ['question', 'opening'] as const) {
+      rooms.get(roomCode)!.phase = phase;
+      const still = expectNoEvent(host, 'tv:thrown', 80);
+      guest.emit('tv:throw', { to: 1, what: 'tomato' });
+      await still;
+    }
+  });
+
+  it('nobody can fill the studio with tomatoes', async () => {
+    const { host, guest } = await twoPlayers();
+    TIMING.start = 500;
+    const starting = waitFor(host, 'tv:starting');
+    host.emit('tv:start', {});
+    await starting;
+    let count = 0;
+    host.on('tv:thrown', () => { count++; });
+    for (let i = 0; i < 15; i++) guest.emit('tv:throw', { to: 1, what: 'tomato' });
+    await sleep(150);
+    expect(count).toBe(4);
+  });
+});
+
 describe('trivia quiz: rooms', () => {
   it('rejects an unknown room, a stranger in a solo game and a game that is already running', async () => {
     const host = await connectAs(url, 1, 'Ville', NS);

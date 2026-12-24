@@ -111,7 +111,7 @@ export default function TriviaRoom() {
       {view && user && !flat && <TriviaStage myId={user.id} active={onAir} subscribe={subscribe} desk={desk} catchRef={catchRef} onFail={() => setFlat(true)} />}
 
       {onAir && view && user ? (
-        <OnAir view={view} myId={user.id} socket={socket} onAnswer={answer} flat={flat} onDesk={changeDesk} catchRef={catchRef} bubbles={chat.bubbles} tools={tools} />
+        <OnAir view={view} myId={user.id} socket={socket} onAnswer={answer} flat={flat} onDesk={changeDesk} catchRef={catchRef} subscribe={subscribe} bubbles={chat.bubbles} tools={tools} />
       ) : (
         <header className="room-topbar">
           <button className="icon-btn" onClick={leave} aria-label="Leave" title="Leave"><Icon name="back" size={22} /></button>

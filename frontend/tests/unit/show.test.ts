@@ -76,6 +76,16 @@ describe('the show', () => {
     expect(lastTitle()).toBe('Brain Bowl');
   });
 
+  it('things fly to the other players, to the host and to the player, but not to somebody who is not there', () => {
+    tell({ type: 'thrown', from: VILLE, to: AINO, what: 'tomato' }, viewOf());
+    tell({ type: 'thrown', from: AINO, to: 0, what: 'rose' }, viewOf());
+    tell({ type: 'thrown', from: AINO, to: VILLE, what: 'confetti' }, viewOf());
+    tell({ type: 'thrown', from: AINO, to: 77, what: 'tomato' }, viewOf());
+    expect(fake.thrown).toEqual([
+      { target: expect.objectContaining({ who: expect.objectContaining({ userId: AINO }) }), what: 'tomato' }, { target: 'host', what: 'rose' }, { target: null, what: 'confetti' },
+    ]);
+  });
+
   it('the player who chooses may tap a ball, and the others see who is choosing', async () => {
     const caught: string[] = [];
     show.onCatch = topic => { caught.push(topic); };

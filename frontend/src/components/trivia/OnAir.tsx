@@ -14,9 +14,10 @@ import ClockBar from './ClockBar';
 import FlatShow from './FlatShow';
 import { stepsOf } from './revealTiming';
 import Strip from './Strip';
+import ThrowTray, { ThrownNotes } from './ThrowTray';
 import { ChipHand, TopicChoice } from './TopicPanel';
 import type { Desk } from './TriviaStage';
-import type { TriviaView } from './types';
+import type { ShowListener, TriviaView } from './types';
 import Waiting from './Waiting';
 
 // How long the locked answer is seen before the player looks up again
@@ -44,13 +45,14 @@ interface OnAirProps {
   flat: boolean;
   onDesk: (desk: Desk) => void;
   catchRef: React.RefObject<((topic: Topic) => void) | null>;
+  subscribe: (listener: ShowListener) => () => void;
   bubbles: Record<number, BubbleData>;
   tools: ReactNode;
 }
 
 // The game while the show is on: the top bar, and at the bottom the panel where the player answers and chooses. The studio
 // is behind them.
-export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catchRef, bubbles, tools }: OnAirProps) {
+export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catchRef, subscribe, bubbles, tools }: OnAirProps) {
   const { room, phase, opening, chips, offer, question, reveal, hand, myAnswer, answered, shown } = view;
   const paused = !!room.paused;
   const low = useMedia(LOW);
@@ -163,6 +165,10 @@ export default function OnAir({ view, myId, socket, onAnswer, flat, onDesk, catc
         })}
       </div>
 
+      {!question && phase !== 'opening' && !paused && phase !== 'starting' && !panel && !deskUp && (
+        <ThrowTray others={room.players.filter(p => p.userId !== myId && p.connected)} onThrow={(to, what) => socket?.emit('tv:throw', { to, what })} />
+      )}
+      {flat && <ThrownNotes players={room.players} myId={myId} subscribe={subscribe} />}
       {flat && <FlatShow key={phase} view={view} myId={myId} peeking={peeking} />}
 
       <div className={`tv-desk ${deskUp ? 'up' : ''}`} ref={deskRef} inert={!deskUp}>

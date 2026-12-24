@@ -1,6 +1,6 @@
 import type { AvatarData } from '../Avatar';
 import type { ChatMessage } from '../../constants/chat';
-import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, Stick, Topic, TriviaSettings } from '../../../../shared/trivia';
+import type { AnswerValue, ChipReason, NumberFormat, OpeningKind, PotOutcome, QuestionKind, Stick, Throwable, Topic, TriviaSettings } from '../../../../shared/trivia';
 
 // What the server sends in the trivia quiz (backend/src/games/trivia/rooms.ts and game.ts)
 
@@ -92,6 +92,8 @@ export interface TriviaResult {
 
 export interface AnsweredQuestion {
   index: number;
+  // The number of the question in the question bank. An older server does not tell it.
+  id?: string;
   topic: Topic;
   kind: QuestionKind;
   text: string;
@@ -180,6 +182,7 @@ export interface TriviaView {
 export type ShowEvent =
   | { type: 'sync' | 'lobby' | 'people' | 'paused' | 'starting' | 'opening' | 'green' | 'order' | 'chips' | 'topics' | 'question' | 'clue' | 'reveal' | 'over' }
   | { type: 'openingAnswered' | 'answered' | 'chipHidden' | 'chipsDone'; userId: number }
+  | { type: 'thrown'; from: number; to: number; what: Throwable }
   | { type: 'chipDropped'; userId: number; topic: Topic; value: number; pots: Pots }
   | { type: 'topicPicked'; topic: Topic; byUserId: number | null; boost: number; pot: number; voice?: string };
 
