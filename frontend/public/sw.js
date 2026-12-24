@@ -80,6 +80,8 @@ self.addEventListener('fetch', (event) => {
 
 // The app tells which of its files were loaded before this worker was in charge, so that it opens without a connection too
 self.addEventListener('message', (event) => {
+  // Only the app itself can send a message here, and this makes sure of it
+  if (event.origin !== self.location.origin) return;
   const paths = (event.data?.keep ?? []).filter(path => typeof path === 'string' && path.startsWith('/assets/'));
   if (paths.length === 0) return;
   event.waitUntil((async () => {
