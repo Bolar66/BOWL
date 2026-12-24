@@ -90,6 +90,16 @@ describe('the table of Ten Bowls', () => {
     expect(bowl('Kimchi')).toHaveAccessibleName(/wrong/);
   });
 
+  it('the points above change only when the bowl is up', () => {
+    const seats = (mine: number, state: 'in' | 'out'): Table['seats'] => [{ userId: ME, points: mine, state }, { userId: AINO, points: 20, state: 'in' }];
+    const { rerender } = render(show(tableOf({ seats: seats(50, 'in') })));
+    const mine = () => screen.getAllByRole('listitem')[0]!.textContent;
+    rerender(show(tableOf({ turnId: null, opened: [{ option: 2, right: false, userId: ME }], move: { kind: 'wrong', userId: ME, option: 2, points: -50 }, seats: seats(0, 'out') })));
+    expect(mine()).toContain('50You plays');
+    pass(950);
+    expect(mine()).toContain('You is out');
+  });
+
   it('at the end every answer is seen, and why', () => {
     const over = { id: 'ten-food-japan', solution: [0, 1, 4, 5, 7], fact: 'Pho is from Vietnam.', sources: [], alone: false, last: false, explainMs: 0, nextInMs: 5_000, elapsedMs: 0 };
     render(show(tableOf({ turnId: null, opened: [{ option: 0, right: true, userId: ME }], over })));
