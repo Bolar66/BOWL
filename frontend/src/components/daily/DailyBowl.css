@@ -1,0 +1,12 @@
+/* The bowl of the day, with the date on its side */
+.daily-bowl .bowl-front text { fill: var(--bowl-text, var(--bg)); font: 700 58px var(--font-display); letter-spacing: -0.04em; }
+/* The two balls on the top are a little higher than the pieces of the other bowls */
+.daily-bowl { margin-top: 7px; }
+.daily-drop { display: block; }
+.daily-ball { display: block; width: 30cqw; height: 30cqw; }
+.daily-ball circle { fill: #3A4130; }
+.daily-ball path { fill: none; stroke: #F3F5EA; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.daily-ball.right circle { fill: #D4FF3A; }
+.daily-ball.partly circle { fill: #FFB547; }
+.daily-ball:is(.right, .partly) path { stroke: #12150C; }
+.daily-ball.empty circle { r: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 5 6; opacity: 0.45; }

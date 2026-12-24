@@ -16,6 +16,7 @@ export type UsageMetric =
   | `flags_${'started' | 'finished'}_${FlagPlayKind}`
   | `trivia_${'started' | 'finished'}_${TriviaPlayKind}`
   | `shuffleboard_${'started' | 'finished'}_${ShuffleboardPlayKind}`
+  | `daily_${'started' | 'finished'}_solo`
   | 'account_guest'
   | 'account_registered';
 
