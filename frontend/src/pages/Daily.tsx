@@ -24,7 +24,8 @@ const NO_CLOCK = { opensAt: 0, endsAt: 0, timeMs: 0 };
 
 // The Daily Bowl: five tasks, the same for everyone on the same day, and one try at each
 export default function Daily() {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
+  const myId = user?.id;
   const navigate = useNavigate();
   const [daily, setDaily] = useState<DailyData | null>(null);
   // The task whose answer is being looked at
@@ -45,10 +46,10 @@ export default function Daily() {
     if (!token) return;
     getDaily(token).then(data => {
       setError('');
-      if (data.answers.length === DAILY_TASKS) rememberDaily(data.day, data.answers.map(a => a.credit));
+      if (myId && data.answers.length === DAILY_TASKS) rememberDaily(myId, data.day, data.answers.map(a => a.credit));
       setDaily(data);
     }).catch(failed);
-  }, [token, failed]);
+  }, [token, myId, failed]);
   useEffect(load, [load]);
   // The answer buttons have gone, so the keyboard goes on from the next step
   useEffect(() => { if (shown !== null) next.current?.focus({ preventScroll: true }); }, [shown]);
@@ -86,6 +87,9 @@ export default function Daily() {
   const task = daily?.tasks[index];
   const reply = shown === null ? undefined : daily?.answers[shown];
   const over = !!daily && !task;
+  const waiting = (text: string) => (error
+    ? <><p className="alert alert-danger" role="alert">{error}</p><button className="btn btn-primary" onClick={load}>Try again</button></>
+    : <p className="muted" role="status">{text}</p>);
 
   return (
     <div className={`room-page daily ${over ? 'over' : ''}`}>
@@ -100,7 +104,7 @@ export default function Daily() {
 
       {!daily ? (
         <main className="daily-main daily-wait">
-          {error ? <><p className="alert alert-danger" role="alert">{error}</p><button className="btn btn-primary" onClick={load}>Try again</button></> : <p className="muted" role="status">Getting the bowl of today…</p>}
+          {waiting('Getting the bowl of today…')}
         </main>
       ) : (
         <main className="daily-main">
@@ -114,7 +118,7 @@ export default function Daily() {
               <h1 ref={top} tabIndex={-1}>{task.text}</h1>
               {index === 0 && !reply && <p className="daily-rule">One try at each task. Everyone gets the same five today.</p>}
               {task.image && <img className="daily-flag" src={task.image} alt="The flag of the question" />}
-              {error && <p className="alert alert-danger" role="alert">{error}</p>}
+              {error && !reply && <p className="alert alert-danger" role="alert">{error}</p>}
               {reply ? (
                 <>
                   <DailyReveal task={task} answer={reply} />
@@ -127,7 +131,7 @@ export default function Daily() {
                 </div>
               )}
             </section>
-          ) : daily.friends ? <DailyResult key={daily.day} daily={daily} onNextDay={load} /> : <p className="muted" role="status">Counting…</p>}
+          ) : daily.friends ? <DailyResult key={daily.day} daily={daily} onNextDay={load} /> : waiting('Counting…')}
         </main>
       )}
       <AudioSettingsSheet open={audioOpen} onClose={() => setAudioOpen(false)} />
