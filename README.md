@@ -22,6 +22,8 @@ A mobile-first web app for playing quick real-time games with friends.
 - Ready check before the game, pause menu, and reconnecting to a game in progress
 - A ring timer that shows who has already picked; the hands meet in the middle of the bowl, where the winning one lands on top
 - A tiebreaker when several players reach the win target in the same round
+- Beat the Bowl, a practice mode of 30 quick rounds: the bowl learns how you play and tells your habits at the end. Its hand is locked with a SHA-256 seal before you pick, and your own browser opens the seal. Without a connection the same game runs in the browser
+- Your own profile tells how easy you are to read, counted from your latest hands
 
 **Flag Quiz**
 - Solo or with friends, four difficulty levels from well-known flags to typing the country name
@@ -210,7 +212,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 **Database:** a separate set of tests plays each game to the end against a real PostgreSQL and reads the statistics, the records and the account pages back through the API. It runs in CI after all migrations have been undone and run again. Locally it needs `TEST_DATABASE_URL`, a database that may be written to.
 
-- **Unit:** game rules for all four games, the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
+- **Unit:** game rules for all four games, the guessing of the practice game (it beats a player with habits but not plain luck), the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions in the right form, no duplicates, sources and an explanation for each), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
 - **Integration:** full rock-paper-scissors, flag quiz, trivia and shuffleboard games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** Vitest and Testing Library tests in jsdom
@@ -220,7 +222,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, answers a solo flag quiz question and a question of the trivia show, throws a weight in shuffleboard, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, practises against the bowl, answers a solo flag quiz question and a question of the trivia show, throws a weight in shuffleboard, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests

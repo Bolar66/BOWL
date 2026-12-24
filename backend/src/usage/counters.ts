@@ -4,8 +4,9 @@ import { logger } from '../utils/logger';
 // Anonymous usage totals: one number per day and metric, nothing about who played. They answer three questions:
 // which game is played, with whom, and how many games are played to the end.
 
-// friends = at least two people, bots = one person against bots, solo = alone, practice = repeating missed flags
-export type KpslPlayKind = 'friends' | 'bots';
+// friends = at least two people, bots = one person against bots, solo = alone, practice = repeating missed flags, or
+// playing against the bowl that learns
+export type KpslPlayKind = 'friends' | 'bots' | 'practice';
 export type FlagPlayKind = 'friends' | 'solo' | 'practice';
 export type TriviaPlayKind = 'friends' | 'solo';
 export type ShuffleboardPlayKind = 'friends' | 'solo';

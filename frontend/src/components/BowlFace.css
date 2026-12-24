@@ -1,0 +1,12 @@
+.bowl-face { display: block; width: 100%; overflow: visible; }
+.face-shadow { fill: #000; opacity: 0.2; }
+.face-body { transform-origin: 50% 96%; animation: face-breathe 2.8s ease-in-out infinite; }
+.bowl-face.glad .face-body { animation: face-hop 0.5s var(--ease), face-breathe 2.8s 0.5s ease-in-out infinite; }
+.bowl-face.sad .face-body { animation: face-shrink 0.5s var(--ease), face-breathe 2.8s 0.5s ease-in-out infinite; }
+.face-eye, .face-brow { transform-box: fill-box; transform-origin: center; }
+.face-eye { animation: face-blink 4.3s infinite; }
+@keyframes face-breathe { 50% { transform: scale(1.012, 0.985); } }
+@keyframes face-blink { 0%, 95%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+@keyframes face-hop { 35% { transform: translateY(-13%) scale(0.97, 1.05); } 70% { transform: scale(1.05, 0.93); } }
+@keyframes face-shrink { 40% { transform: scale(1.06, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .face-body, .face-eye { animation: none !important; } }

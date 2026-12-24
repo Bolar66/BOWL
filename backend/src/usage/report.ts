@@ -9,6 +9,7 @@ const GAMES: { title: string; kinds: { label: string; started: UsageMetric; fini
     kinds: [
       { label: 'with friends', started: 'kpsl_started_friends', finished: 'kpsl_finished_friends' },
       { label: 'against bots', started: 'kpsl_started_bots', finished: 'kpsl_finished_bots' },
+      { label: 'practice', started: 'kpsl_started_practice', finished: 'kpsl_finished_practice' },
     ],
   },
   {

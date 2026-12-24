@@ -8,6 +8,7 @@ import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import PendingEmail from '../components/PendingEmail';
+import PlayingStyle from '../components/PlayingStyle';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
@@ -134,6 +135,7 @@ export default function Profile() {
         <div className="split-main">
         {stats && <GameSwitch value={game} onChange={setGame} />}
         {stats && game === 'kpsl' && <StatsPanel stats={stats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
+        {stats && game === 'kpsl' && <PlayingStyle token={token!} />}
         {flagStats && game === 'flags' && <FlagStatsPanel stats={flagStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
         {triviaStats && game === 'trivia' && <TriviaStatsPanel stats={triviaStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
 
