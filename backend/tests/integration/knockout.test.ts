@@ -176,15 +176,19 @@ describe('a knockout cup', () => {
   });
 
   it('whoever does not pick loses the round, and when neither does, lots are drawn', async () => {
-    Object.assign(TIMING, { first: 60, later: 60 });
-    const { sockets, room } = await started(4, { wins: 3 });
-    guessAll(sockets, room, 0);
-    await vi.waitFor(() => expect(room.phase).toBe('pick'));
-    sockets[inMatch(room)[1]]!.emit('ko:pick', { match: room.match, round: 1, symbol: 'rock' });
-    await vi.waitFor(() => expect(room.shown).toEqual({ hands: [null, 'rock'], winner: 1, through: null }));
+    Object.assign(TIMING, { first: 400, later: 60 });
+    const { sockets, room, host } = await started(4, { wins: 3 });
     const match = room.match!;
-    await vi.waitFor(() => expect(room.results[match]).toEqual({ score: [0, 1], by: 'lots' }));
-    expect(inMatch(room)).toContain(room.bracket[match]);
+    const players = inMatch(room);
+    // Every step is waited for from the messages, because a short one could pass between two looks at the room
+    const [pick, shown, decided] = [phase(host, 'pick'), phase(host, 'shown'), waitFor<Info>(host, 'ko:room', info => !!info.cup.results[match])];
+    guessAll(sockets, room, 0);
+    await pick;
+    sockets[players[1]]!.emit('ko:pick', { match, round: 1, symbol: 'rock' });
+    expect((await shown).cup.shown).toEqual({ hands: [null, 'rock'], winner: 1, through: null });
+    const { cup } = await decided;
+    expect(cup.results[match]).toEqual({ score: [0, 1], by: 'lots' });
+    expect(players).toContain(cup.bracket[match]);
   });
 
   it('a player who is not here when the match begins loses it, and one who comes back in time does not', async () => {
