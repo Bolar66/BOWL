@@ -75,6 +75,8 @@ test('picks a topic and answers in the trivia show', async ({ page, guest }) => 
 });
 
 test('throws a weight against the bot in shuffleboard', async ({ page, guest }) => {
+  // Slow without a graphics card, above all when the bot begins and its throw is shown first
+  test.setTimeout(150_000);
   expect(guest).toMatch(/^E2E/);
   await page.goto('/shuffleboard');
   await page.getByRole('button', { name: /Play solo/ }).click();
@@ -83,7 +85,7 @@ test('throws a weight against the bot in shuffleboard', async ({ page, guest }) 
 
   // The table takes a moment to appear without a graphics card. Then a pull back throws the weight.
   const spin = page.getByRole('slider');
-  await expect(spin).toBeEnabled({ timeout: 40_000 });
+  await expect(spin).toBeEnabled({ timeout: 80_000 });
   const { width, height } = page.viewportSize()!;
   await page.mouse.move(width / 2, height * 0.66);
   await page.mouse.down();
