@@ -72,8 +72,8 @@ Out of scope: attacks that require control of the hosting provider (Render, Neon
 - Push subscription endpoints are accepted only for the browser vendors' push services (Google, Mozilla, Microsoft, Apple), over HTTPS on the default port ([`utils/pushEndpoint.ts`](backend/src/utils/pushEndpoint.ts)). Otherwise anyone could make the server send requests to internal addresses such as `169.254.169.254`.
 
 ### Browser security
-- **Content Security Policy** on the frontend allows only the site's own scripts and connections to the site's own API, with no inline scripts ([`render.yaml`](render.yaml)). Because the login token lives in `localStorage`, CSP is the main defence against token theft through XSS.
-- API responses use `default-src 'none'`, so a document served by the API (e.g. an SVG flag) cannot run scripts.
+- **Content Security Policy** on the frontend allows only the site's own scripts and connections to the site's own API, with no inline scripts ([`shared/csp.ts`](shared/csp.ts), and the same in [`render.yaml`](render.yaml)). Because the login token lives in `localStorage`, CSP is the main defence against token theft through XSS.
+- API responses use `default-src 'none'`, so a document served by the API (e.g. an SVG flag) cannot run scripts. An unknown address gets the same headers and a short JSON answer.
 - `X-Frame-Options: DENY` / `frame-ancestors 'none'` (clickjacking), `nosniff`, HSTS, a strict referrer policy, and a permissions policy that denies camera, microphone and location.
 - CORS allows only the frontend origin.
 - The service worker opens notification links only on the app's own origin.

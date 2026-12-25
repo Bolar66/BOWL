@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy } from '../../vite.config';
+import { contentSecurityPolicy } from '../../../shared/csp';
 
 const API = 'https://kpsl-peli.onrender.com';
 

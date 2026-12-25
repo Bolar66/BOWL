@@ -15,6 +15,7 @@ import practiceRoutes from './routes/practice';
 import dailyRoutes from './routes/daily';
 import pictureRoutes from './routes/pictures';
 import faultRoutes from './routes/faults';
+import { contentSecurityPolicy } from '../../shared/csp';
 import { frontendOrigins, serveLegacyOrigin } from './web/frontendOrigin';
 import { FRONTEND_DIR } from './web/paths';
 import { apiLimit } from './middleware/rateLimit';
@@ -43,9 +44,10 @@ app.use((_req, res, next) => {
   next();
 });
 // The API returns only JSON and pictures: a browser must not run anything from its responses (e.g. a
-// script inside an SVG), and other sites must not embed them.
-app.use(['/api', '/socket.io'], (_req, res, next) => {
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+// script inside an SVG), and other sites must not embed them. Some flags have a style of their own inside the picture.
+app.use(['/api', '/socket.io'], (req, res, next) => {
+  const styles = req.path.startsWith('/flags/img/') ? "; style-src 'unsafe-inline'" : '';
+  res.setHeader('Content-Security-Policy', `default-src 'none'${styles}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`);
   next();
 });
 app.disable('x-powered-by');
@@ -101,6 +103,11 @@ if (allowedOrigins[0]) {
   serveLegacyOrigin(app, allowedOrigins[0]);
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed path to the server's own build, not user input
 } else if (fs.existsSync(frontendDist)) {
+  app.use((_req, res, next) => {
+    // An unknown address of the API comes here too, and keeps the stricter policy it already has
+    if (!res.hasHeader('Content-Security-Policy')) res.setHeader('Content-Security-Policy', contentSecurityPolicy(undefined));
+    next();
+  });
   // Hashed files (assets/) can be cached for a long time; index.html is always fetched fresh
   app.use(express.static(frontendDist, {
     index: false,
@@ -117,3 +124,6 @@ if (allowedOrigins[0]) {
     res.type('html').send(indexHtml.split('__ORIGIN__').join(origin));
   });
 }
+
+// The page that Express would send tells what it is and lacks some of the headers above
+app.use((_req, res) => { res.status(404).json({ error: 'Not found' }); });
