@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { QUESTIONS } from '../../src/games/trivia/questions';
-import { sendReports } from '../../src/games/trivia/reports';
+import { sendReports, sendWaitingReports } from '../../src/games/trivia/reports';
 import { TEN_QUESTIONS } from '../../src/games/trivia/ten/questions';
 import { startServer, tokenFor } from './helpers';
 import { defaultQuery, poolMock } from './mocks';
@@ -58,6 +58,17 @@ it('the reports of one player come in one e-mail', async () => {
   expect([to, subject]).toEqual(['maintainer@example.com', 'BOWL feedback: 2 questions reported (Ville)']);
   expect(text).toContain(first!.sources[0]);
   expect(text).toContain(second!.text);
+});
+
+it('a server that stops sends the reports that still wait, and one e-mail that fails does not stop the others', async () => {
+  await report({ question: first!.id, reason: 'typo' });
+  await report({ question: second!.id }, tokenFor(8, 'Matti'));
+  mailer.sendMail.mockRejectedValueOnce(new Error('the e-mail service does not answer'));
+  await sendWaitingReports();
+  expect(mailer.sendMail.mock.calls.map(([, subject]) => subject)).toEqual(['BOWL feedback: a question reported (Ville)', 'BOWL feedback: a question reported (Matti)']);
+  // Nothing is sent twice
+  await sendWaitingReports();
+  expect(mailer.sendMail).toHaveBeenCalledTimes(2);
 });
 
 it('a question of Ten Bowls can be reported, too', async () => {

@@ -30,13 +30,13 @@ export async function reportQuestion({ userId, username, id, reason, userAgent }
   if (!process.env.FEEDBACK_EMAIL || !mailAvailable()) return;
   let entry = waiting.get(userId);
   if (!entry) {
-    entry = { username, reports: new Map(), timer: setTimeout(() => { sendReports(userId); }, MAIL_AFTER_MS).unref() };
+    entry = { username, reports: new Map(), timer: setTimeout(() => { void sendReports(userId); }, MAIL_AFTER_MS).unref() };
     waiting.set(userId, entry);
   }
   entry.reports.set(id, reason);
 }
 
-export function sendReports(userId: number): void {
+export async function sendReports(userId: number): Promise<void> {
   const entry = waiting.get(userId);
   if (!entry) return;
   clearTimeout(entry.timer);
@@ -46,6 +46,11 @@ export function sendReports(userId: number): void {
     return `${describe(q, reason)}\n${q.fact ?? ''}\n${q.sources.join('\n')}`;
   });
   const count = lines.length === 1 ? 'a question' : `${lines.length} questions`;
-  sendMail(process.env.FEEDBACK_EMAIL!, `BOWL feedback: ${count} reported (${entry.username})`, `${lines.join('\n\n')}\n\n— ${entry.username}`)
+  await sendMail(process.env.FEEDBACK_EMAIL!, `BOWL feedback: ${count} reported (${entry.username})`, `${lines.join('\n\n')}\n\n— ${entry.username}`)
     .catch(err => logger.error({ err }, 'sending the question reports failed'));
+}
+
+// The server is stopping: what still waits is sent now, because the next server does not know about it
+export async function sendWaitingReports(): Promise<void> {
+  await Promise.all([...waiting.keys()].map(sendReports));
 }
