@@ -104,16 +104,18 @@ export async function finalizeGame(
   );
 }
 
-// Creates a game with a room code that no other game has had. For a rematch only the id is used: the room code that the players
-// see stays the same.
+// Creates a game with a room code that no other game has had and that is not in use elsewhere. For a rematch only the id is used:
+// the room code that the players see stays the same.
 export async function createGameRow(
   mode: string,
   winsRequired: number,
   hostUserId: number,
-  playerUserIds: number[]
+  playerUserIds: number[],
+  inUse: (roomCode: string) => boolean = () => false
 ): Promise<{ id: number; roomCode: string }> {
   for (let i = 0; i < 20; i++) {
     const roomCode = generateRoomCode();
+    if (inUse(roomCode)) continue;
     const { rows } = await pool.query<{ id: number }>(
       `WITH game AS (
          INSERT INTO games (room_code, mode, wins_required, host_user_id, status) VALUES ($1, $2, $3, $4, 'lobby')
