@@ -6,6 +6,7 @@ import { createSocketServer } from './realtime/socketServer';
 import { startCleanUps } from './db/cleanup';
 import { alertCrash, countTrouble } from './monitoring/alerts';
 import { leaveRoomsToNextServer, saveRooms } from './games/savedRooms';
+import { sendWaitingReports } from './games/trivia/reports';
 import { checkMail, mailAvailable } from './utils/mailer';
 import { logger, watchErrors } from './utils/logger';
 
@@ -37,7 +38,7 @@ async function stop({ crashed }: { crashed: boolean }) {
   } catch (err) { logger.error({ err }, 'saving the rooms failed'); }
   io.close();
   httpServer.close();
-  await told;
+  await Promise.all([told, sendWaitingReports()]);
   // A result that is being saved gets a moment
   await new Promise(resolve => setTimeout(resolve, 500));
   await pool.end().catch(err => logger.error({ err }, 'closing the database connections failed'));
