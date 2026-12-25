@@ -248,7 +248,7 @@ describe('against account takeover', () => {
       api('/api/auth/login', { method: 'POST', json: { username: 'Vil\0le', password: PASSWORD } }),
       api('/api/auth/forgot', { method: 'POST', json: { identifier: 'Vil\0le' } }),
     ]);
-    expect([login.status, forgot.status]).toEqual([400, 200]);
+    expect([login.status, forgot.status]).toEqual([400, 400]);
     expect(poolMock.query.mock.calls.filter(([, params]) => JSON.stringify(params ?? []).includes('\\u0000'))).toEqual([]);
   });
 
@@ -664,6 +664,15 @@ describe('limits on input', () => {
   it('an address that cannot be read is answered as JSON', async () => {
     const res = await api('/api/friends/%E0%A4%A/profile', { token: tokenFor(7, 'Ville') });
     expect([res.status, await res.json()]).toEqual([400, { error: 'Invalid request' }]);
+  });
+
+  it('a NUL character, which the database would refuse, is answered as a mistake of the sender', async () => {
+    const query = poolMock.query.mock.calls.length;
+    for (const [path, body] of [['/api/feedback', { category: 'idea', message: 'a\0b' }], ['/api/push/subscribe', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/a\0b', keys: { p256dh: 'a', auth: 'b' } } }]] as const) {
+      const res = await api(path, { method: 'POST', token: tokenFor(7, 'Ville'), json: body });
+      expect([res.status, await res.json()], path).toEqual([400, { error: 'Invalid request' }]);
+    }
+    expect(poolMock.query.mock.calls.slice(query).filter(([sql]) => /INSERT/.test(sql))).toEqual([]);
   });
 
   it('a user id that is too large does not break the query', async () => {
