@@ -24,11 +24,15 @@ export function keepRooms<State extends object>(game: GameName, keeper: Omit<Kee
 // Nobody comes back after this
 const KEPT_MINUTES = 5;
 
+// PostgreSQL does not take a NUL character or half of an emoji, and one of them in one room would stop every room from being saved
+const REFUSED = /[\0\p{Surrogate}]/gu;
+
 // JSON has no Map or Set
 type Packed = { $map: [unknown, unknown][] } | { $set: unknown[] };
 export function pack(state: object): string {
   return JSON.stringify(state, (_key, value: unknown) =>
-    (value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] } : value));
+    (value instanceof Map ? { $map: [...value] } : value instanceof Set ? { $set: [...value] }
+      : typeof value === 'string' ? value.replace(REFUSED, '') : value));
 }
 export function unpack<T>(json: string): T {
   return JSON.parse(json, (_key, value: Partial<Packed> | null) => {

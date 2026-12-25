@@ -36,6 +36,12 @@ describe('rooms over a restart', () => {
     expect(unpack(pack(state))).toEqual(state);
   });
 
+  it('characters that the database refuses are left out, and whole emoji stay', () => {
+    const packed = pack({ chat: ['a\0b', 'Hello \ud83c', '\udf55 half', 'pizza \ud83c\udf55'] });
+    expect(packed).not.toMatch(/\\u0000|\\ud[89a-f]/i);
+    expect(unpack(packed)).toEqual({ chat: ['ab', 'Hello ', ' half', 'pizza \ud83c\udf55'] });
+  });
+
   it('a room comes back once, although several players ask for it at the same moment', async () => {
     open = ['AAAAAA', 'BBBBBB'];
     expect(await saveRooms({ crashed: false })).toBe(2);

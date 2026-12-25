@@ -58,6 +58,23 @@ describe('a restart of the server in the middle of a game', () => {
     expect((await revealed).index).toBe(0);
   });
 
+  it('a character that the database refuses does not stop the rooms from being saved', async () => {
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/flags')));
+    const { roomCode } = await before[0]!.emitWithAck('fq:create', { solo: false, level: 'tourist' });
+    for (const socket of before) { const state = waitFor(socket, 'fq:state'); socket.emit('fq:join', { roomCode }); await state; }
+    const asked = waitFor(before[0]!, 'fq:question');
+    before[0]!.emit('fq:start', { settings: { count: 10 } });
+    await asked;
+    Object.assign(flagRooms.get(roomCode)!.questions[0]!, { kind: 'write', options: undefined });
+    const answered = waitFor(before[1]!, 'fq:answered');
+    before[0]!.emit('fq:answer', { index: 0, value: 'Fin\0land \ud83c' });
+    await answered;
+    await restart(before, roomCode);
+    await comeBack(accounts, '/flags', 'fq:join', 'fq:state', roomCode);
+    expect(flagRooms.get(roomCode)!.answers.get(accounts[0]!.id)!.label).toBe('Finland ');
+  });
+
   it('the trivia show goes on with the same topics', async () => {
     Object.assign(TIMING, { start: 30, openingIntro: { guess: 0, buzzer: 0, luck: 0 }, order: { guess: 10, buzzer: 10, luck: 10 }, rules: 0, guess: 20, green: [5, 10], press: 20, luck: 20, earnedChips: 20 });
     const accounts = [await guest(), await guest()];

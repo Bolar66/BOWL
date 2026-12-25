@@ -49,10 +49,15 @@ app.use(['/api', '/socket.io'], (_req, res, next) => {
   next();
 });
 app.disable('x-powered-by');
+// PostgreSQL refuses the NUL character and no text of a player needs it, so such a request is stopped here and not in a query
+const withoutNul = (_key: string, value: unknown) => {
+  if (typeof value === 'string' && value.includes('\0')) throw new SyntaxError('a NUL character');
+  return value;
+};
 // Maximum request size: editing a profile has to fit the profile and cover pictures, a small limit is enough
 // elsewhere. A low limit keeps large requests from filling the memory.
-app.use('/api/profile', express.json({ limit: '700kb' }));
-app.use(express.json({ limit: '16kb' }));
+app.use('/api/profile', express.json({ limit: '700kb', reviver: withoutNul }));
+app.use(express.json({ limit: '16kb', reviver: withoutNul }));
 
 app.use('/api', apiLimit);
 app.use('/api/games', gameRoutes);
