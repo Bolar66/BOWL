@@ -4,7 +4,7 @@ import { TIMING } from '../../src/games/knockout/clock';
 import { roomInfo, rooms, type Room } from '../../src/games/knockout/rooms';
 import { playersOf, sideOf } from '../../../shared/knockout';
 import { closeAllSockets, connectAs, sleep, startServer, tokenFor, waitFor } from './helpers';
-import { countedUsage, defaultQuery, poolMock } from './mocks';
+import { countedUsage, defaultQuery, gameQueriesMock, poolMock } from './mocks';
 
 vi.mock('../../src/db/gameQueries', async () => (await import('./mocks')).gameQueriesMock);
 vi.mock('../../src/db/pool', async () => ({ pool: (await import('./mocks')).poolMock }));
@@ -280,5 +280,9 @@ describe('the players of a cup', () => {
     const { roomCode } = await lobby(1);
     const res = await fetch(`${url}/api/games/${roomCode.toLowerCase()}/join`, { method: 'POST', headers: { authorization: `Bearer ${tokenFor(2, 'Matti')}` } });
     expect([res.status, await res.json()]).toEqual([200, { roomCode, knockout: true }]);
+    // So a new table must not get the code of a cup
+    await fetch(`${url}/api/games`, { method: 'POST', headers: { 'Content-Type': 'application/json', authorization: `Bearer ${tokenFor(2, 'Matti')}` }, body: JSON.stringify({ mode: 'classic', winsRequired: 3 }) });
+    const inUse = gameQueriesMock.createGameRow.mock.lastCall![4]!;
+    expect([inUse(roomCode), inUse('NONE')]).toEqual([true, false]);
   });
 });

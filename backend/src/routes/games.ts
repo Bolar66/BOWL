@@ -28,8 +28,8 @@ router.post('/', createLimit, authenticateToken, async (req: AuthRequest, res: R
   if (!allowRoomCreation(req.userId!)) return res.status(429).json({ error: TOO_MANY_ROOMS_MESSAGE });
 
   try {
-    // The host joins as a player automatically
-    const { id, roomCode } = await createGameRow(mode, winsRequired, req.userId!, [req.userId!]);
+    // The host joins as a player automatically. The code of a knockout cup is typed in the same field, so it must not be one.
+    const { id, roomCode } = await createGameRow(mode, winsRequired, req.userId!, [req.userId!], code => knockoutRooms.has(code));
     res.status(201).json({ game: { id, room_code: roomCode, mode, wins_required: winsRequired, status: 'lobby' } });
   } catch (err) {
     req.log.error({ err }, 'server error');

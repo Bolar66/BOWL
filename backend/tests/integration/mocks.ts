@@ -12,7 +12,7 @@ export const gameQueriesMock = {
   markGameStarted: vi.fn(async (_gameId: number, _players: number[], _mode: string, _wins: number) => {}),
   saveRound: vi.fn(async () => {}),
   finalizeGame: vi.fn(async (_gameId: number, ..._result: unknown[]) => {}),
-  createGameRow: vi.fn(async () => ({ id: 999, roomCode: 'NEXT' })),
+  createGameRow: vi.fn(async (_mode: string, _wins: number, _host: number, _players: number[], _inUse?: (roomCode: string) => boolean) => ({ id: 999, roomCode: 'NEXT' })),
 };
 
 // Versions of login tokens (auth/tokens.ts checks them on every request). A missing user = version 0, so that
