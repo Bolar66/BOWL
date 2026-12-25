@@ -94,7 +94,7 @@ services:
         name: Strict-Transport-Security
         value: max-age=31536000
       # Content Security Policy: only our own scripts, connections only to our own API (the same as
-      # contentSecurityPolicy in frontend/vite.config.ts, which vite preview uses)
+      # shared/csp.ts, which vite preview and the pages of the backend use)
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://kpsl-peli.onrender.com; connect-src 'self' https://kpsl-peli.onrender.com wss://kpsl-peli.onrender.com; font-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"

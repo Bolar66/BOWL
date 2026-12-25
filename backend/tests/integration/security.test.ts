@@ -688,10 +688,23 @@ describe('permissions', () => {
 describe('security headers', () => {
   it('API responses cannot be embedded and cannot run scripts', async () => {
     const res = await api('/api/health');
-    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+
+  it('only the pictures of flags may have a style of their own', async () => {
+    expect((await api('/api/flags/img/abcdef')).headers.get('content-security-policy')).toContain("style-src 'unsafe-inline'");
+  });
+
+  it('an address that does not exist is answered as JSON, with the same headers', async () => {
+    for (const [path, method] of [['/api/nothing-here', 'GET'], ['/api/health', 'DELETE'], ['/games', 'POST']] as const) {
+      const res = await api(path, { method });
+      expect([res.status, await res.json()], path).toEqual([404, { error: 'Not found' }]);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      if (path.startsWith('/api')) expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    }
   });
 
   it('the handoff page at the old address allows only its own script', async () => {
