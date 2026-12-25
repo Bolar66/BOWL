@@ -4,7 +4,7 @@ Date: 2026-09-01 · Status: accepted
 
 ## Context
 
-Players are on their own devices, and anything sent to a browser can be read with developer tools. In both games, seeing the answer early decides the game.
+Players are on their own devices, and anything sent to a browser can be read with developer tools. In the quizzes and in Rock Paper Scissors, seeing the answer early decides the game.
 
 ## Decision
 
