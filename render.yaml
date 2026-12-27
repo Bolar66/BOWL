@@ -3,7 +3,8 @@
 #            shows at once)
 # kpsl-peli  the backend: REST API and Socket.IO (the free service falls asleep and wakes up in about a
 #            minute). The old address redirects page requests to the frontend and moves the login along once.
-# Both are published only after the checks of the merged version have passed on main (autoDeployTrigger).
+# Both are published when the checks have passed on main (autoDeployTrigger). Render may start early if a newer change
+# cancelled the checks before it, so a pull request must pass them on top of the latest main before it is merged.
 # To use: Render → New → Blueprint → choose this repo. DATABASE_URL is asked for when the services are
 # created.
 services:
