@@ -135,7 +135,7 @@ The app treats the browser as untrusted. Highlights:
 - Username normalization against look-alike names (NFKC, no mixed scripts)
 - Structured JSON logs (pino) and a security event log: failed logins, lockouts, password and e-mail changes and rate limit hits are stored for 90 days with the IP only as an HMAC hash
 - CodeQL (security-extended), Dependabot alerts and security updates, `npm audit` and `eslint-plugin-security` in CI, GitHub Actions pinned to commit SHAs
-- `main` is protected: changes land only through pull requests whose CI checks pass
+- `main` is protected: changes land only through pull requests whose CI checks pass on top of the latest `main`
 
 The threat model, all protections and the known limitations are in [SECURITY.md](SECURITY.md).
 
@@ -257,7 +257,7 @@ On every pull request and every change to `main`, GitHub Actions runs:
 - frontend: lint, tests, type check, build and `npm audit`
 - E2E: builds and starts the real backend against a throwaway PostgreSQL service container with a random JWT secret, serves the production build and plays with Playwright: alone, against a bot, and with two players in the same room
 
-CodeQL scans the same changes, and the whole code weekly. All three CI jobs must pass before a pull request can be merged into `main`.
+CodeQL scans the same changes, and the whole code weekly. All three CI jobs must pass on top of the latest `main` before a pull request can be merged.
 
 ### Load
 
@@ -274,7 +274,7 @@ The database and the network are left out, and a core of a free cloud service is
 - **bowl** — the frontend as a static site with security headers (CSP, HSTS, `X-Frame-Options`)
 - **kpsl-peli** — the API and Socket.IO server; database migrations run before each start
 
-Both are deployed after a change to `main`, when the checks of the merged version have passed there. If the next change comes before that, only the latest version is tested and deployed.
+Both are deployed after a change to `main`. A pull request is always tested together with the latest `main` before it is merged, so a release has only code that has passed the checks as a whole. Render also waits for the checks that run again on `main`. If a newer change cancels them, it may start the next release a few minutes before the new checks are done.
 
 ## How work is organised
 
