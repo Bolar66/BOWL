@@ -44,6 +44,13 @@ export interface TriviaStatRow {
   best: number;
 }
 
+// Last Card: all games, and the ones against people apart
+export interface LastCardStats { games: number; wins: number; friendGames: number; friendWins: number; rounds: number; roundsWon: number }
+// 52: a hand is won in a poker round or at the end of a deal
+export interface FiftyTwoStats { games: number; wins: number; friendGames: number; friendWins: number; deals: number; points: number; handsWon: number; tricksWon: number }
+// Texas hold'em: how many hands were played, and the pots that were won
+export interface HoldemStats { games: number; wins: number; friendGames: number; friendWins: number; hands: number; potsWon: number; biggestPot: number }
+
 export interface SymbolStat {
   symbol: string;
   count: number;
@@ -97,7 +104,7 @@ const call = <T>(token: string, path: string, method: 'GET' | 'POST' | 'PATCH' |
   request<T>(`/profile${path}`, { token, method, body });
 
 export function getMyProfile(token: string, range: StatsRange = 'all') {
-  return call<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[]; triviaStats: TriviaStatRow[] }>(token, `/me?range=${range}`);
+  return call<{ profile: Profile; stats: ProfileStats; flagStats: FlagStatRow[]; triviaStats: TriviaStatRow[]; lastCardStats?: LastCardStats; fiftyTwoStats?: FiftyTwoStats; holdemStats?: HoldemStats }>(token, `/me?range=${range}`);
 }
 
 export function regenerateFriendCode(token: string) {

@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
+import { HAND } from '../../../shared/fiftyTwo';
+import { CHIP, HOLDEM_GAMES } from '../../../shared/holdem';
+import { COLOURS, DECK } from '../../../shared/lastCard';
+import { POKER_DECK } from '../../../shared/poker';
 import { BOT_LEVELS } from '../../../shared/shuffleboard';
 import { BOWLS } from '../../../shared/ten';
 import { THROWABLES, TOPICS, TRIVIA_GAMES } from '../../../shared/trivia';
 import type {
-  FlagClientPayloads, KnockoutClientPayloads, KpslClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
+  FiftyTwoClientPayloads, FlagClientPayloads, HoldemClientPayloads, KnockoutClientPayloads, KpslClientPayloads, LastCardClientPayloads, ShuffleboardClientPayloads, TriviaClientPayloads,
 } from '../../../shared/socketEvents';
 
 // Schemas for socket messages: every message from the browser is checked with these before its handler runs.
@@ -155,6 +159,73 @@ export const knockoutSchemas = {
   'ko:toLobby': noPayload,
   'chat:send': z.object(chat),
 } satisfies { [E in keyof KnockoutClientPayloads]: z.ZodType<KnockoutClientPayloads[E]> };
+
+const lastCardSettings = z.object({ target: optional(z.number()), stacking: optional(z.boolean()) });
+
+export const lastCardSchemas = {
+  'lc:create': z.object({ solo: optional(z.boolean()) }),
+  'lc:join': z.object({ roomCode }),
+  'lc:leave': noPayload,
+  'lc:settings': z.object({ settings: lastCardSettings.catch({}) }),
+  'lc:start': z.object({ settings: optional(lastCardSettings) }),
+  'lc:throw': z.object({ card: z.number().int().min(0).max(DECK.length - 1), colour: optional(z.enum(COLOURS)) }),
+  'lc:draw': noPayload,
+  'lc:keep': noPayload,
+  'lc:doubt': noPayload,
+  'lc:say': noPayload,
+  'lc:catch': noPayload,
+  'lc:back': noPayload,
+  'lc:addBot': noPayload,
+  'lc:removeBot': z.object({ userId: z.number().int() }),
+  'lc:pause': noPayload,
+  'lc:ready': z.object({ ready: z.boolean() }),
+  'lc:goOn': noPayload,
+  'lc:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof LastCardClientPayloads]: z.ZodType<LastCardClientPayloads[E]> };
+
+const playingCard = z.enum(POKER_DECK as [string, ...string[]]);
+const noSettings = z.object({});
+
+export const fiftyTwoSchemas = {
+  'ft:create': z.object({ solo: optional(z.boolean()) }),
+  'ft:join': z.object({ roomCode }),
+  'ft:leave': noPayload,
+  'ft:settings': z.object({ settings: noSettings.catch({}) }),
+  'ft:start': z.object({ settings: optional(noSettings) }),
+  'ft:swap': z.object({ cards: z.array(playingCard).max(HAND) }),
+  'ft:tell': z.object({ aloud: z.boolean() }),
+  'ft:play': z.object({ card: playingCard }),
+  'ft:back': noPayload,
+  'ft:addBot': noPayload,
+  'ft:removeBot': z.object({ userId: z.number().int() }),
+  'ft:pause': noPayload,
+  'ft:ready': z.object({ ready: z.boolean() }),
+  'ft:goOn': noPayload,
+  'ft:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof FiftyTwoClientPayloads]: z.ZodType<FiftyTwoClientPayloads[E]> };
+
+const holdemSettings = z.object({ game: optional(z.enum(HOLDEM_GAMES)), hands: optional(z.number()) });
+
+export const holdemSchemas = {
+  'he:create': z.object({ solo: optional(z.boolean()) }),
+  'he:join': z.object({ roomCode }),
+  'he:leave': noPayload,
+  'he:settings': z.object({ settings: holdemSettings.catch({}) }),
+  'he:start': z.object({ settings: optional(holdemSettings) }),
+  'he:fold': noPayload,
+  'he:call': noPayload,
+  'he:raise': z.object({ to: z.number().int().positive().multipleOf(CHIP) }),
+  'he:back': noPayload,
+  'he:addBot': noPayload,
+  'he:removeBot': z.object({ userId: z.number().int() }),
+  'he:pause': noPayload,
+  'he:ready': z.object({ ready: z.boolean() }),
+  'he:goOn': noPayload,
+  'he:toLobby': noPayload,
+  'chat:send': z.object(chat),
+} satisfies { [E in keyof HoldemClientPayloads]: z.ZodType<HoldemClientPayloads[E]> };
 
 // The shared check: returns the checked data or null (the message is dropped)
 export function parsePayload<S extends z.ZodType>(schema: S, payload: unknown): z.output<S> | null {

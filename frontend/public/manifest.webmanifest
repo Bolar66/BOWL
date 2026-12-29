@@ -1,11 +1,10 @@
 {
   "name": "BOWL: games with friends",
   "short_name": "BOWL",
-  "description": "Games with friends in real time: Rock Paper Scissors, a flag quiz, the trivia show Brain Bowl and shuffleboard.",
+  "description": "Games with friends in real time: Rock Paper Scissors, a flag quiz, the trivia show Brain Bowl, shuffleboard and the card game Last Card.",
   "lang": "en",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#0B0D09",
   "theme_color": "#0B0D09",
   "icons": [

@@ -4,7 +4,7 @@ import Avatar, { type AvatarData } from './Avatar';
 export interface ResultRow {
   player: AvatarData;
   place: number;
-  score: number;
+  score: number | string;
   detail?: ReactNode;
   // No longer in the room: a new game would start without this player
   left?: boolean;

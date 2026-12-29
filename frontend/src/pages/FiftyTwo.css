@@ -1,0 +1,70 @@
+/* 52: the same page as Last Card (LastCard.css), and here is only what is different */
+
+/* What each player has told about their hand stays beside the name */
+.ft-view .lc-note.told { background: #FFE2A6; color: #2B1608; font: 700 15px/1.2 var(--font-display); letter-spacing: -0.01em; animation: lc-pop 0.35s var(--pop); }
+.ft-view .lc-note.passed { background: #4A2B17; color: #E9D3B8; font: 600 13.5px/1.2 var(--font-body); animation: lc-pop 0.35s var(--pop); }
+.ft-view .lc-seat small { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 6px; border-radius: 50%; background: #2446D8; color: #FFFFFF; font: 700 11px/1 var(--font-display); vertical-align: 1px; }
+/* What the own five cards are worth */
+.ft-own { display: grid; gap: 1px; margin: 0; padding: 7px 14px 8px; border-radius: 14px; background: rgba(28, 15, 7, 0.86); color: #FFF3DF; font-size: 13px; line-height: 1.25; }
+/* Not before the new cards have come */
+.ft-own.fresh { animation: lc-pop 0.3s 1s both; }
+.ft-own b { font: 700 16px/1.15 var(--font-display); letter-spacing: -0.02em; }
+.ft-own span { color: #DEC7AC; }
+.ft-view .lc-hand button.chosen { box-shadow: 0 0 0 3px var(--accent); }
+.ft-view .lc-round { top: auto; bottom: calc(100% - var(--hand) + 12px); }
+.lc-round small { margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(43, 22, 8, 0.2); font-size: 13px; }
+
+/* The points of the hands, in two columns */
+.ft-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row; gap: 0 22px; font-size: 14.5px; }
+.ft-points li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--well); color: var(--text-2); }
+.ft-points li:nth-last-child(1):nth-child(odd) { grid-column: 1 / -1; }
+.ft-points b { color: var(--text); font: 700 17px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ft-limits { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.4; }
+
+/* The guide */
+.ft-guide .lc-guide-cards.small > span { width: 70px; margin: 0 -9px; }
+.ft-guide .lc-guide-cards > .up { translate: 0 -18px; }
+
+.lc-view.low .ft-own { padding: 5px 11px 6px; max-width: 19vw; text-wrap: balance; }
+/* The own points are on the right, away from what the players say */
+.ft-view.low .room-topbar-center { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.ft-view.low:has(.lc-acts.right > *) .lc-hint:not(.urgent) { bottom: calc(env(safe-area-inset-bottom) + 76px); }
+@media (max-width: 959px) and (max-height: 700px) { .ft-points { font-size: 13px; } .ft-points li { padding: 3px 0; } .ft-limits { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .ft-view .lc-note.told, .ft-view .lc-note.passed, .ft-own.fresh { animation: none; } }
+
+/* ---------- A quick look at the hands and the tricks ---------- */
+.ft-help { position: absolute; z-index: 6; top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: 14px; right: 14px; max-height: calc(var(--hand) - max(12px, env(safe-area-inset-top)) - 122px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 15px; border-radius: 20px; background: var(--paper); color: var(--paper-ink); font-size: 14px; line-height: 1.35; box-shadow: 0 5px 0 rgba(20, 9, 3, 0.45), 0 22px 50px rgba(10, 4, 0, 0.5); animation: lc-pop 0.22s var(--pop); transform-origin: 70px 0; }
+.ft-help.tricks-first .ft-help-tricks { order: -1; }
+.ft-help h2 { margin: 0 0 4px; font: 700 19px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.ft-help ol, .ft-help ul { margin: 0; padding: 0; list-style: none; }
+.ft-help ol li { display: grid; grid-template-columns: minmax(0, 1fr) auto 26px; align-items: center; gap: 10px; min-height: 31px; margin: 0 -8px; padding: 0 8px; border-radius: 9px; font-weight: 600; }
+.ft-help ol li + li:not(.mine, .mine + li) { box-shadow: 0 -1px 0 rgba(43, 22, 8, 0.13); }
+.ft-help ol li.mine { background: var(--accent); color: var(--accent-ink); }
+.ft-help ol b { font: 700 18px/1 var(--font-display); text-align: right; font-variant-numeric: tabular-nums; }
+.ft-help-hands > p { margin: 7px 0 0; font-size: 13px; color: #6B4A30; }
+.ft-help ul { display: grid; gap: 5px; }
+.ft-help ul b { white-space: nowrap; }
+.ft-help ul li { padding-left: 15px; position: relative; }
+.ft-help ul li::before { content: ''; position: absolute; left: 1px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #C7371F; }
+.ft-help-close { position: absolute; z-index: 1; top: 5px; right: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 13px; background: none; color: inherit; cursor: pointer; }
+.ft-small { display: flex; gap: 2px; }
+.ft-small > span { display: grid; justify-items: center; align-content: center; gap: 1px; width: 20px; height: 26px; border-radius: 4px; background: #FFFFFF; color: #1D2036; font: 700 11.5px/1 var(--font-display); letter-spacing: -0.04em; box-shadow: 0 0 0 1px rgba(43, 22, 8, 0.24); }
+.ft-small > .red { color: #C7212F; }
+.ft-small > .rest { opacity: 0.38; }
+.ft-small svg { width: 8px; height: 8px; fill: currentColor; }
+.lc-view.wide .ft-help { top: 82px; left: 24px; right: auto; width: 348px; max-height: calc(100% - 82px - 24px); }
+/* A phone on its side: the hands in two columns, and the tricks beside them. The camera of the phone may be on either side. */
+.lc-view.low .ft-help { top: 58px; left: var(--side); right: var(--side); max-width: 780px; max-height: calc(100% - 58px - 12px); flex-direction: row; gap: 18px; padding: 9px 15px 10px; font-size: 13px; line-height: 1.3; }
+.lc-view.low .ft-help h2 { margin-bottom: 1px; font-size: 17px; }
+.lc-view.low .ft-help-hands { flex: 1 1 0; }
+.lc-view.low .ft-help ol { display: grid; grid-template: repeat(4, 27px) / 1fr 1fr; grid-auto-flow: column; column-gap: 20px; }
+.lc-view.low .ft-help ol li { grid-template-columns: minmax(0, 1fr) auto 24px; gap: 6px; min-height: 0; }
+.lc-view.low .ft-help-hands > p { margin-top: 5px; font-size: 12px; white-space: nowrap; }
+.lc-view.low .ft-help-tricks { flex: 0 0 184px; }
+.lc-view.low .ft-help ul { gap: 3px; }
+.lc-view.low .ft-small > span { width: 18px; height: 24px; }
+.lc-view.low .ft-help-close { top: 0; right: 0; }
+@media (max-width: 700px) { .lc-view.low .ft-help { flex-direction: column; gap: 8px; max-height: calc(var(--hand) - 58px - 8px); } .lc-view.low .ft-help-tricks { flex: none; } }
+@media (prefers-reduced-motion: reduce) { .ft-help { animation: none; } }
+/* A phone on its side with the address bar of the browser */
+@media (orientation: landscape) and (max-height: 360px) { .ft-limits { display: none; } .ft-points li { padding: 2px 0; } }

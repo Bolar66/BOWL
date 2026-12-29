@@ -1,0 +1,4 @@
+.lc-card { display: block; width: 100%; height: auto; fill: #FFFFFF; filter: drop-shadow(0 2px 0 rgba(20, 10, 4, 0.34)); }
+.lc-card .lc-paper { fill: #FBFCF6; }
+.lc-card .lc-line { fill: none; stroke: #FFFFFF; stroke-width: 3.1; stroke-linecap: round; stroke-linejoin: round; }
+.lc-card text { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.05em; text-anchor: middle; dominant-baseline: central; }

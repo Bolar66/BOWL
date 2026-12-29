@@ -41,6 +41,27 @@ const GAMES: { title: string; kinds: { label: string; started: UsageMetric; fini
       { label: 'against the bot', started: 'shuffleboard_started_solo', finished: 'shuffleboard_finished_solo' },
     ],
   },
+  {
+    title: 'Last Card',
+    kinds: [
+      { label: 'with friends', started: 'lastcard_started_friends', finished: 'lastcard_finished_friends' },
+      { label: 'against bots', started: 'lastcard_started_bots', finished: 'lastcard_finished_bots' },
+    ],
+  },
+  {
+    title: '52',
+    kinds: [
+      { label: 'with friends', started: 'fiftytwo_started_friends', finished: 'fiftytwo_finished_friends' },
+      { label: 'against bots', started: 'fiftytwo_started_bots', finished: 'fiftytwo_finished_bots' },
+    ],
+  },
+  {
+    title: "Texas hold'em",
+    kinds: [
+      { label: 'with friends', started: 'holdem_started_friends', finished: 'holdem_finished_friends' },
+      { label: 'against bots', started: 'holdem_started_bots', finished: 'holdem_finished_bots' },
+    ],
+  },
   { title: 'Daily Bowl', kinds: [{ label: 'the five of the day', started: 'daily_started_solo', finished: 'daily_finished_solo' }] },
 ];
 

@@ -4,13 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import { usePresence } from '../context/PresenceContext';
 import { AuthError } from '../api/request';
 import { getFriendProfile, removeFriend, type HeadToHead, type PublicProfile } from '../api/friends';
-import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from '../api/profile';
+import type { FiftyTwoStats, FlagStatRow, HoldemStats, LastCardStats, ProfileStats, StatsRange, TriviaStatRow } from '../api/profile';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import AppHeader from '../components/AppHeader';
 import Avatar from '../components/Avatar';
 import BackLink from '../components/BackLink';
 import InviteToGameSheet from '../components/InviteToGameSheet';
+import FiftyTwoStatsPanel from '../components/FiftyTwoStatsPanel';
+import HoldemStatsPanel from '../components/HoldemStatsPanel';
+import LastCardStatsPanel from '../components/LastCardStatsPanel';
 import Modal from '../components/Modal';
 import ProfileHeader from '../components/ProfileHeader';
 import StatsPanel from '../components/StatsPanel';
@@ -37,6 +40,12 @@ export default function PlayerProfile() {
   const [flagHeadToHead, setFlagHeadToHead] = useState<HeadToHead | null>(null);
   const [triviaStats, setTriviaStats] = useState<TriviaStatRow[] | null>(null);
   const [triviaHeadToHead, setTriviaHeadToHead] = useState<HeadToHead | null>(null);
+  const [lastCardStats, setLastCardStats] = useState<LastCardStats | null>(null);
+  const [fiftyTwoStats, setFiftyTwoStats] = useState<FiftyTwoStats | null>(null);
+  const [holdemStats, setHoldemStats] = useState<HoldemStats | null>(null);
+  const [lastCardHeadToHead, setLastCardHeadToHead] = useState<HeadToHead | null>(null);
+  const [fiftyTwoHeadToHead, setFiftyTwoHeadToHead] = useState<HeadToHead | null>(null);
+  const [holdemHeadToHead, setHoldemHeadToHead] = useState<HeadToHead | null>(null);
   const [game, setGame] = useState<StatsGame>('kpsl');
   const [range, setRange] = useState<StatsRange>('all');
   const [loading, setLoading] = useState(false);
@@ -65,13 +74,19 @@ export default function PlayerProfile() {
         setFlagHeadToHead(d.flagHeadToHead);
         setTriviaStats(d.triviaStats);
         setTriviaHeadToHead(d.triviaHeadToHead);
+        setLastCardStats(d.lastCardStats ?? null);
+        setFiftyTwoStats(d.fiftyTwoStats ?? null);
+        setHoldemStats(d.holdemStats ?? null);
+        setLastCardHeadToHead(d.lastCardHeadToHead ?? null);
+        setFiftyTwoHeadToHead(d.fiftyTwoHeadToHead ?? null);
+        setHoldemHeadToHead(d.holdemHeadToHead ?? null);
       })
       .catch(handleError)
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [token, id, validId, range, handleError]);
 
-  const h2h = { kpsl: headToHead, flags: flagHeadToHead, trivia: triviaHeadToHead }[game];
+  const h2h = { kpsl: headToHead, flags: flagHeadToHead, trivia: triviaHeadToHead, 'last-card': lastCardHeadToHead, 'fifty-two': fiftyTwoHeadToHead, holdem: holdemHeadToHead }[game];
 
   async function remove() {
     setBusy(true);
@@ -152,6 +167,36 @@ export default function PlayerProfile() {
             {triviaStats && game === 'trivia' && (
               <TriviaStatsPanel
                 stats={triviaStats}
+                range={range}
+                onRangeChange={(next) => { setLoading(true); setRange(next); }}
+                own={false}
+                loading={loading}
+              />
+            )}
+
+            {lastCardStats && game === 'last-card' && (
+              <LastCardStatsPanel
+                stats={lastCardStats}
+                range={range}
+                onRangeChange={(next) => { setLoading(true); setRange(next); }}
+                own={false}
+                loading={loading}
+              />
+            )}
+
+            {fiftyTwoStats && game === 'fifty-two' && (
+              <FiftyTwoStatsPanel
+                stats={fiftyTwoStats}
+                range={range}
+                onRangeChange={(next) => { setLoading(true); setRange(next); }}
+                own={false}
+                loading={loading}
+              />
+            )}
+
+            {holdemStats && game === 'holdem' && (
+              <HoldemStatsPanel
+                stats={holdemStats}
                 range={range}
                 onRangeChange={(next) => { setLoading(true); setRange(next); }}
                 own={false}

@@ -1,0 +1,16 @@
+.pc { display: block; width: 100%; height: auto; fill: #1B2036; filter: drop-shadow(0 2px 0 rgba(20, 10, 4, 0.34)); }
+.pc.red { fill: #D21F2E; }
+.pc-paper { fill: #FCFAF3; }
+.pc text { font: 700 40px/1 var(--font-display); letter-spacing: -0.05em; }
+.pc text.ten { font-size: 34px; letter-spacing: -0.09em; }
+.pc-panel { fill: inherit; stroke: #D9A441; stroke-width: 1.5; }
+.pc-gold { fill: #E8BC63; }
+.pc-bowl { fill: #FBF6EA; }
+.pc-face { fill: #12141F; }
+.pc-smile { fill: none; stroke: #12141F; stroke-width: 2.2; stroke-linecap: round; }
+.pc-collar { fill: rgba(255, 255, 255, 0.26); }
+.pc-back { fill: #B22A20; stroke: #D9A441; stroke-width: 1.5; }
+.pc-waves { fill: none; stroke: rgba(255, 226, 206, 0.55); stroke-width: 2; }
+.pc-seal { fill: #2A1710; stroke: #E8BC63; stroke-width: 2; }
+.pc-logo { fill: #FFFFFF; }
+.pc-ball { fill: #D4FF3A; }

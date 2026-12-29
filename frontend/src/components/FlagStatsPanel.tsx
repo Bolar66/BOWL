@@ -1,6 +1,6 @@
 import type { FlagStatRow, StatsRange } from '../api/profile';
 import { LEVELS } from '../constants/flags';
-import { counted, percent, sum } from '../constants/stats';
+import { counted, percent, quizNumbers, sum } from '../constants/stats';
 import QuizStatsPanel from './QuizStatsPanel';
 
 // Flag quiz statistics: results by level with solo records
@@ -13,10 +13,10 @@ export default function FlagStatsPanel({ stats, range, own, ...rest }: {
     <QuizStatsPanel
       {...rest}
       range={range}
-      total={{
+      numbers={quizNumbers({
         games: sum(stats, r => r.games), wins: sum(stats, r => r.wins), right: percent(correct, sum(stats, r => r.questions)),
         seconds: correct > 0 ? (answerMs / correct / 1000).toFixed(1) : null,
-      }}
+      })}
       title="Levels"
       bestLabel="solo record"
       rows={LEVELS.map(l => {

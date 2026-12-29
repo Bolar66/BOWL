@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 max(16px, var(--camera));
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -666,3 +666,12 @@
 .solo-intro .bowl-art { width: min(230px, 30dvh); --bowl: var(--rim); }
 .solo-intro p { margin: 0; max-width: 34ch; }
 @media (max-height: 700px) and (max-width: 700px) { .solo-intro .bowl-art { width: 23dvh; } }
+/* A phone on its side with the address bar of the browser: the choices of the lobby are one line high */
+@media (orientation: landscape) and (max-height: 360px) {
+  .room-lobby .big-choices button { min-height: 0; height: 44px; padding: 0 6px; display: flex; justify-content: center; align-items: center; gap: 7px; }
+  .room-lobby .big-choices b { font-size: 18px; }
+  .room-lobby .lobby-section, .room-lobby .table-settings { gap: 7px; padding: 10px 14px; }
+  .room-lobby .table-settings .setting { flex-direction: row; align-items: center; gap: 12px; }
+  .room-lobby .table-settings .seg { flex: 1; }
+  .lc-lobby .big-choices span { display: none; }
+}

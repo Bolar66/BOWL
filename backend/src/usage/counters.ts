@@ -11,6 +11,7 @@ export type FlagPlayKind = 'friends' | 'solo' | 'practice';
 export type TriviaPlayKind = 'friends' | 'solo';
 export type ShuffleboardPlayKind = 'friends' | 'solo';
 export type KnockoutPlayKind = 'friends' | 'bots';
+export type CardPlayKind = 'friends' | 'bots';
 
 export type UsageMetric =
   | `kpsl_${'started' | 'finished'}_${KpslPlayKind}`
@@ -18,6 +19,9 @@ export type UsageMetric =
   | `trivia_${'started' | 'finished'}_${TriviaPlayKind}`
   | `shuffleboard_${'started' | 'finished'}_${ShuffleboardPlayKind}`
   | `knockout_${'started' | 'finished'}_${KnockoutPlayKind}`
+  | `lastcard_${'started' | 'finished'}_${CardPlayKind}`
+  | `fiftytwo_${'started' | 'finished'}_${CardPlayKind}`
+  | `holdem_${'started' | 'finished'}_${CardPlayKind}`
   | `daily_${'started' | 'finished'}_solo`
   | 'account_guest'
   | 'account_registered';

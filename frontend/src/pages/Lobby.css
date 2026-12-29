@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 16px calc(28px + env(safe-area-inset-bottom));
+  padding: 0 max(16px, var(--camera)) calc(28px + env(safe-area-inset-bottom));
 }
 
 /* ---------- Top bar ---------- */
@@ -81,6 +81,10 @@
 .poster-trivia { --paper: #262C1D; --ink: #F3F5EA; --edge: #12150C; }
 :root[data-theme="light"] .poster-trivia { --paper: #FFFFFF; --ink: #14170F; --edge: #C3C8B3; }
 .poster-shuffleboard { --paper: #E6B06C; --ink: #24140A; --edge: #96622B; }
+/* The cards have a wide poster of their own under the other games */
+.poster-cards, .poster-last-card { --paper: #2446D8; --ink: #FFFFFF; --edge: #132A8F; --bowl: #F3F5EA; }
+.poster-fifty-two { --paper: #C7371F; --ink: #FFF7EC; --edge: #7E1D0D; --bowl: #FFF3DF; }
+.poster-holdem { --paper: #0B1236; --ink: #FFFFFF; --edge: #E8BC63; --bowl: #F4F1E6; }
 .poster:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
 .poster-text { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; max-width: 54%; padding: 22px 0 22px 22px; }
 .poster-title { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
@@ -102,17 +106,23 @@
   .hub { flex: 1; gap: 14px; padding-top: 2px; }
   .hub-name, .lobby-page:has(> .hub) .user-chip-name { display: none; }
   .lobby-page:has(> .hub) .user-chip { padding: 3px; }
-  .posters { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; flex: 1; gap: 14px; max-height: 620px; }
-  .poster { min-height: 178px; }
+  .posters { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 0.72fr; flex: 1; gap: 14px; max-height: 760px; }
+  .poster { min-height: 150px; }
   .poster-text { max-width: none; gap: 6px; padding: 16px 10px 0 16px; }
   .poster-title { font-size: clamp(18px, 5.9vw, 28px); }
   .poster-sub { font-size: 13px; }
-  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: clamp(104px, min(37vw, calc((100dvh - 236px) * 0.27)), 210px); }
+  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: clamp(84px, min(37vw, calc((100dvh - 236px) * 0.21)), 190px); }
+  .hub .poster-cards { grid-column: 1 / -1; min-height: 104px; }
+  .poster-cards .poster-text { max-width: 50%; padding: 18px 0 0 20px; }
+  .poster-cards .poster-title { font-size: clamp(21px, 7vw, 30px); }
+  .poster-cards .bowl-art { right: 14px; translate: none; bottom: -34px; width: clamp(124px, min(41vw, calc((100dvh - 236px) * 0.27)), 172px); }
   .hub-links { padding-top: 2px; }
   /* With the hint about the home screen the posters are lower */
   .hub:has(> .install-hint) { gap: 10px; }
-  .hub:has(> .install-hint) .poster { min-height: 158px; }
-  .hub:has(> .install-hint) .poster .bowl-art { width: 104px; }
+  .hub:has(> .install-hint) .poster { min-height: 132px; }
+  .hub:has(> .install-hint) .poster .bowl-art { width: 84px; }
+  .hub:has(> .install-hint) .poster-cards { min-height: 92px; }
+  .hub:has(> .install-hint) .poster-cards .bowl-art { width: 120px; }
 }
 @media (max-width: 379px) { .poster-text { padding: 13px 6px 0 13px; } }
 /* The smallest phones: only the names of the games */
@@ -129,6 +139,8 @@
   .poster-title { font-size: 38px; }
   .poster-sub { font-size: 16px; }
   .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -34px; width: 220px; }
+  .poster-cards { grid-column: 1 / -1; min-height: 210px; }
+  .poster-cards .bowl-art { right: 40px; translate: none; bottom: -46px; width: 260px; }
 }
 /* Four posters side by side */
 @media (min-width: 720px) and (max-width: 959px) and (max-height: 799px) {
@@ -137,19 +149,26 @@
   .poster-text { max-width: none; padding: 18px 10px 0 16px; }
   .poster-title { font-size: 22px; }
   .poster .bowl-art { right: 50%; translate: 50% 0; width: 150px; }
+  .poster-cards { grid-column: 1 / -1; min-height: 128px; }
+  .poster-cards .bowl-art { right: 26px; translate: none; bottom: -40px; width: 176px; }
+  .poster-cards .poster-title { font-size: 26px; }
 }
 /* A phone on its side */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
   .lobby-page:has(> .hub) { padding-bottom: 4px; }
   .hub { gap: 10px; padding-top: 0; }
-  .posters { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: auto; gap: 10px; max-height: none; }
+  .posters { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: none; gap: 10px; max-height: none; }
   .hub .page-title { font-size: 26px; }
   .hub-head { grid-template-columns: 1fr minmax(0, 330px); align-items: center; }
   .poster { min-height: calc(100dvh - 188px); }
   .poster-text { max-width: none; gap: 5px; padding: 13px 8px 0 13px; }
-  .poster-title { font-size: clamp(16px, 2.75vw, 21px); }
+  .poster-title { font-size: clamp(14px, 2.2vw, 19px); }
   .poster-sub { font-size: 13px; }
-  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: min(134px, 16vw, calc((100dvh - 250px) * 1.2)); }
+  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: min(118px, 13vw, calc((100dvh - 250px) * 1.2)); }
+  .poster.poster-cards { grid-column: auto; min-height: calc(100dvh - 188px); }
+  .poster-cards .poster-text { max-width: none; padding: 13px 8px 0 13px; }
+  .poster-cards .poster-title { font-size: clamp(14px, 2.2vw, 19px); }
+  .poster-cards .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: min(118px, 13vw, calc((100dvh - 250px) * 1.2)); }
   .lobby-page:has(> .hub) .topbar { padding: 6px 0 2px; }
   .lobby-main.hub, .lobby-page:has(> .hub) .topbar { max-width: 760px; }
   .hub-links { padding-top: 4px; }
@@ -160,11 +179,47 @@
   .hub-head { grid-template-columns: 1fr 390px; align-items: center; gap: 28px; }
   .hub-head .page-title { text-wrap: balance; }
   .posters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-  .poster { min-height: min(440px, calc(100dvh - 366px)); border-radius: 34px; box-shadow: 0 8px 0 var(--edge); }
+  .poster { min-height: min(400px, max(230px, calc(100dvh - 536px))); border-radius: 34px; box-shadow: 0 8px 0 var(--edge); }
   .poster-text { max-width: none; padding: 26px 16px 0 24px; gap: 10px; }
   .poster-title { font-size: clamp(25px, 2.55vw, 33px); }
   .poster-sub { font-size: 15px; }
-  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -36px; width: min(230px, 18vw, calc((100dvh - 470px) * 1.1)); }
+  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -36px; width: min(230px, 18vw, max(146px, calc((100dvh - 665px) * 1.05))); }
+  .poster-cards { grid-column: 1 / -1; min-height: 152px; }
+  .poster-cards .poster-text { padding: 32px 0 0 32px; }
+  .poster-cards .poster-title { font-size: clamp(34px, 3.4vw, 44px); }
+  .poster-cards .poster-sub { font-size: 17px; }
+  .poster-cards .bowl-art { right: 8%; translate: none; bottom: -52px; width: 200px; }
+}
+
+/* ---------- The card games ---------- */
+.card-table .posters { display: grid; grid-template: none; grid-auto-rows: 1fr; grid-template-columns: 1fr; gap: 16px; flex: none; max-height: none; }
+.card-table .poster { min-height: 214px; }
+.card-table .poster .poster-text { max-width: 47%; gap: 8px; padding: 24px 0 0 22px; }
+.card-table .poster .poster-title { font-size: clamp(30px, 9vw, 40px); white-space: nowrap; }
+.card-table .poster .poster-sub { display: block; font-size: 15px; }
+.card-table .poster .bowl-art { right: 12px; translate: none; bottom: -30px; width: clamp(136px, 41vw, 210px); }
+@media (min-width: 720px) {
+  .lobby-main.card-table, .lobby-page:has(> .card-table) .topbar { max-width: 720px; }
+  .card-table .posters { grid-template-columns: 1fr 1fr; }
+  .card-table .poster { min-height: 340px; }
+  .card-table .poster .poster-text { max-width: 86%; }
+  .card-table .poster .bowl-art { right: 50%; translate: 50% 0; width: 210px; }
+}
+/* A phone on its side */
+@media (orientation: landscape) and (max-height: 500px) {
+  .card-table .posters { grid-template-columns: 1fr 1fr; }
+  .card-table .poster { min-height: min(240px, calc(100dvh - 150px)); }
+  .card-table .poster .poster-text { max-width: 54%; padding: 18px 0 0 18px; }
+  .card-table .poster .poster-title { font-size: 28px; }
+  .card-table .poster .poster-sub { font-size: 13.5px; }
+  .card-table .poster .bowl-art { right: 10px; translate: none; width: min(150px, 20vw); }
+}
+@media (min-width: 960px) and (min-height: 501px) {
+  .lobby-main.card-table, .lobby-page:has(> .card-table) .topbar { max-width: var(--page); }
+  .card-table .poster { min-height: 400px; }
+  .card-table .poster .poster-title { font-size: 52px; }
+  .card-table .poster .poster-sub { font-size: 17px; }
+  .card-table .poster .bowl-art { width: 270px; bottom: -40px; }
 }
 
 /* ---------- Front page of a game ---------- */
@@ -249,7 +304,7 @@
 @media (orientation: landscape) and (max-height: 340px) and (min-width: 540px) {
   .game-intro .game-lead { display: none; }
   .hub .page-title { font-size: 24px; }
-  .poster { min-height: calc(100dvh - 186px); }
+  .poster, .poster.poster-cards { min-height: calc(100dvh - 186px); }
   .poster-sub { display: none; }
 }
 @media (min-width: 960px) {

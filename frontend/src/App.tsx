@@ -32,6 +32,13 @@ const TriviaRoom = lazyPage(() => import('./pages/TriviaRoom'));
 const ShuffleboardMenu = lazyPage(() => import('./pages/ShuffleboardMenu'));
 const ShuffleboardRoom = lazyPage(() => import('./pages/ShuffleboardRoom'));
 const Knockout = lazyPage(() => import('./pages/Knockout'));
+const LastCardMenu = lazyPage(() => import('./pages/LastCardMenu'));
+const FiftyTwoMenu = lazyPage(() => import('./pages/FiftyTwoMenu'));
+const CardTable = lazyPage(() => import('./pages/CardTable'));
+const LastCard = lazyPage(() => import('./pages/LastCard'));
+const FiftyTwo = lazyPage(() => import('./pages/FiftyTwo'));
+const HoldemMenu = lazyPage(() => import('./pages/HoldemMenu'));
+const Holdem = lazyPage(() => import('./pages/Holdem'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
@@ -176,6 +183,62 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <OneRoom><Knockout /></OneRoom>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cards"
+          element={
+            <ProtectedRoute>
+              <CardTable />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/last-card"
+          element={
+            <ProtectedRoute>
+              <LastCardMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/last-card/:roomCode"
+          element={
+            <ProtectedRoute>
+              <OneRoom><LastCard /></OneRoom>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/fifty-two"
+          element={
+            <ProtectedRoute>
+              <FiftyTwoMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/fifty-two/:roomCode"
+          element={
+            <ProtectedRoute>
+              <OneRoom><FiftyTwo /></OneRoom>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/holdem"
+          element={
+            <ProtectedRoute>
+              <HoldemMenu />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/holdem/:roomCode"
+          element={
+            <ProtectedRoute>
+              <OneRoom><Holdem /></OneRoom>
             </ProtectedRoute>
           }
         />

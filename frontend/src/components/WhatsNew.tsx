@@ -2,13 +2,17 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Modal from './Modal';
 import BowlArt from './BowlArt';
-import DailyBowl from './daily/DailyBowl';
 import Icon from './Icon';
-import { today } from '../constants/daily';
 import { markWhatsNewSeen } from '../constants/whatsNew';
 
 // Only the newest things: what has been in the app for a while is found without this
 const SLIDES = [
+  {
+    art: <BowlArt pieces="cards" />,
+    title: 'The Card Table',
+    text: 'Three card games in 3D. In Last Card you follow the colour, in 52 you play poker and tricks with the same five cards, and Texas Hold’em fills an arena.',
+    tip: 'New to poker? The bowl beside the table gives you hints.',
+  },
   {
     art: <BowlArt pieces="kpsl" />,
     title: 'Rock Paper Scissors for a crowd',
@@ -20,12 +24,6 @@ const SLIDES = [
     title: 'Brain Bowl: Ten Bowls',
     text: 'One question, ten answers. Each right one is worth more than the one before, and a wrong one takes it all away.',
     tip: 'The host now reads the explanations aloud, too. You can turn that off in the lobby.',
-  },
-  {
-    art: <DailyBowl date={String(Number(today().slice(8)))} credits={[]} still />,
-    title: 'The Daily Bowl',
-    text: 'Five tasks a day, the same for everyone, and one try at each. Share your result as five squares, and compare it with your friends.',
-    tip: 'It is at the top of the front page, above the games.',
   },
 ];
 

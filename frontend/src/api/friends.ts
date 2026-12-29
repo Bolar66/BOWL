@@ -1,4 +1,4 @@
-import type { FlagStatRow, ProfileStats, StatsRange, TriviaStatRow } from './profile';
+import type { FiftyTwoStats, FlagStatRow, HoldemStats, LastCardStats, ProfileStats, StatsRange, TriviaStatRow } from './profile';
 import { request } from './request';
 
 export interface FriendUser {
@@ -59,6 +59,8 @@ export function getFriendProfile(token: string, userId: number, range: StatsRang
   return call<{
     profile: PublicProfile; stats: ProfileStats; headToHead: HeadToHead;
     flagStats: FlagStatRow[]; flagHeadToHead: HeadToHead; triviaStats: TriviaStatRow[]; triviaHeadToHead: HeadToHead;
+    // Missing while an older server is still running
+    lastCardStats?: LastCardStats; lastCardHeadToHead?: HeadToHead; fiftyTwoStats?: FiftyTwoStats; fiftyTwoHeadToHead?: HeadToHead; holdemStats?: HoldemStats; holdemHeadToHead?: HeadToHead;
   }>(token, `/${userId}/profile?range=${range}`);
 }
 

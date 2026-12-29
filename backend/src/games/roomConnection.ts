@@ -15,8 +15,8 @@ import { parseRoomCode } from '../utils/validation';
 import { connectedPlayers, type RoomClock, type RoomWithClock } from './clock';
 import { findSavedRoom } from './savedRooms';
 
-// What a connection does in the same way in the flag quiz, the trivia show, shuffleboard and a knockout cup: making, joining
-// and leaving a room, the settings, the start, the pause and the chat. Each game gives its own rules in a RoomGame, and adds its own
+// What a connection does in the same way in the flag quiz, the trivia show, shuffleboard, a knockout cup and Last
+// Card: making, joining and leaving a room, the settings, the start, the pause and the chat. Each game gives its own rules in a RoomGame, and adds its own
 // messages.
 
 // Rate limit per connection (all messages together)
@@ -41,7 +41,8 @@ interface GameRoom<Player extends RoomPlayer, Settings> extends RoomWithClock<st
 }
 
 // The messages that all these games have. Their names start with fq: in the flag quiz, tv: in the trivia show, sb: in
-// shuffleboard and ko: in a knockout cup.
+// shuffleboard, ko: in a knockout cup, lc: in Last Card, ft: in 52 and he: in
+// Texas hold'em.
 interface CommonPayloads<Settings> {
   join: { roomCode: string };
   leave: undefined;
@@ -54,8 +55,8 @@ interface CommonPayloads<Settings> {
 }
 
 export interface RoomGame<Payloads, Create, Settings, Player extends RoomPlayer, Room extends GameRoom<Player, Settings>> {
-  kind: 'flags' | 'trivia' | 'shuffleboard' | 'knockout';
-  prefix: 'fq' | 'tv' | 'sb' | 'ko';
+  kind: 'flags' | 'trivia' | 'shuffleboard' | 'knockout' | 'lastCard' | 'fiftyTwo' | 'holdem';
+  prefix: 'fq' | 'tv' | 'sb' | 'ko' | 'lc' | 'ft' | 'he';
   name: string;
   path: string;
   maxPlayers: number;

@@ -1,16 +1,19 @@
 import { io } from 'socket.io-client';
-import type { FlagClientPayloads, RoomCreated, ShuffleboardClientPayloads, TriviaClientPayloads } from '../../../shared/socketEvents';
+import type { FiftyTwoClientPayloads, FlagClientPayloads, HoldemClientPayloads, LastCardClientPayloads, RoomCreated, ShuffleboardClientPayloads, TriviaClientPayloads } from '../../../shared/socketEvents';
 import { SERVER_URL } from '../config';
 import { LIVE_OPTIONS } from '../hooks/liveConnection';
 import { AuthError, NO_ANSWER, NO_CONNECTION } from './request';
 
 // These games make their rooms over the socket connection
-const EVENTS = { flags: 'fq:create', trivia: 'tv:create', shuffleboard: 'sb:create', knockout: 'ko:create' } as const;
+const EVENTS = { flags: 'fq:create', trivia: 'tv:create', shuffleboard: 'sb:create', knockout: 'ko:create', 'last-card': 'lc:create', 'fifty-two': 'ft:create', holdem: 'he:create' } as const;
 interface Options {
   flags: FlagClientPayloads['fq:create'];
   trivia: TriviaClientPayloads['tv:create'];
   shuffleboard: ShuffleboardClientPayloads['sb:create'];
   knockout: Record<string, never>;
+  'last-card': LastCardClientPayloads['lc:create'];
+  'fifty-two': FiftyTwoClientPayloads['ft:create'];
+  holdem: HoldemClientPayloads['he:create'];
 }
 export type LiveGame = keyof Options;
 // The games that have a front page of their own

@@ -5,6 +5,9 @@ import { attachPresence, userConnected, userDisconnected } from './presence';
 import { attachFlagQuiz } from '../games/flags/handlers';
 import { attachKpsl } from '../games/kpsl/handlers';
 import { attachKnockout } from '../games/knockout/handlers';
+import { attachFiftyTwo } from '../games/fiftyTwo/handlers';
+import { attachHoldem } from '../games/holdem/handlers';
+import { attachLastCard } from '../games/lastCard/handlers';
 import { attachShuffleboard } from '../games/shuffleboard/handlers';
 import { attachTrivia } from '../games/trivia/handlers';
 import { frontendOrigins } from '../web/frontendOrigin';
@@ -17,6 +20,9 @@ import { limitConnections } from './connectionLimit';
 // /trivia        trivia quiz
 // /shuffleboard  shuffleboard
 // /knockout      a knockout cup of rock-paper-scissors
+// /last-card     Last Card, a card game
+// /fifty-two     52, a card game with poker hands and tricks
+// /holdem        Texas hold'em, poker with play chips
 // /presence      app-wide presence and notices (invites, friend requests)
 export function createSocketServer(httpServer: HttpServer): Server {
   // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
@@ -60,7 +66,19 @@ export function createSocketServer(httpServer: HttpServer): Server {
   knockoutNs.use(authenticateSocket);
   attachKnockout(knockoutNs);
 
+  const lastCardNs = io.of('/last-card');
+  lastCardNs.use(authenticateSocket);
+  attachLastCard(lastCardNs);
+
+  const fiftyTwoNs = io.of('/fifty-two');
+  fiftyTwoNs.use(authenticateSocket);
+  attachFiftyTwo(fiftyTwoNs);
+
+  const holdemNs = io.of('/holdem');
+  holdemNs.use(authenticateSocket);
+  attachHoldem(holdemNs);
+
   attachKpsl(io.of('/'));
-  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, knockoutNs, presenceNs]) limitConnections(ns);
+  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, knockoutNs, lastCardNs, fiftyTwoNs, holdemNs, presenceNs]) limitConnections(ns);
   return io;
 }

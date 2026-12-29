@@ -1,6 +1,9 @@
 import type { LobbySettings, Mode } from './kpsl';
 import type { QuizLevel, QuizSettings } from './flags';
 import type { KnockoutSettings, Side } from './knockout';
+import type { FiftyTwoSettings } from './fiftyTwo';
+import type { HoldemSettings } from './holdem';
+import type { Colour, LastCardSettings } from './lastCard';
 import type { Shot, ShuffleboardSettings } from './shuffleboard';
 import type { AnswerValue, Throwable, Topic, TriviaSettings } from './trivia';
 
@@ -111,6 +114,84 @@ export interface KnockoutClientPayloads {
   'chat:send': ChatInput;
 }
 
+// Last Card (the /last-card namespace). A connection belongs to one room, as in the quizzes.
+export interface LastCardClientPayloads {
+  // A solo game is played against bots, and nobody else can join it
+  'lc:create': { solo?: boolean };
+  'lc:join': { roomCode: string };
+  'lc:leave': undefined;
+  'lc:settings': { settings: Partial<LastCardSettings> };
+  'lc:start': { settings?: Partial<LastCardSettings> };
+  // The number of the card, and the colour to follow when it is a wild one
+  'lc:throw': { card: number; colour?: Colour };
+  'lc:draw': undefined;
+  // The drawn card is not thrown
+  'lc:keep': undefined;
+  // The +4 was a bluff
+  'lc:doubt': undefined;
+  // "Last card!"
+  'lc:say': undefined;
+  // Somebody else forgot to say it
+  'lc:catch': undefined;
+  // The player is here after all, and plays the own cards again
+  'lc:back': undefined;
+  'lc:addBot': undefined;
+  'lc:removeBot': { userId: number };
+  'lc:pause': undefined;
+  'lc:ready': { ready: boolean };
+  'lc:goOn': undefined;
+  'lc:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
+// 52 (the /fifty-two namespace). A connection belongs to one room, as in the quizzes.
+export interface FiftyTwoClientPayloads {
+  // A solo game is played against bots, and nobody else can join it
+  'ft:create': { solo?: boolean };
+  'ft:join': { roomCode: string };
+  'ft:leave': undefined;
+  'ft:settings': { settings: Partial<FiftyTwoSettings> };
+  'ft:start': { settings?: Partial<FiftyTwoSettings> };
+  // The cards to change. None of them: the player keeps the hand.
+  'ft:swap': { cards: string[] };
+  // Tells the hand to the others, or keeps quiet about it
+  'ft:tell': { aloud: boolean };
+  'ft:play': { card: string };
+  // The player is here after all, and plays the own cards again
+  'ft:back': undefined;
+  'ft:addBot': undefined;
+  'ft:removeBot': { userId: number };
+  'ft:pause': undefined;
+  'ft:ready': { ready: boolean };
+  'ft:goOn': undefined;
+  'ft:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
+// Texas hold'em (the /holdem namespace). A connection belongs to one room, as in the quizzes.
+export interface HoldemClientPayloads {
+  // A solo game is played against bots, and nobody else can join it
+  'he:create': { solo?: boolean };
+  'he:join': { roomCode: string };
+  'he:leave': undefined;
+  'he:settings': { settings: Partial<HoldemSettings> };
+  'he:start': { settings?: Partial<HoldemSettings> };
+  'he:fold': undefined;
+  // Pays what it costs to stay in. If it costs nothing, this is a check.
+  'he:call': undefined;
+  // A bet or a raise: the whole amount in front of the player after it
+  'he:raise': { to: number };
+  // The player is here after all, and decides again
+  'he:back': undefined;
+  'he:addBot': undefined;
+  'he:removeBot': { userId: number };
+  'he:pause': undefined;
+  'he:ready': { ready: boolean };
+  'he:goOn': undefined;
+  'he:toLobby': undefined;
+  'chat:send': ChatInput;
+}
+
 // Socket.IO event maps (socket.emit checks the name and content of a message against these)
 type EventsOf<P> = { [E in keyof P]: P[E] extends undefined ? () => void : (payload: P[E]) => void };
 
@@ -136,6 +217,21 @@ export type ShuffleboardClientEvents = Omit<EventsOf<ShuffleboardClientPayloads>
 export type KnockoutClientEvents = Omit<EventsOf<KnockoutClientPayloads>, 'ko:create'> & {
   'ko:create': (payload: object, ack: (res: RoomCreated) => void) => void;
   'ko:time': AskTime;
+};
+
+export type LastCardClientEvents = Omit<EventsOf<LastCardClientPayloads>, 'lc:create'> & {
+  'lc:create': (payload: LastCardClientPayloads['lc:create'], ack: (res: RoomCreated) => void) => void;
+  'lc:time': AskTime;
+};
+
+export type FiftyTwoClientEvents = Omit<EventsOf<FiftyTwoClientPayloads>, 'ft:create'> & {
+  'ft:create': (payload: FiftyTwoClientPayloads['ft:create'], ack: (res: RoomCreated) => void) => void;
+  'ft:time': AskTime;
+};
+
+export type HoldemClientEvents = Omit<EventsOf<HoldemClientPayloads>, 'he:create'> & {
+  'he:create': (payload: HoldemClientPayloads['he:create'], ack: (res: RoomCreated) => void) => void;
+  'he:time': AskTime;
 };
 
 // Messages from the server are not typed here (only outgoing ones); this is the same as the Socket.IO default
