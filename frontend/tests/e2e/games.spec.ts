@@ -170,11 +170,11 @@ test('plays a hand of Texas Hold’em against a bot', async ({ page, guest }) =>
     await page.keyboard.press('Escape');
     await expect(hint).toBeHidden();
   }
+  // The result is on the screen only for a moment. If a slow computer misses it, the next hand is played.
   await expect(async () => {
-    if (await pay.isVisible()) await pay.click({ timeout: 1_000 });
-    await expect(next).toBeVisible({ timeout: 1_000 });
+    if (await pay.isVisible()) await pay.click({ timeout: 10_000 });
+    await expect(page.getByText(/ wins? [\d,]+$| share [\d,]+$/)).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 90_000 });
-  await expect(page.getByText(/ wins? [\d,]+$| share [\d,]+$/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Leave the game' }).click();
