@@ -185,9 +185,11 @@ describe('a game of 52', () => {
 
   it('the others wait for a decision only so long, and the game plays for somebody who does not answer twice', async () => {
     Object.assign(TIMING, { swap: 30, tell: 30, play: 5_000 });
-    const { room } = await telling(1, [NINES, TENS], { bots: 1 });
-    // The hand is told when the time runs out, because only a told hand gets points.
-    await vi.waitFor(() => expect(room.table!.said[1]).toEqual({ text: 'Pair', pass: false }));
+    const { room, host } = await swapping(1, [NINES, TENS], { bots: 1 });
+    // The hand is told when the time runs out, because only a told hand gets points. It is seen only for a moment.
+    const told = waitFor<Info>(host, 'ft:room', ({ game }) => !!game?.said[1]);
+    host.emit('ft:swap', { cards: [] });
+    expect((await told).game!.said[1]).toEqual({ text: 'Pair', pass: false });
     await vi.waitFor(() => expect(room.players.get(1)!.missed).toBe(2));
     // Without this the turns would now last five seconds each
     await vi.waitFor(() => expect(room.table!.deal).toBeGreaterThan(1), { timeout: 4_000 });

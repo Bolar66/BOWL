@@ -44,8 +44,15 @@ export function createPicture(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
       renderer.setRenderTarget(before);
       await ready;
     },
-    // A device that cannot keep up shows the picture without the glow
+    // A device that cannot keep up shows the picture without the glow, and a very slow one also with rough edges
     setGlow(on: boolean) { bloom.enabled = on; },
+    setSmooth(on: boolean) {
+      for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+        if (target.samples === (on ? samples : 0)) continue;
+        target.samples = on ? samples : 0;
+        target.dispose();
+      }
+    },
     render(t: number) {
       lens.uniforms.t!.value = t % 10;
       composer.render();

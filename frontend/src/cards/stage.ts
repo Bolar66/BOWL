@@ -288,7 +288,11 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     request = requestAnimationFrame(frame);
     const gap = at - last;
     last = at;
-    if (sharpness.keepUp(gap)) { picture.setGlow(false); resize(); }
+    if (sharpness.keepUp(gap)) {
+      picture.setGlow(sharpness.full);
+      picture.setSmooth(!sharpness.plain);
+      resize();
+    }
     const dt = Math.min(0.05, gap / 1000);
     const goal = shown?.close ?? 0;
     const higher = shown?.lift ?? 0;

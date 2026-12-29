@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { DECK, faceOf, isWild, type Colour, type OwnCards, type Sign } from '../../../shared/lastCard';
-import { TIMING } from '../../src/games/lastCard/clock';
+import { clock, TIMING } from '../../src/games/lastCard/clock';
 import { roomInfo, rooms, type Room } from '../../src/games/lastCard/rooms';
 import { inTurn, playable } from '../../src/games/lastCard/table';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
@@ -68,6 +68,9 @@ function arrange(room: Room, top: string, hands: Record<number, string[]>, turn 
     bowl: [card(top)], colour: faceOf(card(top)).colour, turn: table.seats.indexOf(turn), direction: 1, stack: 0, doubt: null, drawn: null, said: [], forgot: null,
     pile: DECK.map((_, c) => c).filter(c => !used.has(c)),
   });
+  // The clock may be the one of a bot that had the turn before this
+  Object.assign(room, { noticer: null, ends: { at: Date.now() + TIMING.turn, totalMs: TIMING.turn } });
+  clock.schedule(room, 'act', TIMING.turn);
 }
 const saved = () => poolMock.query.mock.calls.filter(([sql]) => /INSERT INTO last_card_games/.test(sql)).map(([, params]) => params as unknown[]);
 
