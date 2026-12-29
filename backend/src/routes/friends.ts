@@ -9,7 +9,7 @@ import { parseRoomCode, parseUserId } from '../utils/validation';
 import { allowInvite } from '../realtime/inviteGuard';
 import { emitToUser, findRoomGame, getPresence, isOnline } from '../realtime/presence';
 import { sendPush } from '../utils/push';
-import { getFlagStats, getHeadToHead, getQuizHeadToHead, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
+import { getFiftyTwoStats, getFlagStats, getHeadToHead, getHoldemStats, getLastCardStats, getPlacedHeadToHead, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
 import { isUniqueViolation } from '../utils/errors';
 import { logger } from '../utils/logger';
 
@@ -240,13 +240,19 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
     const row = result.rows[0];
     if (!row) return res.status(404).json({ error: 'Player not found' });
     const range = parseRange(req.query.range);
-    const [stats, headToHead, flagStats, flagHeadToHead, triviaStats, triviaHeadToHead] = await Promise.all([
+    const [stats, headToHead, flagStats, flagHeadToHead, triviaStats, triviaHeadToHead, lastCardStats, lastCardHeadToHead, fiftyTwoStats, fiftyTwoHeadToHead, holdemStats, holdemHeadToHead] = await Promise.all([
       getUserStats(otherId, range, { includeOpponents: false }),
       getHeadToHead(req.userId!, otherId),
       getFlagStats(otherId, range),
-      getQuizHeadToHead('flag', req.userId!, otherId),
+      getPlacedHeadToHead('flag', req.userId!, otherId),
       getTriviaStats(otherId, range),
-      getQuizHeadToHead('trivia', req.userId!, otherId),
+      getPlacedHeadToHead('trivia', req.userId!, otherId),
+      getLastCardStats(otherId, range),
+      getPlacedHeadToHead('last_card', req.userId!, otherId),
+      getFiftyTwoStats(otherId, range),
+      getPlacedHeadToHead('fifty_two', req.userId!, otherId),
+      getHoldemStats(otherId, range),
+      getPlacedHeadToHead('holdem', req.userId!, otherId),
     ]);
     res.json({
       profile: { ...publicUser(row), bio: row.bio, bannerImage: row.banner_image, createdAt: row.created_at, presence: getPresence(otherId) },
@@ -256,6 +262,12 @@ router.get('/:userId/profile', async (req: AuthRequest, res: Response) => {
       flagHeadToHead,
       triviaStats,
       triviaHeadToHead,
+      lastCardStats,
+      lastCardHeadToHead,
+      fiftyTwoStats,
+      fiftyTwoHeadToHead,
+      holdemStats,
+      holdemHeadToHead,
     });
   } catch (err) {
     req.log.error({ err }, 'server error');

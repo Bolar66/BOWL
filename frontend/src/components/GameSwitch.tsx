@@ -1,8 +1,8 @@
 import BowlArt from './BowlArt';
 
-export type StatsGame = 'kpsl' | 'flags' | 'trivia';
+export type StatsGame = 'kpsl' | 'flags' | 'trivia' | 'last-card' | 'fifty-two' | 'holdem';
 
-const GAMES: [StatsGame, string][] = [['kpsl', 'Rock Paper Scissors'], ['flags', 'Flag Quiz'], ['trivia', 'Brain Bowl']];
+const GAMES: [StatsGame, string][] = [['kpsl', 'Rock Paper Scissors'], ['flags', 'Flag Quiz'], ['trivia', 'Brain Bowl'], ['last-card', 'Last Card'], ['fifty-two', '52'], ['holdem', 'Texas Hold’em']];
 
 // The game picker for statistics in the profile
 export default function GameSwitch({ value, onChange }: { value: StatsGame; onChange: (game: StatsGame) => void }) {

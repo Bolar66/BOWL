@@ -1,0 +1,308 @@
+/* ---------- Texas hold'em ----------
+   The same page as Last Card (LastCard.css), and here is what is different: the dark hall of the BOWL Open instead of the
+   kitchen, golden lines instead of paper, and the buttons in a dock under the own cards. On a computer and on a phone on its
+   side the dock is on the right, and the bowl that gives hints on the left. */
+.he-view {
+  --bg: #04060F; --text: #F3F5EA; --text-2: #C3CEF5; --piece: #2A2F47; --piece-hover: #343A57; --piece-edge: #0C0E1A;
+  --paper: #F4F1E6; --paper-ink: #1A2036; --cobalt: #1B3C9C; --chip-gold: #FFD977;
+  --card: #0E1226;
+  background: #04060F;
+}
+.he-view::before { height: 130px; background: linear-gradient(rgba(3, 4, 10, 0.8) 30%, transparent); }
+.he-view::after { height: 130px; background: linear-gradient(transparent, rgba(4, 6, 15, 0.88) 45%); }
+.he-view.my-turn::after { background: linear-gradient(transparent, rgba(4, 6, 15, 0.88) 45%), linear-gradient(transparent 30%, rgba(212, 255, 58, 0.45)); box-shadow: inset 0 -5px 0 var(--accent); }
+.he-view .room-topbar-center { text-shadow: 0 1px 8px #04060F; }
+
+/* ---------- Around the table ---------- */
+.he-tag { z-index: 1; min-width: 76px; padding: 4px 10px 5px; border: none; border-radius: 10px; background: rgba(9, 10, 20, 0.88); color: var(--text); font: 400 13px/1.12 var(--font-body); text-align: center; box-shadow: inset 0 0 0 1px rgba(232, 188, 99, 0.5), 0 6px 16px rgba(0, 0, 0, 0.45); }
+.he-tag > b { display: block; max-width: 116px; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.he-tag > i { font: 700 15px/1.15 var(--font-display); font-style: normal; color: var(--chip-gold); font-variant-numeric: tabular-nums; }
+.he-tag.says { background: #F3F5EA; color: #14170F; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
+.he-tag.says > i { color: #14170F; font: 600 13px/1.3 var(--font-body); }
+.he-tag.out { background: rgba(9, 10, 20, 0.8); color: #CFD3E2; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.he-tag.out > i { color: #CFD3E2; font: 500 13px/1.3 var(--font-body); }
+.he-tag.won { background: var(--chip-gold); color: #251700; box-shadow: 0 0 26px rgba(255, 217, 119, 0.5); }
+.he-tag.won > i { color: #251700; }
+.he-tag.acting { z-index: 2; padding: 6px 14px 7px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 24px rgba(212, 255, 58, 0.5); }
+.he-tag.acting > b { font: 700 16px/1.15 var(--font-display); }
+.he-tag.acting > i { color: var(--accent-ink); }
+.he-tag.away:not(.acting) { opacity: 0.72; }
+.he-tag .chat-bubble { white-space: normal; text-align: left; }
+.he-tag .lc-note { background: #F4F1E6; color: #1A2036; }
+.he-tag .lc-note.loud { background: var(--chip-gold); color: #251700; }
+.he-tag.first .lc-note { left: 0; translate: none; transform-origin: left bottom; }
+.he-tag.last .lc-note { left: auto; right: 0; translate: none; transform-origin: right bottom; }
+.he-view .lc-note.mine { top: calc(var(--hand) - 46px); background: #F4F1E6; color: #1A2036; }
+/* Somebody who is not in the picture: the name waits on the edge, an arrow points at them, and a press looks there */
+.he-tag[data-side] { min-width: 62px; padding: 5px 8px 5px 17px; pointer-events: auto; cursor: pointer; }
+.he-tag[data-side=right] { padding: 5px 17px 5px 8px; }
+.he-tag[data-side]::before { content: ''; position: absolute; top: 50%; left: 6px; translate: 0 -50%; border: 5px solid transparent; border-right: 6px solid currentColor; border-left: 0; }
+.he-tag[data-side=right]::before { left: auto; right: 6px; border-right: 0; border-left: 6px solid currentColor; }
+.he-tag[data-side] > b, .he-tag[data-side] > i { max-width: 84px; overflow: hidden; text-overflow: ellipsis; }
+.he-tag[data-side] > i { display: block; }
+.he-puck { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1.5px #E8BC63; font: 700 10.5px/1 var(--font-display); letter-spacing: -0.03em; }
+/* The markers are seen on the table itself, so the names have them only where the table is not seen */
+.he-tag .he-puck { display: none; position: absolute; top: -9px; left: -4px; }
+.he-tag[data-side] .he-puck { display: grid; }
+.he-tag[data-side=right] .he-puck { left: auto; right: -4px; }
+.he-tag .he-puck + .he-puck { top: 13px; }
+.he-bet { padding: 1px 8px; border-radius: 9px; background: rgba(6, 7, 15, 0.8); font: 700 15px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
+/* The bet of somebody whose name covers it (betInName) */
+.he-tag .he-bet { position: absolute; top: calc(100% + 4px); left: 0; color: var(--text); }
+.he-tag.last .he-bet { left: auto; right: 0; }
+/* On a short phone the bowl of the hints is right below the last name */
+@media (max-height: 740px) { .he-tag.last .he-bet { top: 50%; right: calc(100% + 4px); translate: 0 -50%; } }
+.he-pot { padding: 4px 13px; border-radius: 12px; background: rgba(6, 7, 15, 0.82); box-shadow: inset 0 0 0 1px rgba(232, 188, 99, 0.55); font: 700 18px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
+.he-view.tall.raising :is(.he-pot, .he-bet[data-mine]) { opacity: 0; }
+.he-view.tall.raising .he-nudge { display: none; }
+.he-status > em { flex: none; text-shadow: 0 1px 4px #04060F, 0 0 9px #04060F; color: var(--chip-gold); font: 700 15px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.he-pot.small { padding: 2px 8px; font-size: 14px; }
+.he-around { position: absolute; z-index: 3; left: 50%; top: 21%; translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 12px; background: rgba(9, 10, 20, 0.84); font-size: 14px; font-weight: 500; white-space: nowrap; pointer-events: none; animation: he-dawn 0.5s 2.2s ease-out both; }
+.he-view:has(.lc-tip) .he-around { display: none; }
+@media (min-width: 700px) { .he-around { top: 28.5%; } }
+@keyframes he-dawn { from { opacity: 0; } }
+
+/* ---------- The dock: the own chips, whose turn it is, and the buttons ---------- */
+.he-dock { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 10px; padding: 0 14px calc(env(safe-area-inset-bottom) + 14px); }
+.he-cash, .he-name { position: absolute; bottom: calc(100% + 26px); width: 88px; margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.2; text-shadow: 0 1px 5px #04060F, 0 0 14px #04060F; }
+/* The rim of the table behind them is bright */
+.he-cash::before, .he-name::before { content: ''; position: absolute; z-index: -1; inset: -26px -8px -26px -14px; background: linear-gradient(90deg, rgba(4, 6, 15, 0.86) 55%, transparent); mask: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.he-name::before { inset: -26px -12px -26px -8px; background: linear-gradient(-90deg, rgba(4, 6, 15, 0.86) 55%, transparent); }
+.he-cash { left: 14px; display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.he-cash > b { width: 100%; margin-bottom: -4px; color: var(--chip-gold); font: 700 24px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.he-cash > span:not(.he-puck) { width: 100%; }
+.he-cash .he-puck { text-shadow: none; }
+.he-name { right: 12px; color: #FFFFFF; font-size: 13.5px; font-weight: 600; text-align: right; text-wrap: balance; }
+.he-name.out { color: var(--text-2); font-weight: 400; }
+.he-status { grid-column: 1 / -1; display: flex; align-items: center; gap: 11px; height: 28px; color: var(--text-2); font-size: 14px; }
+.he-status > span { flex: none; }
+.he-status > i { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.he-status > i > i { position: absolute; inset: 0; border-radius: 3px; background: var(--accent); transform-origin: 0 0; transition: transform 1s linear; }
+.he-status.mine > span { padding: 4px 13px 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 16px/1.15 var(--font-display); letter-spacing: -0.02em; animation: lc-pop 0.35s var(--pop); }
+.he-status > b { min-width: 26px; padding: 2px 6px 3px; border-radius: 999px; background: #FFE2A6; color: #251700; font: 700 15px/1.25 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.he-acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.15fr 1.15fr; gap: 9px; min-height: 56px; }
+.he-acts.two { grid-template-columns: 1fr 1.6fr; }
+.he-acts.one { grid-template-columns: 1fr; }
+.he-btn { position: relative; min-height: 56px; padding: 0 6px; border: none; border-radius: 17px; background: #2A2F47; color: var(--text); font: 600 16px/1.15 var(--font-body); box-shadow: 0 5px 0 #0C0E1A; cursor: pointer; touch-action: manipulation; transition: transform 0.1s, box-shadow 0.1s, opacity 0.15s; }
+.he-btn small { display: block; font-size: 13px; opacity: 0.9; font-variant-numeric: tabular-nums; }
+.he-btn.main { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-edge); }
+.he-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #0C0E1A; }
+.he-btn.main:active:not(:disabled) { box-shadow: 0 1px 0 var(--accent-edge); }
+.he-btn:disabled { opacity: 0.6; cursor: default; }
+.he-btn.good::after { content: 'Hint'; content: 'Hint' / 'Hint: '; position: absolute; top: -9px; left: 50%; translate: -50% 0; padding: 0 8px; border-radius: 7px; background: #F4F1E6; color: var(--cobalt); box-shadow: inset 0 0 0 1.5px var(--cobalt); font: 600 12px/19px var(--font-body); }
+/* A choice for the next own turn, not a move yet */
+.he-btn.ahead { display: flex; align-items: center; justify-content: center; gap: 9px; background: rgba(42, 47, 71, 0.72); color: #DDE2F6; box-shadow: inset 0 0 0 1px rgba(195, 206, 245, 0.24); }
+.he-btn.ahead small { display: inline; }
+.he-btn.ahead:active:not(:disabled) { transform: none; box-shadow: inset 0 0 0 1px rgba(195, 206, 245, 0.24); }
+.he-box { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; box-shadow: inset 0 0 0 2px currentColor; }
+.he-btn.ahead[aria-pressed=true] { color: #FFFFFF; box-shadow: inset 0 0 0 2px var(--accent); }
+.he-btn.ahead[aria-pressed=true] .he-box { background: var(--accent); box-shadow: none; }
+.he-btn.ahead[aria-pressed=true] .he-box::after { content: ''; width: 6px; height: 12px; margin-top: -3px; border: solid var(--accent-ink); border-width: 0 3px 3px 0; rotate: 42deg; }
+.he-resting { grid-column: 1 / -1; display: grid; place-items: center; min-height: 56px; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.35; text-align: center; text-wrap: balance; }
+
+/* How much to raise */
+.he-raise { grid-column: 1 / -1; display: grid; gap: 10px; animation: he-dawn 0.15s; }
+.he-sizes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; }
+.he-sizes button { min-height: 46px; padding: 3px 2px 4px; border: none; border-radius: 13px; background: rgba(42, 47, 71, 0.94); color: var(--text); font: 500 13px/1.2 var(--font-body); cursor: pointer; touch-action: manipulation; }
+.he-sizes small { display: block; color: var(--chip-gold); font: 700 14.5px/1.15 var(--font-display); font-variant-numeric: tabular-nums; }
+.he-sizes button[aria-pressed=true] { background: #F4F1E6; color: #1A2036; }
+.he-sizes button[aria-pressed=true] small { color: var(--cobalt); }
+.he-slide { display: flex; align-items: center; gap: 8px; }
+.he-slide button { flex: none; width: 44px; height: 44px; padding: 0 0 3px; border: none; border-radius: 13px; background: rgba(42, 47, 71, 0.94); color: var(--text); font: 600 25px/1 var(--font-display); cursor: pointer; touch-action: manipulation; }
+.he-slide button:disabled { opacity: 0.45; cursor: default; }
+.he-slide input { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer; }
+.he-slide input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--accent) var(--part), rgba(255, 255, 255, 0.2) var(--part)); }
+.he-slide input::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--accent) var(--part), rgba(255, 255, 255, 0.2) var(--part)); }
+/* The slider is a chip of the table */
+.he-slide input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 32px; height: 32px; margin-top: -11px; border: 4px solid #C4202B; border-radius: 50%; background: radial-gradient(circle, #F4F1E6 7px, #E8BC63 7.5px 9px, #C4202B 9.5px); box-shadow: 0 0 0 1.5px #F4F1E6, 0 3px 9px rgba(0, 0, 0, 0.6); }
+.he-slide input::-moz-range-thumb { width: 24px; height: 24px; border: 4px solid #C4202B; border-radius: 50%; background: radial-gradient(circle, #F4F1E6 7px, #E8BC63 7.5px 9px, #C4202B 9.5px); box-shadow: 0 0 0 1.5px #F4F1E6, 0 3px 9px rgba(0, 0, 0, 0.6); }
+
+/* Who won the hand */
+.he-banner { grid-column: 1 / -1; display: flex; align-items: stretch; min-height: 56px; border-radius: 15px; overflow: hidden; background: #F3F5EA; color: #14170F; animation: lc-pop 0.35s 0.25s var(--pop) both; }
+.he-banner b { display: grid; align-content: center; max-width: 60%; padding: 6px 15px 7px; background: var(--chip-gold); font: 700 18px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.he-banner span { align-self: center; padding: 8px 13px; font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+
+/* ---------- The bowl that gives hints ---------- */
+.he-coach { position: absolute; z-index: 4; right: 12px; bottom: calc(var(--dock) + 88px); width: 52px; height: 52px; padding: 0; border: none; border-radius: 50%; background: none; filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.6)); cursor: pointer; touch-action: manipulation; }
+.he-coach > svg { display: block; width: 100%; height: 100%; }
+.he-coach .eyes > g { transform-box: fill-box; transform-origin: 50% 50%; animation: he-blink 4.6s infinite; }
+.he-coach .mouth { opacity: 0; transform-box: fill-box; transform-origin: 50% 20%; }
+.he-coach.talks .mouth { animation: he-talk 0.3s 5; }
+.he-coach.talks .smile { animation: he-hush 1.5s both; }
+.he-coach .who { transform-origin: 32px 54px; transition: transform 0.25s; }
+.he-coach[aria-expanded=true] .who { transform: rotate(-5deg); }
+.he-coach.ready .who { animation: he-bob 1.7s ease-in-out infinite; }
+.he-coach.ready::after { content: ''; position: absolute; right: -3px; top: -3px; width: 26px; height: 19px; border-radius: 9px 9px 9px 3px; background: radial-gradient(circle at 7px 9.5px, #14170F 1.9px, transparent 2.3px), radial-gradient(circle at 13px 9.5px, #14170F 1.9px, transparent 2.3px), radial-gradient(circle at 19px 9.5px, #14170F 1.9px, transparent 2.3px), var(--accent); }
+@keyframes he-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.12); } }
+@keyframes he-talk { 0%, 100% { opacity: 1; transform: scaleY(0.35); } 50% { opacity: 1; transform: scaleY(1); } }
+@keyframes he-hush { 0%, 98% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes he-bob { 0%, 60%, 100% { transform: none; } 15% { transform: rotate(-6deg); } 40% { transform: rotate(5deg); } }
+@keyframes he-speak { from { opacity: 0; transform: scale(0.86); } }
+.he-tip, .he-nudge { position: absolute; z-index: 4; border: none; background: #F4F1E6; color: #1A2036; transform-origin: calc(100% - 28px) 100%; animation: he-speak 0.22s cubic-bezier(0.2, 1.3, 0.5, 1) both; }
+.he-tip { left: 14px; right: 14px; bottom: calc(var(--dock) + 154px); padding: 9px 13px 10px; border-radius: 14px; box-shadow: inset 0 0 0 2px var(--cobalt), inset 0 0 0 4px #F4F1E6, inset 0 0 0 5px rgba(27, 60, 156, 0.35), 0 10px 28px rgba(0, 0, 0, 0.55); font-size: 13.5px; line-height: 1.32; }
+.he-tip::after, .he-nudge::after { content: ''; position: absolute; right: 21px; bottom: -7px; width: 13px; height: 13px; background: #F4F1E6; border: solid var(--cobalt); border-width: 0 2px 2px 0; border-bottom-right-radius: 3px; rotate: 45deg; }
+.he-tip p { margin: 2px 0 0; }
+.he-tip .do { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(27, 60, 156, 0.28); }
+.he-nudge { right: 12px; bottom: calc(var(--dock) + 156px); min-height: 44px; padding: 0 14px; border-radius: 13px; box-shadow: inset 0 0 0 2px var(--cobalt), 0 8px 22px rgba(0, 0, 0, 0.5); font: 600 14.5px/1.2 var(--font-body); cursor: pointer; animation-delay: 0.5s; }
+.he-steps { display: none; justify-content: space-between; margin: 0 0 6px; padding: 0; list-style: none; color: #666C84; font-size: 12.5px; }
+.he-steps li[aria-current] { margin: 0 -3px; padding: 0 7px; border-radius: 7px; background: var(--cobalt); color: #FFFFFF; font-weight: 600; }
+.he-have { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.he-have b { color: var(--cobalt); font: 700 17px/1.2 var(--font-display); letter-spacing: -0.01em; }
+.he-have span { flex: none; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.he-term { position: relative; padding: 0; border: none; background: none; color: var(--cobalt); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: pointer; }
+.he-term::after { content: ''; position: absolute; inset: -12px -8px; }
+
+/* ---------- A quick look at the hands and the words ---------- */
+.he-view .he-help { box-shadow: inset 0 0 0 2px var(--cobalt), 0 22px 50px rgba(0, 0, 0, 0.6); max-height: calc(100% - max(12px, env(safe-area-inset-top)) - 54px - var(--dock) - 8px); }
+.he-help h2 { color: var(--cobalt); }
+.he-help.ft-help ol li { grid-template-columns: minmax(0, 1fr) auto; min-height: 33px; }
+.he-help.ft-help ol li + li:not(.mine, .mine + li, .asked, .asked + li) { box-shadow: 0 -1px 0 rgba(27, 60, 156, 0.16); }
+.he-help.ft-help ol li.asked { padding-block: 5px; background: var(--cobalt); color: #FFFFFF; }
+.he-help li small { display: block; font-size: 13px; font-weight: 400; }
+.he-help h2:not(:first-child) { margin-top: 15px; }
+.he-help p { margin: 8px 0 0; }
+.he-help dl { display: grid; gap: 5px; margin: 0; }
+.he-help dl > div { display: grid; grid-template-columns: 82px 1fr; gap: 10px; }
+.he-help dt { font-weight: 600; }
+.he-help dd { margin: 0; }
+.he-help .he-roles { gap: 8px; }
+.he-help .he-roles li { display: flex; gap: 10px; padding: 0; }
+.he-help .he-roles li::before { display: none; }
+.he-roles .he-puck { flex: none; width: 28px; height: 28px; font-size: 13px; }
+.he-choices { display: grid; gap: 11px; margin-bottom: 15px; padding: 11px 13px 12px; border-radius: 14px; background: rgba(27, 60, 156, 0.1); }
+.he-help .lc-switch { color: #3D4460; font-size: 13.5px; }
+.he-help .lc-switch b { color: #1A2036; }
+.he-help .lc-switch input { background: #C5CADB; box-shadow: inset 0 0 0 2px #7A829E; }
+.he-help .lc-switch input::after { background: #FFFFFF; }
+.he-help .lc-switch input:checked { background: var(--cobalt); box-shadow: none; }
+
+/* ---------- The end, the lobby and the guide ---------- */
+.he-view .lc-over { background: linear-gradient(rgba(4, 6, 15, 0.1) 10%, rgba(4, 6, 15, 0.93) 56%); }
+.he-view .lc-over .result-list { --surface-2: #161B35; --surface-3: #232A4C; }
+.he-view.low .lc-over { background: rgba(4, 6, 15, 0.88); }
+.he-games.big-choices { grid-template-columns: 1fr 1fr; }
+.he-games.big-choices b { font-size: 20px; }
+.he-games.big-choices span { font-size: 13.5px; }
+.he-hands { grid-template-columns: repeat(3, 1fr); }
+.he-about { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.he-guide .guide-screen { background: radial-gradient(ellipse at 50% 38%, #24409F, #111C52 60%, #070B22); box-shadow: 0 0 0 5px #0B0F24, 0 0 0 6px #E8BC63; }
+.he-guide-roles { display: flex; align-items: center; justify-content: center; gap: 20px; color: #FFFFFF; }
+.he-guide-roles > span { display: grid; justify-items: center; gap: 9px; font-size: 14px; }
+.he-guide-roles .he-puck { width: 58px; height: 58px; font-size: 25px; box-shadow: 0 0 0 3px #E8BC63, 0 8px 18px rgba(0, 0, 0, 0.4); }
+.he-guide-moves { display: flex; align-items: center; justify-content: center; gap: 9px; }
+.he-guide-moves > span { display: grid; place-content: center; width: 84px; height: 58px; border-radius: 16px; background: #2A2F47; color: #FFFFFF; font: 600 16px/1.15 var(--font-body); text-align: center; box-shadow: 0 5px 0 #0C0E1A; }
+.he-guide-moves small { font-size: 13px; }
+.he-guide-moves .main { background: #D4FF3A; color: #12150C; box-shadow: 0 5px 0 #86A81B; }
+.he-order { margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
+.he-order li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--well); color: var(--text-2); }
+
+/* ---------- Sizes ---------- */
+/* On a phone the name of the event is on the wall, and one line on top is enough */
+.he-view:is(.tall, .low) .topbar-round { display: none; }
+.he-view:is(.tall, .low) .topbar-sub { color: var(--text); font-size: 13.5px; font-weight: 600; }
+/* A computer or a tablet */
+.he-view.wide::after { height: 0; }
+.he-view.wide.my-turn::after { height: 90px; background: linear-gradient(transparent, rgba(212, 255, 58, 0.24)); }
+/* The table is behind the buttons, so they have a dark plate */
+.he-view:not(.tall) .he-dock { padding: 11px 14px 17px; border-radius: 22px; background: rgba(6, 8, 20, 0.86); box-shadow: inset 0 0 0 1px rgba(232, 188, 99, 0.4), 0 12px 34px rgba(0, 0, 0, 0.5); }
+.he-view:not(.tall) .room-topbar-center { justify-self: center; padding: 5px 18px 7px; border-radius: 14px; background: rgba(9, 10, 20, 0.84); }
+.he-view.wide .he-dock { left: auto; right: 20px; bottom: 20px; width: min(400px, 36vw); }
+.he-view:not(.tall) .he-cash, .he-view:not(.tall) .he-name { position: static; width: auto; align-self: end; }
+.he-view:not(.tall) :is(.he-cash, .he-name)::before { display: none; }
+.he-view:not(.tall) .he-name { grid-column: 2; }
+.he-view:not(.tall) .he-cash .he-puck { display: none; }
+.he-view.wide .he-cash > b { font-size: 28px; }
+.he-view.wide .he-name { font-size: 16px; }
+.he-view.wide .he-tag { min-width: 92px; font-size: 14px; }
+.he-view.wide .he-tag > i { font-size: 17px; }
+.he-view.wide .he-tag.says > i, .he-view.wide .he-tag.out > i { font-size: 14.5px; }
+.he-view.wide .he-tag > b { max-width: 150px; }
+.he-view:not(.tall) .he-coach { left: 20px; right: auto; bottom: 22px; }
+.he-view.wide .he-coach { width: 76px; height: 76px; }
+.he-view:not(.tall) .he-steps { display: flex; }
+.he-view:not(.tall) .he-tip, .he-view:not(.tall) .he-nudge { left: 112px; right: auto; transform-origin: 0 calc(100% - 26px); }
+.he-view:not(.tall) .he-tip::after, .he-view:not(.tall) .he-nudge::after { right: auto; left: -7px; bottom: 26px; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+.he-view:not(.tall) .he-nudge { bottom: 36px; }
+.he-view:not(.tall) .he-nudge::after { bottom: 16px; }
+.he-view.wide .he-tip { bottom: 22px; width: min(390px, 27vw); padding: 13px 18px 15px; font-size: 15px; }
+.he-view.wide .he-have b { font-size: 20px; }
+.he-view .lc-bubble { top: auto; bottom: calc(100% - var(--hand) + 6px); }
+.he-view.wide .he-help { width: 390px; max-height: calc(100% - 82px - 20px); }
+/* A phone on its side: the hints, the own chips and the name of the hand on the left, and the buttons on the right. There is no
+   plate behind them, so that the table is seen all the way between them. */
+.he-view.low::before { height: 64px; }
+.he-view.low::after { height: 56px; }
+.he-view.low .he-dock { left: auto; right: var(--side); bottom: max(8px, env(safe-area-inset-bottom)); width: 252px; gap: 7px 10px; padding: 0 0 5px; border-radius: 0; background: none; box-shadow: none; }
+.he-view.low .he-dock:has(.he-raise) { width: 262px; }
+.he-view.low .he-cash, .he-view.low .he-name { position: fixed; left: calc(var(--side) + 64px); right: auto; text-align: left; text-shadow: 0 1px 4px #04060F, 0 0 10px #04060F; }
+.he-view.low .he-cash { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 26px); }
+.he-view.low .he-name { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 26px); translate: 0 100%; max-width: 128px; }
+/* The bubble of the bowl opens there, and it tells the name of the hand */
+.he-view.low.hinting .he-name { display: none; }
+.he-view.low.hinting .he-cash { position: static; justify-self: start; padding: 0 10px 1px; border-radius: 9px; background: rgba(6, 8, 20, 0.86); }
+.he-view.low .he-cash { flex-wrap: nowrap; align-items: baseline; gap: 0 5px; font-size: 12px; white-space: nowrap; }
+.he-view.low .he-cash > * { width: auto; }
+.he-view.low .he-cash > b { margin: 0; width: auto; font-size: 19px; }
+.he-view.low .he-cash > span:not(.he-puck) { width: auto; }
+.he-view.low .he-name { font-size: 13px; }
+.he-view.low .he-status { height: 24px; font-size: 13px; }
+.he-view.low .he-status.mine > span { font-size: 14.5px; padding: 3px 11px 4px; }
+.he-view.low .he-acts, .he-view.low .he-resting { min-height: 48px; }
+.he-view.low .he-acts { gap: 7px; }
+.he-view.low .he-btn { min-height: 48px; border-radius: 14px; font-size: 15px; box-shadow: 0 4px 0 #0C0E1A; }
+.he-view.low .he-btn.main { box-shadow: 0 4px 0 var(--accent-edge); }
+.he-view.low .he-btn.ahead { box-shadow: inset 0 0 0 1px rgba(195, 206, 245, 0.24); }
+.he-view.low .he-btn.ahead[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.he-view.low .he-btn small { font-size: 12px; }
+.he-view.low .he-btn.good::after { top: -13px; }
+.he-view.low .he-resting { font-size: 13.5px; }
+.he-view.low .he-raise { gap: 7px; }
+/* When the size of a raise is chosen, the table is right behind the slider */
+.he-view.low .he-dock:has(.he-raise) { bottom: 8px; padding: 9px 10px 14px; border-radius: 19px; background: rgba(6, 8, 20, 0.9); box-shadow: inset 0 0 0 1px rgba(232, 188, 99, 0.4), 0 12px 34px rgba(0, 0, 0, 0.5); }
+.he-view.low .room-topbar-center { justify-self: start; align-self: center; margin-left: 4px; padding: 6px 13px 7px; border-radius: 999px; }
+.he-view.low .he-sizes { gap: 5px; }
+.he-view.low .he-sizes button { font-size: 11.5px; letter-spacing: -0.01em; }
+.he-view.low .he-sizes small { font-size: 13.5px; }
+.he-view.low .he-tag { min-width: 64px; padding: 3px 8px 4px; font-size: 12px; }
+.he-view.low .he-tag > i { font-size: 13.5px; }
+.he-view.low .he-tag.says > i, .he-view.low .he-tag.out > i { font-size: 12px; }
+.he-view.low .he-tag.acting > b { font-size: 14px; }
+.he-view.low .he-tag .he-puck { display: grid; top: -11px; left: -10px; }
+.he-view.low .he-tag .he-puck + .he-puck { top: 10px; }
+.he-view.low .he-bet { font-size: 13px; }
+.he-view.low .he-pot { padding: 2px 10px; font-size: 15px; }
+.he-view.low .he-coach { left: var(--side); bottom: max(12px, env(safe-area-inset-bottom)); width: 54px; height: 54px; }
+.he-view.low .he-tip { left: calc(var(--side) + 62px); bottom: 12px; width: min(240px, 28vw); padding: 8px 11px 9px; font-size: 12.5px; line-height: 1.28; }
+.he-view.low .he-tip::after { bottom: 20px; }
+.he-view.low .he-nudge { left: calc(var(--side) + 66px); bottom: 17px; font-size: 13.5px; }
+.he-view.low .he-steps { margin-bottom: 4px; font-size: 11px; letter-spacing: -0.015em; }
+.he-view.low .he-steps li[aria-current] { margin: 0 -2px; padding: 0 5px; }
+.he-view.low .he-have b { font-size: 15px; }
+.he-view.low .he-have span { font-size: 12.5px; }
+.he-view.low .he-tip .do { margin-top: 4px; padding-top: 4px; }
+.he-view.low .he-banner { min-height: 48px; border-radius: 12px; }
+.he-view.low .he-banner b { padding: 7px 10px; font-size: 15px; }
+.he-view.low .he-banner span { padding: 5px 10px; font-size: 13px; }
+.lc-view.low .he-help { max-height: calc(100% - 58px - 10px); max-width: none; align-items: flex-start; }
+.lc-view.low .he-help.ft-help ol { grid-template: none; grid-template-columns: 1fr; grid-auto-flow: row; }
+.lc-view.low .he-help.ft-help ol li { min-height: 27px; }
+.he-view.low .he-help .ft-help-tricks { flex: 1.15 1 0; }
+.he-view.low .he-choices { margin-right: 34px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .he-about { font-size: 12.5px; line-height: 1.25; }
+  .lc-own-choice { padding-block: 7px; }
+  .lc-own-choice .lc-switch { font-size: 12.5px; line-height: 1.25; }
+  .he-hands button { min-height: 38px; }
+  .he-games.big-choices button { height: 42px; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .room-lobby .he-games.big-choices button { height: 48px; }
+  .he-about, .lc-own-choice .lc-switch span { font-size: 0; }
+  .he-about { display: none; }
+  .lc-own-choice .lc-switch { min-height: 32px; }
+}
+@media (max-width: 959px) and (max-height: 740px) { .he-about { font-size: 13px; line-height: 1.3; } .he-games.big-choices b { font-size: 17px; } .he-games.big-choices span { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) {
+  .he-coach *, .he-tip, .he-nudge, .he-around, .he-raise, .he-banner, .he-status.mine > span { animation: none !important; }
+  .he-status > i > i { transition: none; }
+}

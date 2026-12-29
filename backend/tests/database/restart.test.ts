@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { allRooms } from '../../src/games/kpsl/rooms';
+import { TIMING as FIFTY_TWO_TIMING } from '../../src/games/fiftyTwo/clock';
+import { rooms as fiftyTwoRooms } from '../../src/games/fiftyTwo/rooms';
 import { rooms as flagRooms } from '../../src/games/flags/rooms';
 import { TIMING as CUP_TIMING } from '../../src/games/knockout/clock';
 import { rooms as cupRooms, type roomInfo } from '../../src/games/knockout/rooms';
+import { TIMING as HOLDEM_TIMING } from '../../src/games/holdem/clock';
+import { rooms as holdemRooms } from '../../src/games/holdem/rooms';
+import { TIMING as CARD_TIMING } from '../../src/games/lastCard/clock';
+import { rooms as lastCardRooms } from '../../src/games/lastCard/rooms';
 import { rooms as shuffleboardRooms } from '../../src/games/shuffleboard/rooms';
 import { rooms as triviaRooms } from '../../src/games/trivia/rooms';
 import { TIMING } from '../../src/games/trivia/timing';
@@ -22,7 +28,7 @@ useRealServer();
 async function restart(sockets: Socket[], ...codes: string[]) {
   expect(await saveRooms({ crashed: false })).toBeGreaterThanOrEqual(codes.length);
   sockets.forEach(s => s.disconnect());
-  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...shuffleboardRooms.keys(), ...cupRooms.keys(), ...[...allRooms()].map(r => r.code)];
+  const inMemory = [...flagRooms.keys(), ...triviaRooms.keys(), ...shuffleboardRooms.keys(), ...cupRooms.keys(), ...lastCardRooms.keys(), ...fiftyTwoRooms.keys(), ...holdemRooms.keys(), ...[...allRooms()].map(r => r.code)];
   for (const code of codes) expect(inMemory).not.toContain(code);
 }
 async function comeBack(accounts: Account[], namespace: string, join: string, state: string, roomCode: string) {
@@ -143,6 +149,81 @@ describe('a restart of the server in the middle of a game', () => {
     }));
     expect((await through).cup.score).toEqual([2, 0]);
   }, 30_000);
+
+  it('Last Card goes on with the same cards and the same turn', async () => {
+    Object.assign(CARD_TIMING, { deal: 20, dealEach: 1 });
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/last-card')));
+    const { roomCode } = await before[0]!.emitWithAck('lc:create', {});
+    for (const socket of before) { const state = waitFor(socket, 'lc:state'); socket.emit('lc:join', { roomCode }); await state; }
+    const playing = before.map(socket => waitFor(socket, 'lc:room', info => info.phase === 'play'));
+    before[0]!.emit('lc:start', { settings: { target: 200, stacking: true } });
+    const told = await Promise.all(playing);
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/last-card', 'lc:join', 'lc:state', roomCode);
+    expect(states.map(s => s.mine)).toEqual(told.map(t => t.mine));
+    const { game } = told[0];
+    expect(states[0]).toMatchObject({ settings: { target: 200, stacking: true }, phase: 'play', game: { seats: game.seats, bowl: game.bowl, cards: game.cards, turn: game.turn } });
+    // The turn goes on with the time that was left
+    await waitFor(sockets[0]!, 'lc:room', info => info.paused === null);
+    const turn = accounts.findIndex(a => a.id === game.turn);
+    const moved = waitFor(sockets[0]!, 'lc:room', info => info.game.cards[game.turn] !== game.cards[game.turn] || info.mine.drawn !== null);
+    sockets[turn]!.emit('lc:draw');
+    await moved;
+  });
+
+  it('52 goes on with the same hands, and with what each player had chosen', async () => {
+    Object.assign(FIFTY_TWO_TIMING, { deal: 20, dealEach: 1, chosen: 20 });
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/fifty-two')));
+    const { roomCode } = await before[0]!.emitWithAck('ft:create', {});
+    for (const socket of before) { const state = waitFor(socket, 'ft:state'); socket.emit('ft:join', { roomCode }); await state; }
+    const swapping = before.map(socket => waitFor(socket, 'ft:room', info => info.phase === 'swap'));
+    before[0]!.emit('ft:start', {});
+    const told = await Promise.all(swapping);
+    const chosen = waitFor(before[0]!, 'ft:room', info => info.game.ready.length === 1);
+    const away = told[0].mine.hand.slice(0, 2);
+    before[0]!.emit('ft:swap', { cards: away });
+    await chosen;
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/fifty-two', 'ft:join', 'ft:state', roomCode);
+    expect(states[0].mine).toEqual({ hand: told[0].mine.hand, swap: away });
+    expect(states[1].mine).toEqual(told[1].mine);
+    expect(states[1]).toMatchObject({ phase: 'swap', game: { ready: [accounts[0]!.id], pack: told[0].game.pack } });
+    await waitFor(sockets[0]!, 'ft:room', info => info.paused === null);
+    const changed = waitFor(sockets[0]!, 'ft:room', info => info.phase === 'call');
+    sockets[1]!.emit('ft:swap', { cards: [] });
+    const { mine, game } = await changed;
+    expect(game.swapped).toEqual({ [accounts[0]!.id]: 2, [accounts[1]!.id]: 0 });
+    expect(mine.hand.slice(0, 3)).toEqual(told[0].mine.hand.slice(2));
+  });
+
+  it("Texas hold'em goes on with the same cards, bets and turn", async () => {
+    Object.assign(HOLDEM_TIMING, { deal: 20, dealEach: 1 });
+    const accounts = [await guest(), await guest()];
+    const before = await Promise.all(accounts.map(a => open(a, '/holdem')));
+    const { roomCode } = await before[0]!.emitWithAck('he:create', {});
+    for (const socket of before) { const state = waitFor(socket, 'he:state'); socket.emit('he:join', { roomCode }); await state; }
+    const betting = before.map(socket => waitFor(socket, 'he:room', info => info.phase === 'bet'));
+    before[0]!.emit('he:start', { settings: { game: 'table', hands: 20 } });
+    const told = await Promise.all(betting);
+    const first = accounts.findIndex(a => a.id === told[0].game.turn);
+    const raised = before.map(socket => waitFor(socket, 'he:room', info => info.game.turn !== null && info.game.turn !== accounts[first]!.id));
+    before[first]!.emit('he:raise', { to: 80 });
+    const bets = await Promise.all(raised);
+    await restart(before, roomCode);
+
+    const { sockets, states } = await comeBack(accounts, '/holdem', 'he:join', 'he:state', roomCode);
+    expect(states.map(s => s.mine)).toEqual(bets.map(b => b.mine));
+    const { chips, bets: paid, turn, button } = bets[0].game;
+    expect(states[0]).toMatchObject({ phase: 'bet', settings: { game: 'table', hands: 20 }, game: { chips, bets: paid, turn, button } });
+    await waitFor(sockets[0]!, 'he:room', info => info.paused === null);
+    const flop = waitFor(sockets[0]!, 'he:room', info => info.game.shared.length === 3);
+    sockets[1 - first]!.emit('he:call');
+    expect((await flop).game.pots).toEqual([{ amount: 160, for: expect.any(Array) }]);
+  });
 
   it('rock-paper-scissors starts the interrupted round again, and the wins are kept', async () => {
     const accounts = [await guest(), await guest()];

@@ -59,6 +59,26 @@ A mobile-first web app for playing quick real-time games with friends.
 - The camera knows how a throw will end before it is shown, so it can slow down for a close one and replay the best ones. The other player is seen aiming with a hand of their own
 - A turn lasts 30 seconds. If the time runs out or a player leaves, Otto throws for them
 
+**Last Card**
+- A card game for 2–6 players, or alone against bots, around a kitchen table in 3D (three.js): follow the colour, the number or the sign of the last card, and be the first with an empty hand
+- The arrows around the thrown cards have the colour that must be followed and go the way of the turn, so a changed direction is seen at once. The four colours also have a shape each, so nobody has to tell them apart by the colour alone
+- A wild +4 may be a bluff, and the next player can doubt it. Whoever forgets to call “Last card!” takes two if somebody notices
+- One round, or rounds until somebody has 200 or 500 points. Stacking the draw cards is a setting of the room
+- Every player sees only their own cards: the server never sends the others’ hands before the end of the round. A bot decides with what a player in its seat would know
+- The game plays for a player who leaves, and gives the cards back when they return
+
+**52**
+- Poker and tricks with the same five cards, for 2–6 players or alone against bots, at the same kitchen table with an ordinary pack. A deal has three rounds: two of closed poker and one of tricks. The first with 52 points wins, and a straight flush wins at once
+- Before each round the players change some of their cards. How many depends on the number of players, so that one pack is always enough
+- In turns, the players tell their hand without showing it. They compare equal hands one word at a time and never tell more than is needed. Whoever stays silent gets no points, and the others can’t know whether there was something to hide
+- The last trick is worth 5 points, and after it all hands are open and the best one gets its points once more
+
+**Texas Hold’em**
+- No-limit poker with play chips for 2–6 players, or alone against bots, in an arena in 3D: a tournament with rising blinds until one has all the chips, or a table game of 10, 20 or 30 hands
+- Real rules: the least raise, all-ins with side pots, split pots, the dealer button and both blinds, also between two players and when somebody goes out
+- Whoever wants can ask the bowl beside the table for a hint: what the cards make now, what could still come, how likely it is to win and what would be sensible. Each player chooses it alone, and only they see it ([`cards/coach.ts`](frontend/src/cards/coach.ts))
+- The bots count their chances from what a player in their seat would see, compare them with the price and bluff now and then
+
 **X-ray**
 - Press X during a game to see the messages that the server really sends. The panel looks for the right answer in them, and tells which message brought it and how long after the question ([`xray/log.ts`](frontend/src/xray/log.ts))
 
@@ -88,8 +108,8 @@ flowchart LR
         Static["Static site<br/>bowl-weur.onrender.com<br/>CDN, CSP headers"]
         subgraph API["Node.js server · kpsl-peli.onrender.com"]
             REST["Express REST API<br/>/api/auth, /profile, /friends,<br/>/games, /flags, /trivia,<br/>/push, /feedback"]
-            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/knockout · /flags<br/>/trivia · /shuffleboard<br/>/presence"]
-            Games["Game modules<br/>games/kpsl · games/knockout<br/>games/flags · games/trivia<br/>games/shuffleboard<br/>rooms in memory"]
+            WS["Socket.IO namespaces<br/>/ (rock-paper-scissors)<br/>/knockout · /flags<br/>/trivia · /shuffleboard<br/>/last-card · /fifty-two<br/>/holdem<br/>/presence"]
+            Games["Game modules<br/>games/kpsl · games/knockout<br/>games/flags · games/trivia<br/>games/shuffleboard · games/lastCard<br/>games/fiftyTwo · games/holdem<br/>rooms in memory"]
         end
     end
 
@@ -164,6 +184,9 @@ backend/
     games/flags/   flag quiz: countries, questions, records, rooms, socket handlers
     games/trivia/  trivia show: question bank, kinds of tasks, pots, chips, turns, rooms, socket handlers
     games/shuffleboard/  shuffleboard: the bot, turns and their clock, results, rooms, socket handlers
+    games/lastCard/  Last Card: the table and its rules, the bots, turns and their clock, results, rooms, socket handlers
+    games/fiftyTwo/  52: the three rounds of a deal, the bots, turns and their clock, results, rooms, socket handlers
+    games/holdem/    Texas Hold’em: bets, blinds and pots, the bots, turns and their clock, results, rooms, socket handlers
     middleware/    authentication, rate limiting, login lockout
     monitoring/    faults in the browsers of the players, alerts to the maintainer
     security/      security event log
@@ -178,6 +201,7 @@ frontend/
   src/             pages, components, hooks, contexts
   src/studio/      the 3D studio of the trivia show: host, podiums, screens, camera and sounds
   src/table/       the 3D table of shuffleboard: aiming, slides, hands, camera, replays and sounds
+  src/cards/       the 3D card table: the kitchen, the cards, the players around the table and the own hand
   tests/unit/      logic and component tests (Vitest, jsdom)
   tests/e2e/       browser tests that play the games (Playwright)
 backend/scripts/   the attack and the load test, only for a server on your own computer
@@ -232,8 +256,8 @@ No secrets are stored in the repository; on Render they are set in the service s
 
 **Database:** a separate set of tests plays each game to the end against a real PostgreSQL and reads the statistics, the records and the account pages back through the API. It runs in CI after all migrations have been undone and run again. Locally it needs `TEST_DATABASE_URL`, a database that may be written to.
 
-- **Unit:** game rules for all four games, the guessing of the practice game (it beats a player with habits but not plain luck), the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions and the 70 of Ten Bowls in the right form, no duplicates, sources and an explanation for each), the rules of Ten Bowls, the draw and the bracket of a knockout cup, the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
-- **Integration:** full rock-paper-scissors, knockout, flag quiz, trivia and shuffleboard games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
+- **Unit:** game rules for all the games, the guessing of the practice game (it beats a player with habits but not plain luck), the physics of the shuffleboard table (distances, the drift of the hollow board, spin, hits), the trivia question bank (700 questions and the 70 of Ten Bowls in the right form, no duplicates, sources and an explanation for each), the rules of Ten Bowls, the draw and the bracket of a knockout cup, the bots of Last Card and 52 (whole games to the end), the pace of the trivia show against the real lengths of the recordings, the shared rule table and setting limits, socket message schemas, quiz answer checking, validation, room codes, push endpoint allowlist, login lockout, limits for making rooms and guessing codes, usage report
+- **Integration:** full rock-paper-scissors, knockout, flag quiz, trivia, shuffleboard, Last Card, 52 and Texas Hold’em games over Socket.IO, and security tests for token revocation, forged and expired tokens, account takeover attempts, rate limits, SSRF, request size limits, security headers and the security event log (no passwords or raw IPs stored)
 
 **Frontend:** Vitest and Testing Library tests in jsdom
 
@@ -242,7 +266,7 @@ No secrets are stored in the repository; on Render they are set in the service s
 - Components: number-key shortcuts, pick buttons, the dialog's focus trap, Escape and focus return, the reaction game on the server wake-up screen
 - The Content Security Policy has no `unsafe-inline` or `unsafe-eval`, and the header served in production (`render.yaml`) matches the one defined in `vite.config.ts`
 
-**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, practises against the bowl, takes part in a knockout cup, answers a solo flag quiz question and a question of the trivia show, throws a weight in shuffleboard, then deletes the account through the UI. A test also fails on any page error or CSP violation.
+**End to end:** Playwright plays the games in real browsers: Chromium as a computer and an Android phone, and WebKit, the engine of Safari, as an iPhone. A guest plays a round of rock-paper-scissors against a bot, practises against the bowl, takes part in a knockout cup, answers a solo flag quiz question and a question of the trivia show, throws a weight in shuffleboard, plays a turn of Last Card, the first round of 52 and a hand of Texas Hold’em, then deletes the account through the UI. A test also fails on any page error or CSP violation.
 
 ```bash
 cd backend && npm test          # backend unit and integration tests

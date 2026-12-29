@@ -13,7 +13,7 @@ import '../pages/Lobby.css';
 import '../pages/Flags.css';
 
 // The front page of a game: a room for friends, a solo game and joining with a code. Every game gives only its own texts.
-export default function GameMenu({ kind, path, title, lead, roomText, soloText, records, offline }: {
+export default function GameMenu({ kind, path, title, lead, roomText, soloText, records, offline, back = { to: '/games', text: 'Games' } }: {
   kind: MenuGame;
   path: string;
   title: string;
@@ -23,6 +23,7 @@ export default function GameMenu({ kind, path, title, lead, roomText, soloText, 
   records?: ReactNode;
   // The address of a solo game that needs no connection
   offline?: string;
+  back?: { to: string; text: string };
 }) {
   const { token, logout } = useAuth();
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ export default function GameMenu({ kind, path, title, lead, roomText, soloText, 
 
   return (
     <div className="lobby-page">
-      <AppHeader left={<BackLink to="/games">Games</BackLink>} />
+      <AppHeader left={<BackLink to={back.to}>{back.text}</BackLink>} />
 
       <main className="lobby-main game-home">
         <section className="game-intro">

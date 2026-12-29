@@ -65,6 +65,123 @@ test('takes part in a knockout cup with two bots', async ({ page, guest }) => {
   }
 });
 
+test('plays a turn of Last Card against bots', async ({ page, guest }) => {
+  test.setTimeout(120_000);
+  expect(guest).toMatch(/^E2E/);
+  await page.goto('/last-card');
+  await page.getByRole('button', { name: /Play solo/ }).click();
+  await expect(page).toHaveURL(/\/last-card\/[A-Z0-9]{4}$/);
+  // The guide opens by itself for a new player
+  const guide = page.getByRole('dialog', { name: 'How to play' });
+  await expect(guide.getByRole('heading', { name: 'Get rid of your cards' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  await page.getByRole('button', { name: 'Deal the cards' }).click();
+
+  // On the own turn the cards that fit can be thrown. If there is none, one is drawn or the cards of a +2 or +4 are taken.
+  const hand = page.getByRole('list', { name: 'Your cards' });
+  const draw = page.getByRole('button', { name: /^(Draw|Take \d+)$/ });
+  await expect(draw).toBeVisible({ timeout: 60_000 });
+  const before = await hand.getByRole('button').count();
+  const fits = hand.locator('button[aria-disabled="false"]');
+  if (await fits.count() > 0) {
+    // The corner of a card is never under the one beside it
+    await fits.first().click({ position: { x: 6, y: 12 } });
+    const colour = page.getByRole('dialog', { name: 'Choose a colour' }).getByRole('button', { name: 'Green' });
+    if (await colour.isVisible()) await colour.click();
+  } else await draw.click();
+  await expect(hand.getByRole('button')).not.toHaveCount(before);
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await expect(page).toHaveURL(/\/last-card$/);
+});
+
+test('plays the first round of 52 against bots', async ({ page, guest }) => {
+  test.setTimeout(120_000);
+  expect(guest).toMatch(/^E2E/);
+  await page.getByRole('link', { name: /Card Table/ }).click();
+  await page.getByRole('link', { name: /^52/ }).click();
+  await page.getByRole('button', { name: /Play solo/ }).click();
+  await expect(page).toHaveURL(/\/fifty-two\/[A-Z0-9]{4}$/);
+  // The guide opens by itself for a new player
+  const guide = page.getByRole('dialog', { name: 'How to play' });
+  await expect(guide.getByRole('heading', { name: 'First to 52 points' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  await page.getByRole('button', { name: 'Deal the cards' }).click();
+
+  const hand = page.getByRole('list', { name: 'Your cards' }).getByRole('button');
+  await expect(page.getByRole('button', { name: 'Keep all' })).toBeVisible({ timeout: 60_000 });
+  await expect(hand).toHaveCount(5);
+  // A quick look at the hands does not stop the game
+  await page.getByRole('button', { name: 'Hands and tricks' }).click();
+  await expect(page.getByRole('region', { name: 'Hands and tricks' }).getByText('Full house')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: 'Hands and tricks' })).toBeHidden();
+  // The corner of a card is never under the one beside it
+  await hand.nth(3).click({ position: { x: 6, y: 12 } });
+  await expect(hand.nth(3)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Change 1' }).click();
+
+  // If there is a hand to tell, it is told. Somebody wins the round, unless nobody has anything.
+  const tell = page.getByRole('button', { name: /^Tell: / });
+  const result = page.getByText(/ wins? the round$|^Nobody told a hand$/);
+  await expect(tell.or(result).first()).toBeVisible({ timeout: 40_000 });
+  if (await tell.isVisible()) await tell.click();
+  await expect(result).toBeVisible({ timeout: 40_000 });
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await expect(page).toHaveURL(/\/fifty-two$/);
+});
+
+test('plays a hand of Texas Hold’em against a bot', async ({ page, guest }) => {
+  test.setTimeout(150_000);
+  expect(guest).toMatch(/^E2E/);
+  await page.getByRole('link', { name: /Card Table/ }).click();
+  await page.getByRole('link', { name: /^Texas Hold/ }).click();
+  await page.getByRole('button', { name: /Play solo/ }).click();
+  await expect(page).toHaveURL(/\/holdem\/[A-Z0-9]{4}$/);
+  // The guide opens by itself for a new player
+  const guide = page.getByRole('dialog', { name: 'How to play' });
+  await expect(guide.getByRole('heading', { name: 'Two cards of your own' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  // Two players are enough, and the hand is quicker
+  for (let left = 2; left > 0; left--) {
+    await page.getByRole('button', { name: /^Remove/ }).first().click();
+    await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(left);
+  }
+  await page.getByRole('button', { name: 'Deal the cards' }).click();
+
+  // Every decision is a check or a call until somebody gets the pot
+  const pay = page.getByRole('button', { name: /^(Check|Call|All in)(?! or)/ });
+  const next = page.getByText(/^The next hand comes soon$|^The results come next$/);
+  await expect(pay.or(next).first()).toBeVisible({ timeout: 60_000 });
+  if (await pay.isVisible()) {
+    // The hint opens only when it is asked
+    const hint = page.getByRole('region', { name: 'Hint from the bowl' });
+    await expect(hint).toBeHidden();
+    await page.getByRole('button', { name: 'Need a hint? Tap me.' }).click();
+    await expect(hint.getByText(/% to win$/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(hint).toBeHidden();
+  }
+  await expect(async () => {
+    if (await pay.isVisible()) await pay.click({ timeout: 1_000 });
+    await expect(next).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 90_000 });
+  await expect(page.getByText(/ wins? [\d,]+$| share [\d,]+$/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await page.getByRole('button', { name: 'Leave the game' }).click();
+  await expect(page).toHaveURL(/\/holdem$/);
+});
+
 test('answers the first task of the Daily Bowl, and only once', async ({ page, guest }) => {
   expect(guest).toMatch(/^E2E/);
   await page.getByRole('link', { name: /Daily Bowl/ }).click();

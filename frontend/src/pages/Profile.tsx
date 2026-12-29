@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AuthError } from '../api/request';
-import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FlagStatRow, type Profile as ProfileData, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
+import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FiftyTwoStats, type FlagStatRow, type HoldemStats, type LastCardStats, type Profile as ProfileData, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
 import GameSwitch, { type StatsGame } from '../components/GameSwitch';
 import PendingEmail from '../components/PendingEmail';
+import FiftyTwoStatsPanel from '../components/FiftyTwoStatsPanel';
+import HoldemStatsPanel from '../components/HoldemStatsPanel';
+import LastCardStatsPanel from '../components/LastCardStatsPanel';
 import PlayingStyle from '../components/PlayingStyle';
 import ProfileEditor from '../components/ProfileEditor';
 import ProfileHeader from '../components/ProfileHeader';
@@ -33,6 +36,9 @@ export default function Profile() {
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [flagStats, setFlagStats] = useState<FlagStatRow[] | null>(null);
   const [triviaStats, setTriviaStats] = useState<TriviaStatRow[] | null>(null);
+  const [lastCardStats, setLastCardStats] = useState<LastCardStats | null>(null);
+  const [fiftyTwoStats, setFiftyTwoStats] = useState<FiftyTwoStats | null>(null);
+  const [holdemStats, setHoldemStats] = useState<HoldemStats | null>(null);
   const [game, setGame] = useState<StatsGame>('kpsl');
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -74,7 +80,7 @@ export default function Profile() {
     if (!token) return;
     let cancelled = false;
     getMyProfile(token, range)
-      .then(data => { if (!cancelled) { setProfile(data.profile); setStats(data.stats); setFlagStats(data.flagStats); setTriviaStats(data.triviaStats); } })
+      .then(data => { if (!cancelled) { setProfile(data.profile); setStats(data.stats); setFlagStats(data.flagStats); setTriviaStats(data.triviaStats); setLastCardStats(data.lastCardStats ?? null); setFiftyTwoStats(data.fiftyTwoStats ?? null); setHoldemStats(data.holdemStats ?? null); } })
       .catch(handleError)
       .finally(() => { if (!cancelled) setLoadingStats(false); });
     return () => { cancelled = true; };
@@ -138,6 +144,9 @@ export default function Profile() {
         {stats && game === 'kpsl' && <PlayingStyle token={token!} />}
         {flagStats && game === 'flags' && <FlagStatsPanel stats={flagStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
         {triviaStats && game === 'trivia' && <TriviaStatsPanel stats={triviaStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
+        {lastCardStats && game === 'last-card' && <LastCardStatsPanel stats={lastCardStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
+        {fiftyTwoStats && game === 'fifty-two' && <FiftyTwoStatsPanel stats={fiftyTwoStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
+        {holdemStats && game === 'holdem' && <HoldemStatsPanel stats={holdemStats} range={range} onRangeChange={changeRange} own loading={loadingStats} />}
 
         {!stats && !error && <p className="muted">Loading…</p>}
         </div>

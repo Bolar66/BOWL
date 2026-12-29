@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import Modal from '../../src/components/Modal';
 
@@ -49,6 +49,17 @@ describe('Modal', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(opener).toHaveFocus();
+  });
+
+  it('hears a key pressed the moment the dialog is on the page', () => {
+    const onBackdrop = vi.fn();
+    // The layout effect of the parent runs right after the one of the dialog, and before the page is painted
+    function Eager() {
+      useLayoutEffect(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }, []);
+      return <Modal open label="Settings" onBackdrop={onBackdrop}>Text</Modal>;
+    }
+    render(<Eager />);
+    expect(onBackdrop).toHaveBeenCalledOnce();
   });
 
   it('closes when the backdrop is clicked but not when the sheet is', async () => {

@@ -12,6 +12,9 @@ import { MAX_PLAYERS as KPSL_MAX } from '../../../shared/kpsl';
 import { MAX_PLAYERS as FLAGS_MAX } from '../../../shared/flags';
 import { TRIVIA_MAX_PLAYERS } from '../../../shared/trivia';
 import { SHUFFLEBOARD_PLAYERS } from '../../../shared/shuffleboard';
+import { LAST_CARD_PLAYERS } from '../../../shared/lastCard';
+import { FIFTY_TWO_PLAYERS } from '../../../shared/fiftyTwo';
+import { HOLDEM_PLAYERS } from '../../../shared/holdem';
 import '../pages/Lobby.css';
 import './InviteToGameSheet.css';
 
@@ -22,6 +25,9 @@ const GAMES: { game: Game; name: string; players: string; open: (token: string) 
   { game: 'flags', name: 'Flag Quiz', players: `2–${FLAGS_MAX} players`, open: async token => `/flag-quiz/${await createLiveRoom('flags', token, { solo: false })}` },
   { game: 'trivia', name: SHOW_NAME, players: `2–${TRIVIA_MAX_PLAYERS} players`, open: async token => `/trivia/${await createLiveRoom('trivia', token, { solo: false })}` },
   { game: 'shuffleboard', name: 'Shuffleboard', players: `${SHUFFLEBOARD_PLAYERS} players`, open: async token => `/shuffleboard/${await createLiveRoom('shuffleboard', token, { solo: false })}` },
+  { game: 'last-card', name: 'Last Card', players: `2–${LAST_CARD_PLAYERS.max} players`, open: async token => `/last-card/${await createLiveRoom('last-card', token, { solo: false })}` },
+  { game: 'fifty-two', name: '52', players: `2–${FIFTY_TWO_PLAYERS.max} players`, open: async token => `/fifty-two/${await createLiveRoom('fifty-two', token, { solo: false })}` },
+  { game: 'holdem', name: 'Texas Hold’em', players: `2–${HOLDEM_PLAYERS.max} players`, open: async token => `/holdem/${await createLiveRoom('holdem', token, { solo: false })}` },
 ];
 
 // "Invite to a game" in the friend list and in a friend's profile: the game is picked here, and the friend is invited when

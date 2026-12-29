@@ -3,7 +3,7 @@ import { pool } from '../db/pool';
 import { authenticateToken, AuthRequest } from '../middleware/auth';
 import { sensitiveLimit } from '../middleware/rateLimit';
 import { hasVisibleText, isEmoji, validateEmail, validatePassword, validateUsername } from '../utils/validation';
-import { getFlagStats, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
+import { getFiftyTwoStats, getFlagStats, getHoldemStats, getLastCardStats, getTriviaStats, getUserStats, parseRange } from '../db/statsQueries';
 import { assignFriendCode } from '../utils/friendCode';
 import { forgetUser, renewSession, revokeTokens, startSession, type TokenUser } from '../auth/tokens';
 import { GUEST_PASSWORD_MARKER, hashPassword, verifyPassword } from '../auth/passwords';
@@ -91,12 +91,15 @@ router.get('/me', authenticateToken, async (req: AuthRequest, res: Response) => 
       user.friend_code = await assignFriendCode(user.id);
     }
     const range = parseRange(req.query.range);
-    const [stats, flagStats, triviaStats] = await Promise.all([
+    const [stats, flagStats, triviaStats, lastCardStats, fiftyTwoStats, holdemStats] = await Promise.all([
       getUserStats(req.userId!, range, { includeOpponents: true }),
       getFlagStats(req.userId!, range),
       getTriviaStats(req.userId!, range),
+      getLastCardStats(req.userId!, range),
+      getFiftyTwoStats(req.userId!, range),
+      getHoldemStats(req.userId!, range),
     ]);
-    res.json({ profile: toProfile(user), stats, flagStats, triviaStats });
+    res.json({ profile: toProfile(user), stats, flagStats, triviaStats, lastCardStats, fiftyTwoStats, holdemStats });
   } catch (err) {
     req.log.error({ err }, 'server error');
     res.status(500).json({ error: 'Server error. Please try again.' });

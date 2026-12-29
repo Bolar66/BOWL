@@ -6,6 +6,7 @@ import {
   DEFAULT_KNOCKOUT, KNOCKOUT_PLAYERS, KNOCKOUT_WINS,
   type Bracket, type GuessTally, type KnockoutPhase, type KnockoutSettings, type KnockoutView, type MatchResult, type Shown, type Side,
 } from '../../../../shared/knockout';
+import { BOT_NAMES } from '../botNames';
 import { connectedPlayers, type RoomWithClock } from '../clock';
 import { getRoom as getTable } from '../kpsl/rooms';
 import { keepRooms } from '../savedRooms';
@@ -165,7 +166,6 @@ export function createRoom(hostId: number): Room {
 }
 
 // ---------- Bots ----------
-const BOT_NAMES = ['Robo-Ron', 'Bit-Betty', 'Sue-3000', 'Turbo-Ted', 'Gizmo-Gail', 'Chip-Chuck', 'Nano-Nell', 'Byte-Bob'];
 const headcount = (room: Room) => room.players.size + room.bots.length;
 
 export function addBot(room: Room) {

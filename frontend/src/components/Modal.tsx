@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface ModalProps {
@@ -24,7 +24,15 @@ export default function Modal({ open, label, children, onBackdrop }: ModalProps)
     const el = sheet.current;
     // If a field in the dialog took the focus itself (autoFocus), it keeps it
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    return () => {
+      if (opener && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
 
+  // Before the dialog is painted, so that a key pressed the moment it is seen is not lost
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = sheet.current;
     const onKey = (e: KeyboardEvent) => {
       if (!el) return;
       // Of dialogs on top of each other, only the topmost reacts
@@ -45,10 +53,7 @@ export default function Modal({ open, label, children, onBackdrop }: ModalProps)
       else if (!e.shiftKey && (active === last || !el.contains(active))) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (opener && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
   return (

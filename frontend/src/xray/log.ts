@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 // The latest messages between this device and the server, for the X-ray (XRay.tsx). They are only kept in the memory of the
 // page, and nothing is here that the browser has not received or sent anyway.
 
-export type Channel = '' | '/flags' | '/trivia' | '/shuffleboard' | '/knockout' | '/practice' | '/daily';
+export type Channel = '' | '/flags' | '/trivia' | '/shuffleboard' | '/knockout' | '/last-card' | '/fifty-two' | '/holdem' | '/practice' | '/daily';
 export interface Message { id: number; at: number; channel: Channel; out: boolean; name: string; data: unknown }
 
 const KEPT = 300;
@@ -35,6 +35,21 @@ const SECRETS: Partial<Record<Channel, Secret>> = {
     opens: ['ko:room', 'ko:state'], field: 'hands', what: 'What they picked',
     thing: d => `Round ${(d.cup as { round?: number } | undefined)?.round ?? ''}`,
     opened: (d, before) => d.phase === 'pick' && before.phase !== 'pick',
+  },
+  '/last-card': {
+    opens: ['lc:room', 'lc:state'], field: 'hands', what: 'What the others hold',
+    thing: d => `Round ${(d.game as { round?: number } | null | undefined)?.round ?? ''}`,
+    opened: (d, before) => d.phase === 'deal' && before.phase !== 'deal',
+  },
+  '/fifty-two': {
+    opens: ['ft:room', 'ft:state'], field: 'open', what: 'What the others hold',
+    thing: d => `Deal ${(d.game as { deal?: number } | null | undefined)?.deal ?? ''}`,
+    opened: (d, before) => d.phase === 'deal' && before.phase !== 'deal',
+  },
+  '/holdem': {
+    opens: ['he:room', 'he:state'], field: 'open', what: 'What the others hold',
+    thing: d => `Hand ${(d.game as { hand?: number } | null | undefined)?.hand ?? ''}`,
+    opened: (d, before) => d.phase === 'deal' && before.phase !== 'deal',
   },
   '': { opens: ['round:start'], field: 'results', thing: d => `Round ${Number(d.roundNumber)}`, what: 'What the others picked' },
 };

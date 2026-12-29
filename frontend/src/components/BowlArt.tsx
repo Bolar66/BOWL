@@ -1,9 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import Avatar, { type AvatarData } from './Avatar';
+import type { Colour, Sign } from '../../../shared/lastCard';
 import type { Topic } from '../../../shared/trivia';
 import { SYMBOL_INFO } from '../constants/symbols';
 import { TOPIC_INFO } from '../constants/trivia';
+import PlayingCard from './cards/PlayingCard';
+import CardFace from './lastCard/CardFace';
 import './BowlArt.css';
 
 // Pictures made of the logo's own idea: a bowl, and the pieces of a game sticking out of it. Every game has a
@@ -31,6 +34,18 @@ const die = (
 const ball = <span className="art-ball" />;
 const ring = <span className="art-ring" />;
 
+const card = (colour: Colour | null, sign: Sign) => <span className="art-playing"><CardFace colour={colour} sign={sign} /></span>;
+const playing = (name: string) => <span className="art-playing"><PlayingCard card={name} /></span>;
+
+// The chips of the poker table, the same as in cards/chips.ts
+const chip = (colour: 'red' | 'green') => (
+  <svg className={`art-chip ${colour}`} viewBox="0 0 60 60">
+    <circle cx="30" cy="30" r="30" />
+    <g className="art-chip-light">{[0, 60, 120, 180, 240, 300].map(turn => <path key={turn} transform={`rotate(${turn} 30 30)`} d="M24 .6a30 30 0 0 1 12 0l-1.7 8.6a21 21 0 0 0-8.6 0Z" />)}<circle cx="30" cy="30" r="17.5" /></g>
+    <circle className="art-chip-line" cx="30" cy="30" r="21.5" />
+  </svg>
+);
+
 // The balls that the host of the trivia show juggles
 const topicBall = (topic: Topic, lime = false) => (
   <svg className={`art-topic ${lime ? 'lime' : ''}`} viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" /><path transform="translate(9 9) scale(1.25)" d={TOPIC_INFO[topic].path} /></svg>
@@ -48,7 +63,7 @@ const weight = (side: 'orange' | 'blue') => (
   </svg>
 );
 
-const PIECES: Record<'kpsl' | 'flags' | 'trivia' | 'shuffleboard' | 'all', Piece[]> = {
+const PIECES: Record<'kpsl' | 'flags' | 'trivia' | 'shuffleboard' | 'last-card' | 'fifty-two' | 'holdem' | 'cards' | 'all', Piece[]> = {
   kpsl: [
     { x: -25, y: 7, rotate: -14, body: hand('rock') },
     { x: 25, y: 7, rotate: 14, body: hand('scissors') },
@@ -71,6 +86,34 @@ const PIECES: Record<'kpsl' | 'flags' | 'trivia' | 'shuffleboard' | 'all', Piece
     { x: -23, y: 7, rotate: -17, body: weight('blue') },
     { x: 23, y: 8, rotate: 15, body: weight('orange') },
     { x: -1, y: 25, rotate: -4, body: weight('orange') },
+  ],
+  'last-card': [
+    { x: -27, y: 8, rotate: -20, body: card('jade', '7') },
+    { x: 27, y: 8, rotate: 20, body: card('violet', '+2') },
+    { x: -9, y: 19, rotate: -7, body: card('tomato', 'reverse') },
+    { x: 10, y: 20, rotate: 7, body: card(null, 'wild') },
+  ],
+  // The hand that wins the whole game
+  'fifty-two': [
+    { x: -23, y: 3, rotate: -24, body: playing('Th') },
+    { x: -12, y: 10, rotate: -12, body: playing('Jh') },
+    { x: 0, y: 13, rotate: 0, body: playing('Qh') },
+    { x: 12, y: 10, rotate: 12, body: playing('Kh') },
+    { x: 23, y: 3, rotate: 24, body: playing('Ah') },
+  ],
+  // The best two cards to start with, and the chips of the table
+  holdem: [
+    { x: -12, y: 12, rotate: -13, body: playing('As') },
+    { x: 11, y: 13, rotate: 10, body: playing('Ah') },
+    { x: -30, y: 8, rotate: -10, body: chip('red') },
+    { x: 30, y: 8, rotate: 14, body: chip('green') },
+  ],
+  // The card games together
+  cards: [
+    { x: -27, y: 8, rotate: -20, body: card('jade', '7') },
+    { x: 27, y: 8, rotate: 20, body: playing('Kh') },
+    { x: -9, y: 19, rotate: -7, body: playing('As') },
+    { x: 10, y: 20, rotate: 7, body: card(null, 'wild') },
   ],
   all: [
     { x: -27, y: 15, rotate: -16, body: localFlag('fi') },

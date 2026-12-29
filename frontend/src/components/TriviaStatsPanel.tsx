@@ -1,6 +1,6 @@
 import { TRIVIA_COUNTS } from '../../../shared/trivia';
 import type { StatsRange, TriviaStatRow } from '../api/profile';
-import { counted, percent, sum } from '../constants/stats';
+import { counted, percent, quizNumbers, sum } from '../constants/stats';
 import QuizStatsPanel from './QuizStatsPanel';
 
 // Brain Bowl statistics: games with friends, and solo games by length. The best score of a solo game is the same record as
@@ -16,10 +16,10 @@ export default function TriviaStatsPanel({ stats, range, own, ...rest }: {
     <QuizStatsPanel
       {...rest}
       range={range}
-      total={{
+      numbers={quizNumbers({
         games: sum(stats, r => r.games), wins: sum(stats, r => r.wins), right: percent(sum(stats, r => r.correct), sum(stats, r => r.questions)),
         seconds: answered > 0 ? (sum(stats, r => r.answerMs) / answered / 1000).toFixed(1) : null,
-      }}
+      })}
       title="Shows"
       bestLabel="best score"
       rows={[

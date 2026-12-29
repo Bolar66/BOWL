@@ -42,5 +42,11 @@
 .art-cap { fill: var(--cap-side); }
 .art-cap-top { fill: var(--cap); }
 .art-mark { fill: #F3F5EA; }
+.art-playing { display: block; width: 33cqw; }
+.art-chip { display: block; width: 25cqw; height: 25cqw; }
+.art-chip.red { fill: #C4202B; }
+.art-chip.green { fill: #0E8059; }
+.art-chip-light { fill: #F4F1E6; }
+.art-chip-line { fill: none; stroke: #E8BC63; stroke-width: 2; }
 .art-ring { display: block; width: 21cqw; height: 21cqw; border-radius: 50%; border: 5cqw solid var(--accent); }
 

@@ -188,10 +188,36 @@ export async function getTriviaStats(userId: number, range: StatsRange) {
   }));
 }
 
-// ---------- The quizzes head to head ----------
+// ---------- The card games ----------
+
+// All games together, and the ones with friends apart: a win against bots is not the same. sums has the other numbers that are
+// added up, by the name they get and the column they are in.
+async function getCardStats<Sum extends string>(game: 'last_card' | 'fifty_two' | 'holdem', sums: Record<Sum, string>, userId: number, range: StatsRange, most?: NoInfer<Sum>) {
+  const limit = { all: '', last5: 'ORDER BY g.id DESC LIMIT 5', last20: 'ORDER BY g.id DESC LIMIT 20', '30d': "AND g.created_at > now() - interval '30 days'" }[range];
+  const columns = Object.entries<string>(sums);
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS games, COUNT(*) FILTER (WHERE placement = 1)::int AS wins,
+            COUNT(*) FILTER (WHERE people > 1)::int AS "friendGames", COUNT(*) FILTER (WHERE people > 1 AND placement = 1)::int AS "friendWins",
+            ${columns.map(([name]) => `COALESCE(${name === most ? 'MAX' : 'SUM'}("${name}"), 0)::int AS "${name}"`).join(', ')}
+       FROM (SELECT p.placement, ${columns.map(([name, column]) => `${column} AS "${name}"`).join(', ')},
+                    (SELECT COUNT(*) FROM ${game}_game_players o WHERE o.game_id = g.id) AS people
+               FROM ${game}_game_players p JOIN ${game}_games g ON g.id = p.game_id
+              WHERE p.user_id = $1 ${limit}) played`,
+    [userId]
+  );
+  const nothing = Object.fromEntries(columns.map(([name]) => [name, 0])) as Record<Sum, number>;
+  return { games: 0, wins: 0, friendGames: 0, friendWins: 0, ...nothing, ...(result.rows[0] as object | undefined) };
+}
+export const getLastCardStats = (userId: number, range: StatsRange) => getCardStats('last_card', { rounds: 'g.rounds', roundsWon: 'p.rounds_won' }, userId, range);
+export const getFiftyTwoStats = (userId: number, range: StatsRange) =>
+  getCardStats('fifty_two', { deals: 'g.deals', points: 'p.points', handsWon: 'p.hands_won', tricksWon: 'p.tricks_won' }, userId, range);
+export const getHoldemStats = (userId: number, range: StatsRange) =>
+  getCardStats('holdem', { hands: 'g.hands', potsWon: 'p.pots_won', biggestPot: 'p.biggest_pot' }, userId, range, 'biggestPot');
+
+// ---------- The quizzes and the card games head to head ----------
 
 // Multiplayer games together, and which of the two placed better
-export async function getQuizHeadToHead(game: 'flag' | 'trivia', meId: number, otherId: number) {
+export async function getPlacedHeadToHead(game: 'flag' | 'trivia' | 'last_card' | 'fifty_two' | 'holdem', meId: number, otherId: number) {
   const result = await pool.query(
     `SELECT COUNT(*)::int AS games,
             COUNT(*) FILTER (WHERE me.placement < them.placement)::int AS my_wins,

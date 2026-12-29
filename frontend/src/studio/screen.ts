@@ -22,7 +22,7 @@ export const colorOfPerson = (who: Person) => colorOf(who);
 const pictures = new Map<string, HTMLImageElement>();
 
 // Own profile pictures are drawn when they have been read; until then the player has the first letter of the name
-export function loadFaces(people: readonly Person[], onReady: () => void) {
+export function loadFaces(people: readonly AvatarData[], onReady: () => void) {
   for (const { avatarImage } of people) {
     if (!avatarImage || pictures.has(avatarImage)) continue;
     const image = new Image();
@@ -35,7 +35,7 @@ export function loadFaces(people: readonly Person[], onReady: () => void) {
 }
 
 // The profile picture of a player as in the rest of the app: an own picture, an emoji or a letter
-export function drawFace(g: CanvasRenderingContext2D, who: Person, x: number, y: number, r: number, background = colorOf(who)) {
+export function drawFace(g: CanvasRenderingContext2D, who: AvatarData, x: number, y: number, r: number, background = colorOf(who)) {
   g.save();
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);

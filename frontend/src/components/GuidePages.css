@@ -1,0 +1,18 @@
+/* The guide of a game. The picture is like the big screen of the studio, with the same dark colours in both themes. */
+.guide { display: flex; flex-direction: column; gap: 16px; }
+.guide-page { display: flex; flex-direction: column; gap: 16px; text-align: center; touch-action: pan-y; }
+.guide-page .sheet-title { margin: 0 0 6px; }
+.guide-page p { margin: 0; }
+.guide-page > div:last-child { min-height: 142px; }
+.guide-page > div:last-child p { color: var(--text-2); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.guide-screen { aspect-ratio: 340 / 200; border-radius: 18px; overflow: hidden; background: #0F120B; color: #F3F5EA; box-shadow: 0 0 0 5px #2B3024, 0 0 0 6px #4B5241; margin: 6px; display: grid; user-select: none; -webkit-user-select: none; }
+@media (max-height: 700px) { .guide-page > div:last-child p { font-size: 15px; } }
+/* A phone on its side: the picture on the left, and the words beside it */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sheet:has(> .guide) { max-width: 700px; padding: 18px 20px 16px; }
+  .guide { gap: 10px; }
+  .guide-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 22px; text-align: left; }
+  .guide-page .sheet-title { font-size: 23px; text-align: left; }
+  .guide-page > div:last-child { min-height: 0; }
+  .guide-page > div:last-child p { font-size: 15px; line-height: 1.4; }
+}

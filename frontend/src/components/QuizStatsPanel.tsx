@@ -1,4 +1,5 @@
 import type { StatsRange } from '../api/profile';
+import type { StatNumber } from '../constants/stats';
 import Icon, { type IconName } from './Icon';
 
 const RANGES: [StatsRange, string][] = [['all', 'All'], ['last5', 'Last 5'], ['last20', 'Last 20'], ['30d', '30 days']];
@@ -12,9 +13,9 @@ export interface QuizStatsRow {
   best: number | null;
 }
 
-// The statistics of a quiz game for the own profile and a friend's: a summary, and results by row with records
-export default function QuizStatsPanel({ total, title, bestLabel, rows, empty, range, onRangeChange, loading }: {
-  total: { games: number; wins: number; right: number; seconds: string | null };
+// The statistics of a quiz or a card game for the own profile and a friend's: a summary, and results by row with records
+export default function QuizStatsPanel({ numbers, title, bestLabel, rows, empty, range, onRangeChange, loading }: {
+  numbers: readonly StatNumber[];
   title: string;
   // What the number at the end of a row is
   bestLabel: string;
@@ -27,10 +28,9 @@ export default function QuizStatsPanel({ total, title, bestLabel, rows, empty, r
   return (
     <div className={`stats-panel ${loading ? 'loading' : ''}`}>
       <section className="stat-grid">
-        <div className="stat"><span className="stat-num">{total.games}</span><span className="stat-label">Games</span></div>
-        <div className="stat"><span className="stat-num">{total.wins}</span><span className="stat-label">Wins</span></div>
-        <div className="stat"><span className="stat-num">{total.right}<small>%</small></span><span className="stat-label">Right</span></div>
-        <div className="stat"><span className="stat-num">{total.seconds ?? '–'}{total.seconds && <small> s</small>}</span><span className="stat-label">Answer time</span></div>
+        {numbers.map(([value, unit, label]) => (
+          <div key={label} className="stat"><span className="stat-num">{value}{unit && <small>{unit}</small>}</span><span className="stat-label">{label}</span></div>
+        ))}
       </section>
 
       <div className="setting">
@@ -44,7 +44,7 @@ export default function QuizStatsPanel({ total, title, bestLabel, rows, empty, r
 
       <section className="card">
         <div className="section-head"><h2>{title}</h2><span className="faint">{bestLabel}</span></div>
-        {total.games === 0 ? (
+        {numbers[0]![0] === 0 ? (
           <p className="muted empty-stats">{empty}</p>
         ) : (
           <ul className="level-stats">
