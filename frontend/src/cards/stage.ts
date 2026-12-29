@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { closePicture, forgetHaze, toward } from '../studio/parts';
-import { createSharpness } from '../studio/sharpness';
+import { createSharpness, drawnByProcessor } from '../studio/sharpness';
 import type { Place, Turn } from './arena';
 import { createChips, type StackSpot } from './chips';
 import { CARD_RATIO } from './faces';
@@ -62,6 +62,8 @@ const TURN = { side: 0.18, up: 0.2, down: 0.16 };
 // After looking around the player is left in peace for this long
 const PEACE_MS = 3500;
 const TAG_GAP_PX = 6;
+// A device without a graphics card draws only one picture of this many, so that the page has time to answer the player
+const PLAIN_FRAMES = 3;
 
 // Throws an error if the device cannot show 3D graphics
 export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLElement }, { place: makePlace, pictures, chairs = 'leather' }: StageOptions) {
@@ -79,6 +81,12 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 60);
   const picture = createPicture(renderer, scene, camera);
+  const sharpness = createSharpness({ light: drawnByProcessor(renderer.getContext()) });
+  const lighten = () => {
+    picture.setGlow(sharpness.full);
+    picture.setSmooth(!sharpness.plain);
+  };
+  lighten();
 
   // How near the edge of the screen a name may be. The camera of a phone on its side must not cover it (.lc-labels in LastCard.css).
   let margin = EDGE_PX;
@@ -88,7 +96,6 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   const deck = createDeck(scene, camera, pictures, calm);
   const chips = createChips(scene);
   const people = createPeople(scene, calm, chairs);
-  const sharpness = createSharpness();
   let build: Build | null = null;
   let shown: TableScene | null = null;
 
@@ -284,13 +291,18 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   let last = performance.now();
   let request = 0;
   let anew = 3;
+  // The frames since the latest picture
+  let round = { frames: 0, ms: 0, count: 0 };
   function frame(at: number) {
     request = requestAnimationFrame(frame);
     const gap = at - last;
     last = at;
-    if (sharpness.keepUp(gap)) {
-      picture.setGlow(sharpness.full);
-      picture.setSmooth(!sharpness.plain);
+    round = { frames: round.frames + 1, ms: round.ms + gap, count: round.count + 1 };
+    const draws = !sharpness.plain || round.frames >= PLAIN_FRAMES;
+    const pace = round.ms / round.count;
+    if (draws) round = { frames: 0, ms: 0, count: 0 };
+    if (draws && sharpness.keepUp(pace)) {
+      lighten();
       resize();
     }
     const dt = Math.min(0.05, gap / 1000);
@@ -317,7 +329,8 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     chips.update(at, dt);
     deck.update(at, dt, place.ground);
     // The shadows are drawn again only when something on the table has moved
-    renderer.shadowMap.needsUpdate = anew > 0 || deck.moving || chips.moving || people.moving || !!place.moving;
+    renderer.shadowMap.needsUpdate ||= anew > 0 || deck.moving || chips.moving || people.moving || !!place.moving;
+    if (!draws) return;
     if (anew > 0) anew -= 1;
     picture.render(at / 1000);
   }
@@ -327,6 +340,8 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     margin = Math.max(EDGE_PX, (parseFloat(getComputedStyle(labels).paddingLeft) || 0) - CAMERA_FREE_PX);
     renderer.setPixelRatio(sharpness.ratio);
     renderer.setSize(view.w, view.h, false);
+    // The canvas is now empty, so the next frame draws
+    round.frames = PLAIN_FRAMES;
     picture.resize(view.w, view.h, sharpness.ratio);
     camera.aspect = view.w / view.h;
     const next = placesFor(view.w, view.h);

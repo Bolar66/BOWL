@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSharpness } from '../../src/studio/sharpness';
+import { createSharpness, drawnByProcessor } from '../../src/studio/sharpness';
 
 afterEach(() => vi.unstubAllGlobals());
 const made = (devicePixelRatio = 2) => { vi.stubGlobal('devicePixelRatio', devicePixelRatio); return createSharpness(); };
@@ -36,6 +36,25 @@ describe('the sharpness of the 3D pictures', () => {
       expect(draw(sharpness, 500, 120)).toBe(false);
       expect(sharpness.plain).toBe(true);
     }
+  });
+
+  it('a known device without a graphics card begins with the light picture, and gets a sharp one if it keeps up', () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    const sharpness = createSharpness({ light: true });
+    expect([sharpness.plain, sharpness.full]).toEqual([true, false]);
+    expect(draw(sharpness, 90, 16)).toBe(true);
+    expect([sharpness.ratio, sharpness.full]).toEqual([2, true]);
+  });
+
+  it('tells a graphics card from the processor', () => {
+    const gl = (short: string, real?: string) => ({
+      RENDERER: 1, getParameter: (what: number) => (what === 2 ? real : short), getExtension: () => (real ? { UNMASKED_RENDERER_WEBGL: 2 } : null),
+    }) as unknown as WebGL2RenderingContext;
+    expect(drawnByProcessor(gl('WebKit WebGL', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))'))).toBe(true);
+    expect(drawnByProcessor(gl('llvmpipe, or similar'))).toBe(true);
+    expect(drawnByProcessor(gl('WebKit WebGL', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)'))).toBe(false);
+    expect(drawnByProcessor(gl('Apple GPU'))).toBe(false);
+    expect(drawnByProcessor(gl('WebKit WebGL'))).toBe(false);
   });
 
   it('after a slow start the picture gets sharp again, but only once', () => {
