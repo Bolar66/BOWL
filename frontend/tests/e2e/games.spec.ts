@@ -1,5 +1,8 @@
 import { expect, test } from './fixtures';
 
+// A place near the corner of a card in the own hand. The outermost cards are tilted, so the very corner is beside the card.
+const CORNER = { x: 16, y: 20 };
+
 test('plays a round of rock-paper-scissors against a bot', async ({ page, guest }) => {
   expect(guest).toMatch(/^E2E/);
   await page.goto('/rps');
@@ -86,7 +89,7 @@ test('plays a turn of Last Card against bots', async ({ page, guest }) => {
   const fits = hand.locator('button[aria-disabled="false"]');
   if (await fits.count() > 0) {
     // The corner of a card is never under the one beside it
-    await fits.first().click({ position: { x: 6, y: 12 } });
+    await fits.first().click({ position: CORNER });
     const colour = page.getByRole('dialog', { name: 'Choose a colour' }).getByRole('button', { name: 'Green' });
     if (await colour.isVisible()) await colour.click();
   } else await draw.click();
@@ -121,16 +124,19 @@ test('plays the first round of 52 against bots', async ({ page, guest }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Hands and tricks' })).toBeHidden();
   // The corner of a card is never under the one beside it
-  await hand.nth(3).click({ position: { x: 6, y: 12 } });
+  await hand.nth(3).click({ position: CORNER });
   await expect(hand.nth(3)).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Change 1' }).click();
 
   // If there is a hand to tell, it is told. Somebody wins the round, unless nobody has anything.
   const tell = page.getByRole('button', { name: /^Tell: / });
   const result = page.getByText(/ wins? the round$|^Nobody told a hand$/);
-  await expect(tell.or(result).first()).toBeVisible({ timeout: 40_000 });
-  if (await tell.isVisible()) await tell.click();
-  await expect(result).toBeVisible({ timeout: 40_000 });
+  // The result is on the screen only for a moment, so what was seen first is read at once and not looked for again.
+  const first = await tell.or(result).first().textContent({ timeout: 40_000 });
+  if (first?.startsWith('Tell: ')) {
+    await tell.click();
+    await expect(result).toBeVisible({ timeout: 40_000 });
+  }
 
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Leave the game' }).click();

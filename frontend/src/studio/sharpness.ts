@@ -11,7 +11,17 @@ const STUCK_PICTURES = 4;
 const STUCK_LONG_MS = 3_000;
 const PLAIN = 0.4;
 
-export function createSharpness() {
+// Whether the processor draws the picture, because the browser has no graphics card to use
+export function drawnByProcessor(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  let name = String(gl.getParameter(gl.RENDERER));
+  // Some browsers tell the real name only through this
+  const info = name === 'WebKit WebGL' ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+  if (info) name = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+}
+
+// light: begins with the light picture
+export function createSharpness({ light = false } = {}) {
   let ratio = Math.min(window.devicePixelRatio, 2);
   let slow = { ms: 0, pictures: 0 };
   // The latest cut. If it did not help, the phone only limits the pictures (an iPhone that saves its battery shows 30 a
@@ -21,7 +31,7 @@ export function createSharpness() {
   let stuck = { ms: 0, pictures: 0 };
   // The ratio before the light picture. The start of a game can also be slow only for a moment, and then the picture is made sharp
   // again. That is tried once.
-  let plainFrom: number | null = null;
+  let plainFrom: number | null = light ? ratio : null;
   let tried = false;
   return {
     get ratio() { return plainFrom === null ? ratio : PLAIN; },
