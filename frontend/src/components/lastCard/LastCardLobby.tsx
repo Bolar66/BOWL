@@ -6,9 +6,9 @@ const LENGTHS = ['One', 'to 200', 'to 500'];
 const LENGTH_NAMES = ['Quick', 'Classic', 'Long'];
 
 const HOUSE_RULES: { rule: keyof HouseRules; name: string; text: string }[] = [
-  { rule: 'stacking', name: 'Stack the draw cards', text: 'Answer a +2 with a +2, and the next one takes them all' },
-  { rule: 'together', name: 'Throw several at once', text: 'All your cards with the same number or sign' },
-  { rule: 'untilFits', name: 'Draw until one fits', text: 'And not only one card, when nothing fits' },
+  { rule: 'stacking', name: 'Stack the draw cards', text: 'Pass a +2 on with a +2 of your own' },
+  { rule: 'together', name: 'Throw several at once', text: 'All with the same number or sign' },
+  { rule: 'untilFits', name: 'Draw until one fits', text: 'Not just one card, when nothing fits' },
 ];
 
 // The waiting room of Last Card: how long the game is, and the rules of the house
