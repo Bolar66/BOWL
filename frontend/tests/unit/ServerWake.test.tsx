@@ -132,6 +132,28 @@ describe('ServerWake', () => {
     expect(screen.getByRole('button', { name: /Wake up the server/ })).toBeInTheDocument();
   });
 
+  it('asks again when the app comes back after a long time, because the server may have fallen asleep', async () => {
+    let hidden = false;
+    const looked = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    const away = async (ms: number) => {
+      for (const next of [true, false]) {
+        hidden = next;
+        act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(next ? ms : 1600); });
+      }
+    };
+    open();
+    await serverWakes();
+    await away(60_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await away(11 * 60_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Waking up the server…')).toBeInTheDocument();
+    await serverWakes();
+    expect(screen.queryByText('Waking up the server…')).not.toBeInTheDocument();
+    looked.mockRestore();
+  });
+
   it('does not interrupt a game: tells that the server is awake and waits for the Continue button', async () => {
     open();
     act(() => { vi.advanceTimersByTime(1600); });
