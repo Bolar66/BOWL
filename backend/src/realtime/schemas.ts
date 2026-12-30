@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { EXTRAS, QUIZ_LEVELS } from '../../../shared/flags';
 import { HAND } from '../../../shared/fiftyTwo';
 import { CHIP, HOLDEM_GAMES } from '../../../shared/holdem';
-import { COLOURS, DECK } from '../../../shared/lastCard';
+import { COLOURS, DECK, MOST_ALIKE } from '../../../shared/lastCard';
 import { POKER_DECK } from '../../../shared/poker';
 import { BOT_LEVELS } from '../../../shared/shuffleboard';
 import { BOWLS } from '../../../shared/ten';
@@ -160,7 +160,8 @@ export const knockoutSchemas = {
   'chat:send': z.object(chat),
 } satisfies { [E in keyof KnockoutClientPayloads]: z.ZodType<KnockoutClientPayloads[E]> };
 
-const lastCardSettings = z.object({ target: optional(z.number()), stacking: optional(z.boolean()) });
+const lastCardSettings = z.object({ target: optional(z.number()), stacking: optional(z.boolean()), together: optional(z.boolean()), untilFits: optional(z.boolean()) });
+const lastCard = z.number().int().min(0).max(DECK.length - 1);
 
 export const lastCardSchemas = {
   'lc:create': z.object({ solo: optional(z.boolean()) }),
@@ -168,7 +169,8 @@ export const lastCardSchemas = {
   'lc:leave': noPayload,
   'lc:settings': z.object({ settings: lastCardSettings.catch({}) }),
   'lc:start': z.object({ settings: optional(lastCardSettings) }),
-  'lc:throw': z.object({ card: z.number().int().min(0).max(DECK.length - 1), colour: optional(z.enum(COLOURS)) }),
+  // If the others are wrong, not even the first card is thrown
+  'lc:throw': z.object({ card: lastCard, colour: optional(z.enum(COLOURS)), more: z.array(lastCard).max(MOST_ALIKE - 1).optional() }),
   'lc:draw': noPayload,
   'lc:keep': noPayload,
   'lc:doubt': noPayload,

@@ -12,6 +12,7 @@ function seeded(seed = 7): Random {
   let s = seed;
   return limit => { s = (s * 48271) % 2147483647; return s % limit; };
 }
+const OFF = { stacking: false, together: false, untilFits: false };
 const never: Random = limit => limit - 1;
 
 // The number of a card, for example 'tomato 5'. The second one of the same look is asked for with nth.
@@ -80,7 +81,7 @@ describe('the deck of Last Card', () => {
 describe('the start of a round', () => {
   it('deals seven cards to everybody and never begins with a wild card', () => {
     for (let seed = 1; seed < 200; seed++) {
-      const table = deal([1, 2, 3, 4, 5, 6], 2, false, seeded(seed));
+      const table = deal([1, 2, 3, 4, 5, 6], 2, OFF, seeded(seed));
       expect(Object.values(table.hands).map(h => h.length)).toEqual([7, 7, 7, 7, 7, 7]);
       expect(new Set(total(table)).size).toBe(108);
       expect(isWild(table.bowl[0]!)).toBe(false);
@@ -103,7 +104,7 @@ describe('the start of a round', () => {
   });
 
   it('the numbers of the news go on from the last round', () => {
-    const table = deal([1, 2], 0, false, never, [{ kind: 'reverse', n: 41 }]);
+    const table = deal([1, 2], 0, OFF, never, [{ kind: 'reverse', n: 41 }]);
     expect(table.news.map(x => x.n)).toEqual([41, 42]);
   });
 });
@@ -236,6 +237,141 @@ describe('stacking', () => {
   });
 });
 
+describe('several cards at once', () => {
+  // Throws these cards of the first player, the first one first
+  const throwAll = (table: Table, names: string[], colour: Colour | null = null) => {
+    const hand = [...table.hands[1]!];
+    const [first, ...more] = names.map(name => hand.splice(hand.findIndex(c => name === (faceOf(c).colour ? `${faceOf(c).colour} ${faceOf(c).sign}` : faceOf(c).sign)), 1)[0]!);
+    return throwCard(table, 1, first!, colour, never, more);
+  };
+  const three = (mine: string[], more: Partial<Table> = {}) => tableWith([mine, ['jade 3', 'jade 4'], ['jade 6', 'jade 8']], 'tomato 5', { together: true, ...more });
+
+  it('the first one must fit and the others have the same number. The last one is on top and tells the colour.', () => {
+    const table = three(['tomato 7', 'jade 7', 'violet 7', 'jade 1', 'jade 2']);
+    expect(throwAll(table, ['tomato 7', 'violet 7', 'jade 7'])).toBe(true);
+    expect([inTurn(table), table.colour, table.hands[1]!.length, table.bowl.length]).toEqual([2, 'jade', 2, 4]);
+    expect(news(table).map(n => n.kind === 'throw' && n.colour)).toEqual(['tomato', 'violet', 'jade']);
+    expect(new Set(total(table)).size).toBe(108);
+  });
+
+  it('nothing else is allowed, and then nothing changes', () => {
+    const table = three(['tomato 7', 'jade 7', 'jade 1', 'tomato 1']);
+    const [seven, other, one] = table.hands[1]! as [number, number, number];
+    const before = structuredClone(table);
+    const tries: [number, number[]][] = [[other, [seven]], [seven, [one]], [seven, [seven]], [seven, [other, other]], [seven, [card('violet 7')]]];
+    for (const [first, more] of tries) expect(throwCard(table, 1, first, null, never, more)).toBe(false);
+    expect(table).toEqual(before);
+    // Without the rule of the house only one goes at a time
+    table.together = false;
+    expect(throwCard(table, 1, seven, null, never, [other])).toBe(false);
+    expect(throwCard(table, 1, seven, null, never)).toBe(true);
+  });
+
+  it('every card does what it says: +2, skip and reverse', () => {
+    const plus = three(['tomato +2', 'jade +2', 'jade 1', 'jade 2']);
+    throwAll(plus, ['tomato +2', 'jade +2']);
+    expect([inTurn(plus), plus.hands[2]!.length]).toEqual([3, 6]);
+    const skips = three(['tomato skip', 'jade skip', 'jade 1', 'jade 2']);
+    throwAll(skips, ['tomato skip', 'jade skip']);
+    expect(inTurn(skips)).toBe(1);
+    expect(news(skips).slice(-2)).toEqual([{ kind: 'skip', who: 2 }, { kind: 'skip', who: 3 }]);
+    // Nobody is skipped twice
+    const many = three(['tomato skip', 'jade skip', 'violet skip', 'jade 1', 'jade 2']);
+    throwAll(many, ['tomato skip', 'violet skip', 'jade skip']);
+    expect([inTurn(many), news(many).filter(n => n.kind === 'skip').length]).toEqual([1, 2]);
+    // Turned twice, the direction is the same
+    const turned = three(['tomato reverse', 'jade reverse', 'jade 1', 'jade 2']);
+    throwAll(turned, ['tomato reverse', 'jade reverse']);
+    expect([inTurn(turned), turned.direction, news(turned).length]).toEqual([2, 1, 2]);
+  });
+
+  it('two +4 give eight cards. A doubt is about them all.', () => {
+    const honest = three(['+4', '+4', 'violet 1', 'jade 2']);
+    throwAll(honest, ['+4', '+4'], 'jade');
+    expect([inTurn(honest), honest.stack]).toEqual([2, 8]);
+    doubtCard(honest, 2, never);
+    expect([inTurn(honest), honest.hands[2]!.length]).toEqual([3, 12]);
+    const bluff = three(['+4', '+4', 'tomato 1', 'jade 2']);
+    throwAll(bluff, ['+4', '+4'], 'jade');
+    doubtCard(bluff, 2, never);
+    expect([inTurn(bluff), bluff.hands[1]!.length, bluff.hands[2]!.length]).toEqual([2, 10, 2]);
+  });
+
+  it('stacked cards may be answered with several', () => {
+    const table = three(['jade +2', 'violet +2', 'jade 1', 'jade 2'], { stacking: true, stack: 2 });
+    table.bowl.push(table.pile.splice(table.pile.indexOf(card('tomato +2')), 1)[0]!);
+    throwAll(table, ['jade +2', 'violet +2']);
+    expect([inTurn(table), table.hands[2]!.length]).toEqual([3, 8]);
+  });
+
+  it('a drawn card takes the ones with the same number along', () => {
+    const table = three(['jade 7', 'jade 1', 'jade 2'], { drawn: null });
+    table.pile.push(table.pile.splice(table.pile.indexOf(card('tomato 7')), 1)[0]!);
+    drawCard(table, 1, never);
+    expect(throwAll(table, ['tomato 7', 'jade 7'])).toBe(true);
+    expect(table.hands[1]).toHaveLength(2);
+  });
+
+  it('the last card is called before throwing the others, and all of them may be thrown to win', () => {
+    const table = three(['tomato 7', 'jade 7', 'jade 1']);
+    expect(callLastCard(table, 1)).toBe(true);
+    throwAll(table, ['tomato 7', 'jade 7']);
+    expect([table.said, table.forgot]).toEqual([[1], null]);
+    // Only one of them was thrown, so the call does not count
+    const kept = three(['tomato 7', 'jade 7', 'jade 1']);
+    callLastCard(kept, 1);
+    throwAll(kept, ['tomato 7']);
+    expect([kept.said, kept.forgot]).toEqual([[], null]);
+    expect(callLastCard(three(['tomato 7', 'jade 6', 'jade 1']), 1)).toBe(false);
+    const out = three(['tomato 7', 'jade 7']);
+    throwAll(out, ['tomato 7', 'jade 7']);
+    expect(out.result).toMatchObject({ winner: 1 });
+  });
+
+  it('a bot throws them all, with its best colour on top, but saves the wild cards', () => {
+    const move = chooseMove(three(['tomato 7', 'jade 7', 'violet 7', 'jade 1', 'jade 2']), never);
+    expect(move).toMatchObject({ do: 'throw', card: card('tomato 7') });
+    expect(move.do === 'throw' && move.more.map(c => faceOf(c).colour)).toEqual(['violet', 'jade']);
+    expect(chooseMove(three(['wild', 'wild', 'jade 1', 'jade 2']), never)).toMatchObject({ card: card('wild'), more: [] });
+    expect(chooseMove(three(['wild', 'wild']), never)).toMatchObject({ more: [expect.any(Number)] });
+  });
+});
+
+describe('drawing until a card fits', () => {
+  // The pile gives these cards, the first one first
+  const withPile = (names: string[], more: Partial<Table> = {}) => {
+    const table = tableWith([['jade 9'], ['tomato 2', 'jade 3']], 'tomato 5', { untilFits: true, ...more });
+    const next = names.map(name => card(name));
+    table.pile = [...table.pile.filter(c => !next.includes(c)), ...next.reverse()];
+    return table;
+  };
+
+  it('stops at the first card that fits, and it may be thrown or kept', () => {
+    const table = withPile(['jade 1', 'violet 2', 'honey 3', 'tomato 8', 'tomato 9']);
+    drawCard(table, 1, never);
+    expect([inTurn(table), table.hands[1]!.length, table.drawn]).toEqual([1, 5, card('tomato 8')]);
+    expect(news(table)).toEqual([{ kind: 'draw', by: 1, count: 4, why: 'turn' }]);
+    expect(keepCard(table, 1)).toBe(true);
+    expect(inTurn(table)).toBe(2);
+  });
+
+  it('the cards of a +2 are still only two', () => {
+    const table = withPile(['jade 1', 'violet 2', 'honey 3'], { stack: 2 });
+    drawCard(table, 1, never);
+    expect([inTurn(table), table.hands[1]!.length]).toEqual([2, 3]);
+  });
+
+  it('when no card fits and none are left, the turn passes', () => {
+    const table = withPile([]);
+    const fitting = table.pile.filter(c => fits(c, table.bowl[0]!, 'tomato'));
+    table.pile = table.pile.filter(c => !fitting.includes(c));
+    table.hands[2]!.push(...fitting);
+    drawCard(table, 1, seeded());
+    expect([inTurn(table), table.pile.length, table.drawn]).toEqual([2, 0, null]);
+    expect(new Set(total(table)).size).toBe(108);
+  });
+});
+
 describe('the last card', () => {
   const almost = () => tableWith([['tomato 1', 'jade 2'], ['tomato 3', 'jade 4', 'jade 6'], ['tomato 7', 'jade 5']], 'tomato 5');
 
@@ -319,7 +455,7 @@ describe('the bots', () => {
 
   it('do not look at the cards of the others: the move is the same whatever they have', () => {
     for (let seed = 1; seed < 60; seed++) {
-      const table = deal([-1, -2, -3], 0, seed % 2 === 0, seeded(seed));
+      const table = deal([-1, -2, -3], 0, { stacking: seed % 2 === 0, together: seed % 3 === 0, untilFits: false }, seeded(seed));
       const other = structuredClone(table);
       // The same number of other cards in the other hands
       const hidden = [...other.hands[-2]!, ...other.hands[-3]!, ...other.pile].reverse();
@@ -336,7 +472,7 @@ describe('the bots', () => {
     for (let seed = 1; seed <= 400; seed++) {
       const random = seeded(seed * 97);
       const seats = Array.from({ length: 2 + (seed % 5) }, (_, i) => -1 - i);
-      const table = deal(seats, seed % seats.length, seed % 3 === 0, random);
+      const table = deal(seats, seed % seats.length, { stacking: seed % 3 === 0, together: seed % 2 === 0, untilFits: seed % 5 === 0 }, random);
       openRound(table, random);
       for (let i = 0; !table.result; i++) {
         if (i > 3000) throw new Error(`round ${seed} does not end`);

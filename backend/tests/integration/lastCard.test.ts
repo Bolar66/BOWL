@@ -170,6 +170,23 @@ describe('a game of Last Card', () => {
     expect(room.table!.bowl).toEqual([card('tomato 5'), card('tomato 1')]);
   });
 
+  it('several cards at once only with the house rule, and only the ones with the same number', async () => {
+    const { sockets, room } = await started(2);
+    arrange(room, 'tomato 5', { 1: ['tomato 7', 'jade 7', 'jade 9', 'violet 1'], 2: ['tomato 3', 'violet 7'] });
+    const [red, green, other] = room.table!.hands[1]! as [number, number, number];
+    const throwThem = (more: unknown) => sockets[1]!.emit('lc:throw', { card: red, more });
+    throwThem([green]);
+    await sleep(40);
+    expect(room.table!.hands[1]).toHaveLength(4);
+    room.table!.together = true;
+    for (const more of [[other], [red], [green, green], [card('violet 7')], ['x'], [900], Array(9).fill(green), green, null]) throwThem(more);
+    await sleep(60);
+    expect(room.table!.hands[1]).toHaveLength(4);
+    throwThem([green]);
+    await vi.waitFor(() => expect(inTurn(room.table!)).toBe(2));
+    expect([room.table!.bowl, room.table!.colour]).toEqual([[card('tomato 5'), red, green], 'jade']);
+  });
+
   it('after drawing a card that fits the player has time to throw it or keep it', async () => {
     const { sockets, room } = await started(2);
     arrange(room, 'tomato 5', { 1: ['jade 1', 'jade 9'], 2: ['tomato 3', 'tomato 4'] });
@@ -356,11 +373,11 @@ describe('the room of Last Card', () => {
 
   it('only sensible settings are taken', async () => {
     const { room, host } = await lobby(1);
-    host.emit('lc:settings', { settings: { target: 500, stacking: true } });
-    await vi.waitFor(() => expect(room.settings).toEqual({ target: 500, stacking: true }));
-    host.emit('lc:settings', { settings: { target: 7, stacking: 'yes' } });
+    host.emit('lc:settings', { settings: { target: 500, stacking: true, untilFits: true } });
+    await vi.waitFor(() => expect(room.settings).toEqual({ target: 500, stacking: true, together: false, untilFits: true }));
+    host.emit('lc:settings', { settings: { target: 7, stacking: 'yes', together: 1 } });
     await sleep(40);
-    expect(room.settings).toEqual({ target: 500, stacking: true });
+    expect(room.settings).toEqual({ target: 500, stacking: true, together: false, untilFits: true });
   });
 
   it('a game won by a bot has no winner in the database', async () => {

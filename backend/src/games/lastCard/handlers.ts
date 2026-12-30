@@ -33,7 +33,7 @@ export function attachLastCard(namespace: Namespace) {
       broadcastRoom(room);
     });
 
-    on('lc:throw', ({ card, colour }) => inRoom(room => submitMove(room, userId, { do: 'throw', card, colour })));
+    on('lc:throw', ({ card, colour, more }) => inRoom(room => submitMove(room, userId, { do: 'throw', card, colour, more })));
     on('lc:draw', () => inRoom(room => submitMove(room, userId, { do: 'draw' })));
     on('lc:keep', () => inRoom(room => submitMove(room, userId, { do: 'keep' })));
     on('lc:doubt', () => inRoom(room => submitMove(room, userId, { do: 'doubt' })));

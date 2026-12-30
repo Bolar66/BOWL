@@ -62,12 +62,14 @@ describe('the page of Last Card', () => {
   const sent = (event: string) => socket.sent.filter(m => m.event === event).map(m => m.payload);
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
-  it('the host chooses the length and the house rule, and deals the cards', () => {
+  it('the host chooses the length and the house rules, and deals the cards', () => {
     open(room('lobby', null), null);
     expect(sent('lc:join')).toEqual([{ roomCode: 'ABCD' }]);
     fireEvent.click(screen.getByRole('radio', { name: 'Classic, rounds until somebody has 200 points' }));
     fireEvent.click(screen.getByRole('switch', { name: /Stack the draw cards/ }));
-    expect(sent('lc:settings')).toEqual([{ settings: { target: 200 } }, { settings: { stacking: true } }]);
+    fireEvent.click(screen.getByRole('switch', { name: /Throw several at once/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Draw until one fits/ }));
+    expect(sent('lc:settings')).toEqual([{ settings: { target: 200 } }, { settings: { stacking: true } }, { settings: { together: true } }, { settings: { untilFits: true } }]);
     press('Deal the cards');
     expect(sent('lc:start')).toHaveLength(1);
   });
@@ -77,7 +79,7 @@ describe('the page of Last Card', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add a bot or invite a friend' }).disabled).toBe(true);
     tell(room('lobby', null, { hostId: 2 }), null);
     expect(screen.getByText(/Waiting for Aino to deal the cards/)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>('switch').disabled).toBe(true);
+    expect(screen.getAllByRole<HTMLInputElement>('switch').map(s => s.disabled)).toEqual([true, true, true]);
   });
 
   it('throws a card that fits, and tells why another one does not', () => {
@@ -106,6 +108,64 @@ describe('the page of Last Card', () => {
     press('Wild');
     press('Purple');
     expect(sent('lc:throw')).toEqual([{ card: card('wild'), colour: 'violet' }]);
+  });
+
+  it('several cards with the same number are picked first, and thrown in that order', () => {
+    const together = { settings: { target: 0, stacking: false, together: true } };
+    const hand = [card('tomato 7'), card('violet 7'), card('jade 2'), card('jade 3'), card('wild'), card('wild', 1)];
+    open(room('play', { bowl: [card('tomato 9')], colour: 'tomato' }, together), own(hand));
+    // The first one must fit
+    press('Purple 7');
+    expect(screen.getByText('Not that one. It must be red or a 9')).toBeTruthy();
+    press('Red 7');
+    expect(sent('lc:throw')).toEqual([]);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByText('Add more 7s, or throw')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Draw' })).toBeNull();
+    press('Purple 7');
+    expect(screen.getByText('Purple goes on top')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Purple 7' }).dataset.nth).toBe('2');
+    // Without the first one nothing is picked, as the other does not fit alone
+    press('Red 7');
+    expect(screen.getByRole('button', { name: 'Draw' })).toBeTruthy();
+    press('Red 7');
+    press('Purple 7');
+    press('Throw 2');
+    expect(sent('lc:throw')).toEqual([{ card: card('tomato 7'), colour: undefined, more: [card('violet 7')] }]);
+  });
+
+  it('two wild cards at once ask for the colour once', () => {
+    open(room('play', {}, { settings: { target: 0, stacking: false, together: true } }), own([card('wild'), card('wild', 1), card('jade 2'), card('violet 5')]));
+    const [first, second] = screen.getAllByRole('button', { name: 'Wild' });
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    press('Throw 2');
+    press('Purple');
+    expect(sent('lc:throw')).toEqual([{ card: card('wild'), colour: 'violet', more: [card('wild', 1)] }]);
+    // A card without a pair goes at once
+    act(() => vi.advanceTimersByTime(1600));
+    press('Green 2');
+    expect(sent('lc:throw')).toHaveLength(2);
+  });
+
+  it('the picked cards are forgotten when the table changes, and the last card can be called before throwing several', () => {
+    const together = { settings: { target: 0, stacking: false, together: true } };
+    const hand = [card('jade 2'), card('tomato 2'), card('violet 5')];
+    open(room('play', {}, together), own(hand));
+    expect(screen.getByRole('button', { name: 'Last card!' })).toBeTruthy();
+    press('Green 2');
+    expect(screen.getByRole('button', { name: 'Throw 1' })).toBeTruthy();
+    tell(room('play', { turn: 2 }, together), own([...hand, card('honey 1')]));
+    tell(room('play', { bowl: [card('jade 9')] }, together), own([...hand, card('honey 1')]));
+    expect(screen.queryByRole('button', { name: /^Throw/ })).toBeNull();
+  });
+
+  it('a player who draws until a card fits is told so', () => {
+    open(room('play', { turn: 2 }, { settings: { target: 0, stacking: false, untilFits: true } }), own([card('honey 1')]));
+    const news: News[] = [{ n: 5, kind: 'draw', by: 2, count: 4, why: 'turn' }];
+    tell(room('play', { news }, { settings: { target: 0, stacking: false, untilFits: true } }), own([card('honey 1')]));
+    expect(screen.getByText('Takes 4')).toBeTruthy();
+    expect(screen.getByText('Nothing fits. Draw until a card does')).toBeTruthy();
   });
 
   it('draws when nothing fits, and may then throw or pass', () => {

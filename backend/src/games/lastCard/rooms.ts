@@ -31,6 +31,8 @@ export function sanitizeSettings(input: Partial<LastCardSettings>, current: Last
   return {
     target: LAST_CARD_TARGETS.includes(input.target as number) ? input.target! : current.target,
     stacking: input.stacking ?? current.stacking,
+    together: input.together ?? current.together,
+    untilFits: input.untilFits ?? current.untilFits,
   };
 }
 

@@ -42,6 +42,13 @@ describe('the table of Last Card', () => {
     }
   });
 
+  it('cards that are thrown at once land one after another, the top one last', () => {
+    const news: News[] = [{ n: 8, kind: 'throw', by: 6, card: 27, colour: 'honey' }, ...[51, 52, 53].map((card, i): News => ({ n: 9 + i, kind: 'throw', by: 1, card, colour: 'jade' })), { n: 12, kind: 'skip', who: 2 }];
+    const waits = sceneOf('play', { bowl: [27, 51, 52, 53], news }).cards.filter(c => ['c51', 'c52', 'c53'].includes(c.key) && !('px' in c.at)).map(c => c.wait ?? 0);
+    expect(waits).toEqual([...waits].sort((a, b) => a - b));
+    expect(new Set(waits).size).toBe(3);
+  });
+
   it('there is a place for the colour, the direction and the stamp of every player', () => {
     for (const size of SIZES) {
       const { labels } = sceneOf('play', {}, size);
