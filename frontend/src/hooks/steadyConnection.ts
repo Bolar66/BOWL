@@ -11,7 +11,7 @@ const SILENCE_MS = 6_000;
 // The connection has often died while the page slept, and the player is waiting for the game
 const SILENCE_AFTER_SLEEP_MS = 3_000;
 // The page has been in the background so long that something may have been missed
-const AWAY_MS = 1_000;
+export const AWAY_MS = 1_000;
 
 // Every message of a game has the time when the server sent it
 export interface Sent { at?: number }
