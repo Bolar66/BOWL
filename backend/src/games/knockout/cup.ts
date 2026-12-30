@@ -42,8 +42,9 @@ export function playerArrived(room: Room) {
   clock.go(room, step);
 }
 
+// The results still tell of the bots that played, so there it waits for the next cup
 function makeRoomInLobby(room: Room) {
-  if (isRunning(room)) return;
+  if (room.phase !== 'lobby') return;
   const bots = room.bots.length;
   makeRoomForPeople(room);
   if (room.bots.length < bots) broadcastRoom(room);

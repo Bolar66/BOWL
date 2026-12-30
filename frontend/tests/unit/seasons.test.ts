@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { seasonNow, seasonOf } from '../../src/studio/seasons';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Cue, Frame } from '../../src/studio/cue';
+import { createSeason, seasonNow, seasonOf, SEASONS } from '../../src/studio/seasons';
 
 describe('the time of the year in the studio', () => {
   it.each([
@@ -16,5 +18,22 @@ describe('the time of the year in the studio', () => {
     expect(seasonNow()).toBe('summer');
     window.history.replaceState(null, '', '/trivia/AAAA?season=doomsday');
     expect(seasonNow()).toBe(seasonOf(new Date()));
+  });
+});
+
+describe('what is seen behind the studio', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it.each(SEASONS)('every dot of %s has a place from the first moment', season => {
+    // The pictures are not drawn here
+    const pen: unknown = new Proxy(() => {}, { get: () => pen, set: () => true, apply: () => pen });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never);
+    const scene = new THREE.Scene();
+    const update = createSeason(scene, season, false);
+    const places = () => scene.children.filter(o => o instanceof THREE.Points).flatMap(o => [...(o.geometry as THREE.BufferGeometry).getAttribute('position').array]);
+    for (let i = 0; i < 200; i++) {
+      update({ t: i / 20, dt: 0.05, pulse: 0, cue: { cheer: 0, tense: false, answering: false, view: 'stage' } as unknown as Cue } as Frame);
+      expect(places().length).toBeGreaterThan(0);
+      expect(places().every(Number.isFinite)).toBe(true);
+    }
   });
 });
