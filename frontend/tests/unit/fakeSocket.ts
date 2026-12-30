@@ -29,7 +29,8 @@ export class FakeSocket {
     return this;
   };
 
-  onAny = () => this;
+  private anyListeners: ((event: string, payload?: unknown) => void)[] = [];
+  onAny = (listener: (event: string, payload?: unknown) => void) => { this.anyListeners.push(listener); return this; };
   onAnyOutgoing = () => this;
 
   emit = (event: string, payload?: unknown) => {
@@ -40,6 +41,8 @@ export class FakeSocket {
   timeout = () => ({ emit: (event: string, answer: (err: Error | null, reply?: unknown) => void) => { this.onAsk(event, answer); } });
 
   receive(event: string, payload?: unknown) {
+    // The library keeps its own events from these
+    if (!['connect', 'disconnect', 'connect_error'].includes(event)) this.anyListeners.forEach(listener => listener(event, payload));
     act(() => { this.listeners.get(event)?.forEach(listener => listener(payload as never)); });
   }
 
