@@ -86,8 +86,10 @@ function AppRoutes() {
   const { token } = useAuth();
   const signedIn = !!token;
   useEffect(() => {
-    if (!signedIn || savesData()) return;
-    const timer = setTimeout(() => [...ROOMS[location.pathname] ?? [], ...MENUS].forEach(page => page.prepare()), PREPARE_AFTER_MS);
+    if (savesData()) return;
+    // The front page comes after signing in
+    const next = signedIn ? [...ROOMS[location.pathname] ?? [], ...MENUS] : [GameHub];
+    const timer = setTimeout(() => next.forEach(page => page.prepare()), PREPARE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [signedIn, location.pathname]);
   // The menus have calm music; a game room switches to the game music by itself

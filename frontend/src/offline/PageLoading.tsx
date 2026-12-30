@@ -13,9 +13,9 @@ export default function PageLoading() {
   }, []);
   return (
     <div className="lobby-page" aria-busy="true">
-      <main className="page-loading" role="status">
+      <main className="page-loading">
         <BowlMark size={72} />
-        <span className={slow ? 'muted' : 'sr-only'}>{slow ? 'This takes longer than usual. Check your connection.' : 'Loading…'}</span>
+        <p role="status" className={slow ? 'muted' : 'sr-only'}>{slow ? 'This takes longer than usual. Check your connection.' : 'Loading…'}</p>
         {slow && <button className="btn btn-secondary" onClick={() => window.location.reload()}>Try again</button>}
       </main>
     </div>
