@@ -202,6 +202,17 @@ describe("a game of Texas hold'em", () => {
     expect(countedUsage()).toEqual(['holdem_started_bots', 'holdem_finished_bots']);
   });
 
+  it('somebody who comes to the results takes the place of a bot only in the next game', async () => {
+    const { room, host } = await lobby(1, { bots: 5 });
+    room.phase = 'over';
+    expect((await join(await connect(2), room.code)).players).toHaveLength(7);
+    await sleep(40);
+    expect(room.bots).toHaveLength(5);
+    host.emit('he:start', {});
+    await vi.waitFor(() => expect(room.table!.seats).toHaveLength(6));
+    expect(room.bots).toHaveLength(4);
+  });
+
   it('nothing happens during a pause, one person alone cannot start, and the seventh does not fit', async () => {
     const { host, room, roomCode } = await lobby(6);
     const seventh = await connect(7);

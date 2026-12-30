@@ -321,6 +321,17 @@ describe('the room of Last Card', () => {
     await vi.waitFor(() => expect(room.bots).toHaveLength(2));
   });
 
+  it('somebody who comes to the results takes the place of a bot only in the next game', async () => {
+    const { room, host } = await lobby(1, { bots: 5 });
+    room.phase = 'over';
+    expect((await join(await connect(2), room.code)).players).toHaveLength(7);
+    await sleep(40);
+    expect(room.bots).toHaveLength(5);
+    host.emit('lc:start', {});
+    await vi.waitFor(() => expect(room.table!.seats).toHaveLength(6));
+    expect(room.bots).toHaveLength(4);
+  });
+
   it('one player alone cannot start, and a game against bots is ready to start', async () => {
     const { room, host } = await lobby(1);
     host.emit('lc:start', {});
