@@ -61,7 +61,7 @@ function own({ table }: Room, userId: number): OwnHand | null {
 export const nothingDealt = () => ({ table: null, scores: {}, won: {}, ends: null, held: null }) satisfies Partial<Room>;
 
 export const {
-  rooms, roomInfo, broadcastRoom, ensureHost, addBot, makeRoomForPeople, forgetAbsentPlayers, createRoom, ownCards, setNamespace,
+  rooms, roomInfo, broadcastRoom, ensureHost, addBot, makeRoomInLobby, forgetAbsentPlayers, createRoom, ownCards, setNamespace,
 } = createCardRooms<Room, FiftyTwoView | null, OwnHand | null>({
   name: 'fiftyTwo', prefix: 'ft', maxPlayers: MAX_PLAYERS, clock, view, own,
   fresh: () => ({ ...nothingDealt(), settings: {}, phase: 'lobby' }),

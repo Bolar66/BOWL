@@ -8,7 +8,7 @@ import { shuffle, type Random } from '../shuffle';
 import { chooseMove } from './bots';
 import { clock, TIMING } from './clock';
 import { saveGame } from './records';
-import { broadcastRoom, ensureHost, forgetAbsentPlayers, makeRoomForPeople, nothingDealt, type Room, type Step } from './rooms';
+import { broadcastRoom, ensureHost, forgetAbsentPlayers, makeRoomInLobby, nothingDealt, type Room, type Step } from './rooms';
 import {
   callLastCard, catchForgetter, deal, doubtCard, drawCard, inTurn, keepCard, openRound, throwCard, type Table,
 } from './table';
@@ -204,12 +204,7 @@ function stopNoticing(room: Room) {
 
 // ---------- Coming and going ----------
 export function playerArrived(room: Room, userId: number) {
-  if (!isRunning(room)) {
-    const bots = room.bots.length;
-    makeRoomForPeople(room);
-    if (room.bots.length < bots) broadcastRoom(room);
-    return;
-  }
+  if (!isRunning(room)) { makeRoomInLobby(room); return; }
   if (room.paused || room.expected) return;
   const step = room.held;
   room.held = null;

@@ -149,6 +149,13 @@ export function createCardRooms<Room extends CardRoom, View, Own>({ name, prefix
   function makeRoomForPeople(room: Room) {
     while (headcount(room) > maxPlayers && room.bots.length > 0) room.bots.pop();
   }
+  // Only the lobby makes room at once. The results still tell of the bots that played, so there it waits for the next game.
+  function makeRoomInLobby(room: Room) {
+    if (room.phase !== 'lobby') return;
+    const bots = room.bots.length;
+    makeRoomForPeople(room);
+    if (room.bots.length < bots) broadcastRoom(room);
+  }
   // Players who left during a game are not carried over to the next one
   function forgetAbsentPlayers(room: Room) {
     for (const p of [...room.players.values()]) if (p.sockets.size === 0) room.players.delete(p.userId);
@@ -168,7 +175,7 @@ export function createCardRooms<Room extends CardRoom, View, Own>({ name, prefix
   }
 
   return {
-    rooms, destroyRoom, roomInfo, broadcastRoom, ensureHost, addBot, makeRoomForPeople, forgetAbsentPlayers, createRoom,
+    rooms, destroyRoom, roomInfo, broadcastRoom, ensureHost, addBot, makeRoomInLobby, forgetAbsentPlayers, createRoom,
     ownCards: own,
     setNamespace(namespace: Namespace) { ns = namespace; },
   };
