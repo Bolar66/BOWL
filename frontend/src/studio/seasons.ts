@@ -144,7 +144,8 @@ function createFireworks(scene: THREE.Scene): Update {
           light = k < 12 ? 0.7 * (1 - k / 12) : 0;
         } else {
           const way = r.ways[(k / TAIL) | 0]!;
-          const s = Math.max(0, burn);
+          // The rockets that have not been sent yet are endlessly old, but their dots need a place too
+          const s = Math.min(BURN_S, Math.max(0, burn));
           const out = (1 - Math.exp(-2.8 * s)) * r.power * (k % (TAIL * 3) < TAIL ? 0.5 : 1);
           dots.at.setXYZ(n, r.at.x + way.x * out, r.at.y + way.y * out - s * s * 0.6, r.at.z + way.z * out);
           light = burn > BURN_S ? 0 : (1 - s / BURN_S) ** 1.1 * (1 - behind / TAIL) * (s > 1.1 ? 0.5 + 0.5 * Math.sin(t * 36 + k * 2.4) : 1.25);

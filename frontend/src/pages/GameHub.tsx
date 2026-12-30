@@ -43,7 +43,7 @@ export default function GameHub() {
           <Link to="/rps" className="poster poster-kpsl">
             <span className="poster-text">
               <b className="poster-title">Rock Paper Scissors</b>
-              <span className="poster-sub">Classic or Lizard–Spock, <span className="together">2–4 players</span></span>
+              <span className="poster-sub"><span className="poster-more">Classic or Lizard–Spock, </span><span className="together">2–4 players</span></span>
             </span>
             <BowlArt pieces="kpsl" />
           </Link>

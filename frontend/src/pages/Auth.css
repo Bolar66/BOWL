@@ -73,7 +73,8 @@
   .auth-panel { gap: 10px; }
   .auth-card { gap: 12px; padding: 16px; }
   .auth-form { gap: 11px; }
-  .mode-register .auth-hero { display: none; }
+  /* There is no room for the name, but it is the heading of the page for a screen reader */
+  .mode-register .auth-hero { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mode-register .input { min-height: 46px; }
   .legal-note { font-size: 12px; line-height: 1.4; }
 }
