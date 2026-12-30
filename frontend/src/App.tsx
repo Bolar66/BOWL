@@ -6,7 +6,9 @@ import ErrorBoundary from './components/ErrorBoundary';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
 import { isRoomPath } from './constants/roomPath';
-import { lazyPage } from './offline/lazyPage';
+import { lazyPage, type LazyPage } from './offline/lazyPage';
+import PageLoading from './offline/PageLoading';
+import { savesData } from './offline/ready';
 import XRayKey from './xray/XRayKey';
 
 // Pages are loaded only when they are opened: the first load has only the shell of the app and the page being
@@ -40,6 +42,16 @@ const FiftyTwo = lazyPage(() => import('./pages/FiftyTwo'));
 const HoldemMenu = lazyPage(() => import('./pages/HoldemMenu'));
 const Holdem = lazyPage(() => import('./pages/Holdem'));
 
+// The pages that a player opens next. They are small, and they are loaded beforehand so that a tap opens them at once.
+const MENUS = [GameHub, Lobby, FlagMenu, TriviaMenu, ShuffleboardMenu, CardTable, LastCardMenu, FiftyTwoMenu, HoldemMenu, Daily, Friends, Profile];
+// The room of a game is loaded on the front page of the game
+const ROOMS: Record<string, LazyPage[]> = {
+  '/rps': [Room, Knockout, Practice], '/flag-quiz': [FlagRoom], '/trivia': [TriviaRoom], '/shuffleboard': [ShuffleboardRoom],
+  '/last-card': [LastCard], '/fifty-two': [FiftyTwo], '/holdem': [Holdem],
+};
+// The page that was opened comes first
+const PREPARE_AFTER_MS = 400;
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { token } = useAuth();
   const location = useLocation();
@@ -71,14 +83,20 @@ function UnknownAddress() {
 
 function AppRoutes() {
   const location = useLocation();
+  const { token } = useAuth();
+  const signedIn = !!token;
+  useEffect(() => {
+    if (!signedIn || savesData()) return;
+    const timer = setTimeout(() => [...ROOMS[location.pathname] ?? [], ...MENUS].forEach(page => page.prepare()), PREPARE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [signedIn, location.pathname]);
   // The menus have calm music; a game room switches to the game music by itself
   useEffect(() => {
     if (!isRoomPath(location.pathname)) setMusic('menu');
   }, [location.pathname]);
 
   return (
-    // Keeps the background colour in place while the code of the page loads (usually less than a second)
-    <Suspense fallback={<div className="lobby-page" aria-busy="true" />}>
+    <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
@@ -272,7 +290,8 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <BrowserRouter>
+        {/* Without transitions. With them the old page would stay until the new one has been loaded, and a tap would seem to do nothing. */}
+        <BrowserRouter useTransitions={false}>
           <PresenceProvider>
             <AppRoutes />
           </PresenceProvider>

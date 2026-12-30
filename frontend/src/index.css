@@ -478,6 +478,13 @@ button { font: inherit; color: inherit; }
 /* A page that could not be loaded without a connection */
 .missing-page { min-height: 70dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
 .missing-page .muted { max-width: 320px; margin: 0 0 8px; }
+/* The code of the next page is on its way. A quick load shows only the background, without a flash of the bowl. */
+.page-loading { min-height: 90dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; animation: page-loading 0.3s 0.25s backwards; }
+.page-loading svg { transform-origin: 50% 85%; animation: page-loading-rock 1.6s ease-in-out infinite; }
+.page-loading .muted { max-width: 320px; }
+@keyframes page-loading { from { opacity: 0; } }
+@keyframes page-loading-rock { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .page-loading svg { animation: none; } }
 
 /* ---------- Server wake-up ---------- */
 .server-wake {

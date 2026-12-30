@@ -19,7 +19,7 @@ export function rememberTable() {
 function wantsTable() {
   try { return isStandalone() || localStorage.getItem(TABLE_KEY) !== null; } catch { return false; }
 }
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+export const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 // Something else is loaded first
 const PREPARE_AFTER_MS = 6_000;
@@ -41,6 +41,11 @@ async function prepare() {
 let looking = 0;
 // A page that is missing is no reason to load the app again (main.tsx)
 export const isLooking = () => looking > 0;
+// Loads something beforehand. Nobody waits for it, so it does not matter if it fails.
+export async function quietly(load: () => Promise<unknown>) {
+  looking += 1;
+  try { await load(); } catch { /* loaded when it is needed */ } finally { looking -= 1; }
+}
 
 // Which of the games are on this device
 export async function readyGames(): Promise<OfflineGame[]> {
