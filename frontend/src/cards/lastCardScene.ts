@@ -40,6 +40,22 @@ const SEEN = 4;
 // The last one lies on the others, so its far edge is a little higher
 const LEAN = 0.075;
 
+// Cards that are thrown at once land one after another
+const NEXT_MS = 170;
+
+// The cards of the latest throw, the first one first. Each of them is news of its own.
+function thrownLast(news: LastCardView['news']): number[] {
+  const cards: number[] = [];
+  let by: number | null = null;
+  for (const item of [...news].reverse()) {
+    if (item.kind !== 'throw') { if (by === null) continue; break; }
+    if (by !== null && item.by !== by) break;
+    by = item.by;
+    cards.unshift(item.card);
+  }
+  return cards;
+}
+
 const pileAt = ({ tall }: Places) => (tall ? { x: 1.02, z: 1.12 } : { x: -1.78, z: 0.6 });
 
 // How a card is thrown tells what it does
@@ -90,6 +106,7 @@ export const buildLastCard = (table: LastCardTable): Build => (places, view): Ta
   // The last card lies straight, big and bright on top. Only the corners of the ones before it are seen, in the shade.
   const wide = tall ? 0.74 : 0.9;
   const shown = game.bowl.slice(-SEEN);
+  const latestThrow = thrownLast(game.news);
   shown.forEach((card, i) => {
     const top = i === shown.length - 1;
     const by = game.news.find(n => n.kind === 'throw' && n.card === card);
@@ -98,7 +115,7 @@ export const buildLastCard = (table: LastCardTable): Build => (places, view): Ta
     cards.push({
       key: `c${card}`, face: pictureOf(card, top ? game.colour : null), up: true, size: wide * (top ? 1 : 0.82), look: top ? 'lit' : 'under',
       enter: phase === 'deal' ? 'open' : throwOf(card), move: top ? throwOf(card) : 'slide', side: top && faceOf(card).sign === 'reverse' ? -game.direction : chance(card, 4) > 0 ? 1 : -1,
-      wait: phase === 'deal' ? DEAL_MS + 100 : top ? 0 : SETTLE_MS,
+      wait: phase === 'deal' ? DEAL_MS + 100 : latestThrow.includes(card) ? latestThrow.indexOf(card) * NEXT_MS : top ? 0 : SETTLE_MS,
       ...(from && { start: { at: from, size: small } }),
       at: {
         x: board.x + (top ? 0 : chance(card, 1) * 0.3),

@@ -1,4 +1,4 @@
-import { faceOf, isWild, throwable, type LastCardView, type News } from '../../../../shared/lastCard';
+import { faceOf, goesWith, isWild, throwable, type LastCardView, type News } from '../../../../shared/lastCard';
 import { GLAZE } from '../../cards/glaze';
 import { many, playerIn, type Note } from '../cards/types';
 import type { LastCardRoom, LastCardRoomInfo } from './types';
@@ -12,6 +12,16 @@ export function mayThrow(room: LastCardRoom, myId: number): number[] | null {
   return throwable(mine.hand, { top: game.bowl[game.bowl.length - 1]!, colour: game.colour, stack: game.stack, stacking: settings.stacking, drawn: mine.drawn });
 }
 
+// With the house rule of throwing several at once, the cards are picked first when there is something to choose. These may be
+// thrown with the picked ones, and those are here too.
+export function mayAdd(room: LastCardRoom, picked: readonly number[]): number[] {
+  const [first] = picked;
+  return first === undefined || !room.mine ? [] : [first, ...goesWith(first, room.mine.hand)];
+}
+export const hasPairs = ({ settings, mine }: LastCardRoom, card: number) => !!settings.together && !!mine && goesWith(card, mine.hand).length > 0;
+
+const signs = (card: number) => ({ skip: 'skips', reverse: 'reverses', wild: 'wild cards' } as Record<string, string>)[faceOf(card).sign] ?? `${faceOf(card).sign}s`;
+
 // What the last card asks for: "green or a 7"
 export function wanted({ bowl, colour }: LastCardView): string {
   const top = bowl[bowl.length - 1]!;
@@ -23,19 +33,25 @@ export function wanted({ bowl, colour }: LastCardView): string {
 
 export interface Hint { text: string; urgent: boolean }
 // The line under the own cards
-export function hintFor(room: LastCardRoom, may: readonly number[] | null): Hint {
-  const { phase, game, mine } = room;
+export function hintFor(room: LastCardRoom, may: readonly number[] | null, picked: readonly number[] = []): Hint {
+  const { phase, game, mine, settings } = room;
   if (!game) return { text: '', urgent: false };
   if (phase === 'deal') return { text: 'Dealing the cards…', urgent: false };
   if (phase !== 'play' || game.turn === null) return { text: '', urgent: false };
   if (!may) return { text: mine ? `${playerIn(room, game.turn).username}’s turn` : 'You can join when this game ends', urgent: false };
+  const top = picked[picked.length - 1];
+  if (top !== undefined) {
+    const { colour } = faceOf(top);
+    if (picked.length === 1 && hasPairs(room, top)) return { text: `Add more ${signs(top)}, or throw`, urgent: true };
+    return { text: colour ? `${GLAZE[colour].name} goes on top` : 'Throw, and choose the colour', urgent: true };
+  }
   if (game.stack > 0) {
     const ways = [may.length > 0 && 'answer with the same', game.doubted !== null && 'doubt it', `take ${game.stack}`].filter(Boolean) as string[];
     const text = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways[ways.length - 1]}` : ways[0]!;
     return { text: text[0]!.toUpperCase() + text.slice(1), urgent: true };
   }
   if (mine!.drawn !== null) return { text: 'It fits! Throw it, or pass', urgent: true };
-  return { text: may.length > 0 ? 'Throw a card that fits' : 'Nothing fits. Draw a card', urgent: true };
+  return { text: may.length > 0 ? 'Throw a card that fits' : settings.untilFits ? 'Nothing fits. Draw until a card does' : 'Nothing fits. Draw a card', urgent: true };
 }
 
 // What a player seems to say, or what happens to them, beside their name
@@ -46,7 +62,7 @@ export function noteOf(item: News, myId: number): Note | null {
     case 'draw': {
       const cards = item.count === 1 ? 'a card' : item.count;
       const take = item.by === myId ? `You take ${cards}` : `Takes ${cards}`;
-      if (item.why === 'turn') return null;
+      if (item.why === 'turn') return item.count > 1 ? note(item.by, take) : null;
       if (item.why === 'bluff') return note(item.by, `It was a bluff! ${take}`, true);
       if (item.why === 'wrong') return note(item.by, `It was allowed. ${take}`, true);
       return note(item.by, take, true);

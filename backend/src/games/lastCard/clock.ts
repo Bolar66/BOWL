@@ -24,5 +24,7 @@ export const TIMING = {
   round: 9_000,
   last: 5_000,
   // How long the players watch each thing that happens, before the next player goes on
+  // (and each card after the sixth, when somebody draws until one fits)
+  showEach: 150,
   show: { open: 0, throw: 450, draw: 500, skip: 650, reverse: 550, doubt: 1_500, said: 300, caught: 900 } satisfies Record<Happening['kind'], number> as Record<Happening['kind'], number>,
 };

@@ -122,8 +122,9 @@ export interface LastCardClientPayloads {
   'lc:leave': undefined;
   'lc:settings': { settings: Partial<LastCardSettings> };
   'lc:start': { settings?: Partial<LastCardSettings> };
-  // The number of the card, and the colour to follow when it is a wild one
-  'lc:throw': { card: number; colour?: Colour };
+  // The number of the card, and the colour to follow when it is a wild one. more = the cards that are thrown on it at the same
+  // time, if the room has that rule. The last one is on top.
+  'lc:throw': { card: number; colour?: Colour; more?: number[] };
   'lc:draw': undefined;
   // The drawn card is not thrown
   'lc:keep': undefined;

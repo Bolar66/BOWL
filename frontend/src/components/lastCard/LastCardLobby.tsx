@@ -1,11 +1,17 @@
-import { LAST_CARD_PLAYERS, LAST_CARD_TARGETS, type LastCardSettings } from '../../../../shared/lastCard';
+import { LAST_CARD_PLAYERS, LAST_CARD_TARGETS, type HouseRules, type LastCardSettings } from '../../../../shared/lastCard';
 import CardLobby, { type LobbyProps } from '../cards/CardLobby';
 import type { LastCardRoomInfo } from './types';
 
 const LENGTHS = ['One', 'to 200', 'to 500'];
 const LENGTH_NAMES = ['Quick', 'Classic', 'Long'];
 
-// The waiting room of Last Card: how long the game is, and the house rule
+const HOUSE_RULES: { rule: keyof HouseRules; name: string; text: string }[] = [
+  { rule: 'stacking', name: 'Stack the draw cards', text: 'Answer a +2 with a +2, and the next one takes them all' },
+  { rule: 'together', name: 'Throw several at once', text: 'All your cards with the same number or sign' },
+  { rule: 'untilFits', name: 'Draw until one fits', text: 'And not only one card, when nothing fits' },
+];
+
+// The waiting room of Last Card: how long the game is, and the rules of the house
 export default function LastCardLobby({ onSettings, onRules, ...lobby }: LobbyProps<LastCardRoomInfo, LastCardSettings>) {
   const { settings, hostId } = lobby.room;
   const isHost = hostId === lobby.myId;
@@ -25,10 +31,12 @@ export default function LastCardLobby({ onSettings, onRules, ...lobby }: LobbyPr
           </button>
         ))}
       </div>
-      <label className="lc-switch">
-        <span><b>Stack the draw cards</b>Answer a +2 with a +2, and the next one takes them all</span>
-        <input type="checkbox" role="switch" checked={settings.stacking} disabled={!isHost} onChange={e => onSettings({ stacking: e.target.checked })} />
-      </label>
+      {HOUSE_RULES.map(({ rule, name, text }) => (
+        <label key={rule} className="lc-switch">
+          <span><b>{name}</b>{text}</span>
+          <input type="checkbox" role="switch" checked={!!settings[rule]} disabled={!isHost} onChange={e => onSettings({ [rule]: e.target.checked })} />
+        </label>
+      ))}
     </CardLobby>
   );
 }

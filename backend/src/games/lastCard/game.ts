@@ -56,7 +56,7 @@ export function startGame(room: Room) {
   for (const p of room.players.values()) p.missed = 0;
   countUsage(`lastcard_started_${room.playKind}`);
   // Drawn by lot who begins the first round. The turn to begin goes around the table.
-  dealRound(room, deal(seats, randomInt(seats.length), room.settings.stacking, random));
+  dealRound(room, deal(seats, randomInt(seats.length), room.settings, random));
 }
 
 function dealRound(room: Room, table: Table) {
@@ -68,13 +68,13 @@ function dealRound(room: Room, table: Table) {
 function nextRound(room: Room) {
   const { seats, first, news } = room.table!;
   if (isDecided(room)) finishGame(room);
-  else dealRound(room, deal(seats, (first + 1) % seats.length, room.settings.stacking, random, news));
+  else dealRound(room, deal(seats, (first + 1) % seats.length, room.settings, random, news));
 }
 
 // ---------- The turns ----------
 // How long the devices show what has happened since the number
 function showing(table: Table, since: number) {
-  return table.news.filter(item => item.n > since).reduce((ms, item) => ms + TIMING.show[item.kind], 0);
+  return table.news.filter(item => item.n > since).reduce((ms, item) => ms + TIMING.show[item.kind] + (item.kind === 'draw' ? Math.max(0, item.count - 6) * TIMING.showEach : 0), 0);
 }
 const lastNews = (table: Table) => table.news[table.news.length - 1]?.n ?? 0;
 
@@ -154,7 +154,7 @@ function act(room: Room) {
     if (next.do === 'keep') return keepCard(t, who);
     if (next.do === 'doubt') return doubtCard(t, who, random);
     if (next.say) callLastCard(t, who);
-    return throwCard(t, who, next.card, next.colour, random);
+    return throwCard(t, who, next.card, next.colour, random, next.more);
   });
 }
 
@@ -172,13 +172,13 @@ export function playerIsBack(room: Room, userId: number) {
   else broadcastRoom(room);
 }
 
-type Action = { do: 'throw'; card: number; colour?: Colour } | { do: 'draw' | 'keep' | 'doubt' };
+type Action = { do: 'throw'; card: number; colour?: Colour; more?: number[] } | { do: 'draw' | 'keep' | 'doubt' };
 
 export function submitMove(room: Room, userId: number, action: Action) {
   if (!canPlay(room)) return;
   playerIsBack(room, userId);
   move(room, table => {
-    if (action.do === 'throw') return throwCard(table, userId, action.card, action.colour ?? null, random);
+    if (action.do === 'throw') return throwCard(table, userId, action.card, action.colour ?? null, random, action.more);
     return { draw: drawCard, keep: keepCard, doubt: doubtCard }[action.do](table, userId, random);
   });
 }

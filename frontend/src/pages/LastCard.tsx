@@ -23,7 +23,7 @@ export default function LastCard() {
   return (
     <CardRoomPage
       title="Last Card" path="/last-card" prefix="lc" art="last-card" guideSeen={GUIDE} roomCode={roomCode} live={live}
-      Lobby={LastCardLobby} Over={LastCardOver} Guide={LastCardGuide} rules={room => <LastCardRules stacking={room.settings.stacking} />}
+      Lobby={LastCardLobby} Over={LastCardOver} Guide={LastCardGuide} rules={room => <LastCardRules {...room.settings} />}
       heading={({ game, settings: { target } }, myId) => (target > 0
         ? { title: `Round ${game?.round ?? 1}`, text: `You have ${game?.scores[myId] ?? 0} of ${target} points` } : { title: 'Last Card', text: null })}
       isMyTurn={({ phase, game }, myId) => phase === 'play' && game?.turn === myId}
@@ -32,7 +32,7 @@ export default function LastCard() {
         <KitchenView
           {...props}
           actions={{
-            throwCard: (card, colour) => { socket?.emit('lc:throw', { card, colour }); },
+            throwCard: (card, colour, more) => { socket?.emit('lc:throw', more?.length ? { card, colour, more } : { card, colour }); },
             draw: () => { socket?.emit('lc:draw'); },
             keep: () => { socket?.emit('lc:keep'); },
             doubt: () => { socket?.emit('lc:doubt'); },
