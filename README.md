@@ -63,7 +63,7 @@ A mobile-first web app for playing quick real-time games with friends.
 - A card game for 2–6 players, or alone against bots, around a kitchen table in 3D (three.js): follow the colour, the number or the sign of the last card, and be the first with an empty hand
 - The arrows around the thrown cards have the colour that must be followed and go the way of the turn, so a changed direction is seen at once. The four colours also have a shape each, so nobody has to tell them apart by the colour alone
 - A wild +4 may be a bluff, and the next player can doubt it. Whoever forgets to call “Last card!” takes two if somebody notices
-- One round, or rounds until somebody has 200 or 500 points. Stacking the draw cards is a setting of the room
+- One round, or rounds until somebody has 200 or 500 points. The room has three house rules to switch on: stack the draw cards, throw several cards with the same number or sign at once, and draw until a card fits
 - Every player sees only their own cards: the server never sends the others’ hands before the end of the round. A bot decides with what a player in its seat would know
 - The game plays for a player who leaves, and gives the cards back when they return
 
