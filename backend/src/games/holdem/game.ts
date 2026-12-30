@@ -8,7 +8,7 @@ import { shuffle, type Random } from '../shuffle';
 import { chooseMove } from './bots';
 import { clock, TIMING } from './clock';
 import { saveGame } from './records';
-import { broadcastRoom, ensureHost, forgetAbsentPlayers, makeRoomForPeople, nothingDealt, type Room, type Step } from './rooms';
+import { broadcastRoom, ensureHost, forgetAbsentPlayers, makeRoomInLobby, nothingDealt, type Room, type Step } from './rooms';
 import { act, collect, dealHand, isRunOut, newGame, openAll, openNext, optionsOf, payPots, scoresOf, showHands, stillIn, type Move } from './table';
 
 // Texas hold'em: the course of a game. Two cards for everybody → bets → three, one and one shared card with bets after each →
@@ -172,12 +172,7 @@ export function submitMove(room: Room, userId: number, move: Move) {
 
 // ---------- Coming and going ----------
 export function playerArrived(room: Room, userId: number) {
-  if (!isRunning(room)) {
-    const bots = room.bots.length;
-    makeRoomForPeople(room);
-    if (room.bots.length < bots) broadcastRoom(room);
-    return;
-  }
+  if (!isRunning(room)) { makeRoomInLobby(room); return; }
   if (room.paused || room.expected) return;
   const step = room.held;
   room.held = null;

@@ -267,6 +267,17 @@ describe('the players of a cup', () => {
     expect(countedUsage()).toEqual(['knockout_started_bots', 'knockout_finished_bots']);
   });
 
+  it('somebody who comes to the results takes the place of a bot only in the next cup', async () => {
+    const { room, host } = await lobby(1, 7);
+    room.phase = 'over';
+    expect((await join(await connect(2), room.code)).players).toHaveLength(9);
+    await sleep(40);
+    expect(room.bots).toHaveLength(7);
+    host.emit('ko:start', {});
+    await vi.waitFor(() => expect(room.phase).not.toBe('over'));
+    expect(room.bots).toHaveLength(6);
+  });
+
   it('somebody who comes late can watch and guess', async () => {
     const { room } = await started(3);
     const late = await connect(6);
