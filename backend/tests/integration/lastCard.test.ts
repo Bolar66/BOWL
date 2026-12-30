@@ -293,9 +293,11 @@ describe('the clock of Last Card', () => {
       // The game must not end in the middle of the test
       room.scores = {};
       arrange(room, 'tomato 5', { 1: ['tomato 2', 'jade 1'], [-1]: Array(9).fill('honey 1'), [-2]: Array(9).fill('honey 2'), [-3]: Array(9).fill('honey 3') });
+      // A bot may win the round at once, and the first card of the next one can be the same. So this looks at the old table.
+      const table = room.table!;
       if (say) sockets[1]!.emit('lc:say');
       sockets[1]!.emit('lc:throw', { card: card('tomato 2') });
-      await vi.waitFor(() => expect(room.table!.bowl).not.toEqual([card('tomato 5')]));
+      await vi.waitFor(() => expect(table.bowl).not.toEqual([card('tomato 5')]));
       await sleep(40);
     };
     for (let i = 0; i < 10; i++) await throwSecondToLast(true);
