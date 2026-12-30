@@ -194,6 +194,7 @@ export const fiftyTwoSchemas = {
   'ft:settings': z.object({ settings: noSettings.catch({}) }),
   'ft:start': z.object({ settings: optional(noSettings) }),
   'ft:swap': z.object({ cards: z.array(playingCard).max(HAND) }),
+  'ft:pick': z.object({ cards: z.array(playingCard).max(HAND) }),
   'ft:tell': z.object({ aloud: z.boolean() }),
   'ft:play': z.object({ card: playingCard }),
   'ft:back': noPayload,

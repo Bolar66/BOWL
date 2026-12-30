@@ -4,7 +4,7 @@ import type { FiftyTwoSettings } from '../../../../shared/fiftyTwo';
 import type { FiftyTwoClientPayloads } from '../../../../shared/socketEvents';
 import { attachRooms } from '../roomConnection';
 import { clock } from './clock';
-import { backToLobby, isRunning, playerArrived, playerIsBack, startGame, stopWaiting, submitAnswer, submitCard, submitSwap } from './game';
+import { backToLobby, isRunning, playerArrived, playerIsBack, startGame, stopWaiting, submitAnswer, submitCard, submitPicks, submitSwap } from './game';
 import { addBot, broadcastRoom, createRoom, ensureHost, MAX_PLAYERS, ownCards, roomInfo, rooms, setNamespace, type Player, type Room } from './rooms';
 
 // 52 (the /fifty-two namespace): socket events from the client. What is the same in all games with rooms is in
@@ -34,6 +34,7 @@ export function attachFiftyTwo(namespace: Namespace) {
     });
 
     on('ft:swap', ({ cards }) => inRoom(room => submitSwap(room, userId, cards)));
+    on('ft:pick', ({ cards }) => inRoom(room => submitPicks(room, userId, cards)));
     on('ft:tell', ({ aloud }) => inRoom(room => submitAnswer(room, userId, aloud)));
     on('ft:play', ({ card }) => inRoom(room => submitCard(room, userId, card)));
     on('ft:back', () => inRoom(room => playerIsBack(room, userId)));

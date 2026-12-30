@@ -154,6 +154,8 @@ export interface FiftyTwoClientPayloads {
   'ft:start': { settings?: Partial<FiftyTwoSettings> };
   // The cards to change. None of them: the player keeps the hand.
   'ft:swap': { cards: string[] };
+  // What the player has picked so far. These are changed if the time runs out before the decision.
+  'ft:pick': { cards: string[] };
   // Tells the hand to the others, or keeps quiet about it
   'ft:tell': { aloud: boolean };
   'ft:play': { card: string };

@@ -34,6 +34,7 @@ export default function FiftyTwo() {
         <FiftyTwoTable
           {...props}
           actions={{
+            pick: cards => { socket?.emit('ft:pick', { cards }); },
             swap: cards => { socket?.emit('ft:swap', { cards }); },
             tell: aloud => { socket?.emit('ft:tell', { aloud }); },
             play: card => { socket?.emit('ft:play', { card }); },
