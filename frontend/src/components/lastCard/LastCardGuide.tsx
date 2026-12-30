@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { Colour, Sign } from '../../../../shared/lastCard';
+import type { Colour, HouseRules, Sign } from '../../../../shared/lastCard';
 import GuidePages, { type GuidePage } from '../GuidePages';
 import CardFace, { ColourTag } from './CardFace';
 
@@ -11,6 +11,7 @@ const Cards = ({ cards, small = false, children }: { cards: readonly Shown[]; sm
   </div>
 );
 
+const DRAWING = 'Nothing fits?';
 const PAGES: GuidePage[] = [
   {
     art: <Cards small cards={[['tomato', '3'], ['tomato', 'skip'], ['honey', '8'], ['honey', '+2'], ['jade', '5'], ['violet', '1'], [null, 'wild']]} />,
@@ -24,7 +25,7 @@ const PAGES: GuidePage[] = [
   },
   {
     art: <Cards cards={[[null], [null], ['jade', '9']]} />,
-    title: 'Nothing fits?',
+    title: DRAWING,
     text: 'Draw one card. If it fits, you may throw it at once.',
   },
   {
@@ -50,9 +51,10 @@ export default function LastCardGuide({ open, onClose }: { open: boolean; onClos
 }
 
 // The same in the pause menu, as a list
-export const LastCardRules = ({ stacking }: { stacking: boolean }) => (
+export const LastCardRules = ({ stacking, together, untilFits }: HouseRules) => (
   <ul className="table-rules lc-rules">
-    {PAGES.map(({ title, text }) => <li key={title}><b>{title}</b> {text}</li>)}
+    {PAGES.map(({ title, text }) => <li key={title}><b>{title}</b> {untilFits && title === DRAWING ? 'Draw until you get a card that fits. You may throw it at once.' : text}</li>)}
     {stacking && <li><b>Stacking is on</b> Answer a +2 with a +2, or a +4 with a +4, and the next player takes them all.</li>}
+    {together && <li><b>Several at once</b> You may throw all your cards with the same number or sign. The first one must fit, and the last one is on top. Every card does what it says, so two skips skip two players.</li>}
   </ul>
 );

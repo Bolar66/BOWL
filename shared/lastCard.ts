@@ -18,6 +18,8 @@ export const DECK: readonly Face[] = [
   ...COLOURS.flatMap(colour => [...ONCE, ...TWICE, ...TWICE].map(sign => ({ colour, sign }))),
   ...(['wild', '+4'] as const).flatMap(sign => Array<Face>(4).fill({ colour: null, sign })),
 ];
+// So many cards at most have the same number or sign: two in each colour
+export const MOST_ALIKE = 8;
 export const faceOf = (card: number): Face => DECK[card]!;
 export const isWild = (card: number) => faceOf(card).colour === null;
 
@@ -36,6 +38,14 @@ export function throwable(hand: readonly number[], { top, colour, stack, stackin
   return stack > 0 && !stacking ? [] : hand.filter(card => fits(card, top, colour, stack));
 }
 
+// The house rule of throwing several at once: these may go with the first one. The number or the sign is the same, and so many as
+// the player wants. The last one is on top, and its colour is followed.
+export const goesWith = (first: number, hand: readonly number[]) => hand.filter(card => card !== first && faceOf(card).sign === faceOf(first).sign);
+
+// Can this hand become one card in this turn? Then "Last card!" may be called in advance.
+export const mayLeaveOne = (hand: readonly number[], may: readonly number[], together = false) =>
+  may.length > 0 && (hand.length === 2 || (together && hand.length > 2 && may.some(card => goesWith(card, hand).length >= hand.length - 2)));
+
 // What a card left in the hand is worth to the winner of the round
 export function pointsOf(card: number): number {
   const { colour, sign } = faceOf(card);
@@ -50,8 +60,13 @@ export interface LastCardSettings {
   target: number;
   // May a +2 be answered with a +2, and a +4 with a +4? The next player who cannot takes them all.
   stacking: boolean;
+  // May cards with the same number or sign be thrown at the same time?
+  together: boolean;
+  // Does a player draw until a card fits, and not only one?
+  untilFits: boolean;
 }
-export const DEFAULT_LAST_CARD: LastCardSettings = { target: 0, stacking: false };
+export type HouseRules = Omit<LastCardSettings, 'target'>;
+export const DEFAULT_LAST_CARD: LastCardSettings = { target: 0, stacking: false, together: false, untilFits: false };
 
 // Why somebody had to take cards. turn = nothing was thrown, bluff = a doubted +4 was not allowed, wrong = it was.
 export type DrawReason = 'turn' | '+2' | '+4' | 'forgot' | 'bluff' | 'wrong';

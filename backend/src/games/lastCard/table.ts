@@ -1,6 +1,6 @@
 import {
-  DECK, faceOf, fits, HAND_SIZE, isWild, pointsIn, throwable,
-  type Colour, type DrawReason, type Happening, type News, type RoundResult,
+  DECK, faceOf, fits, goesWith, HAND_SIZE, isWild, mayLeaveOne, pointsIn, throwable,
+  type Colour, type DrawReason, type Happening, type HouseRules, type News, type RoundResult,
 } from '../../../../shared/lastCard';
 import { shuffle, type Random } from '../shuffle';
 
@@ -28,14 +28,18 @@ export interface Table {
   drawn: number | null;
   said: number[];
   forgot: number | null;
+  // The rules of the house. A game that was saved before the last two were added does not have them.
   stacking: boolean;
+  together?: boolean;
+  untilFits?: boolean;
   news: News[];
   result: RoundResult | null;
 }
 
 const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
 
-const NEWS_KEPT = 12;
+// Eight cards may be thrown at once, and each of them may skip somebody
+const NEWS_KEPT = 20;
 function tell(table: Table, happening: Happening) {
   table.news.push({ ...happening, n: (last(table.news)?.n ?? 0) + 1 });
   if (table.news.length > NEWS_KEPT) table.news.shift();
@@ -48,8 +52,8 @@ const placeAfter = (table: Table, steps = 1) => {
   return (((turn + direction * steps) % seats.length) + seats.length) % seats.length;
 };
 
-// Takes cards from the pile. When it runs out, the cards in the bowl are shuffled into a new one, except the top card.
-function take(table: Table, userId: number, count: number, why: DrawReason, random: Random): number[] {
+// Takes this many cards from the pile, or fewer if one of them is what was looked for. When it runs out, the cards in the bowl are shuffled into a new one, except the top card.
+function take(table: Table, userId: number, count: number, why: DrawReason, random: Random, found: (card: number) => boolean = () => false): number[] {
   const taken: number[] = [];
   while (taken.length < count) {
     if (table.pile.length === 0) {
@@ -60,6 +64,7 @@ function take(table: Table, userId: number, count: number, why: DrawReason, rand
     // All the cards are in the hands
     if (card === undefined) break;
     taken.push(card);
+    if (found(card)) break;
   }
   table.hands[userId]!.push(...taken);
   table.said = table.said.filter(id => id !== userId);
@@ -74,9 +79,11 @@ function passTurn(table: Table, steps = 1) {
   table.drawn = null;
 }
 
-function skipNext(table: Table) {
-  tell(table, { kind: 'skip', who: table.seats[placeAfter(table)]! });
-  passTurn(table, 2);
+// Skips so many players. When all the others are skipped, the turn comes back.
+function skip(table: Table, cards: number) {
+  const count = Math.min(cards, table.seats.length - 1);
+  for (let i = 1; i <= count; i++) tell(table, { kind: 'skip', who: table.seats[placeAfter(table, i)]! });
+  passTurn(table, count + 1);
 }
 
 // The player in turn takes the cards that are waiting, and loses the turn
@@ -96,7 +103,7 @@ function takeIfNothingToDecide(table: Table, random: Random) {
 }
 
 // A new round. first is the place of the player who begins, and the news go on from those of the last round.
-export function deal(seats: number[], first: number, stacking: boolean, random: Random, news: News[] = []): Table {
+export function deal(seats: number[], first: number, { stacking, together, untilFits }: HouseRules, random: Random, news: News[] = []): Table {
   const pile = shuffle(DECK.map((_, card) => card), random);
   const hands = Object.fromEntries(seats.map(id => [id, pile.splice(-HAND_SIZE)]));
   // A round does not begin with a wild card: it goes back somewhere in the pile
@@ -104,7 +111,7 @@ export function deal(seats: number[], first: number, stacking: boolean, random: 
   const card = pile.pop()!;
   const table: Table = {
     seats, first, turn: first, direction: 1, hands, pile, bowl: [card], colour: faceOf(card).colour!, stack: 0, doubt: null, drawn: null,
-    said: [], forgot: null, stacking, news: [...news], result: null,
+    said: [], forgot: null, stacking, together, untilFits, news: [...news], result: null,
   };
   tell(table, { kind: 'open', card });
   return table;
@@ -135,36 +142,45 @@ export function playable(table: Table, userId: number): number[] {
 
 // Each of these returns whether the move was allowed. A move that is not changes nothing.
 
-export function throwCard(table: Table, userId: number, card: number, chosen: Colour | null, random: Random): boolean {
+// more = the cards that are thrown on the first one at the same time
+export function throwCard(table: Table, userId: number, card: number, chosen: Colour | null, random: Random, more: readonly number[] = []): boolean {
   if (!playable(table, userId).includes(card)) return false;
-  const face = faceOf(card);
-  const colour = face.colour ?? chosen;
+  if (more.length > 0) {
+    const alike = goesWith(card, table.hands[userId]!);
+    if (!table.together || new Set(more).size < more.length || !more.every(c => alike.includes(c))) return false;
+  }
+  const thrown = [card, ...more];
+  const { sign } = faceOf(card);
+  const colour = faceOf(last(thrown)!).colour ?? chosen;
   if (!colour) return false;
-  const hand = table.hands[userId]!.filter(c => c !== card);
+  const hand = table.hands[userId]!.filter(c => !thrown.includes(c));
+  const first = table.stack === 0;
   const honest = !hand.some(c => faceOf(c).colour === table.colour);
 
   table.hands[userId] = hand;
-  table.bowl.push(card);
+  table.bowl.push(...thrown);
   Object.assign(table, { forgot: null, drawn: null, doubt: null, colour });
-  tell(table, { kind: 'throw', by: userId, card, colour });
+  for (const c of thrown) tell(table, { kind: 'throw', by: userId, card: c, colour: faceOf(c).colour ?? colour });
   if (hand.length === 1) {
     if (table.said.includes(userId)) tell(table, { kind: 'said', by: userId });
     else table.forgot = userId;
   }
 
-  if (face.sign === '+2') table.stack += 2;
-  if (face.sign === '+4') table.stack += 4;
+  if (sign === '+2') table.stack += 2 * thrown.length;
+  if (sign === '+4') table.stack += 4 * thrown.length;
   if (hand.length === 0) { endRound(table, userId, random); return true; }
 
-  if (face.sign === 'reverse') {
+  // The direction turned twice is the same as before
+  if (sign === 'reverse' && thrown.length % 2 === 1) {
     table.direction = table.direction === 1 ? -1 : 1;
     tell(table, { kind: 'reverse' });
   }
   // With two players a turned direction gives the turn back at once
-  if (face.sign === 'skip' || (face.sign === 'reverse' && table.seats.length === 2)) skipNext(table);
+  if (sign === 'skip') skip(table, thrown.length);
+  else if (sign === 'reverse' && table.seats.length === 2) skip(table, 1);
   else passTurn(table);
   // An answer to a +4 is always allowed, so there is nothing to doubt in it
-  if (face.sign === '+4' && table.stack === 4) table.doubt = { of: userId, honest };
+  if (sign === '+4' && first) table.doubt = { of: userId, honest };
   takeIfNothingToDecide(table, random);
   return true;
 }
@@ -173,8 +189,9 @@ export function drawCard(table: Table, userId: number, random: Random): boolean 
   if (table.result || inTurn(table) !== userId || table.drawn !== null) return false;
   table.forgot = null;
   if (table.stack > 0) { takeStack(table, random); return true; }
-  const [card] = take(table, userId, 1, 'turn', random);
-  if (card !== undefined && fits(card, topOf(table), table.colour)) table.drawn = card;
+  const found = (card: number) => fits(card, topOf(table), table.colour);
+  const card = last(take(table, userId, table.untilFits ? DECK.length : 1, 'turn', random, found));
+  if (card !== undefined && found(card)) table.drawn = card;
   else passTurn(table);
   return true;
 }
@@ -186,16 +203,17 @@ export function keepCard(table: Table, userId: number): boolean {
   return true;
 }
 
-// Was the +4 a bluff? If it was, the bluffer takes the four and the doubter has the turn. If not, the doubter takes six.
+// Was the +4 a bluff? If it was, the bluffer takes the four and the doubter has the turn. If not, the doubter takes six. If
+// several +4 were thrown at once, all of their cards are taken.
 export function doubtCard(table: Table, userId: number, random: Random): boolean {
   if (table.result || !table.doubt || inTurn(table) !== userId) return false;
-  const { of, honest } = table.doubt;
+  const { doubt: { of, honest }, stack } = table;
   tell(table, { kind: 'doubt', by: userId, of, right: !honest });
   Object.assign(table, { forgot: null, doubt: null, stack: 0 });
   if (honest) {
-    take(table, userId, 6, 'wrong', random);
+    take(table, userId, stack + 2, 'wrong', random);
     passTurn(table);
-  } else take(table, of, 4, 'bluff', random);
+  } else take(table, of, stack, 'bluff', random);
   return true;
 }
 
@@ -208,7 +226,7 @@ export function callLastCard(table: Table, userId: number): boolean {
     tell(table, { kind: 'said', by: userId });
     return true;
   }
-  if (table.hands[userId]?.length !== 2 || playable(table, userId).length === 0) return false;
+  if (!mayLeaveOne(table.hands[userId] ?? [], playable(table, userId), table.together)) return false;
   table.said.push(userId);
   return true;
 }

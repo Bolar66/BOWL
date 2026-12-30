@@ -122,8 +122,9 @@ export interface LastCardClientPayloads {
   'lc:leave': undefined;
   'lc:settings': { settings: Partial<LastCardSettings> };
   'lc:start': { settings?: Partial<LastCardSettings> };
-  // The number of the card, and the colour to follow when it is a wild one
-  'lc:throw': { card: number; colour?: Colour };
+  // The number of the card, and the colour to follow when it is a wild one. more = the cards that are thrown on it at the same
+  // time, if the room has that rule. The last one is on top.
+  'lc:throw': { card: number; colour?: Colour; more?: number[] };
   'lc:draw': undefined;
   // The drawn card is not thrown
   'lc:keep': undefined;
@@ -154,6 +155,8 @@ export interface FiftyTwoClientPayloads {
   'ft:start': { settings?: Partial<FiftyTwoSettings> };
   // The cards to change. None of them: the player keeps the hand.
   'ft:swap': { cards: string[] };
+  // What the player has picked so far. These are changed if the time runs out before the decision.
+  'ft:pick': { cards: string[] };
   // Tells the hand to the others, or keeps quiet about it
   'ft:tell': { aloud: boolean };
   'ft:play': { card: string };

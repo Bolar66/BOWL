@@ -22,6 +22,8 @@ export interface Table {
   pack: string[];
   // The cards that each player has chosen to change in this round, and how many of them each player changed
   chosen: Record<number, string[]>;
+  // The cards that a player has picked but not decided on yet. A game that was saved before this was added does not have it.
+  picked?: Record<number, string[]>;
   swapped: Record<number, number>;
   // All the cards that a player has given away: that player remembers them
   given: Record<number, string[]>;
@@ -63,22 +65,34 @@ export function dealCards(seats: number[], dealer: number, random: Random, befor
   const pack = shuffle(POKER_DECK, random);
   const hands = Object.fromEntries(seats.map(id => [id, pack.splice(-HAND)]));
   return {
-    seats, dealer, deal: before.deal + 1, round: 1, hands, backs: forAll(seats, () => Array.from({ length: HAND }, (_, i) => i)), pack, chosen: {}, swapped: {}, given: forAll(seats, () => []), turn: dealer, asked: 0, told: {},
+    seats, dealer, deal: before.deal + 1, round: 1, hands, backs: forAll(seats, () => Array.from({ length: HAND }, (_, i) => i)), pack, chosen: {}, picked: {}, swapped: {}, given: forAll(seats, () => []), turn: dealer, asked: 0, told: {},
     sayings: [], said: {}, proud: {}, trick: [], played: forAll(seats, () => []), lacks: forAll(seats, () => []), open: null, results: [], news: [...before.news],
   };
 }
 
 // ---------- Changing cards ----------
 export function nextRound(table: Table) {
-  Object.assign(table, { round: table.round + 1, chosen: {}, swapped: {}, told: {}, said: {}, sayings: [], asked: 0 });
+  Object.assign(table, { round: table.round + 1, chosen: {}, picked: {}, swapped: {}, told: {}, said: {}, sayings: [], asked: 0 });
 }
 
+function maySwap(table: Table, userId: number, cards: readonly string[]): boolean {
+  const hand = table.hands[userId];
+  return !!hand && !table.chosen[userId] && cards.length <= mostNow(table) && new Set(cards).size === cards.length && cards.every(card => hand.includes(card));
+}
 // Returns whether the player may change these cards
 export function chooseSwap(table: Table, userId: number, cards: readonly string[]): boolean {
-  const hand = table.hands[userId];
-  if (!hand || table.chosen[userId] || cards.length > mostNow(table) || new Set(cards).size < cards.length || !cards.every(card => hand.includes(card))) return false;
+  if (!maySwap(table, userId, cards)) return false;
   table.chosen[userId] = [...cards];
   return true;
+}
+// Remembers what the player has picked so far
+export function pickCards(table: Table, userId: number, cards: readonly string[]) {
+  if (maySwap(table, userId, cards)) table.picked = { ...table.picked, [userId]: [...cards] };
+}
+// The time ran out: the cards that were picked are changed. Returns false if there were none.
+export function choosePicked(table: Table, userId: number): boolean {
+  const cards = table.picked?.[userId] ?? [];
+  return cards.length > 0 && chooseSwap(table, userId, cards);
 }
 
 // Everybody has decided. The cards are given one player at a time, beginning on the left of the dealer.

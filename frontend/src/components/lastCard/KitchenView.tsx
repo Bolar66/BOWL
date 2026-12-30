@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { COLOURS, isWild, type Colour, type OwnCards } from '../../../../shared/lastCard';
+import { COLOURS, isWild, mayLeaveOne, type Colour, type OwnCards } from '../../../../shared/lastCard';
 import { GLAZE } from '../../cards/glaze';
 import { layoutOf, RISE } from '../../cards/hand';
 import type { Mood } from '../../cards/kitchen';
@@ -14,7 +14,7 @@ import TurnTip from '../cards/TurnTip';
 import { many, othersAround, playerIn, withFace } from '../cards/types';
 import { ColourTag, SignIcon } from './CardFace';
 import type { LastCardRoomInfo } from './types';
-import { hintFor, mayThrow, noteOf, roundEnd, stampOf, tellNews, wanted } from './words';
+import { hasPairs, hintFor, mayAdd, mayThrow, noteOf, roundEnd, stampOf, tellNews, wanted } from './words';
 
 type Kitchen = typeof import('../../cards/kitchenStage');
 // If the server does not answer to a move, the cards can be pressed again
@@ -22,9 +22,10 @@ const ANSWER_MS = 1_500;
 const WHY_MS = 2_600;
 // The last seconds of the own turn are counted
 const COUNT_FROM = 9;
+const NONE: readonly number[] = [];
 
 export interface KitchenActions {
-  throwCard: (card: number, colour?: Colour) => void;
+  throwCard: (card: number, colour?: Colour, more?: number[]) => void;
   draw: () => void;
   keep: () => void;
   doubt: () => void;
@@ -47,14 +48,18 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
   const { area, labels, edge, kitchen, w, h, bottom } = useKitchen(set, onFail);
 
   const may = mayThrow(room, myId);
+  // The cards that are thrown at once, when there are several to choose from. They belong to this hand and this card on the table.
+  const [pick, setPick] = useState<{ on: string; cards: readonly number[] }>({ on: '', cards: NONE });
+  const now = `${game?.round} ${game?.bowl.at(-1)} ${mine?.hand.join()}`;
+  const picked = may && pick.on === now ? pick.cards : NONE;
   const active = playing && !paused;
   useEffect(() => { kitchen?.stage.setActive(active); }, [kitchen, active]);
   useEffect(() => {
     if (!kitchen || !game || phase === 'lobby') return;
     const { made: { buildLastCard, moodOf }, stage } = kitchen;
     Object.assign(mood.current, moodOf({ view: game, phase }));
-    stage.show(buildLastCard({ phase, view: game, mine, myId, who: id => withFace(playerIn(room, id)), may: mayThrow(room, myId), left: 1, bottom }), !live);
-  }, [kitchen, room, game, mine, phase, myId, live, bottom]);
+    stage.show(buildLastCard({ phase, view: game, mine, myId, who: id => withFace(playerIn(room, id)), may: picked.length > 0 ? mayAdd(room, picked) : mayThrow(room, myId), left: 1, bottom }), !live);
+  }, [kitchen, room, game, mine, phase, myId, live, bottom, picked]);
   useTurnLight(active && phase === 'play' ? kitchen?.stage ?? null : null, game, myId, endsAt, { w, h });
 
   // A move has been sent, and the server has not answered yet. A new state of the game is the answer.
@@ -65,6 +70,7 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
     setSent(game);
     setWhy(null);
     setChoosing(null);
+    setPick({ on: '', cards: NONE });
     setTimeout(() => setSent(now => (now === game ? null : now)), ANSWER_MS);
     run();
   };
@@ -79,12 +85,28 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
   }, [why]);
   const press = (card: number) => {
     if (!may) return;
+    if (picked.length > 0 && !busy) {
+      setChoosing(null);
+      if (picked.includes(card)) {
+        const rest = picked.filter(c => c !== card);
+        // The first one must fit, so without it the others start again
+        setPick({ on: now, cards: card === picked[0] && !may.includes(rest[0]!) ? NONE : rest });
+        return;
+      }
+      if (mayAdd(room, picked).includes(card)) { setPick({ on: now, cards: [...picked, card] }); return; }
+      if (may.includes(card)) { setPick({ on: now, cards: [card] }); return; }
+    }
     if (!may.includes(card)) {
       setWhy({ text: mine?.drawn != null ? 'Only the card you drew can be thrown now' : game!.stack > 0 ? 'That doesn’t answer it' : `Not that one. It must be ${wanted(game!)}` });
       return;
     }
-    if (isWild(card)) setChoosing(now => (now === card ? null : card));
+    if (hasPairs(room, card)) { if (!busy) setPick({ on: now, cards: [card] }); } else if (isWild(card)) setChoosing(old => (old === card ? null : card));
     else move(() => actions.throwCard(card));
+  };
+  const throwPicked = () => {
+    const [first, ...more] = picked as [number, ...number[]];
+    if (isWild(first)) setChoosing(first);
+    else move(() => actions.throwCard(first, undefined, more));
   };
   useEffect(() => {
     if (asking === null) return;
@@ -101,10 +123,12 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
   const stamps = new Map(recent.flatMap(({ item }) => stampOf(item) ?? []).map(stamp => [stamp.who, stamp]));
   const turned = recent.filter(({ item }) => item.kind === 'reverse').pop()?.item;
   const ended = roundEnd(room, myId);
-  const hint = why ? { text: why.text, urgent: true } : hintFor(room, may);
+  const hint = why ? { text: why.text, urgent: true } : hintFor(room, may, picked);
   const helped = !!game?.helped.includes(myId) && phase === 'play';
-  const canSay = !!mine && !mine.said && phase === 'play' && (game?.forgot === myId || (mine.hand.length === 2 && !!may?.length));
+  const canSay = !!mine && !mine.said && phase === 'play' && (game?.forgot === myId || (!!may && mayLeaveOne(mine.hand, may, settings.together)));
   const canCatch = !!mine && phase === 'play' && game?.forgot != null && game.forgot !== myId;
+  // The cards that are raised from the others
+  const up = picked.length > 0 ? mayAdd(room, picked) : may ?? NONE;
   const others = game ? othersAround(game.seats, myId) : [];
   const myNote = noteFor(myId);
   const handTop = hand ? hand.top - hand.h * RISE : h - bottom - 60;
@@ -132,8 +156,9 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
       {top}
       {hand && (
         <HandButtons
-          hand={hand} nameOf={cardName} can={card => !!may?.includes(card)} isUp={card => !!may?.includes(card)} disabled={phase !== 'play' || !may} onPress={press}
-          pressed={asking === null ? undefined : card => asking === card}
+          hand={hand} nameOf={cardName} can={card => !!may?.includes(card) || up.includes(card)} isUp={card => up.includes(card)} disabled={phase !== 'play' || !may} onPress={press}
+          pressed={picked.length > 0 ? card => picked.includes(card) : asking === null ? undefined : card => asking === card}
+          nth={picked.length > 1 ? card => picked.indexOf(card) + 1 || undefined : undefined}
         />
       )}
 
@@ -146,10 +171,10 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
           <h2>Choose a colour</h2>
           <div>
             {COLOURS.map(colour => (
-              <button key={colour} style={{ '--k': GLAZE[colour].light, '--d': GLAZE[colour].dark } as CSSProperties} onClick={() => move(() => actions.throwCard(asking, colour))}><ColourTag colour={colour} /></button>
+              <button key={colour} style={{ '--k': GLAZE[colour].light, '--d': GLAZE[colour].dark } as CSSProperties} onClick={() => move(() => actions.throwCard(asking, colour, picked.slice(1)))}><ColourTag colour={colour} /></button>
             ))}
           </div>
-          <button className="lc-no" onClick={() => setChoosing(null)}>Not this card</button>
+          <button className="lc-no" onClick={() => setChoosing(null)}>{picked.length > 1 ? 'Not these cards' : 'Not this card'}</button>
         </div>
       )}
 
@@ -163,7 +188,9 @@ export default function KitchenView({ room, fresh, recent, myId, playing, connec
             )}
           </div>
           <div className="lc-acts right">
-            {helped ? <button className="lc-btn hot" onClick={actions.back}>I’m here</button> : may && (
+            {helped ? <button className="lc-btn hot" onClick={actions.back}>I’m here</button> : picked.length > 0 ? (
+              <button className="lc-btn hot" disabled={busy} onClick={throwPicked}>Throw {picked.length}</button>
+            ) : may && (
               <>
                 {game!.doubted !== null && <button className="lc-btn" disabled={busy} onClick={() => move(actions.doubt)}>Doubt it</button>}
                 {mine.drawn !== null

@@ -11,6 +11,8 @@ const REQUEST_TIMEOUT_MS = 8000;
 const RETRY_MS = 2000;
 // The server has been awake long before this. The device may say that it is online, although nothing gets through.
 const LOST_AFTER_S = 75;
+// The server falls asleep after a quarter of an hour. An app that was out of sight almost that long asks again.
+const AWAY_MS = 10 * 60_000;
 
 function onConnectionChange(changed: () => void) {
   window.addEventListener('online', changed);
@@ -45,6 +47,22 @@ export default function ServerWake() {
   const online = useSyncExternalStore(onConnectionChange, () => navigator.onLine);
   const lost = waking && !awake && (!online || seconds >= LOST_AFTER_S);
   const signedIn = !!token;
+  // How many times the app has come back after a long time
+  const [returns, setReturns] = useState(0);
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const change = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt === null || Date.now() - hiddenAt < AWAY_MS) return;
+      played.current = false;
+      setAwake(false);
+      setAnswered(false);
+      setSeconds(0);
+      setReturns(n => n + 1);
+    };
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,7 +96,7 @@ export default function ServerWake() {
       clearTimeout(showTimer);
       clearInterval(ticker);
     };
-  }, []);
+  }, [returns]);
 
   // A game belongs to a player, so a new one has to sign in first
   useEffect(() => {
@@ -95,7 +113,8 @@ export default function ServerWake() {
           className="server-wake"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          // Goes away quickly, so that it does not take the taps meant for the page behind it
+          exit={{ opacity: 0, transition: { duration: 0.12 } }}
         >
           <div role="status" aria-live="polite" className="wake-status">
             {awake ? (

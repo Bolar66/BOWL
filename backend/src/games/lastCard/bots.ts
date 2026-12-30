@@ -1,11 +1,11 @@
-import { COLOURS, faceOf, isWild, pointsOf, type Colour } from '../../../../shared/lastCard';
+import { COLOURS, faceOf, goesWith, isWild, pointsIn, pointsOf, type Colour } from '../../../../shared/lastCard';
 import type { Random } from '../shuffle';
 import { inTurn, playable, type Table } from './table';
 
 // Last Card: what a bot does in its turn. It looks only at its own hand and at what everybody can see.
 
 export type Move =
-  | { do: 'throw'; card: number; colour: Colour | null; say: boolean }
+  | { do: 'throw'; card: number; more: number[]; colour: Colour | null; say: boolean }
   | { do: 'draw' }
   | { do: 'keep' }
   | { do: 'doubt' };
@@ -41,15 +41,23 @@ export function chooseMove(table: Table, random: Random): Move {
 
   const hurry = table.hands[next]!.length <= 2;
   const colour = bestColour(hand.filter(card => !isWild(card)), random);
+  // With the rule of the house a bot throws all the cards with the same number or sign. Of the wild ones it throws only one,
+  // unless they are all that it has. The colour that the bot has most of goes on top.
+  const moreOf = (card: number) => {
+    if (!table.together) return [];
+    const alike = goesWith(card, hand);
+    return isWild(card) && alike.length < hand.length - 1 ? [] : alike.sort((a, b) => Number(faceOf(a).colour === colour) - Number(faceOf(b).colour === colour));
+  };
   const value = (card: number) => {
     const { colour: own, sign } = faceOf(card);
     // The wild cards are kept for later, unless the next player is about to win
     if (own === null) return hurry ? (sign === '+4' ? 90 : 20) : -40;
     const attack = sign === '+2' || sign === 'skip' || (sign === 'reverse' && seats.length === 2);
-    return pointsOf(card) + (own === colour ? 12 : 0) + (attack && hurry ? 60 : 0) + random(6);
+    return pointsOf(card) + pointsIn(moreOf(card)) + (own === colour ? 12 : 0) + (attack && hurry ? 60 : 0) + random(6);
   };
   const card = allowed.map(c => ({ c, v: value(c) })).sort((a, b) => b.v - a.v)[0]!.c;
-  const rest = hand.filter(c => c !== card && !isWild(c));
+  const more = moreOf(card);
+  const rest = hand.filter(c => c !== card && !more.includes(c) && !isWild(c));
   // Also a bot forgets sometimes
-  return { do: 'throw', card, colour: isWild(card) ? bestColour(rest, random) : null, say: hand.length === 2 && outOf100(random, 85) };
+  return { do: 'throw', card, more, colour: isWild(card) ? bestColour(rest, random) : null, say: hand.length - more.length === 2 && outOf100(random, 85) };
 }
