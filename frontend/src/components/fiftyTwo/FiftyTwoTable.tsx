@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react';
 import type { OwnHand } from '../../../../shared/fiftyTwo';
 import { cardName, handTop as topOf, placeHand } from '../../cards/fiftyTwoHand';
 import { layoutOf, RISE } from '../../cards/hand';
@@ -21,7 +21,7 @@ const WHY_MS = 2_600;
 // The last seconds of the own time are counted
 const COUNT_FROM = 9;
 
-export interface FiftyTwoActions { swap: (cards: string[]) => void; tell: (aloud: boolean) => void; play: (card: string) => void; back: () => void }
+export interface FiftyTwoActions { pick: (cards: string[]) => void; swap: (cards: string[]) => void; tell: (aloud: boolean) => void; play: (card: string) => void; back: () => void }
 
 // The kitchen in 3D with an ordinary pack, and everything on top of it
 export default function FiftyTwoTable({ room, fresh, recent, myId, playing, connected, left, bubbles, actions, top, over, onFail }: TableProps<LiveCardRoom<never, FiftyTwoRoomInfo, OwnHand>> & { actions: FiftyTwoActions }) {
@@ -53,6 +53,14 @@ export default function FiftyTwoTable({ room, fresh, recent, myId, playing, conn
     stage.show(buildFiftyTwo({ phase, view: game, mine, myId, who: id => withFace(playerIn(room, id)), up: upKey === null ? null : upKey.split(','), only: phase === 'trick', bottom }), !live);
   }, [kitchen, room, game, mine, phase, myId, live, bottom, upKey, mood]);
   useTurnLight(active && (phase === 'call' || phase === 'trick') ? kitchen?.stage ?? null : null, game, myId, endsAt, { w, h });
+
+  // The server is told what is picked, so that those cards are changed if the time runs out. It is told again after every news
+  // from the server, which may have just been joined again.
+  const pickKey = phase === 'swap' && mayPick ? swap.join() : null;
+  const tellPicked = useEffectEvent(actions.pick);
+  useEffect(() => {
+    if (active && connected && pickKey !== null) tellPicked(pickKey ? pickKey.split(',') : []);
+  }, [active, connected, pickKey, game]);
 
   // A move has been sent, and the server has not answered yet. A new state of the game is the answer.
   const [sent, setSent] = useState<object | null>(null);

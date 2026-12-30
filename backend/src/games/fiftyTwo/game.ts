@@ -10,7 +10,7 @@ import { clock, TIMING } from './clock';
 import { saveGame } from './records';
 import { broadcastRoom, ensureHost, forgetAbsentPlayers, makeRoomInLobby, nothingDealt, type Room, type Step } from './rooms';
 import {
-  allAsked, answer, canTell, chooseSwap, dealCards, inTurn, isFull, nextRound, playable, playCard, sayNext, scoreBest, scoreHands, startTelling, startTricks, straightFlushes, swapCards,
+  allAsked, answer, canTell, choosePicked, chooseSwap, dealCards, inTurn, isFull, nextRound, pickCards, playable, playCard, sayNext, scoreBest, scoreHands, startTelling, startTricks, straightFlushes, swapCards,
   takeTrick, type Table,
 } from './table';
 
@@ -88,7 +88,9 @@ function waitForChoices(room: Room) {
 
 function change(room: Room) {
   const table = room.table!;
-  // Somebody who did not choose in time keeps the cards. For somebody who is not here, the game chooses.
+  // Whoever has picked cards is here, although there was no time to decide
+  for (const [id, player] of room.players) if (choosePicked(table, id)) player.missed = 0;
+  // Somebody who has picked nothing in time keeps the cards. For somebody who is not here, the game chooses.
   for (const id of undecided(room)) { room.players.get(id)!.missed += 1; chooseSwap(table, id, []); }
   for (const id of table.seats) if (!table.chosen[id]) chooseSwap(table, id, chooseCards(table, id, random));
   swapCards(table);
@@ -212,6 +214,10 @@ export function submitSwap(room: Room, userId: number, cards: string[]) {
   if (room.phase !== 'swap' || room.paused) return;
   playerIsBack(room, userId);
   if (chooseSwap(room.table!, userId, cards)) waitForChoices(room);
+}
+// Nobody is told about this, and it does not end the waiting
+export function submitPicks(room: Room, userId: number, cards: string[]) {
+  if (room.phase === 'swap' && !room.paused) pickCards(room.table!, userId, cards);
 }
 export function submitAnswer(room: Room, userId: number, aloud: boolean) {
   if (room.phase !== 'call' || room.paused || !canTell(room.table!, userId)) return;

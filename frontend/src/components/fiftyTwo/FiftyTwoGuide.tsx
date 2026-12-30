@@ -54,6 +54,7 @@ export const FiftyTwoRules = () => (
     <PointsTable />
     <ul className="table-rules lc-rules">
       {PAGES.map(({ title, text }) => <li key={title}><b>{title}</b> {text}</li>)}
+      <li><b>Running out of time</b> The cards that you have picked by then are changed.</li>
       <li><b>Equal hands</b> The bigger pair, three or straight wins, and then the other cards. Between two flushes the order is hearts, diamonds, clubs, spades.</li>
       <li><b>Breaking a hand up</b> If the winner of a round changes cards of that hand, the others are told.</li>
     </ul>

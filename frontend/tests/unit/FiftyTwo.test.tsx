@@ -110,6 +110,24 @@ describe('the page of 52', () => {
     expect(sent('ft:swap')).toEqual([{ cards: ['2h', '5c'] }]);
   });
 
+  it('the server is told what is picked, also what was picked before the round', () => {
+    open(room('call', { round: 1, turn: 2 }), own(KINGS, []));
+    press('Two of hearts');
+    expect(sent('ft:pick')).toEqual([]);
+    tell(room('swap', { round: 2 }));
+    expect(sent('ft:pick').at(-1)).toEqual({ cards: ['2h'] });
+    press('Five of clubs');
+    expect(sent('ft:pick').at(-1)).toEqual({ cards: ['2h', '5c'] });
+    press('Two of hearts');
+    press('Five of clubs');
+    expect(sent('ft:pick').at(-1)).toEqual({ cards: [] });
+    // Nothing more after the decision
+    tell(room('swap', { round: 2, ready: [1] }), own(KINGS, []));
+    const before = sent('ft:pick').length;
+    tell(room('swap', { round: 2, ready: [1, 2] }), own(KINGS, []));
+    expect(sent('ft:pick')).toHaveLength(before);
+  });
+
   it('nothing is picked for the next deal during the tricks', () => {
     open(room('trick', { round: 3, turn: 2, trick: [] }));
     expect(button('King of hearts').disabled).toBe(true);

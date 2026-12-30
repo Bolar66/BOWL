@@ -197,6 +197,26 @@ describe('a game of 52', () => {
     await vi.waitFor(() => expect(room.table!.deal).toBeGreaterThan(1), { timeout: 4_000 });
   });
 
+  it('the cards that were picked are changed when the time runs out, also for somebody whose connection was cut', async () => {
+    TIMING.swap = 150;
+    const { room, sockets } = await swapping(3, [NINES, TENS, NOTHING]);
+    const told: Info[] = [];
+    sockets[3]!.on('ft:room', (info: Info) => told.push(info));
+    sockets[1]!.emit('ft:pick', { cards: ['Kd'] });
+    // The last ones count, and wrong ones are not taken
+    sockets[1]!.emit('ft:pick', { cards: ['4c', '2h'] });
+    for (const cards of [['Th'], ['4c', '4c'], ['9h', '9s', 'Kd', '4c', '2h']]) sockets[1]!.emit('ft:pick', { cards });
+    sockets[2]!.emit('ft:pick', { cards: ['8d'] });
+    await vi.waitFor(() => expect(room.table!.picked).toEqual({ 1: ['4c', '2h'], 2: ['8d'] }));
+    sockets[2]!.close();
+    // Nobody is told of it, and it does not count as a decision
+    expect(room.phase).toBe('swap');
+    expect(JSON.stringify(told)).not.toMatch(/picked|4c|8d/);
+    await vi.waitFor(() => expect(room.phase).toBe('call'));
+    expect(room.table!.given).toEqual({ 1: ['4c', '2h'], 2: ['8d'], 3: [] });
+    expect([1, 3].map(id => room.players.get(id)!.missed)).toEqual([0, 1]);
+  });
+
   it('a player who comes back gets the own cards and the turn', async () => {
     const { room, sockets, roomCode } = await telling(2, [NINES, TENS]);
     sockets[1]!.close();
