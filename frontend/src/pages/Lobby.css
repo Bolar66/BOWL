@@ -111,7 +111,9 @@
   .poster-text { max-width: none; gap: 6px; padding: 16px 10px 0 16px; }
   .poster-title { font-size: clamp(18px, 5.9vw, 28px); }
   .poster-sub { font-size: 13px; }
-  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: clamp(84px, min(37vw, calc((100dvh - 236px) * 0.21)), 190px); }
+  /* The longest name takes two lines, so less is told under it: the bowl needs the space */
+  .poster-more { display: none; }
+  .poster .bowl-art { right: 50%; translate: 50% 0; bottom: -24px; width: clamp(84px, min(37vw, calc((100dvh - 480px) * 0.36)), 190px); }
   .hub .poster-cards { grid-column: 1 / -1; min-height: 104px; }
   .poster-cards .poster-text { max-width: 50%; padding: 18px 0 0 20px; }
   .poster-cards .poster-title { font-size: clamp(21px, 7vw, 30px); }
