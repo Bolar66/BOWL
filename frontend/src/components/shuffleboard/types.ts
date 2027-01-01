@@ -13,7 +13,7 @@ export interface TableRoomInfo {
   // Who plays on each side. Null = Otto.
   teams: [number, number | null];
   players: TablePlayer[];
-  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
+  paused: { byName: string; byRestart?: boolean; ready: number[]; total: number; goOnInMs: number | null } | null;
 }
 
 export interface TableSnapshot extends TableRoomInfo {

@@ -4,6 +4,7 @@ import { TRIVIA_MAX_PLAYERS, questionsIn, type Topic, type TriviaSettings } from
 import AudioSettingsSheet from '../components/AudioSettings';
 import BowlArt from '../components/BowlArt';
 import ChatSheet from '../components/ChatSheet';
+import ConnectionNotice from '../components/ConnectionNotice';
 import Icon from '../components/Icon';
 import PauseMenu from '../components/PauseMenu';
 import PlayerBowl from '../components/PlayerBowl';
@@ -121,7 +122,7 @@ export default function TriviaRoom() {
         </header>
       )}
 
-      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
+      <ConnectionNotice connected={connected} stopped={room?.paused?.byRestart} />
       {chat.notice && <div className="alert alert-danger room-alert" role="alert">{chat.notice}</div>}
 
       {!room ? (
@@ -165,7 +166,7 @@ export default function TriviaRoom() {
       )}
 
       <PauseMenu
-        visible={paused && !audioOpen && !chat.isOpen}
+        visible={paused && !room?.paused?.byRestart && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
         waitingFor={room?.paused ? room.players.filter(p => p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === user?.id ? 'you' : p.username)) : []}
         pausedByName={solo ? null : room?.paused?.byName ?? null}

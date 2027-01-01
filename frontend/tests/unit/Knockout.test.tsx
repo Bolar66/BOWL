@@ -96,6 +96,16 @@ describe('the page of a knockout cup', () => {
     expect(screen.getByText('Pick a hand before time runs out')).toBeTruthy();
   });
 
+  it('a game that the server stopped for an update is no pause: nobody has to do anything about it', () => {
+    const stopped = (byRestart: boolean) => ({ ...room('pick', { round: 1 }), paused: { byName: '', byRestart, ready: [], total: 2, goOnInMs: null } });
+    open(stopped(true));
+    expect(screen.getByText('BOWL is being updated')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Game paused' })).toBeNull();
+    socket.receive('ko:room', stopped(false));
+    expect(screen.queryByText('BOWL is being updated')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Game paused' })).toBeTruthy();
+  });
+
   it('a walkover and lots are explained', () => {
     open(room('shown', { score: [0, 0], shown: { hands: [null, null], winner: 0, through: 'walkover' }, clock: null }));
     act(() => vi.advanceTimersByTime(3000));

@@ -159,11 +159,15 @@ describe('a restart of the server in the middle of a game', () => {
     const playing = before.map(socket => waitFor(socket, 'lc:room', info => info.phase === 'play'));
     before[0]!.emit('lc:start', { settings: { target: 200, stacking: true } });
     const told = await Promise.all(playing);
+    const stopped = waitFor(before[1]!, 'lc:room', info => !!info.paused);
     await restart(before, roomCode);
+    // The device can tell that this is an update and not a pause
+    expect((await stopped).paused).toMatchObject({ byRestart: true });
 
     const { sockets, states } = await comeBack(accounts, '/last-card', 'lc:join', 'lc:state', roomCode);
     expect(states.map(s => s.mine)).toEqual(told.map(t => t.mine));
     const { game } = told[0];
+    expect(states[0].paused).toMatchObject({ byRestart: true });
     expect(states[0]).toMatchObject({ settings: { target: 200, stacking: true }, phase: 'play', game: { seats: game.seats, bowl: game.bowl, cards: game.cards, turn: game.turn } });
     // The turn goes on with the time that was left
     await waitFor(sockets[0]!, 'lc:room', info => info.paused === null);

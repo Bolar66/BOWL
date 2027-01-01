@@ -104,11 +104,11 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
     },
 
     // Anyone can stop the game
-    pause(room: Room, byName: string) {
+    pause(room: Room, byName: string, byRestart = false) {
       if (room.paused || !course!.isRunning(room)) return;
       clearTimeout(room.timer);
       const remainingMs = room.scheduled ? Math.max(0, room.scheduled.dueAt - Date.now()) : 0;
-      room.paused = { byName, ready: new Set(room.away), at: Date.now(), remainingMs };
+      room.paused = { byName, ready: new Set(room.away), at: Date.now(), remainingMs, byRestart };
       course!.paused(room);
     },
 
@@ -151,16 +151,13 @@ export function createClock<Room extends RoomWithClock<Step>, Step extends strin
     // The pause as the players see it
     pauseInfo(room: Room) {
       const { paused } = room;
-      return paused && { byName: paused.byName, ready: [...paused.ready], total: connectedPlayers(room).length, goOnInMs: goOnInMs(waiting(room, paused)) };
+      return paused && { byName: paused.byName, byRestart: !!paused.byRestart, ready: [...paused.ready], total: connectedPlayers(room).length, goOnInMs: goOnInMs(waiting(room, paused)) };
     },
 
     // The server stops: the state of the room for the next one (games/savedRooms.ts). The chat is not saved.
     freeze(room: Room): object {
       const expected = new Set(connectedPlayers(room).map(p => p.userId));
-      if (!room.paused && course!.isRunning(room)) {
-        this.pause(room, '');
-        room.paused!.byRestart = true;
-      }
+      this.pause(room, '', true);
       clearTimeout(room.timer);
       return { ...room, timer: undefined, expected, chat: [], players: new Map([...room.players].map(([id, p]) => [id, { ...p, sockets: new Set() }])) };
     },

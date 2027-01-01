@@ -1,6 +1,8 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storeLogin } from '../../src/context/authStorage';
 import { liveConnection, type LiveConnection } from '../../src/hooks/liveConnection';
+import { useServerUpdate } from '../../src/hooks/serverUpdate';
 import { FakeSocket } from './fakeSocket';
 
 const made = vi.hoisted(() => ({ io: null as unknown }));
@@ -28,6 +30,16 @@ describe('liveConnection', () => {
 
   const closedByServer = () => { socket.active = false; socket.receive('disconnect', 'io server disconnect'); };
   const refused = (reason: string) => { socket.active = false; socket.receive('connect_error', new Error(reason)); };
+
+  it('knows that the server is being updated until there is a connection again', () => {
+    const { result } = renderHook(useServerUpdate);
+    act(() => socket.receive('server:updating'));
+    expect(result.current).toBe(true);
+    act(closedByServer);
+    expect(result.current).toBe(true);
+    act(() => socket.receive('connect'));
+    expect(result.current).toBe(false);
+  });
 
   describe('a button pressed when the player is not in the room', () => {
     const sent = () => socket.sent.map(m => m.event);

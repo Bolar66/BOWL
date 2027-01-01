@@ -2,6 +2,7 @@ import { io, type ManagerOptions, type Socket, type SocketOptions } from 'socket
 import { SERVER_URL } from '../config';
 import { currentToken } from '../context/authStorage';
 import { record } from '../xray/log';
+import { updateBegins, updateEnds } from './serverUpdate';
 import { AWAY_MS } from './steadyConnection';
 
 // The connections that stay open while the app is used: the rooms of the games, and the notices of the app. They can share
@@ -77,7 +78,8 @@ export function liveConnection(namespace: '' | '/presence' | '/flags' | '/trivia
     retries += 1;
   };
 
-  socket.on('connect', () => { connectedAt = Date.now(); });
+  socket.on('connect', () => { connectedAt = Date.now(); updateEnds(); });
+  socket.on('server:updating', updateBegins);
   // The login has ended, or too many tabs are open. The next attempt tells which one it was.
   socket.on('disconnect', reason => {
     if (reason !== 'io server disconnect') return;

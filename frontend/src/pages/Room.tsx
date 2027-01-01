@@ -5,6 +5,7 @@ import { useSocket } from '../hooks/useSocket';
 import { useKpslRoom, type GameOverReason } from '../hooks/useKpslRoom';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { usePageTitle } from '../hooks/usePageTitle';
+import ConnectionNotice from '../components/ConnectionNotice';
 import KpslTopbar from '../components/KpslTopbar';
 import KpslGameView from '../components/KpslGameView';
 import GameOverModal from '../components/GameOverModal';
@@ -76,7 +77,7 @@ export default function Room() {
     <div className={`room-page ${room.inGame ? 'in-game' : 'in-lobby'}`}>
       <KpslTopbar room={room} onExit={exit} onOpenAudio={() => setAudioOpen(true)} />
 
-      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
+      <ConnectionNotice connected={connected} />
       {room.error && <div className="alert alert-danger room-alert" role="alert">{room.error}</div>}
 
       {!room.inGame && roomCode && (
