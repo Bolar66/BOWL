@@ -90,8 +90,9 @@ function playByItself(sockets: Record<number, Socket>) {
 
 describe('a game of Last Card', () => {
   it('friends play a round to the end, and the result is saved', async () => {
-    // A connection may send only so many messages in a second. If one is dropped, the game plays for the player soon.
-    Object.assign(TIMING, { turn: 400 });
+    // A connection may send only so many messages in a second. If one is dropped, the game plays for the player soon, also when
+    // the player has just drawn a card that fits.
+    Object.assign(TIMING, { turn: 400, drawn: 400 });
     const { sockets, room, host, roomCode } = await lobby(3);
     playByItself(sockets);
     const over = waitFor<Info>(host, 'lc:room', info => info.phase === 'over');
@@ -119,9 +120,10 @@ describe('a game of Last Card', () => {
     const firsts: number[] = [];
     host.on('lc:room', ({ phase, game }: Info) => { if (phase === 'deal' && firsts.length < game!.round) firsts.push(room.table!.first); });
     host.emit('lc:start', { settings: { target: 500, stacking: true } });
-    await vi.waitFor(() => expect(room.round).toBeGreaterThan(2), { timeout: 12_000 });
+    // Now and then somebody has 500 points already after two good rounds
+    await vi.waitFor(() => expect(room.round > 2 || room.phase === 'over').toBe(true), { timeout: 12_000 });
     // Not all of it is played here
-    for (const id of room.table!.seats) room.scores[id] = 490;
+    if (room.phase !== 'over') for (const id of room.table!.seats) room.scores[id] = 490;
     await vi.waitFor(() => expect(room.phase).toBe('over'), { timeout: 12_000 });
     const [params] = saved();
     expect(params!.slice(1, 5)).toEqual([500, true, room.round, 4]);
