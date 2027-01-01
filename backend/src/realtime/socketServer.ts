@@ -24,6 +24,8 @@ import { limitConnections } from './connectionLimit';
 // /fifty-two     52, a card game with poker hands and tricks
 // /holdem        Texas hold'em, poker with play chips
 // /presence      app-wide presence and notices (invites, friend requests)
+const NAMESPACES = ['/', '/flags', '/trivia', '/shuffleboard', '/knockout', '/last-card', '/fifty-two', '/holdem', '/presence'];
+
 export function createSocketServer(httpServer: HttpServer): Server {
   // The same CORS limit as in the REST API. Connections are authenticated with a JWT (no cookies), so a
   // connection opened by another site cannot use the visitor's account. Game messages are small: 16 kB is
@@ -79,6 +81,11 @@ export function createSocketServer(httpServer: HttpServer): Server {
   attachHoldem(holdemNs);
 
   attachKpsl(io.of('/'));
-  for (const ns of [io.of('/'), flagsNs, triviaNs, shuffleboardNs, knockoutNs, lastCardNs, fiftyTwoNs, holdemNs, presenceNs]) limitConnections(ns);
+  for (const name of NAMESPACES) limitConnections(io.of(name));
   return io;
+}
+
+// A new version takes over. The apps can then tell why the connection goes away for a moment.
+export function tellAboutUpdate(io: Server) {
+  for (const name of NAMESPACES) io.of(name).emit('server:updating');
 }

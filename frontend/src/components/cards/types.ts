@@ -27,7 +27,7 @@ export interface CardRoomInfo<Phase extends string = string, Settings = object, 
   // Games won in this room
   wins: Record<number, number>;
   game: Table | null;
-  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
+  paused: { byName: string; byRestart?: boolean; ready: number[]; total: number; goOnInMs: number | null } | null;
 }
 
 // The room on this device: what only this player sees, and the end of the present turn in the time of the device

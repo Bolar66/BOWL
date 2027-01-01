@@ -4,6 +4,7 @@ import AudioSettingsSheet from '../components/AudioSettings';
 import BowlArt from '../components/BowlArt';
 import ChatSheet from '../components/ChatSheet';
 import Confetti from '../components/Confetti';
+import ConnectionNotice from '../components/ConnectionNotice';
 import Icon from '../components/Icon';
 import PauseMenu from '../components/PauseMenu';
 import RoomTools from '../components/RoomTools';
@@ -102,7 +103,7 @@ export default function Knockout() {
         <RoomTools onOpenChat={chat.open} unread={chat.unread} onOpenAudio={() => setAudioOpen(true)} />
       </header>
 
-      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
+      <ConnectionNotice connected={connected} stopped={room?.paused?.byRestart} />
       {chat.notice && <div className="alert alert-danger room-alert" role="alert">{chat.notice}</div>}
 
       {!room ? <p className="muted center-text">Connecting…</p> : phase === 'lobby' ? (
@@ -141,7 +142,7 @@ export default function Knockout() {
       {champion === myId && <Confetti />}
 
       <PauseMenu
-        visible={paused && !audioOpen && !chat.isOpen}
+        visible={paused && !room?.paused?.byRestart && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
         waitingFor={room?.paused ? room.players.filter(p => !p.isBot && p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === myId ? 'you' : p.username)) : []}
         pausedByName={room?.paused?.byName ?? null}

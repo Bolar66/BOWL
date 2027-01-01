@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { createServer } from 'http';
 import { pool } from './db/pool';
 import { app } from './app';
-import { createSocketServer } from './realtime/socketServer';
+import { createSocketServer, tellAboutUpdate } from './realtime/socketServer';
 import { startCleanUps } from './db/cleanup';
 import { alertCrash, countTrouble } from './monitoring/alerts';
 import { leaveRoomsToNextServer, saveRooms } from './games/savedRooms';
@@ -32,6 +32,8 @@ async function stop({ crashed }: { crashed: boolean }) {
   // Whatever happens, the process ends
   setTimeout(() => process.exit(crashed ? 1 : 0), 8_000).unref();
   const told = crashed ? alertCrash().catch(err => logger.error({ err }, 'telling about the crash failed')) : null;
+  // A server that has crashed is started again as it was
+  if (!crashed) tellAboutUpdate(io);
   leaveRoomsToNextServer();
   try {
     logger.info({ rooms: await saveRooms({ crashed }) }, 'rooms saved');

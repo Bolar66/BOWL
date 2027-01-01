@@ -486,6 +486,43 @@ button { font: inherit; color: inherit; }
 @keyframes page-loading-rock { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @media (prefers-reduced-motion: reduce) { .page-loading svg { animation: none; } }
 
+/* ---------- A new version is taking over ---------- */
+.mended-bowl { width: 190px; aspect-ratio: 1; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mended-bowl .clay { fill: var(--text); }
+.mended-bowl .ball { fill: var(--accent); }
+.mended-bowl .dot { fill: var(--bg); }
+.mended-bowl .ring { stroke: var(--accent); stroke-width: 5; }
+.mended-bowl .crack { stroke: var(--bg); stroke-width: 0.7; }
+.mended-bowl .seam { stroke: #D9A33C; stroke-dasharray: 1; animation: bowl-mending 3.2s ease-in-out infinite; }
+.mended-bowl.small { width: 44px; aspect-ratio: 84 / 44; flex: none; }
+@keyframes bowl-mending { 0% { stroke-dashoffset: 1; } 55%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .mended-bowl .seam { animation: none; } }
+/* Over the game, in the same colours on every table */
+.update-note {
+  position: fixed;
+  z-index: 60;
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  left: 50%;
+  translate: -50% 0;
+  width: min(92vw, 380px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 14px;
+  border-radius: 14px;
+  background: #F3F5EA;
+  color: #14170F;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.update-note p { margin: 0; }
+.update-note b { display: block; font-family: var(--font-display); font-size: 16px; }
+.update-note .clay { fill: #14170F; }
+.update-note .crack { stroke: #F3F5EA; }
+@media (max-height: 480px) { .update-note { top: 12px; } }
+/* One note at a time */
+.room-page:has(.update-note) .lc-tip { display: none; }
+
 /* ---------- Server wake-up ---------- */
 .server-wake {
   position: fixed;

@@ -6,6 +6,7 @@ import BowlArt from '../BowlArt';
 import type { BubbleData } from '../ChatBubble';
 import ChatSheet from '../ChatSheet';
 import Confetti from '../Confetti';
+import ConnectionNotice from '../ConnectionNotice';
 import Icon from '../Icon';
 import PauseMenu from '../PauseMenu';
 import RoomTools from '../RoomTools';
@@ -165,7 +166,7 @@ export default function CardRoomPage<Client extends Socket, Info extends CardRoo
       })}
       {!playing && topbar}
 
-      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
+      <ConnectionNotice connected={connected} stopped={room?.paused?.byRestart} />
       {chat.notice && <div className="alert alert-danger room-alert" role="alert">{chat.notice}</div>}
 
       {!room ? <p className="muted center-text">Connecting…</p> : phase === 'lobby' && (
@@ -177,7 +178,7 @@ export default function CardRoomPage<Client extends Socket, Info extends CardRoo
       {phase === 'over' && room && won(room, myId) && <Confetti />}
 
       <PauseMenu
-        visible={paused && !audioOpen && !chat.isOpen}
+        visible={paused && !room?.paused?.byRestart && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
         waitingFor={room?.paused ? room.players.filter(p => !p.isBot && p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === myId ? 'you' : p.username)) : []}
         pausedByName={solo ? null : room?.paused?.byName ?? null}

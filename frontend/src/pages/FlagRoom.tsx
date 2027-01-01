@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { MAX_PLAYERS } from '../../../shared/flags';
 import { motion } from 'framer-motion';
 import BowlArt from '../components/BowlArt';
+import ConnectionNotice from '../components/ConnectionNotice';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 import PlayerBowl from '../components/PlayerBowl';
@@ -123,7 +124,7 @@ export default function FlagRoom() {
         </div>
       )}
 
-      {!connected && <div className="conn-banner" role="status">Connection lost. Reconnecting…</div>}
+      <ConnectionNotice connected={connected} stopped={room?.paused?.byRestart} />
       {(practiceError || chat.notice) && <div className="alert alert-danger room-alert" role="alert">{practiceError || chat.notice}</div>}
 
       {!room ? (
@@ -216,7 +217,7 @@ export default function FlagRoom() {
       )}
 
       <PauseMenu
-        visible={paused && !audioOpen && !chat.isOpen}
+        visible={paused && !room?.paused?.byRestart && !audioOpen && !chat.isOpen}
         iAmReady={iAmReady}
         waitingFor={room?.paused ? room.players.filter(p => p.connected && !room.paused!.ready.includes(p.userId)).map(p => (p.userId === user?.id ? 'you' : p.username)) : []}
         pausedByName={solo ? null : room?.paused?.byName ?? null}

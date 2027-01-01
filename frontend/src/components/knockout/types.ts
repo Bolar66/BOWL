@@ -13,7 +13,7 @@ export interface CupRoomInfo {
   // Cups won in this room
   cups: Record<number, number>;
   cup: KnockoutView;
-  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
+  paused: { byName: string; byRestart?: boolean; ready: number[]; total: number; goOnInMs: number | null } | null;
 }
 
 // The view of the room on this device: the end of the present phase in the time of the device, and what only this player knows

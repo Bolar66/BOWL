@@ -359,6 +359,7 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   // The heavy work of the first picture is done while the players are still in the lobby: the programs of the graphics card are
   // made without stopping the page, and then one picture is drawn that nobody sees
   let started = false;
+  let running = false;
   let ended = false;
   async function prepare() {
     const [card, sitter] = [deck.trial(), people.trial()];
@@ -369,7 +370,11 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     card();
     sitter();
   }
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => {
+    resize();
+    // A game that is paused draws nothing by itself, and the canvas is now empty
+    if (started && !running) picture.render(performance.now() / 1000);
+  });
   observer.observe(area);
   resize();
   void prepare();
@@ -383,6 +388,7 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     // Turns the head towards a seat, for example when the name at the edge is tapped
     lookTo(angle: number | null) { gaze.freeAt = 0; lookAtSeat(angle, true); gaze.freeAt = performance.now() + PEACE_MS; },
     setActive(active: boolean) {
+      running = active;
       cancelAnimationFrame(request);
       if (!active) return;
       started = true;

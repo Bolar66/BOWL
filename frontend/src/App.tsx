@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from '
 import { setMusic } from './constants/music';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import ServerUpdate from './components/ServerUpdate';
 import ServerWake from './components/ServerWake';
 import { PresenceProvider } from './context/PresenceContext';
 import { isRoomPath } from './constants/roomPath';
@@ -307,6 +308,7 @@ function App() {
             <AppRoutes />
           </PresenceProvider>
           <ServerWake />
+          <ServerUpdate />
           <XRayKey />
         </BrowserRouter>
       </AuthProvider>
