@@ -12,6 +12,7 @@ import { cancelEmailVerification, refuseVerification, requestEmailVerification }
 import { cancelResetLinks } from '../auth/passwordReset';
 import { mailAvailable } from '../utils/mailer';
 import { securityEvent } from '../security/events';
+import { isLook } from '../../../shared/puppet';
 
 const router = Router();
 const MAX_IMAGE_LENGTH = 200_000;
@@ -28,6 +29,7 @@ interface ProfileRow {
   avatar_emoji: string | null;
   avatar_color: string | null;
   avatar_image: string | null;
+  puppet: string | null;
   friend_code: string | null;
   bio: string | null;
   banner_image: string | null;
@@ -47,6 +49,7 @@ function toProfile(row: ProfileRow) {
     avatarEmoji: row.avatar_emoji,
     avatarColor: row.avatar_color,
     avatarImage: row.avatar_image,
+    puppet: row.puppet,
     email: row.email,
     pendingEmail: row.pending_email,
     friendCode: row.password_hash === GUEST_PASSWORD_MARKER ? null : row.friend_code,
@@ -59,7 +62,7 @@ function toProfile(row: ProfileRow) {
 async function loadUser(userId: number): Promise<ProfileRow | null> {
   const result = await pool.query(
     // pending_email: a new address waiting for verification (shown only to the owner)
-    `SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, friend_code, bio, banner_image, created_at,
+    `SELECT id, username, password_hash, token_version, email, avatar_emoji, avatar_color, avatar_image, puppet, friend_code, bio, banner_image, created_at,
             (SELECT v.email FROM email_verifications v WHERE v.user_id = users.id AND v.expires_at > now() ORDER BY v.created_at DESC LIMIT 1) AS pending_email
        FROM users WHERE id = $1`,
     [userId]
@@ -122,7 +125,7 @@ router.post('/friend-code', authenticateToken, async (req: AuthRequest, res: Res
 
 // Editing the username and profile picture
 router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, res: Response) => {
-  const { username, avatarEmoji, avatarColor, avatarImage, email, bio, bannerImage } = req.body ?? {};
+  const { username, avatarEmoji, avatarColor, avatarImage, puppet, email, bio, bannerImage } = req.body ?? {};
   const updates: string[] = [];
   const values: unknown[] = [];
   const set = (column: string, value: unknown) => { values.push(value); updates.push(`${column} = $${values.length}`); };
@@ -183,6 +186,10 @@ router.patch('/me', authenticateToken, sensitiveLimit, async (req: AuthRequest, 
         return res.status(400).json({ error: 'The picture is too large or in the wrong format' });
       }
       set('avatar_image', avatarImage);
+    }
+    if (puppet !== undefined) {
+      if (puppet !== null && !isLook(puppet)) return res.status(400).json({ error: 'Invalid puppet' });
+      set('puppet', puppet);
     }
     if (bio !== undefined) {
       if (bio !== null && typeof bio !== 'string') return res.status(400).json({ error: 'Invalid bio' });

@@ -9,6 +9,8 @@ export interface AvatarData {
   avatarColor?: string | null;
   // The picture itself, or its address on the server (in the game rooms)
   avatarImage?: string | null;
+  // The look of the player's puppet in 3D (shared/puppet.ts). Only the games that show it tell it.
+  puppet?: string | null;
 }
 
 interface AvatarProps {

@@ -10,6 +10,7 @@ import ChatBubble, { type BubbleData } from './ChatBubble';
 import { colorOf } from '../constants/players';
 import { REVEAL } from '../constants/reveal';
 import { SYMBOL_INFO } from '../constants/symbols';
+import { useBusts, type Seated } from '../hooks/useBusts';
 import { useElementSize } from '../hooks/useElementSize';
 
 export interface TablePlayer extends AvatarData {
@@ -145,13 +146,24 @@ function spokenState(player: TablePlayer, isRevealPhase: boolean) {
   return `${name}: ${player.hasPicked ? 'has picked' : 'thinking'}`;
 }
 
+// What the puppet of a player is doing
+function doingOf(player: TablePlayer, { isRevealPhase, landed, isDraw, drawNotice, countdown }: Pick<GameTableProps, 'isRevealPhase' | 'landed' | 'isDraw' | 'drawNotice' | 'countdown'>): Seated['doing'] {
+  if (!player.isConnected && !player.isBot) return 'away';
+  if (player.isDnf) return 'out';
+  if (drawNotice) return 'draw';
+  if (isRevealPhase) return !landed ? 'showing' : isDraw ? 'draw' : player.isWinner ? 'won' : 'lost';
+  return player.hasPicked ? 'picked' : countdown === null ? 'waiting' : 'thinking';
+}
+
 export default function GameTable({
   players, winsRequired, countdown, endsAt, totalMs, paused, isRevealPhase, landed, isDraw, drawNotice,
 }: GameTableProps) {
   const meIndex = Math.max(players.findIndex(p => p.isMe), 0);
   const ordered = [...players.slice(meIndex), ...players.slice(0, meIndex)];
   const { ref, w, h } = useElementSize<HTMLDivElement>();
-  const layout = computeLayout(w, h, Math.min(ordered.length, 4));
+  // The layout has room for the puppets from the start, so that nothing moves when they come
+  const [withPuppets, setWithPuppets] = useState(true);
+  const layout = computeLayout(w, h, Math.min(ordered.length, 4), withPuppets);
   const { center } = layout;
   // The last seconds always get a red glow, even when everyone has already picked (atmosphere)
   const urgent = countdown !== null && countdown <= 3 && !paused && !isRevealPhase;
@@ -166,6 +178,25 @@ export default function GameTable({
     return { from: { x: -way.x, y: -way.y }, winner: p.isWinner };
   }), layout.bowl.width / layout.scale);
   const spotOf = (player: TablePlayer) => spots[inPile.indexOf(player)] ?? null;
+
+  // They look at their own cards, at the clock, and at the cards in the middle when those meet there
+  const faceOf = (i: number): Point => {
+    const { plate, upright } = layout.seats[i] ?? layout.seats[0]!;
+    return { x: upright ? plate.x : plate.x - 50 * layout.plateScale, y: plate.y - (upright ? 50 : 20) * layout.plateScale };
+  };
+  const busts = useBusts(w > 0 && layout.puppets ? ordered.slice(0, 4).map((player, i): Seated => {
+    const doing = doingOf(player, { isRevealPhase, landed, isDraw, drawNotice, countdown });
+    const face = faceOf(i);
+    const from = ({ x, y }: Point) => ({ x: Math.round(x - face.x), y: Math.round(y - face.y) });
+    return {
+      who: { userId: player.userId, username: player.username, isBot: player.isBot, puppet: player.puppet },
+      doing, hurry: urgent, scale: layout.plateScale,
+      looks: from(doing === 'thinking' ? (layout.seats[i] ?? layout.seats[0]!).card : center),
+      others: ordered.slice(0, 4).flatMap((_, k) => (k === i ? [] : [from(faceOf(k))])),
+    };
+  }) : []);
+  if (withPuppets === (busts.state === 'none')) setWithPuppets(busts.state !== 'none');
+  const puppets = layout.puppets ? busts.state : 'none';
 
   return (
     <div
@@ -230,7 +261,9 @@ export default function GameTable({
               <span className="sr-only">{spokenState(player, isRevealPhase)}</span>
               <div className="seat-avatar">
                 <WinsRing wins={player.wins} required={winsRequired} size={56} />
-                <Avatar player={player} size={42} />
+                {puppets === 'ready' ? <span className="seat-disc" /> : <Avatar player={player} size={42} />}
+                {puppets !== 'none' && <canvas ref={busts.canvasOf(player.userId)} className="seat-puppet" hidden={puppets !== 'ready'} aria-hidden="true" />}
+                {puppets === 'ready' && <div className="front"><WinsRing wins={player.wins} required={winsRequired} size={56} /></div>}
                 <ChatBubble bubble={player.bubble} side={plate.x > w / 2 + 10 ? 'left' : 'right'} />
                 {(player.matchWins > 0 || player.leaf) && (
                   <span className="match-wins" title={`Games won in this room: ${player.matchWins}`}>

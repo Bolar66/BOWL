@@ -20,6 +20,8 @@ export interface TableLayout {
   scale: number;
   // The plates have a scale of their own: their text has to stay readable on the smallest screens too
   plateScale: number;
+  // The players have puppets, whose heads rise above the plates
+  puppets: boolean;
 }
 
 // The full sizes of the parts (in pixels), multiplied by the scale
@@ -29,6 +31,8 @@ export const SIZES = {
   rowPlate: { w: 160, h: 60 },
   uprightPlate: { w: 104, h: 108 },
   gap: 8,
+  // How much of a puppet is above its plate, and how wide that is
+  puppet: { w: 66, h: 42 },
 };
 
 const MAX_SCALE = { tall: 1.3, wide: 1.6 };
@@ -38,24 +42,40 @@ const PLATE_SCALE = { min: 0.88, max: 1.3 };
 const WIDE_RATIO = 1.2;
 const MARGIN = 2;
 
-export function computeLayout(w: number, h: number, count: number): TableLayout {
+// With puppets the cards may be this much smaller than without them. If that is not enough, there are no puppets.
+const WORTH = { share: 0.72, least: 0.64 };
+
+// Where the puppets are: nowhere, above the plates, or so that the own one is beside its card, which takes less height
+type Heads = 'none' | 'above' | 'beside';
+
+export function computeLayout(w: number, h: number, count: number, puppets = false): TableLayout {
+  const plain = largest(w, h, count, 'none');
+  if (!puppets) return plain;
+  const [above, beside] = [largest(w, h, count, 'above'), largest(w, h, count, 'beside')];
+  const best = beside.scale > above.scale + 0.03 || !fits(above, w, h) ? beside : above;
+  return fits(best, w, h) && best.scale >= Math.max(WORTH.least, plain.scale * WORTH.share) ? best : plain;
+}
+
+// The largest scale where nothing overlaps
+function largest(w: number, h: number, count: number, puppets: Heads): TableLayout {
   const wide = w > h * WIDE_RATIO;
   let scale = wide ? MAX_SCALE.wide : MAX_SCALE.tall;
-  let layout = layoutAt(w, h, count, scale, wide);
+  let layout = layoutAt(w, h, count, scale, wide, puppets);
   while (scale > MIN_SCALE && !fits(layout, w, h)) {
     scale = Math.max(MIN_SCALE, scale - 0.02);
-    layout = layoutAt(w, h, count, scale, wide);
+    layout = layoutAt(w, h, count, scale, wide, puppets);
   }
   return layout;
 }
 
-function layoutAt(w: number, h: number, count: number, scale: number, wide: boolean): TableLayout {
+function layoutAt(w: number, h: number, count: number, scale: number, wide: boolean, puppets: Heads): TableLayout {
   const plateScale = Math.min(PLATE_SCALE.max, Math.max(PLATE_SCALE.min, scale));
   const row = { w: SIZES.rowPlate.w * plateScale, h: SIZES.rowPlate.h * plateScale };
   const upright = { w: SIZES.uprightPlate.w * plateScale, h: SIZES.uprightPlate.h * plateScale };
   const card = { w: SIZES.card.w * scale, h: SIZES.card.h * scale };
   const timer = SIZES.timer.h * scale;
   const cx = w / 2;
+  const above = puppets === 'none' ? 0 : SIZES.puppet.h * plateScale;
 
   // Two players on a wide table face each other from the ends of the bowl; otherwise the own seat is at the
   // bottom
@@ -64,7 +84,7 @@ function layoutAt(w: number, h: number, count: number, scale: number, wide: bool
   const bottomPlate = duel ? 0 : row.h;
 
   // The rim passes through the middle of the plates
-  let top = topPlate / 2 + MARGIN + (topPlate ? 0 : 6);
+  let top = topPlate / 2 + MARGIN + (topPlate ? above : 6);
   let bottom = h - bottomPlate / 2 - MARGIN - (bottomPlate ? 0 : 16);
   let a = wide ? cx - upright.w / 2 - MARGIN : cx - MARGIN;
   // The bowl stays a bowl: not a long trough in either direction
@@ -98,7 +118,14 @@ function layoutAt(w: number, h: number, count: number, scale: number, wide: bool
     return { plate: { x, y }, card: { x: between(x - side * (upright.w / 2), cx), y }, upright: true };
   };
 
-  const me: SeatLayout = { plate: { x: cx, y: bottom }, card: { x: cx, y: between(bottom - row.h / 2, cy) }, upright: false };
+  // The own plate goes so much to the left that the puppet on it is beside the card
+  const aside = puppets === 'beside' ? Math.max(0, card.w / 2 + 2 - (SIZES.rowPlate.w / 2 - 30 - SIZES.puppet.w / 2) * plateScale) : 0;
+  const mine = cx - aside;
+  const me: SeatLayout = {
+    plate: { x: mine, y: cy + b * Math.sqrt(Math.max(0, 1 - ((mine - cx) / a) ** 2)) },
+    card: { x: cx, y: between(bottom - row.h / 2 - (puppets === 'above' ? above : 0), cy) },
+    upright: false,
+  };
   let seats: SeatLayout[];
   if (count <= 1) seats = [me];
   else if (duel) seats = [seatAside(-1, 0), seatAside(1, 0)];
@@ -115,7 +142,7 @@ function layoutAt(w: number, h: number, count: number, scale: number, wide: bool
     seats = [me, seatAbove(x, upright, true), seatAbove(cx, upright, true), seatAbove(w - x, upright, true)];
   }
 
-  return { bowl: { left: cx - a, top, width: a * 2, height: b * 2 }, center: { x: cx, y: cy }, seats, scale, plateScale };
+  return { bowl: { left: cx - a, top, width: a * 2, height: b * 2 }, center: { x: cx, y: cy }, seats, scale, plateScale, puppets: puppets !== 'none' };
 }
 
 // Every part of the table as a box (x and y are its middle): the timer, and the plate and card of each seat
@@ -131,10 +158,25 @@ export function boxes(layout: TableLayout): Box[] {
   ];
 }
 
+// The puppets, which may be over their own plates
+function heads({ seats, plateScale: s, puppets }: TableLayout): Box[] {
+  if (!puppets) return [];
+  const { puppet, rowPlate, uprightPlate } = SIZES;
+  return seats.map(({ plate: { x, y }, upright }) => ({
+    // The round picture is at the left end of a row, and at the top of an upright plate
+    x: upright ? x : x - (rowPlate.w / 2 - 30) * s,
+    y: y - ((upright ? uprightPlate.h : rowPlate.h) / 2 + puppet.h / 2) * s,
+    w: puppet.w * s, h: puppet.h * s,
+  }));
+}
+
 export function fits(layout: TableLayout, w: number, h: number): boolean {
   const all = boxes(layout);
   const gap = (SIZES.gap * layout.scale) / 2;
   const inside = all.every(p => p.x - p.w / 2 >= 0 && p.x + p.w / 2 <= w && p.y - p.h / 2 >= 0 && p.y + p.h / 2 <= h);
-  return inside && all.every((p, i) => all.slice(i + 1).every(q =>
-    Math.abs(p.x - q.x) >= (p.w + q.w) / 2 + gap || Math.abs(p.y - q.y) >= (p.h + q.h) / 2 + gap));
+  const apart = (p: Box, q: Box, space: number) =>
+    Math.abs(p.x - q.x) >= (p.w + q.w) / 2 + space || Math.abs(p.y - q.y) >= (p.h + q.h) / 2 + space;
+  const above = heads(layout);
+  return inside && all.every((p, i) => all.slice(i + 1).every(q => apart(p, q, gap)))
+    && above.every((head, i) => head.y - head.h / 2 >= 0 && all.every((box, k) => k === 1 + i * 2 || apart(head, box, 0)));
 }

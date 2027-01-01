@@ -3,6 +3,7 @@ import {
   copyOf, count, hangs, other, PHYSICS, step, stoneOf, TABLE, takeShortOnes, WEIGHTS, worthOf,
   type ShuffleboardResult, type Shot, type Stone, type TableState, type Team, type Tell, type Thrown,
 } from '../../../shared/shuffleboard';
+import type { AvatarData } from '../components/Avatar';
 import { closePicture, pick, toward } from '../studio/parts';
 import { createSharpness } from '../studio/sharpness';
 import { createAim, HOW, OTHER_WAY } from './aim';
@@ -10,6 +11,7 @@ import { createCamera, type Cue } from './camera';
 import { createCrowd, CROWD_LAYER } from './crowd';
 import { createEffects } from './effects';
 import { createFalls } from './falls';
+import { createFans } from './fans';
 import { createTable as createFurniture, createWeights } from './furniture';
 import type { Hud, Mood, Sign } from './hud';
 import { clamp, GUTTER, soft, START, type Piece } from './places';
@@ -43,6 +45,8 @@ export interface TablePeople {
   rival: string;
   // The other player is Otto
   solo: boolean;
+  // Who plays on each side
+  teams: readonly [AvatarData, AvatarData];
 }
 
 export interface TableListener {
@@ -95,6 +99,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
   const watcher = createWatcher(scene);
   const crowd = createCrowd(scene);
   const rival = createRival(scene, camera);
+  const fans = createFans(scene, calm);
   const falls = createFalls({
     effects,
     landed() { buzz(14); if (!calm) cue.shake = Math.max(cue.shake, 0.05); },
@@ -107,12 +112,13 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
   let ids = 0;
   const say = (text: string, small?: string, look: Sign['look'] = 'plain') => hud.set({ sign: { id: ++ids, text, small, look } });
   const quiet = () => hud.set({ sign: null });
-  let people: TablePeople = { me: 0, rival: 'Otto', solo: true };
+  let people: Omit<TablePeople, 'teams'> = { me: 0, rival: 'Otto', solo: true };
   const isMine = (team: Team | null) => team === people.me;
   function mood(team: Team, name: Mood) {
     const moods = [...hud.get().moods] as [HudMood, HudMood];
     moods[team] = { id: ++ids, mood: name };
     hud.set({ moods });
+    fans.feel(team, name === 'glad' ? 'glad' : 'sad');
   }
   // Only Otto says something by itself. A friend can use the chat.
   function ottoSays(key: keyof typeof WORDS, chance = 1) {
@@ -202,7 +208,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
       // What counts is told again when everything has stopped
       showCounting(false);
       crowd.hop(0.9 + Math.min(2.6, force * 0.4), (a.x + b.x) / 2, (a.y + b.y) / 2);
-      if (force > 2.2) watcher.feel('wow', 900);
+      if (force > 2.2) { watcher.feel('wow', 900); fans.gasp(); }
       return;
     }
     falls.add(a as Piece);
@@ -221,6 +227,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     cue.live = live;
     cue.started = true;
     cue.kick = force;
+    fans.throws(null);
     sound.push(force);
     effects.dust(live.x, live.y, 10, 1.4);
     const plan = foresee(pieces);
@@ -380,6 +387,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     rival.paint(teamColor(team));
     hud.set({ turn: team, score: state.score, left: leftOf(state) });
     view.look('throw');
+    fans.throws(team);
     listener.shown(state.index);
     const { shot, thrown: told } = await (isMine(team) ? myThrow(state) : theirThrow(state));
 
@@ -524,6 +532,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     }
     mood(winner, 'glad');
     mood(other(winner), 'hurt');
+    fans.win(winner);
     ottoSays(won ? 'lose' : 'win');
     await rest(calm ? 0 : 1500);
     listener.finished(end);
@@ -569,6 +578,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     labels.replaceChildren();
     clearTable();
     effects.still();
+    fans.still();
     hud.reset();
   }
 
@@ -619,7 +629,8 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
   }
   function picture(at: number) {
     request = requestAnimationFrame(picture);
-    const gap = at - last;
+    // The time of the first picture can be before the moment when the table was set going
+    const gap = Math.max(0, at - last);
     last = at;
     if (sharpness.keepUp(gap)) resize();
     // A slow device sees the game at its real speed, but after a single hiccup nothing jumps
@@ -643,6 +654,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     const watching = { dt: real, now, look: seen ? watched.set(seen.x, 0, -seen.y) : null, tense: cue.drama?.on ? 1 : 0, calm };
     watcher.update(watching);
     crowd.update(watching, camera.position);
+    fans.update(watching, camera.position);
     rival.update(now, real, ready.mesh ? ready : null, view.tall);
     view.update(real);
     draw();
@@ -673,12 +685,14 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     begin(state: TableState, who: TablePeople, target: number, { hello = false, over = null }: { hello?: boolean; over?: ShuffleboardResult | null } = {}) {
       stopAll();
       people = who;
+      fans.show(who.teams, who.me);
       table = state;
       layOut(state.stones);
       hud.set({ score: state.score, left: leftOf(state) });
       if (over) {
         view.look('win');
         view.jump();
+        fans.win(over.winner);
         listener.finished(over);
         return;
       }
@@ -687,6 +701,8 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
     },
     // The game has ended, and the table is empty again
     clear: stopAll,
+    // The puppets are made while the players are still in the lobby
+    meet({ teams, me }: TablePeople) { fans.show(teams, me); },
     thrown(thrown: Thrown) {
       news.push(thrown);
       if (waiting?.index === thrown.index) {
@@ -720,6 +736,7 @@ export function createStage(parts: TableParts, hud: Hud, listener: TableListener
       observer.disconnect();
       sound.slide(0);
       aim.dispose();
+      fans.dispose();
       timeline.clear();
       hud.reset();
       closePicture(renderer, scene);

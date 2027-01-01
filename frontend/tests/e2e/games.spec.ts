@@ -275,3 +275,25 @@ test('throws a weight against the bot in shuffleboard', async ({ page, guest }) 
   await page.getByRole('button', { name: 'Rules' }).click();
   await expect(page.getByText('One that hangs over the end is worth 4.')).toBeVisible();
 });
+
+test('makes a puppet, which becomes the profile picture', async ({ page, guest }) => {
+  test.setTimeout(120_000);
+  await page.goto('/profile');
+  await page.getByRole('link', { name: 'Make a puppet' }).click();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Hat', exact: true }).click();
+  await page.getByRole('button', { name: 'Crown' }).click();
+  await expect(page.getByRole('button', { name: 'Crown' })).toHaveAttribute('aria-pressed', 'true');
+  // The small pictures of the hats are drawn one by one
+  await expect(page.locator('.puppet-pic canvas').first()).toBeVisible();
+  await save.click();
+
+  // The page of the profile shows it, and it has been saved on the server
+  await expect(page).toHaveURL(/\/profile/, { timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: guest })).toBeVisible();
+  await expect(page.locator('.profile-header .avatar-img')).toHaveCSS('background-image', /^url\("data:image\/jpeg/);
+  await page.getByRole('link', { name: 'Edit puppet' }).click();
+  await page.getByRole('button', { name: 'Hat', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Crown' })).toHaveAttribute('aria-pressed', 'true');
+});

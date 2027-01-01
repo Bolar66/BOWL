@@ -7,7 +7,7 @@ import { CARD_RATIO } from './faces';
 import { createDeck, type CardPictures, type CardSpot, type OnTable } from './deck';
 import { createPeople, type Chairs, type Seated } from './people';
 import { createPicture } from './picture';
-import { atEdge, placesFor, type Places, type Spot } from './places';
+import { atEdge, placesFor, type HeadSpot, type Places, type Spot } from './places';
 import type { Marker } from './pucks';
 
 // A card table in 3D, seen from the player's own chair, behind the own cards. The game tells what is on the table now, and
@@ -24,7 +24,7 @@ export interface TableScene {
   still: boolean;
   news: string;
   // Where the texts of the page are on the table, by the name in their data-at
-  labels: Record<string, Spot>;
+  labels: Record<string, Spot | HeadSpot>;
   // Where new cards come from, and where the old ones go
   from: OnTable;
   to: OnTable;
@@ -209,7 +209,9 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   function findTexts() {
     texts = [];
     for (const element of labels.querySelectorAll<HTMLElement>('[data-at]')) {
-      const at = shown?.labels[element.dataset.at!];
+      const name = element.dataset.at!;
+      let at: Spot | undefined = shown?.labels[name];
+      if (at && 'head' in at) at = { ...at, y: people.nameHeight(Number(name.replace('seat', ''))) ?? at.y };
       if (at) texts.push({ element, at, half: element.offsetWidth / 2, high: element.offsetHeight, tag: 'seat' in element.dataset });
     }
     putTexts();
@@ -275,7 +277,7 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
     const now = performance.now();
     shown = build(places, view);
     deck.setHome(shown.from, shown.to);
-    people.show(shown.others, places.table, eye);
+    people.show(shown.others, places.table, eye, shown.turn?.angle ?? shown.others.find(({ state }) => state === 'won')?.angle ?? null);
     deck.show(shown.cards, now, atOnce, shown.quiet);
     chips.show(shown.stacks, now, atOnce);
     chips.setMarkers(shown.markers, atOnce);
@@ -295,7 +297,8 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   let round = { frames: 0, ms: 0, count: 0 };
   function frame(at: number) {
     request = requestAnimationFrame(frame);
-    const gap = at - last;
+    // The time of the first picture can be before the moment when the table was set going
+    const gap = Math.max(0, at - last);
     last = at;
     round = { frames: round.frames + 1, ms: round.ms + gap, count: round.count + 1 };
     const draws = !sharpness.plain || round.frames >= PLAIN_FRAMES;
@@ -359,10 +362,13 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
   let running = false;
   let ended = false;
   async function prepare() {
-    const trial = deck.trial();
+    const [card, sitter] = [deck.trial(), people.trial()];
     try { await picture.prepare(); } catch { /* the first picture makes them */ }
+    // The shadows have programs of their own
+    renderer.shadowMap.needsUpdate = true;
     if (!started && !ended) picture.render(0);
-    trial();
+    card();
+    sitter();
   }
   const observer = new ResizeObserver(() => {
     resize();
@@ -396,6 +402,7 @@ export function createStage({ area, labels }: { area: HTMLElement; labels: HTMLE
       area.removeEventListener('pointermove', pointed);
       document.removeEventListener('keydown', byKey);
       deck.dispose();
+      people.dispose();
       place.dispose();
       picture.dispose();
       closePicture(renderer, scene);

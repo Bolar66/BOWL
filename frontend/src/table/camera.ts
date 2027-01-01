@@ -74,8 +74,8 @@ export function createCamera(hud: Hud, cue: Cue, calm: boolean) {
     // The dive follows the weight and not the clock, so the camera comes down in one sweep
     dive = view !== 'follow' ? 0 : near ? 1 : drama?.dive ? soft((drama.star.y - (END - 9)) / 6.8) : 0;
     const atEnd = view === 'end' || (view === 'follow' && arrived && !drama?.dive && !near?.dive);
-    if (view === 'hello') { eyeGoal.set(0, 2.2, -END + 6.5); aimGoal.set(0, 0.7, -END - 2); }
-    else if (view === 'win') { eyeGoal.set(0, tall ? 2.4 : 2.6, -END + (tall ? 5.6 : 5.2)); aimGoal.set(0, tall || low ? -0.9 : -1.5, -END - 2.6); }
+    if (view === 'hello') { eyeGoal.set(0, 2.2, -END + (tall ? 9.4 : 6.5)); aimGoal.set(0, 0.7, -END - 2); }
+    else if (view === 'win') { eyeGoal.set(0, tall ? 2.9 : 2.6, -END + (tall ? 8.6 : 5.2)); aimGoal.set(0, tall || low ? -0.9 : -1.5, -END - 2.6); }
     else if (view === 'replay' && replay) beside(replay);
     else if (atEnd) { eyeGoal.set(0, tall ? 8.3 : 6, -END + (tall ? 7.9 : 6.6)); aimGoal.set(0, 0, -END + (tall ? 1.15 : 0.75)); }
     else behindThrower(view === 'follow' && live ? { x: live.x * 0.3, y: live.y } : { x: 0, y: base });

@@ -69,7 +69,7 @@ export function createShow(studio: Studio, bubble: HTMLElement, myId: number) {
       case 'thrown': {
         const thrower = cast.find(event.from);
         const target = event.to === HOST_ID ? 'host' : event.to === myId ? null : cast.find(event.to);
-        if (target !== undefined) throwing.fling(thrower ? cast.handOf(thrower) : studio.ownHand(), target, event.what);
+        if (target !== undefined) throwing.fling(thrower ? cast.throwFrom(thrower) : studio.ownHand(), target, event.what);
         return;
       }
       case 'topicPicked':

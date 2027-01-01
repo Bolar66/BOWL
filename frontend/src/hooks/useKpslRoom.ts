@@ -24,6 +24,7 @@ export interface Player {
   avatarEmoji?: string | null;
   avatarColor?: string | null;
   avatarImage?: string | null;
+  puppet?: string | null;
 }
 
 export interface RevealResult {

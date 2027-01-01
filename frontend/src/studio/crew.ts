@@ -8,7 +8,7 @@ import type { View } from './cue';
 import { loadFaces, type Person } from './screen';
 import { studioFx } from './sound';
 import type { Studio } from './studio';
-import { createTalk, type Scene } from './talk';
+import { aside, createTalk, type Scene } from './talk';
 
 // What every scene of the show needs: who plays, where the player looks, who leads, and how a scene is started
 
@@ -51,7 +51,6 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
 
   // ---------- Players ----------
   const redrawFaces = () => {
-    cast.list().forEach(c => c.face.redraw());
     boards.redraw();
     set.screen.redraw();
   };
@@ -70,11 +69,12 @@ export function createCrew(studio: Studio, bubble: HTMLElement, myId: number) {
     const { players } = v.room;
     const changed = players.map(p => p.userId).join() !== people.map(p => p.userId).join();
     if (changed) {
-      people.splice(0, people.length, ...players.map(({ userId, username, avatarEmoji, avatarColor, avatarImage }) => ({
-        userId, username, avatarEmoji, avatarColor, avatarImage, me: userId === myId, score: v.shown[userId]?.score ?? 0, locked: false, boost: 0,
+      people.splice(0, people.length, ...players.map(({ userId, username, avatarEmoji, avatarColor, avatarImage, puppet }) => ({
+        userId, username, avatarEmoji, avatarColor, avatarImage, puppet, me: userId === myId, score: v.shown[userId]?.score ?? 0, locked: false, boost: 0,
       })));
       cast.seat(people.filter(p => !p.me));
       loadFaces(people, redrawFaces);
+      if (!alone()) aside(studio.prepare());
     }
     for (const p of people) {
       const shown = v.shown[p.userId];

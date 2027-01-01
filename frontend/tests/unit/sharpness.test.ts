@@ -20,6 +20,26 @@ describe('the sharpness of the 3D pictures', () => {
     expect([sharpness.full, sharpness.plain]).toEqual([false, false]);
   });
 
+  it('a stop at the start of a game does not make the rest of it coarse', () => {
+    const sharpness = made();
+    for (const ms of [240, 200, 240, 180, 240, 240, 240, 240]) sharpness.keepUp(ms);
+    expect(draw(sharpness, 200, 16)).toBe(false);
+    expect(sharpness.ratio).toBe(2);
+  });
+
+  it('a phone that only limits its pictures gets the sharp picture back', () => {
+    const sharpness = made();
+    draw(sharpness, 90, 33);
+    expect(draw(sharpness, 90, 33)).toBe(true);
+    expect([sharpness.ratio, sharpness.full]).toEqual([2, true]);
+    expect(draw(sharpness, 500, 33)).toBe(false);
+  });
+
+  it('an ordinary screen has smooth edges', () => {
+    expect(made(1).ratio).toBe(1.5);
+    expect(made(3).ratio).toBe(2);
+  });
+
   it('coming back to the page changes nothing', () => {
     const sharpness = made();
     for (let i = 0; i < 10; i++) expect(draw(sharpness, 1, 60_000) || draw(sharpness, 5, 16)).toBe(false);

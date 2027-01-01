@@ -14,6 +14,13 @@ describe('computeLayout', () => {
         expect(layout.seats).toHaveLength(count);
         expect(fits(layout, w, h)).toBe(true);
       });
+      it(`${w}×${h} with ${count} players: the puppets have room, or there are none`, () => {
+        const layout = computeLayout(w, h, count, true);
+        expect(fits(layout, w, h)).toBe(true);
+        expect(layout.scale).toBeGreaterThanOrEqual(computeLayout(w, h, count).scale * 0.72);
+        // On the smallest phone there is room for two
+        expect(layout.puppets).toBe(w > 300 || count <= 2);
+      });
     }
   }
 

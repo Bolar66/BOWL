@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AuthError } from '../api/request';
-import { deleteMyAccount, getMyProfile, setPassword, updateMyProfile, type FiftyTwoStats, type FlagStatRow, type HoldemStats, type LastCardStats, type Profile as ProfileData, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
+import { deleteMyAccount, getMyProfile, setPassword, type FiftyTwoStats, type FlagStatRow, type HoldemStats, type LastCardStats, type Profile as ProfileData, type ProfileChanges, type ProfileStats, type StatsRange, type TriviaStatRow } from '../api/profile';
 import AppHeader from '../components/AppHeader';
 import BackLink from '../components/BackLink';
 import FlagStatsPanel from '../components/FlagStatsPanel';
@@ -18,6 +18,7 @@ import StatsPanel from '../components/StatsPanel';
 import TriviaStatsPanel from '../components/TriviaStatsPanel';
 import Modal from '../components/Modal';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useSaveProfile } from '../hooks/useSaveProfile';
 import { setThemePreference, useThemePreference, type ThemePreference } from '../constants/theme';
 import './Lobby.css';
 import './Profile.css';
@@ -30,6 +31,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 
 export default function Profile() {
   const { token, user, setAuth, logout, signOut } = useAuth();
+  const saveProfile = useSaveProfile();
   const theme = useThemePreference();
   usePageTitle('Profile');
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -91,17 +93,8 @@ export default function Profile() {
     setRange(next);
   }
 
-  async function handleSave(changes: Parameters<typeof updateMyProfile>[1]) {
-    const data = await updateMyProfile(token!, changes);
-    setProfile(data.profile);
-    // The username is part of the login token, so the new token is taken into use
-    setAuth(data.token, {
-      id: data.profile.id,
-      username: data.profile.username,
-      avatarEmoji: data.profile.avatarEmoji,
-      avatarColor: data.profile.avatarColor,
-      avatarImage: data.profile.avatarImage,
-    });
+  async function handleSave(changes: ProfileChanges) {
+    setProfile(await saveProfile(changes));
   }
 
   const displayed = profile ?? (user ? { id: user.id, username: user.username, avatarEmoji: user.avatarEmoji ?? null, avatarColor: user.avatarColor ?? null, avatarImage: user.avatarImage ?? null } : null);
@@ -118,8 +111,20 @@ export default function Profile() {
         <div className="split-top">
         {displayed && (
           <ProfileHeader user={profile ?? displayed} badge={profile?.isGuest ? <span className="badge">Guest</span> : undefined}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={!profile}>Edit profile</button>
+            <div className="profile-edit">
+              <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={!profile}>Edit profile</button>
+              {profile?.puppet && <Link to="/puppet" className="btn btn-secondary btn-sm">Edit puppet</Link>}
+            </div>
           </ProfileHeader>
+        )}
+
+        {profile && !profile.puppet && (
+          <section className="card puppet-card">
+            <span className="puppet-card-faces" aria-hidden="true"><i /><i /><i /></span>
+            <h2>Make your own puppet</h2>
+            <p className="muted">Pick a face, hair, a hat and clothes. The puppet becomes your profile picture.</p>
+            <Link to="/puppet" className="btn btn-primary btn-block">Make a puppet</Link>
+          </section>
         )}
 
         {profile?.isGuest && (

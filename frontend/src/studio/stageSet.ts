@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Frame } from './cue';
-import { PAWN } from './contestants';
-import { beam, BONE, drawing, glow, halo, LIME, mat, mesh, random, roundBox, toward } from './parts';
+import { beam, BONE, drawing, glow, halo, LIME, mat, mesh, PAWN, random, roundBox, toward } from './parts';
 import { paintScreen, paintWipe, SCREEN_SIZE, type ScreenState } from './screen';
 import { createSeason, seasonNow } from './seasons';
 

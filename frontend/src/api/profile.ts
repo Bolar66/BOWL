@@ -8,6 +8,8 @@ export interface Profile {
   avatarEmoji: string | null;
   avatarColor: string | null;
   avatarImage: string | null;
+  // The look of the player's puppet as a code (shared/puppet.ts). Missing while an older server is still running.
+  puppet?: string | null;
   email: string | null;
   // A new address waiting for its verification link to be opened (the old one stays in use until then)
   pendingEmail: string | null;
@@ -111,7 +113,7 @@ export function regenerateFriendCode(token: string) {
   return call<{ friendCode: string }>(token, '/friend-code', 'POST');
 }
 
-export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'email' | 'bio' | 'bannerImage'>>
+export type ProfileChanges = Partial<Pick<Profile, 'username' | 'avatarEmoji' | 'avatarColor' | 'avatarImage' | 'puppet' | 'email' | 'bio' | 'bannerImage'>>
   & { currentPassword?: string };
 
 // Changing the e-mail address needs the current password (except for guests)

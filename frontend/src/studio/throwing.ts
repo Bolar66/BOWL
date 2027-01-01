@@ -143,7 +143,7 @@ export function createThrowing(scene: THREE.Scene, camera: THREE.Camera, host: H
     if (what === 'tomato') {
       studioFx.splat();
       mark(target);
-      if (target === 'host') { host.feel('sad', 1800); host.squeeze(-2.4); } else if (target) { target.pawn.rotation.x = -0.55; target.spin = random(-0.5, 0.5); }
+      if (target === 'host') { host.feel('sad', 1800); host.squeeze(-2.4); } else if (target) { target.actor.flash('sad', 1.6); target.pawn.rotation.x = -0.55; target.spin = random(-0.5, 0.5); }
     } else {
       studioFx.pop();
       if (what === 'confetti') burst(place);

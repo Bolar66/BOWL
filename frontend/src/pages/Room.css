@@ -329,13 +329,19 @@
 .seat.winner { background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 0 var(--accent-edge), 0 0 0 4px var(--bg); transition: none; }
 
 .seat-avatar { position: relative; width: 56px; height: 56px; flex-shrink: 0; display: grid; place-items: center; }
+/* The puppet comes out of the round picture, over the edge of the plate (busts.ts) */
+.seat-disc { width: 42px; height: 42px; border-radius: 50%; background: var(--player); }
+.seat-puppet { position: absolute; left: 50%; bottom: 4px; width: 124px; height: 96px; margin-left: -62px; max-width: none; pointer-events: none; }
+.seat-puppet[hidden] { display: none; }
+/* The puppet sits in the ring: the lower half of the ring is in front of it */
+.seat-avatar .front { position: absolute; inset: 0; clip-path: inset(50% 0 0 0); }
 .wins-ring { position: absolute; inset: 0; }
 .wins-ring circle { stroke: var(--border-strong); transition: stroke 0.4s ease; }
 .wins-ring circle.won { stroke: var(--accent-line); }
 .seat.winner .wins-ring circle { stroke: rgba(20, 23, 15, 0.25); }
 .seat.winner .wins-ring circle.won { stroke: var(--accent-ink); }
 
-.seat-tag { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
+.seat-tag { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
 .seat-name { font-size: 14px; font-weight: 600; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat-meta { display: flex; align-items: center; gap: 8px; height: 14px; }
 .seat-status { font-size: 13px; color: var(--warn); }

@@ -10,7 +10,7 @@ vi.mock('../../src/table/stage', () => ({
   createStage: ({ area }: { area: HTMLElement }, hud: unknown) => {
     stage.hud = hud;
     area.prepend(document.createElement('canvas'));
-    const names = ['begin', 'clear', 'thrown', 'over', 'aimed', 'setSpin', 'letGo', 'dispose'];
+    const names = ['begin', 'clear', 'meet', 'thrown', 'over', 'aimed', 'setSpin', 'letGo', 'dispose'];
     const calls = Object.fromEntries(names.map(name => [name, () => { stage.calls.push(name); }]));
     return { ...calls, setActive: (active: boolean) => { stage.calls.push(active ? 'runs' : 'rests'); } };
   },
@@ -48,7 +48,7 @@ it('tells the table what happens, and rests during a pause', async () => {
   const { update } = await open(now);
   expect(stage.calls).toContain('runs');
   for (const type of ['started', 'thrown', 'aim', 'over', 'sync', 'lobby'] as const) tell({ type } as TableEvent, now);
-  expect(stage.calls.slice(-6)).toEqual(['begin', 'thrown', 'aimed', 'over', 'begin', 'clear']);
+  expect(stage.calls.slice(-7)).toEqual(['begin', 'thrown', 'aimed', 'over', 'begin', 'clear', 'meet']);
   update(view({ paused: { byName: 'Ville', ready: [], total: 2, goOnInMs: null } }));
   expect(stage.calls.at(-1)).toBe('rests');
 });

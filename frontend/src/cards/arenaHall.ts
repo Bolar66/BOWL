@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { PAWN } from '../studio/contestants';
-import { beam, drawing, halo, mat, mesh } from '../studio/parts';
+import { beam, drawing, halo, mat, mesh, PAWN } from '../studio/parts';
 import { FLOOR, type Places } from './places';
 import { openScene, SPONSORS } from './sponsors';
 import { clamp, dice, saved, type Pen } from './sponsors/pen';

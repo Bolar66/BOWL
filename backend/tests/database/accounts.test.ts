@@ -10,6 +10,7 @@ import { clearTrouble, countTrouble } from '../../src/monitoring/alerts';
 import { cleanFault, purgeOldFaults, saveFault } from '../../src/monitoring/clientFaults';
 import { purgeOldSecurityEvents } from '../../src/security/events';
 import { api, enter, guest, member, newName, ok, open, useRealServer } from './helpers';
+import { DEFAULT_LOOK, writeLook } from '../../../shared/puppet';
 
 const mailer = vi.hoisted(() => ({
   sendMail: vi.fn(async (_to: string, _subject: string, _text: string) => {}), mailAvailable: () => true, checkMail: async () => {},
@@ -205,6 +206,17 @@ describe('accounts in a real database', () => {
     // The other device stays logged in
     await ok('/profile/me', { method: 'PATCH', token: other, body: { bio: 'Hello', avatarEmoji: null } });
     expect((await ok('/profile/friend-code', { method: 'POST', token: other })).friendCode).toMatch(/\w{3}/);
+  });
+
+  it('a puppet is saved, changed and taken away', async () => {
+    const { token } = await member();
+    const puppet = async () => (await ok('/profile/me', { token })).profile.puppet as string | null;
+    expect(await puppet()).toBeNull();
+    for (const look of [writeLook(DEFAULT_LOOK), writeLook({ ...DEFAULT_LOOK, hat: 'wizard', height: 5 }), null]) {
+      const { profile } = await ok('/profile/me', { method: 'PATCH', token, body: { puppet: look } });
+      expect(profile.puppet).toBe(look);
+      expect(await puppet()).toBe(look);
+    }
   });
 
   it('feedback is deleted with the account', async () => {

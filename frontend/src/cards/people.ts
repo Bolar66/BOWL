@@ -1,17 +1,22 @@
 import * as THREE from 'three';
+import { writeLook } from '../../../shared/puppet';
 import type { AvatarData } from '../components/Avatar';
-import { colorOf } from '../constants/players';
-import { PAWN } from '../studio/contestants';
-import { BONE, drawing, mesh, roundPatch, toward } from '../studio/parts';
-import { drawFace, loadFaces } from '../studio/screen';
+import { createActor, type Actor, type Feeling, type Gesture, type Sight } from '../puppet/acting';
+import { lookOf } from '../puppet/cast';
+import { makeModel, makePuppet, type Puppet } from '../puppet/puppet';
+import { inGame } from '../puppet/sewing';
+import { mesh, toward } from '../studio/parts';
 import { atEdge, RAIL, type Oval } from './places';
-import { glaze, gold, leather } from './surfaces';
+import { gold, leather } from './surfaces';
 
-// The other players: porcelain game pieces with golden rings, each with their own face, in leather chairs behind the edge of
-// the table
+// The other players: their puppets, in chairs behind the edge of the table
 
-const HEAD = 0.37;
-const SCALE = 0.66;
+const SCALE = 0.55;
+const BASE = -0.2;
+// The name of a player floats this much above the hat
+const ABOVE = 0.2;
+// They look a little up at the camera even when they look straight ahead
+const TILT = 0.16;
 
 export interface Seated {
   who: AvatarData;
@@ -22,19 +27,29 @@ export interface Seated {
   acting: boolean;
   // In the shade, so that the one whose turn it is stands out
   aside?: boolean;
+  // What the player did last. A new key is a new thing, and it is shown once.
+  did?: { key: string; gesture: Gesture; wait?: number } | null;
+  // How the player feels. The winner is glad without it.
+  feels?: Feeling;
 }
 
-interface Pawn {
-  body: THREE.Group;
+// Whom the puppets look at: the angle of the seat whose turn it is, 180 is the player's own seat, and null is nobody
+export type Watched = number | null;
+
+interface Sitting {
+  puppet: Puppet;
+  actor: Actor;
   chair: THREE.Group;
-  head: THREE.Mesh;
-  skins: THREE.MeshPhysicalMaterial[];
-  front: THREE.MeshBasicMaterial;
-  color: THREE.Color;
   seat: Seated;
+  // Which puppet this is
+  made: string;
   lean: number;
   light: number;
   phase: number;
+  // Which way it is turned when it does nothing
+  turn: number;
+  // What it may look at for a moment
+  sights: Sight[];
 }
 
 // The back of a chair: a round shield that bends around the player, with a golden cord along its edge
@@ -75,95 +90,127 @@ function woodenBack() {
 }
 export type Chairs = 'leather' | 'wood';
 
-const look = ({ avatarColor, avatarEmoji, avatarImage, username }: AvatarData) => [avatarColor, avatarEmoji, avatarImage, username].join();
+const madeOf = (who: AvatarData) => writeLook(lookOf(who));
 
 export function createPeople(scene: THREE.Scene, calm: boolean, chairs: Chairs) {
-  const pawns = new Map<number, Pawn>();
+  const all = new Map<number, Sitting>();
+  const model = makeModel();
   let moving = true;
-  const shape = new THREE.LatheGeometry(PAWN, 36);
-  const ball = new THREE.SphereGeometry(HEAD, 32, 22);
-  const patch = roundPatch(HEAD, 0.3);
   const chair = chairs === 'leather' ? chairShapes() : null;
   const spindles = chairs === 'wood' ? woodenBack() : [];
   const oak = new THREE.MeshPhysicalMaterial({ color: '#9A5F34', roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.7 });
   const [hide, metal] = [leather(3, 3), gold()];
   hide.color.set('#1C2138');
   hide.envMapIntensity = 2;
-  // Around the face, the neck and the foot
-  const rings = [
-    { shape: new THREE.TorusGeometry(0.302, 0.02, 14, 56), y: 1.03, z: 0.218, flat: false },
-    { shape: new THREE.TorusGeometry(0.19, 0.03, 12, 40), y: 0.745, z: 0, flat: true },
-    { shape: new THREE.TorusGeometry(0.352, 0.022, 12, 48), y: 0.06, z: 0, flat: true },
-  ];
 
-  function build(seat: Seated): Pawn {
-    const color = new THREE.Color(colorOf(seat.who));
-    const body = new THREE.Group();
-    body.scale.setScalar(SCALE);
-    const skins = [glaze(null, `#${color.getHexString()}`), glaze(null, `#${color.getHexString()}`)];
-    mesh(shape, skins[0]!, body);
-    const head = mesh(ball, skins[1]!, body, [0, 1.03, 0]);
-    const face = drawing(256, 256, g => drawFace(g, seat.who, 128, 128, 122, BONE));
-    face.redraw();
-    loadFaces([seat.who], () => face.redraw());
-    const front = new THREE.MeshBasicMaterial({ map: face.texture, transparent: true });
-    mesh(patch, front, head, [0, 0, 0], false);
-    for (const { shape: round, y, z, flat } of rings) {
-      const band = flat ? mesh(round, metal, body, [0, y, z]) : mesh(round, metal, head, [0, 0, z]);
-      if (flat) band.rotation.x = Math.PI / 2;
-    }
-    const seatBack = new THREE.Group();
+  function build(seat: Seated): Sitting {
+    const look = lookOf(seat.who);
+    const puppet = makePuppet(look, { pose: 'cards', quality: inGame() });
+    puppet.group.scale.setScalar(SCALE);
+    const back = new THREE.Group();
     if (chair) {
-      mesh(chair.pad, hide, seatBack);
-      mesh(chair.cord, metal, seatBack, [0, 0, 0], false);
+      mesh(chair.pad, hide, back);
+      mesh(chair.cord, metal, back, [0, 0, 0], false);
     }
-    for (const part of spindles) mesh(part, oak, seatBack);
-    scene.add(body, seatBack);
-    return { body, chair: seatBack, head, skins, front, color, seat, lean: 0, light: 1, phase: Math.random() * 6 };
+    for (const part of spindles) mesh(part, oak, back);
+    scene.add(puppet.group, back);
+    const actor = createActor(puppet, { calm, tilt: TILT });
+    return { puppet, actor, chair: back, seat, made: writeLook(look), lean: 0, light: 1, phase: Math.random() * 6, turn: 0, sights: [] };
   }
-  function remove(id: number, { body, chair: back, skins, front }: Pawn) {
-    scene.remove(body, back);
-    for (const skin of skins) skin.dispose();
-    front.map?.dispose();
-    front.dispose();
-    pawns.delete(id);
+  function remove(id: number, { puppet, chair: back }: Sitting) {
+    scene.remove(puppet.group, back);
+    puppet.dispose();
+    all.delete(id);
+  }
+
+  // Everybody looks mostly at the one whose turn it is, and that one at the cards on the table. Now and then they look at their
+  // own cards, at each other, and at the player. To look at the player all the time would be staring.
+  const ahead = new THREE.Vector3();
+  const faceAt = ({ puppet: { group, head } }: Sitting) => new THREE.Vector3(group.position.x, BASE + head.position.y * SCALE, group.position.z);
+  function watch(one: Sitting, watched: Watched, table: Oval, eye: THREE.Vector3) {
+    const { seat, actor } = one;
+    const own = one.puppet.group.position;
+    const between = (share: number, y: number) => new THREE.Vector3(THREE.MathUtils.lerp(own.x, table.x, share), y, THREE.MathUtils.lerp(own.z, table.z, share));
+    one.sights = [{ at: between(0.35, 0.25), kind: 'thing' }, { at: between(1, 0.1), kind: 'thing' }, { at: eye.clone(), kind: 'player' }];
+    for (const other of all.values()) if (other !== one) one.sights.push({ at: faceAt(other), kind: 'puppet' });
+    if (seat.state === 'won') actor.lookAt(eye, one.sights);
+    else if (seat.acting) actor.lookAt(between(0.5, 0.35), one.sights);
+    // In front of the player are the cards that everybody waits for
+    else if (watched !== null) { const { x, z } = atEdge(table, watched, watched === 180 ? -0.5 : RAIL); actor.lookAt(ahead.set(x, watched === 180 ? 0.2 : 0.6, z), one.sights); }
+    else actor.lookAt(between(1, 0.3), one.sights);
+  }
+
+  // What the others think about what somebody just did. Nobody does it at the same moment, and not everybody does anything.
+  const BIG: Partial<Record<Gesture, number>> = { slap: 0.75, push: 0.3, wave: 0.5 };
+  function react(to: Sitting, { gesture, wait = 0 }: NonNullable<Seated['did']>) {
+    const after = wait / 1000;
+    if (gesture === 'slap') to.actor.flash('sly', 1.8, after + 0.6);
+    if (gesture === 'fold') to.actor.flash('sad', 1.5, after + 0.2);
+    if (gesture === 'wave') to.actor.talk(1.1);
+    for (const one of all.values()) {
+      if (one === to || one.seat.state === 'away' || Math.random() > (BIG[gesture] ?? 0)) continue;
+      one.actor.flash(gesture === 'wave' ? 'tense' : Math.random() < 0.7 ? 'wow' : 'sly', 1.2 + Math.random() * 0.6, after + 0.35 + Math.random() * 0.4);
+    }
+  }
+  function applaud(winner: Sitting) {
+    for (const one of all.values()) if (one !== winner && one.seat.state !== 'away' && Math.random() < 0.6) one.actor.play('clap', 1.2 + Math.random());
   }
 
   return {
-    show(seats: readonly Seated[], table: Oval, eye: THREE.Vector3) {
+    show(seats: readonly Seated[], table: Oval, eye: THREE.Vector3, watched: Watched = null) {
       const here = new Set(seats.map(s => s.who.userId));
-      for (const [id, pawn] of pawns) if (!here.has(id)) remove(id, pawn);
+      for (const [id, one] of all) if (!here.has(id)) remove(id, one);
       for (const seat of seats) {
-        let pawn = pawns.get(seat.who.userId);
-        if (pawn && look(pawn.seat.who) !== look(seat.who)) { remove(seat.who.userId, pawn); pawn = undefined; }
-        if (!pawn) pawns.set(seat.who.userId, pawn = build(seat));
-        pawn.seat = seat;
-        const { x, z } = atEdge(table, seat.angle, RAIL + 0.16);
-        pawn.body.position.set(x, -0.12, z);
-        // They turn half to the middle of the table and half to the player, and look up at the camera
-        pawn.body.rotation.y = Math.atan2(eye.x - x, eye.z - z) * 0.55 + Math.atan2(table.x - x, table.z - z) * 0.45;
-        pawn.head.rotation.x = -0.34;
+        let one = all.get(seat.who.userId);
+        if (one && one.seat.who.puppet !== seat.who.puppet && one.made !== madeOf(seat.who)) { remove(seat.who.userId, one); one = undefined; }
+        const isNew = !one;
+        if (!one) all.set(seat.who.userId, one = build(seat));
+        // What was done before the player came to the table is not shown again
+        const did = !isNew && seat.did && seat.did.key !== one.seat.did?.key ? seat.did : null;
+        const wins = !isNew && seat.state === 'won' && one.seat.state !== 'won';
+        one.seat = seat;
+        if (did) { one.actor.play(did.gesture, (did.wait ?? 0) / 1000); react(one, did); }
+        if (wins) applaud(one);
+        const { x, z } = atEdge(table, seat.angle, RAIL + 0.2);
+        const { group } = one.puppet;
+        group.position.set(x, BASE, z);
+        // They turn half to the middle of the table and half to the player
+        one.turn = Math.atan2(eye.x - x, eye.z - z) * 0.5 + Math.atan2(table.x - x, table.z - z) * 0.5;
         const behind = atEdge(table, seat.angle, RAIL + 0.52);
-        pawn.chair.position.set(behind.x, -0.1, behind.z);
-        pawn.chair.rotation.y = Math.atan2(table.x - behind.x, table.z - behind.z);
+        one.chair.position.set(behind.x, -0.1, behind.z);
+        one.chair.rotation.y = Math.atan2(table.x - behind.x, table.z - behind.z);
+        one.actor.feel(seat.state === 'away' ? 'asleep' : seat.state === 'won' ? 'glad' : seat.feels ?? 'plain');
+        one.actor.cheer(seat.state === 'won');
+        one.actor.ponder(seat.acting);
       }
+      for (const one of all.values()) watch(one, watched, table, eye);
     },
+    // Puts the model under the table for the first picture, which nobody sees
+    trial() {
+      model.group.scale.setScalar(0.2);
+      model.group.position.y = -0.9;
+      scene.add(model.group);
+      return () => { scene.remove(model.group); };
+    },
+    // How high the name of a player is, above the hair or the hat
+    nameHeight: (id: number) => { const one = all.get(id); return one ? BASE + one.puppet.tall * SCALE + ABOVE : null; },
     get moving() { return moving; },
     update(t: number, dt: number) {
       moving = false;
-      for (const pawn of pawns.values()) {
-        const { state, acting } = pawn.seat;
-        const goal = state === 'out' || state === 'away' ? -0.2 : acting ? 0.16 : 0;
-        if (Math.abs(goal - pawn.lean) > 0.004 || state === 'won') moving = true;
-        pawn.lean = toward(pawn.lean, goal, 6, dt);
-        pawn.light = toward(pawn.light, state === 'out' ? 0.42 : state === 'away' ? 0.2 : pawn.seat.aside ? 0.45 : 1, 6, dt);
-        pawn.body.rotation.x = pawn.lean;
-        const hop = state === 'won' && !calm ? Math.abs(Math.sin(t * 6 + pawn.phase)) * 0.16 : 0;
-        pawn.body.position.y = -0.12 + hop + (calm ? 0 : Math.sin(t * 1.4 + pawn.phase) * 0.008);
-        for (const skin of pawn.skins) skin.color.copy(pawn.color).multiplyScalar(pawn.light);
-        pawn.front.color.setScalar(0.25 + pawn.light * 0.75);
+      for (const one of all.values()) {
+        const { seat: { state, acting, aside }, actor, puppet } = one;
+        const goal = state === 'out' || state === 'away' ? -0.16 : acting ? 0.12 : 0;
+        if (Math.abs(goal - one.lean) > 0.004 || (state === 'won' && !calm) || actor.busy) moving = true;
+        one.lean = toward(one.lean, goal, 6, dt);
+        one.light = toward(one.light, state === 'out' ? 0.5 : state === 'away' ? 0.3 : aside ? 0.58 : 1, 6, dt);
+        const hop = state === 'won' && !calm ? Math.abs(Math.sin(t * 6 + one.phase)) * 0.12 : 0;
+        puppet.group.position.y = BASE + hop;
+        actor.update(t, dt);
+        puppet.group.rotation.set(one.lean + actor.lean, one.turn + actor.turn, actor.sway, 'YXZ');
+        puppet.light(one.light);
       }
     },
+    dispose() { model.dispose(); for (const [id, one] of all) remove(id, one); },
   };
 }
 export type People = ReturnType<typeof createPeople>;

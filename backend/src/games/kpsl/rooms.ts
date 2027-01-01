@@ -106,8 +106,8 @@ export function emitToRoom(room: KpslRoom, event: string, data?: object) {
 
 // What the players see of each other. The rest of a player is for the server only, such as the id of the connection.
 export function publicPlayers(room: KpslRoom) {
-  return room.players.map(({ userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage }) => ({
-    userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage,
+  return room.players.map(({ userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage, puppet }) => ({
+    userId, username, isHost, isConnected, isBot, avatarEmoji, avatarColor, avatarImage, puppet,
   }));
 }
 

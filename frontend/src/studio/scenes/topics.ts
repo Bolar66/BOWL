@@ -80,7 +80,7 @@ export function topicsScenes(crew: Crew) {
     if (c) cast.hop(c, 3);
     if (!balls.isUp(topic)) { ball.setPot(pots[topic]); return; }
     ball.look = true;
-    aside(balls.toss(c ? cast.handOf(c) : studio.ownHand(), ball.group.position, true).then(() => {
+    aside(balls.toss(c ? cast.throwFrom(c) : studio.ownHand(), ball.group.position, true).then(() => {
       ball.setPot(pots[topic]);
       studioFx.grab();
       setTimeout(() => { ball.look = false; }, 420);
@@ -89,7 +89,7 @@ export function topicsScenes(crew: Crew) {
   function chipHidden(userId: number) {
     const c = cast.find(userId);
     if (c) cast.hop(c, 3);
-    aside(balls.toss(c ? cast.handOf(c) : studio.ownHand(), IN_BOWL, false).then(() => { host.squeeze(2.4); studioFx.tick(-6); }));
+    aside(balls.toss(c ? cast.throwFrom(c) : studio.ownHand(), IN_BOWL, false).then(() => { host.squeeze(2.4); studioFx.tick(-6); }));
     if (!c || talk.isSpeaking()) return;
     host.feel('sly', 2400);
     aside(talk.scene().remark(pick(['secret-1', 'secret-2'] as const), `${c.who.username} hid a chip. Where did it go?`));

@@ -4,6 +4,7 @@ import { createBoards } from './boards';
 import { createContestants, createSpotlight } from './contestants';
 import { createCue, type Frame } from './cue';
 import { createHost, HOST_PLACE } from './host';
+import { makeModel, type Puppet } from '../puppet/puppet';
 import { closePicture, forgetHaze, glide, toward } from './parts';
 import { createSharpness } from './sharpness';
 import { beatAt } from './sound';
@@ -43,7 +44,7 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   const set = createStageSet(scene, renderer, boards.own, calm);
   const host = createHost(scene);
   const balls = createBalls(scene, host);
-  const cast = createContestants(scene);
+  const cast = createContestants(scene, calm);
   const updateSpotlight = createSpotlight(scene);
   // Where the player stands and catches things
   const ownHand = () => new THREE.Vector3(0, 1.7, set.own.group.position.z - 0.2);
@@ -154,9 +155,9 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     else if (view === 'player' && focus) {
       const { position: { x, z: depth }, rotation, scale } = focus.group;
       const a = rotation.y * 0.7;
-      const distance = a ? (wide ? 3.5 : 4.1) * scale.x : 2.95;
+      const distance = a ? (wide ? 3.5 : 4.1) * scale.x : 3.2;
       eyeGoal.set(x + Math.sin(a) * distance, focus.home + 1.75, depth + Math.cos(a) * distance);
-      aimGoal.set(x, focus.home + (wide ? 1.05 : 0.8), depth);
+      aimGoal.set(x, focus.home + (wide ? 1.42 : 1.1), depth);
     } else {
       eyeGoal.set(0, 2.75, z);
       aimGoal.set(Math.sin(turn) * 9, wide ? 2.2 : 2.62, z - Math.cos(turn) * 9);
@@ -242,8 +243,23 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
   }
 
   // ---------- One picture ----------
+  // The programs of the puppets are made while the players are still in the lobby, so that the show does not begin with a stop
+  let model: Puppet | null = null;
+  let shown = false;
+  async function prepare() {
+    if (model) return;
+    model = makeModel();
+    // Behind the big screen
+    model.group.position.set(0, SCREEN.y - 1, SCREEN.z - 1);
+    scene.add(model.group);
+    try { await renderer.compileAsync(scene, camera); } catch { /* the first picture makes them */ }
+    if (!shown && !ended) renderer.render(scene, camera);
+    scene.remove(model.group);
+  }
+
   let last = performance.now();
   let request = 0;
+  let ended = false;
   function picture(now: number) {
     request = requestAnimationFrame(picture);
     if (sharpness.keepUp(now - last)) resize();
@@ -295,10 +311,12 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
     setActive(active: boolean) {
       cancelAnimationFrame(request);
       if (!active) return;
+      shown = true;
       resize();
       last = performance.now();
       request = requestAnimationFrame(picture);
     },
+    prepare,
     ownHand,
     throwing,
     // The boards change their size with the number of players
@@ -313,7 +331,9 @@ export function createStudio(container: HTMLElement, bubble: HTMLElement) {
       return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height };
     },
     dispose() {
+      ended = true;
       cancelAnimationFrame(request);
+      model?.dispose();
       observer.disconnect();
       closePicture(renderer, scene);
     },

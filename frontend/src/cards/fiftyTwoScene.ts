@@ -5,7 +5,8 @@ import { chance, fan } from './fan';
 import { handTop, placeHand } from './fiftyTwoHand';
 import { layoutOf, RISE } from './hand';
 import { BOWL, sideBowl } from './kitchenTable';
-import { atEdge, seatAngles, type Places, type Spot } from './places';
+import type { Seated } from './people';
+import { aboveHead, atEdge, seatAngles, type Places, type Spot } from './places';
 import type { Build, TableScene } from './stage';
 
 // Tells the table what a game of 52 looks like: the hands, the trick in the middle, and the cards that have been played in front
@@ -60,6 +61,13 @@ function dealerAt({ table, tall }: Places, angle: number): Spot {
   return atEdge(table, angle + side * (Math.abs(angle) > 50 ? 17 : 19), -0.3);
 }
 
+// What a player did last, for their puppet
+function lastDeed(news: FiftyTwoView['news'], id: number): Seated['did'] {
+  const item = [...news].reverse().find(n => 'by' in n && n.by === id);
+  if (!item) return null;
+  return { key: String(item.n), gesture: item.kind === 'play' ? 'throw' : item.kind === 'say' ? (item.pass ? 'knock' : 'wave') : 'take' };
+}
+
 export const buildFiftyTwo = (table: FiftyTwoTable): Build => (places, view): TableScene => {
   const { phase, view: game, mine, myId, who, up, only } = table;
   const { tall, small } = places;
@@ -108,7 +116,7 @@ export const buildFiftyTwo = (table: FiftyTwoTable): Build => (places, view): Ta
       game.played[id]?.filter(card => !inTrick.has(card)).forEach((card, i) => cards.push({ key: key(card), face: card, up: true, size: small * 0.8, look: 'aside', move: 'slide', at: playedAt(places, angle, i) }));
     }
     // Above the head, so that nothing on the table is covered
-    labels[`seat${id}`] = { ...atEdge(places.table, angle, 0.5), y: 1.02 };
+    labels[`seat${id}`] = aboveHead(places, angle);
   });
 
   // The trick: the card that is taking it is bright, and the others are in the shade
@@ -153,7 +161,8 @@ export const buildFiftyTwo = (table: FiftyTwoTable): Build => (places, view): Ta
   return {
     others: others.map((id, k) => ({
       who: who(id), angle: angles[k]!, acting: acting === id, aside: acting !== null && acting !== id,
-      state: wins(id) ? 'won' : who(id).connected === false ? 'away' : 'in',
+      state: wins(id) ? 'won' : who(id).connected === false ? 'away' : 'in', did: lastDeed(game.news, id),
+      feels: phase === 'over' ? 'sad' : game.helped.includes(id) ? 'asleep' : leading === id ? 'glad' : 'plain',
     })),
     cards, stacks: [], markers: { dealer: dealerAt(places, angleOf(game.dealer)) }, labels,
     turn: acting === null ? null : { angle: angleOf(acting), left: 1 },

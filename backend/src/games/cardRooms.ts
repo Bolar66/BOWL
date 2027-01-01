@@ -114,6 +114,7 @@ export function createCardRooms<Room extends CardRoom, View, Own>({ name, prefix
         avatarEmoji: p.avatarEmoji,
         avatarColor: p.avatarColor,
         avatarImage: p.avatarImage,
+        puppet: p.puppet,
         isBot: false,
         connected: p.sockets.size > 0,
       })),

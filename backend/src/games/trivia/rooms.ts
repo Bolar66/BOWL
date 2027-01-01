@@ -210,6 +210,7 @@ export function roomInfo(room: Room) {
       avatarEmoji: p.avatarEmoji,
       avatarColor: p.avatarColor,
       avatarImage: p.avatarImage,
+      puppet: p.puppet,
       connected: p.sockets.size > 0,
       score: p.score,
       streak: p.streak,

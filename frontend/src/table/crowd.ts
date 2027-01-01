@@ -10,7 +10,8 @@ const COLORS = ['#6BB8FF', '#FF8A5C', '#D4FF3A', '#C79BFF', '#FFC94D', '#7ADB8F'
 export const CROWD_LAYER = 1;
 
 // Each has a place across the table and along it, and a size
-const BEHIND = [[-2, 0.24], [2.02, 0.27], [-2.56, 0.3], [2.6, 0.25]] as const;
+// The puppets of the players are between the bowl and these (fans.ts)
+const BEHIND = [[-2.84, 0.27], [2.86, 0.24]] as const;
 const LEFT = [[-27.7, 0.24], [-26.75, 0.3], [-25.6, 0.22], [-24.75, 0.28], [-23.3, 0.25], [-21.9, 0.3]] as const;
 const RIGHT = [[-27.8, 0.29], [-26.8, 0.22], [-26.05, 0.27], [-24.6, 0.24], [-23.7, 0.3], [-22, 0.23]] as const;
 const PLACES = [
