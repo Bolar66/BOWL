@@ -12,6 +12,7 @@ Rooms live in memory, so every release ended the games that were running. An une
 - When the server stops, the rooms that somebody is in are written to the table `saved_rooms` in one query. This happens on a release and also after an error that nothing caught, and after such an error the process ends so that it is started again.
 - The devices of the players connect again by themselves. The new server takes a room from the table when the first of its players comes back, and deletes the row. What nobody comes back for in 5 minutes is deleted.
 - A quiz game is paused over the restart and goes on 1.5 seconds after the last player is back, or after 20 seconds without the missing ones. In rock-paper-scissors the interrupted round starts again.
+- On a release the old server tells it to the devices first (`server:updating`). The menus then show that BOWL is being updated until there is a connection again, and a game shows a note instead of a pause.
 - What a room waits for is a name and not a function (`games/clock.ts`), so a room is plain data. A version number in each game's `keepRooms` is raised when the shape of a room changes in a way that an old room would break.
 
 ## Alternatives

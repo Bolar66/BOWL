@@ -27,7 +27,7 @@ interface RoomInfo {
   phase: Phase;
   settings: QuizSettings;
   players: FlagPlayer[];
-  paused: { byName: string; ready: number[]; total: number; goOnInMs: number | null } | null;
+  paused: { byName: string; byRestart?: boolean; ready: number[]; total: number; goOnInMs: number | null } | null;
   practice: number | null;
 }
 

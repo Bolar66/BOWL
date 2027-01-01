@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Socket } from 'socket.io-client';
 import { MAX_CONNECTIONS } from '../../src/realtime/connectionLimit';
+import { tellAboutUpdate } from '../../src/realtime/socketServer';
 import { closeAllSockets, connectAs, sleep, startServer, waitFor } from './helpers';
 import { defaultQuery, lobbyGames, poolMock } from './mocks';
 
@@ -21,6 +22,15 @@ const openMany = async (count: number, userId: number, namespace: string) => {
   for (let i = 0; i < count; i++) sockets.push(await connectAs(url, userId, 'Ville', namespace));
   return sockets;
 };
+
+// Otherwise the players would only see that the connection is lost
+it('everybody is told when the server is being updated', async () => {
+  const { io } = await import('../../src/index');
+  const sockets = await Promise.all(['', '/flags', '/trivia', '/shuffleboard', '/knockout', '/last-card', '/fifty-two', '/holdem', '/presence'].map(namespace => connectAs(url, 5, 'Aino', namespace)));
+  const told = Promise.all(sockets.map(socket => waitFor(socket, 'server:updating')));
+  tellAboutUpdate(io);
+  await told;
+});
 
 describe('the connections of one player', () => {
   it.each(['', '/flags', '/trivia', '/presence'])('the oldest is closed when there are too many (%s)', async namespace => {
