@@ -1,18 +1,33 @@
 import * as THREE from 'three';
 import type { Frame } from './cue';
-import { beam, blob, BONE, china, drawing, fit, font, glow, halo, INK, LIME, mat, mesh, random, roundPatch, toward, type Drawing } from './parts';
-import { colorOfPerson, drawFace, type Person } from './screen';
+import { HOST_PLACE } from './host';
+import { createActor, type Actor, type Feeling, type Sight } from '../puppet/acting';
+import { lookOf } from '../puppet/cast';
+import { makePuppet, type Puppet } from '../puppet/puppet';
+import { inGame, type P3 } from '../puppet/sewing';
+import { beam, blob, BONE, drawing, fit, font, glow, halo, INK, LIME, mat, mesh, random, toward, type Drawing } from './parts';
+import { colorOfPerson, type Person } from './screen';
 
-// The other players: game pieces in their own colours, each with their own face, behind their podiums
+// The other players: their puppets, behind their podiums
 
-const HEAD = 0.37;
-export const PAWN = [[0.001, 0], [0.34, 0], [0.36, 0.08], [0.3, 0.16], [0.2, 0.42], [0.15, 0.66], [0.2, 0.74], [0.001, 0.78]].map(([x, y]) => new THREE.Vector2(x, y));
+// How big a puppet is, and how high it may reach with its hat, so that it does not cover the big screen
+const SCALE = 0.56;
+const HIGH = 1.42;
+// How much of its height is left of a hop: somebody without legs must not fly
+const HOP = 0.42;
+// How high the puppet is behind the podium, so that its hands are on it
+const BASE = 0.92;
+// The camera is a little above them
+const TILT = 0.1;
+const ON_PODIUM: P3 = [0.33, 0.6, 0.48];
+// A jump that is this fast is a jump for joy
+const GLAD_SPEED = 3.2;
 
 // Where they stand: an arch around the host, higher towards the middle, so that nobody is behind anybody. With few
 // players everyone is bigger. [side, height, depth, turn]
 type Seat = [number, number, number, number];
 const SEATS: Record<string, Seat> = {
-  mid: [0, 1.78, -4.7, 0], inL: [-2.02, 0.8, -3.2, 0.26], inR: [2.02, 0.8, -3.2, -0.26], outL: [-3.02, 0.2, -1.55, 0.5], outR: [3.02, 0.2, -1.55, -0.5],
+  mid: [0, 1.6, -4.7, 0], inL: [-2.02, 0.8, -3.2, 0.26], inR: [2.02, 0.8, -3.2, -0.26], outL: [-3.02, 0.2, -1.55, 0.5], outR: [3.02, 0.2, -1.55, -0.5],
 };
 const PLACES: string[][] = [[], ['mid'], ['inL', 'inR'], ['inL', 'mid', 'inR'], ['outL', 'inL', 'inR', 'outR'], ['outL', 'inL', 'mid', 'inR', 'outR']];
 
@@ -20,12 +35,14 @@ export interface Contestant {
   who: Person;
   group: THREE.Group;
   pawn: THREE.Group;
-  head: THREE.Mesh;
+  puppet: Puppet;
+  actor: Actor;
+  // The middle of the head, for what sticks to the face
+  head: THREE.Group;
   lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   shine: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   // Shows the score, or for a moment what the question gave
   plate: Drawing<[number, string?]>;
-  face: Drawing<[]>;
   // The place on the stage, and the height of the platform
   home: number;
   // Jumping: height, speed and until when it goes on
@@ -70,7 +87,7 @@ function throwAway(object: THREE.Object3D) {
   });
 }
 
-export function createContestants(scene: THREE.Scene) {
+export function createContestants(scene: THREE.Scene, calm: boolean) {
   const cast = new Map<number, Contestant>();
 
   // The leader wears a crown
@@ -90,15 +107,16 @@ export function createContestants(scene: THREE.Scene) {
     // The light on the floor of the own stand
     halo(group, color, [2.6, 2.6], 0.16, [0, 0.02, -0.2], true);
     const pawn = new THREE.Group();
-    pawn.position.set(0, 0.5, -0.45);
+    pawn.position.set(0, BASE, -0.42);
     group.add(pawn);
-    mesh(new THREE.LatheGeometry(PAWN, 32), china(color), pawn);
-    const head = mesh(new THREE.SphereGeometry(HEAD, 32, 22), china(color), pawn, [0, 1.03, 0]);
-    const face = drawing(256, 256, g => drawFace(g, who, 128, 128, 122, BONE));
-    face.redraw();
-    const front = mesh(roundPatch(HEAD, 0.31), new THREE.MeshBasicMaterial({ map: face.texture, transparent: true }), head, [0, 0, 0], false);
-    // The players look a little up, towards the camera
-    front.rotation.x = -0.1;
+    const puppet = makePuppet(lookOf(who), { pose: 'cards', quality: inGame() });
+    const scale = Math.min(SCALE, HIGH / puppet.tall);
+    puppet.group.scale.setScalar(scale);
+    pawn.add(puppet.group);
+    const actor = createActor(puppet, { calm, tilt: TILT, rest: ON_PODIUM });
+    const head = new THREE.Group();
+    head.scale.setScalar(1 / (scale * puppet.head.scale.x));
+    puppet.head.add(head);
     mesh(podiumShape(), mat('#262B1F', 0.4), group);
     const plate = drawing(400, 330, (g, w, h, score: number, note?: string) => {
       const good = note?.startsWith('+');
@@ -117,10 +135,28 @@ export function createContestants(scene: THREE.Scene) {
     const lamp = mesh(new THREE.CapsuleGeometry(0.045, 0.7, 4, 12), glow('#2F3527'), group, [0, 1.17, 0.06], false);
     lamp.rotation.z = Math.PI / 2;
     const shine = halo(group, LIME, [2.1, 0.9], 0, [0, 1.17, 0.1]);
-    return { who, group, pawn, head, lamp, shine, plate, face, home: 0, y: 0, v: 0, joy: 0, lean: 0, spin: 0, rise: 1, up: 1, phase: random(0, 6) };
+    return { who, group, pawn, puppet, actor, head, lamp, shine, plate, home: 0, y: 0, v: 0, joy: 0, lean: 0, spin: 0, rise: 1, up: 1, phase: random(0, 6) };
   }
 
   const list = () => [...cast.values()];
+
+  // What the show does with a player tells how the puppet feels and where it looks
+  const place = new THREE.Vector3();
+  const sights = new Map<Contestant, Sight[]>();
+  function act(c: Contestant, now: number, { answering, lit }: Frame['cue']) {
+    const joy = now < c.joy;
+    const thinking = answering && !c.who.locked;
+    const feeling: Feeling = joy ? 'glad' : c.lean > 0.2 ? 'sad' : thinking ? 'tense' : 'plain';
+    c.actor.feel(feeling);
+    c.actor.cheer(joy);
+    c.actor.ponder(thinking);
+    const around = sights.get(c);
+    if (joy || lit === c) c.actor.lookAt(null, around);
+    // At the question in front of them, at the one in the light, or at the host
+    else if (thinking) c.actor.lookAt(c.group.localToWorld(place.set(0, 0.9, 1.1)), around);
+    else if (lit) c.actor.lookAt(lit.head.getWorldPosition(place), around);
+    else c.actor.lookAt(place.copy(HOST_PLACE).setY(HOST_PLACE.y + 0.9), around);
+  }
 
   function setLamp(c: Contestant, on: boolean) { c.lamp.material.color.set(on ? LIME : '#2F3527'); }
 
@@ -129,7 +165,15 @@ export function createContestants(scene: THREE.Scene) {
     find: (userId: number | null) => (userId === null ? undefined : cast.get(userId)),
     // Everyone goes to their own place. A stand of the player's own reaches down to the floor.
     seat(people: readonly Person[]) {
-      for (const c of cast.values()) { if (crown.parent === c.head) crown.removeFromParent(); scene.remove(c.group); throwAway(c.group); }
+      for (const c of cast.values()) {
+        if (crown.parent === c.head) crown.removeFromParent();
+        scene.remove(c.group);
+        c.puppet.group.removeFromParent();
+        throwAway(c.head);
+        c.head.removeFromParent();
+        c.puppet.dispose();
+        throwAway(c.group);
+      }
       cast.clear();
       const places = PLACES[Math.min(people.length, 5)]!;
       const size = people.length < 3 ? 1.24 : people.length === 3 ? 1.12 : 1;
@@ -146,23 +190,35 @@ export function createContestants(scene: THREE.Scene) {
         rim.rotation.x = Math.PI / 2;
         cast.set(who.userId, c);
       });
+      // Each other, and the player, who is where the camera is
+      sights.clear();
+      for (const c of cast.values()) {
+        sights.set(c, [{ at: new THREE.Vector3(0, 1.8, 6), kind: 'player' }]);
+        for (const other of cast.values()) if (other !== c) sights.get(c)!.push({ at: other.group.position.clone().setY(other.home + 2.1), kind: 'puppet' });
+      }
     },
     crownTo(c: Contestant | undefined) {
       if (c && crown.parent === c.head) return;
       crown.removeFromParent();
       if (!c) return;
       c.head.add(crown);
-      crown.position.set(0, 0.33, -0.02);
+      // On the hair or the hat
+      crown.position.set(0, (c.puppet.tall - c.puppet.head.position.y) * c.puppet.group.scale.x - 0.05, -0.02);
       crown.rotation.set(-0.08, 0, -0.14);
       crown.scale.setScalar(0.001);
     },
-    hop(c: Contestant, speed = 3) { if (c.y <= 0.001) c.v = speed; },
+    hop(c: Contestant, speed = 3) {
+      if (c.y <= 0.001) c.v = speed;
+      if (speed >= GLAD_SPEED) c.actor.flash('glad', 1.4);
+    },
     // The lamp of the podium tells who has answered
     lock(c: Contestant, on: boolean) {
+      if (on && !c.who.locked) c.actor.play('buzz');
       c.who.locked = on;
       setLamp(c, on);
     },
-    // From where a player throws something
+    // From where a player throws something, with the movement of the hand
+    throwFrom(c: Contestant) { c.actor.play('throw'); return this.handOf(c); },
     handOf: (c: Contestant) => c.group.position.clone().add(new THREE.Vector3(0, 1.7 * c.group.scale.x, 0.2)),
     // The podiums show the scores again
     rest() {
@@ -181,10 +237,12 @@ export function createContestants(scene: THREE.Scene) {
         c.y += c.v * dt;
         if (c.y <= 0) { c.y = 0; c.v = now < c.joy ? random(2.2, 3.4) : 0; }
         c.spin = toward(c.spin, 0, 4, dt);
-        c.pawn.position.y = 0.5 + c.y + pulse * 0.03;
+        c.pawn.position.y = BASE + c.y * HOP + pulse * 0.03;
         c.pawn.scale.y = 1 + THREE.MathUtils.clamp(c.v * 0.03, -0.1, 0.1) - pulse * 0.02;
         c.pawn.rotation.set(toward(c.pawn.rotation.x, c.lean, 6, dt), c.spin, Math.sin(t * 1.6 + c.phase) * 0.035);
-        c.head.rotation.x = c.who.locked ? 0.08 : cue.answering ? Math.sin(t * 2.2 + c.phase) * 0.09 + 0.1 : 0;
+        act(c, now, cue);
+        c.actor.update(t, dt);
+        c.puppet.group.rotation.set(c.actor.lean, c.actor.turn, c.actor.sway, 'YXZ');
         c.shine.material.opacity = toward(c.shine.material.opacity, c.who.locked ? 0.5 : 0, 8, dt);
       }
       if (crown.parent) {

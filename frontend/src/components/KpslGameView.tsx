@@ -21,6 +21,7 @@ export default function KpslGameView({ room, myUserId }: { room: KpslRoom; myUse
     avatarEmoji: p.avatarEmoji,
     avatarColor: p.avatarColor,
     avatarImage: p.avatarImage,
+    puppet: p.puppet,
     hearts: room.hearts.find(h => h.username === p.username)?.hearts ?? 3,
     // The new point is added when the winning hand hits the table, not before
     wins: (room.wins.find(w => w.username === p.username)?.wins ?? 0) - (winnerSet.has(p.username) && !landed ? 1 : 0),

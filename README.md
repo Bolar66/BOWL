@@ -85,6 +85,7 @@ A mobile-first web app for playing quick real-time games with friends.
 **Social**
 - Accounts or instant guest play (a guest can later add a password and keep their stats)
 - Friends via friend codes, online status, game invites, public profiles with statistics
+- A puppet of your own: an editor with a face, hair, hats, glasses and clothes to choose from. It is made of felt in 3D, becomes the profile picture, and plays in Rock Paper Scissors, Brain Bowl, Shuffleboard and the card games, where it follows the game with its eyes, hands and face
 - Room chat with emotes
 - Web Push notifications for invites and friend requests. The player who invites is told if the invite reached nobody, and can send a link instead
 - Installable as a PWA, light and dark theme, sound effects and music

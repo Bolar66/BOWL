@@ -111,6 +111,7 @@ export function roomInfo(room: Room) {
         avatarEmoji: p.avatarEmoji,
         avatarColor: p.avatarColor,
         avatarImage: p.avatarImage,
+        puppet: p.puppet,
         isBot: false,
         connected: p.sockets.size > 0,
       })),

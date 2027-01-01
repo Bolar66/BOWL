@@ -101,4 +101,16 @@ describe('the table of Texas hold’em', () => {
     expect(sizesOf(game, 1, can(20, 40)).map(s => s.to)).toEqual([20, 40]);
     expect(sizesOf(game, 1, { call: 0, raise: null })).toEqual([]);
   });
+
+  it('the puppets show what the players did and how they feel', () => {
+    const news: HoldemView['news'] = [{ n: 4, kind: 'act', by: 2, act: 'fold', to: 0 }, { n: 5, kind: 'act', by: 3, act: 'raise', to: 60 }, { n: 6, kind: 'act', by: 4, act: 'check', to: 0 }];
+    const after = sceneOf('bet', { news, in: [1, 3, 4, 5, 6], turn: 5, helped: [6] }).others;
+    expect(after.map(({ did }) => did?.gesture)).toEqual(['fold', 'push', 'knock', undefined, undefined]);
+    expect(after.map(({ state }) => state)).toEqual(['out', 'in', 'in', 'in', 'in']);
+    expect(after[4]!.feels).toBe('asleep');
+    // Those who stayed in until the end are sad when somebody else wins
+    const end = sceneOf('end', { in: [1, 3, 4], wins: [{ by: 3, amount: 1200, name: 'Pair of aces' }] }).others;
+    expect(end.map(({ state }) => state)).toEqual(['out', 'won', 'in', 'out', 'out']);
+    expect(end[2]!.feels).toBe('sad');
+  });
 });

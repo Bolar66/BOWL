@@ -5,7 +5,8 @@ import type { StackSpot } from './chips';
 import type { CardSpot } from './deck';
 import { layoutOf } from './hand';
 import { placeOwn } from './holdemHand';
-import { atEdge, besideCards, betInName, inFront, seatAngles, type Places, type Spot } from './places';
+import type { Seated } from './people';
+import { aboveHead, atEdge, besideCards, betInName, inFront, seatAngles, type Places, type Spot } from './places';
 import { shownPots } from './pots';
 import type { Build, TableScene } from './stage';
 
@@ -47,6 +48,13 @@ export function winningCards({ wins, open, shared }: Pick<HoldemView, 'wins' | '
   return new Set(wins.flatMap(({ by }) => (open[by] && shared.length === 5 ? cardsOfHand([...open[by], ...shared]) : [])));
 }
 
+// What a player did last, for their puppet
+function lastDeed(news: HoldemView['news'], id: number): Seated['did'] {
+  const item = [...news].reverse().find(n => n.kind === 'act' && n.by === id);
+  if (item?.kind !== 'act') return null;
+  return { key: String(item.n), gesture: item.act === 'fold' ? 'fold' : item.act === 'check' ? 'knock' : 'push' };
+}
+
 export const buildHoldem = (table: HoldemTableState): Build => (places, view): TableScene => {
   const { phase, view: game, mine, myId, who, taught, dock, free, crowded } = table;
   const { tall, card, small, board, pot } = places;
@@ -78,7 +86,7 @@ export const buildHoldem = (table: HoldemTableState): Build => (places, view): T
     const shown = game.open[id];
     // The name of somebody whose cards are open goes above the head, so that it does not cover them
     // On an upright phone the names are always above the heads, so that they never cover the cards on the table
-    if (tall || shown) labels[`seat${id}`] = { ...atEdge(places.table, angle, 0.5), y: 1.02 };
+    if (tall || shown) labels[`seat${id}`] = aboveHead(places, angle);
     else labels[`seat${id}`] = { ...atEdge(places.table, angle, 0.1), y: 0.06 };
     const near = inFront(places, angle, shown ? (tall ? 0.72 : 0.3) : tall ? 0.42 : 0.4);
     // Open cards at the sides come nearer to the middle, but not over the shared cards
@@ -159,6 +167,8 @@ export const buildHoldem = (table: HoldemTableState): Build => (places, view): T
   return {
     others: others.map((id, k) => ({
       who: who(id), angle: angles[k]!, acting: acting === id,
+      did: lastDeed(game.news, id),
+      feels: game.helped.includes(id) ? 'asleep' : done && game.dealt.includes(id) && game.in.includes(id) ? 'sad' : game.in.includes(id) && (showing || game.chips[id] === 0) ? 'tense' : 'plain',
       state: won.has(id) ? 'won' : id in game.out || !game.in.includes(id) ? 'out' : who(id).connected === false ? 'away' : 'in',
     })),
     cards, stacks, markers, labels, turn: acting === null ? null : { angle: angleOf(acting), left: 1 },

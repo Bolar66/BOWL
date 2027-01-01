@@ -63,6 +63,10 @@ export function atEdge({ x, z, rx, rz }: Oval, degrees: number, out = 0): Spot {
   return { x: x + rx * s + (nx / long) * out, y: 0, z: z - rz * c + (nz / long) * out };
 }
 
+// Where the name of a player goes when it floats above the head. The puppets are not equally tall, so the stage tells how high it is.
+export interface HeadSpot extends Spot { head: true }
+export const aboveHead = ({ table }: Places, degrees: number): HeadSpot => ({ ...atEdge(table, degrees, 0.5), y: 1.2, head: true });
+
 // A place on the table in front of a player, that far from the edge towards the middle
 export function inFront({ table, pot }: Places, degrees: number, far: number): Spot {
   const edge = atEdge(table, degrees);

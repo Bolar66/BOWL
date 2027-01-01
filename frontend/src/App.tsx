@@ -21,6 +21,7 @@ const Practice = lazyPage(() => import('./pages/Practice'));
 const Daily = lazyPage(() => import('./pages/Daily'));
 const Room = lazyPage(() => import('./pages/Room'));
 const Profile = lazyPage(() => import('./pages/Profile'));
+const PuppetEditor = lazyPage(() => import('./pages/PuppetEditor'));
 const Privacy = lazyPage(() => import('./pages/Privacy'));
 const About = lazyPage(() => import('./pages/About'));
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
@@ -43,7 +44,7 @@ const HoldemMenu = lazyPage(() => import('./pages/HoldemMenu'));
 const Holdem = lazyPage(() => import('./pages/Holdem'));
 
 // The pages that a player opens next. They are small, and they are loaded beforehand so that a tap opens them at once.
-const MENUS = [GameHub, Lobby, FlagMenu, TriviaMenu, ShuffleboardMenu, CardTable, LastCardMenu, FiftyTwoMenu, HoldemMenu, Daily, Friends, Profile];
+const MENUS = [GameHub, Lobby, FlagMenu, TriviaMenu, ShuffleboardMenu, CardTable, LastCardMenu, FiftyTwoMenu, HoldemMenu, Daily, Friends, Profile, PuppetEditor];
 // The room of a game is loaded on the front page of the game
 const ROOMS: Record<string, LazyPage[]> = {
   '/rps': [Room, Knockout, Practice], '/flag-quiz': [FlagRoom], '/trivia': [TriviaRoom], '/shuffleboard': [ShuffleboardRoom],
@@ -147,6 +148,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/puppet"
+          element={
+            <ProtectedRoute>
+              <PuppetEditor />
             </ProtectedRoute>
           }
         />

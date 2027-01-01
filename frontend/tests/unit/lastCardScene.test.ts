@@ -73,4 +73,10 @@ describe('the stamp on a player', () => {
     expect(stampOf({ n: 3, kind: 'draw', by: 4, count: 1, why: 'turn' })).toBeNull();
     expect(stampOf({ n: 4, kind: 'reverse' })).toBeNull();
   });
+
+  it('the puppets show what the players did, the latest one', () => {
+    const news: News[] = [{ n: 7, kind: 'draw', by: 3, count: 1, why: 'turn' }, { n: 8, kind: 'throw', by: 2, card: 51, colour: 'jade' }, { n: 9, kind: 'draw', by: 2, count: 1, why: 'turn' }];
+    const { others } = sceneOf('play', { news });
+    expect(others.map(({ did }) => did)).toEqual([{ key: '9', gesture: 'take' }, { key: '7', gesture: 'take' }, null, null, null]);
+  });
 });

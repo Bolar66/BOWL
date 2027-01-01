@@ -26,7 +26,7 @@ const HASH = bcrypt.hashSync(PASSWORD, 4);
 // User 7 in "the database": a registered account with an e-mail address
 const user7 = () => ({
   id: 7, username: 'Ville', password_hash: HASH, token_version: tokenVersions.get(7) ?? 0, email: 'ville@example.com',
-  avatar_emoji: null, avatar_color: null, avatar_image: null, friend_code: 'ABC234', bio: null, banner_image: null, created_at: new Date(),
+  avatar_emoji: null, avatar_color: null, avatar_image: null, puppet: null, friend_code: 'ABC234', bio: null, banner_image: null, created_at: new Date(),
 });
 
 let url: string;
@@ -653,6 +653,13 @@ describe('limits on input', () => {
     for (const avatarColor of [['#aaaaaa'], 'red']) {
       const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(7, 'Ville'), json: { avatarColor } });
       expect([res.status, await res.json()], JSON.stringify(avatarColor)).toEqual([400, { error: 'Invalid colour' }]);
+    }
+  });
+
+  it('only a puppet that the editor can make is saved', async () => {
+    for (const puppet of ['<script>', 7, ['5'], 'z'.repeat(25), '5'.repeat(5_000)]) {
+      const res = await api('/api/profile/me', { method: 'PATCH', token: tokenFor(9, 'Aino'), json: { puppet } });
+      expect([res.status, await res.json()], JSON.stringify(puppet)).toEqual([400, { error: 'Invalid puppet' }]);
     }
   });
 

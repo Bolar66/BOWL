@@ -69,4 +69,10 @@ describe('the table of 52', () => {
     // During the tricks nothing flies away
     expect(sceneOf('trick', { news: [{ n: 2, kind: 'play', by: 2, card: '3d' }] }, null).quiet).toBe(true);
   });
+
+  it('the puppets show what the players did, and all but the winner are sad in the end', () => {
+    const news: FiftyTwoView['news'] = [{ n: 1, kind: 'say', by: 2, pass: true }, { n: 2, kind: 'play', by: 3, card: '3d' }] as never;
+    expect(sceneOf('trick', { news }, null).others.map(({ did }) => did?.gesture)).toEqual(['knock', 'throw', undefined, undefined, undefined]);
+    expect(sceneOf('over', { results: [{ winners: [2] }] as never }, null).others.filter(({ feels, state }) => state !== 'won' && feels === 'sad')).toHaveLength(4);
+  });
 });

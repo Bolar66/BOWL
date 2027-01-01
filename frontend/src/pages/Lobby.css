@@ -376,6 +376,10 @@
 .whats-new-eyebrow { text-align: center; margin: 0; }
 .whats-new-slide { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; min-height: 290px; }
 .whats-new-art .bowl-art { width: 124px; }
+.whats-new-puppets { display: flex; align-items: center; }
+.whats-new-puppets i { width: 84px; aspect-ratio: 1; margin: 0 -6px; border-radius: 50%; background: url("/puppets.webp") 0 0 / 300% 100%; box-shadow: 0 0 0 4px var(--surface); }
+.whats-new-puppets i:nth-child(2) { position: relative; z-index: 1; width: 100px; background-position: 50% 0; }
+.whats-new-puppets i:nth-child(3) { background-position: 100% 0; }
 .whats-new-art { height: 110px; display: flex; align-items: center; justify-content: center; }
 /* The picture of a dialog: an icon on a round token */
 .token-art { width: 88px; height: 88px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--piece); box-shadow: inset 0 1px 0 var(--piece-light), 0 5px 0 var(--piece-edge); color: var(--text); }

@@ -8,6 +8,12 @@ import { markWhatsNewSeen } from '../constants/whatsNew';
 // Only the newest things: what has been in the app for a while is found without this
 const SLIDES = [
   {
+    art: <div className="whats-new-puppets"><i /><i /><i /></div>,
+    title: 'Make your own puppet',
+    text: 'Pick its face, hair, hat and clothes. It sits at the tables for you, and thinks, cheers and sulks there in almost every game.',
+    tip: 'You can make it in your profile. Until then you have a ready one.',
+  },
+  {
     art: <BowlArt pieces="cards" />,
     title: 'The Card Table',
     text: 'Three card games in 3D. In Last Card you follow the colour, in 52 you play poker and tricks with the same five cards, and Texas Hold’em fills an arena.',
@@ -18,12 +24,6 @@ const SLIDES = [
     title: 'Rock Paper Scissors for a crowd',
     text: 'Knockout is a cup for 3–8: two play, and the others guess who goes through. On your own, try Beat the Bowl. It learns how you play.',
     tip: 'Too few of you for a cup? Add bots.',
-  },
-  {
-    art: <BowlArt pieces="trivia" />,
-    title: 'Brain Bowl: Ten Bowls',
-    text: 'One question, ten answers. Each right one is worth more than the one before, and a wrong one takes it all away.',
-    tip: 'The host now reads the explanations aloud, too. You can turn that off in the lobby.',
   },
 ];
 

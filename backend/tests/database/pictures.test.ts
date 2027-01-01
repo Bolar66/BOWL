@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LOOK, writeLook } from '../../../shared/puppet';
 import { waitFor } from '../integration/helpers';
 import { addressOf, member, ok, open, useRealServer } from './helpers';
 
@@ -26,7 +27,7 @@ describe('profile pictures in the rooms', () => {
     const address = players[0]!.avatarImage!;
     expect(address.replace(/[a-f0-9]{32}$/, '…')).toBe(`/api/pictures/${host.id}/…`);
     // Nothing that is only for the server
-    expect(players[0]).toEqual({ userId: host.id, username: host.name, isHost: true, isConnected: true, isBot: false, avatarEmoji: null, avatarColor: null, avatarImage: address });
+    expect(players[0]).toEqual({ userId: host.id, username: host.name, isHost: true, isConnected: true, isBot: false, avatarEmoji: null, avatarColor: null, avatarImage: address, puppet: null });
 
     for (const [prefix, namespace, options] of [['fq', '/flags', { solo: false, level: 'tourist' }], ['tv', '/trivia', { solo: false }]] as const) {
       const socket = await open(host, namespace);
@@ -36,6 +37,17 @@ describe('profile pictures in the rooms', () => {
       const { players } = await state;
       expect(players[0].avatarImage, namespace).toBe(address);
       expect(JSON.stringify(players).length, namespace).toBeLessThan(500);
+    }
+
+    // The games that show the players in 3D get also the puppet
+    const puppet = writeLook({ ...DEFAULT_LOOK, hat: 'crown' });
+    await ok('/profile/me', { method: 'PATCH', token: host.token, body: { puppet } });
+    for (const [prefix, namespace] of [['tv', '/trivia'], ['lc', '/last-card'], ['sb', '/shuffleboard'], ['ko', '/knockout']] as const) {
+      const socket = await open(host, namespace);
+      const { roomCode } = await socket.emitWithAck(`${prefix}:create`, { solo: false });
+      const state = waitFor(socket, `${prefix}:state`);
+      socket.emit(`${prefix}:join`, { roomCode });
+      expect((await state).players[0].puppet, namespace).toBe(puppet);
     }
 
     // The browser gets the picture from the address without a login

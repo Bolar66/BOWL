@@ -157,13 +157,16 @@ export default function TableView({ view, myId, playing, connected, subscribe, a
 // Tells the table what the server has told
 const show = (stage: Stage, myId: number): TableEventListener => (event, { room, table, over }) => {
   const me = teamOf(room, myId);
-  const people = { me, rival: playerOf(room, me === 0 ? 1 : 0).username, solo: room.solo };
+  const people = { me, rival: playerOf(room, me === 0 ? 1 : 0).username, solo: room.solo, teams: [playerOf(room, 0), playerOf(room, 1)] as const };
   const target = room.settings.target;
   if (event.type === 'thrown') stage.thrown(event.thrown);
   else if (event.type === 'aim') stage.aimed(event.index, event.x, event.y);
   else if (event.type === 'over') stage.over(event.over);
   else if (event.type === 'started') stage.begin(table, people, target, { hello: true });
-  else if (event.type === 'lobby' || room.phase === 'lobby') stage.clear();
+  else if (event.type === 'lobby' || room.phase === 'lobby') {
+    stage.clear();
+    if (room.solo || !room.teams.includes(null)) stage.meet(people);
+  }
   else stage.begin(table, people, target, { over });
 };
 

@@ -24,8 +24,7 @@ const LENS = {
 };
 
 export function createPicture(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
-  // Small pixels need less smoothing
-  const samples = window.devicePixelRatio >= 2 ? 2 : 4;
+  const samples = 4;
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.45, 1.05);
   const lens = new ShaderPass(LENS);

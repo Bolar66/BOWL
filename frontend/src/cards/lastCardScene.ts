@@ -8,7 +8,8 @@ import { chance, fan } from './fan';
 import { layoutOf, RISE } from './hand';
 import { pictureOf, placeHand } from './lastCardHand';
 import type { Move } from './moves';
-import { atEdge, seatAngles, type Places } from './places';
+import type { Seated } from './people';
+import { aboveHead, atEdge, seatAngles, type Places } from './places';
 import type { Build, TableScene } from './stage';
 
 // Tells the table what a game of Last Card looks like: the fans of the others, the thrown cards, the pile and the own hand
@@ -64,6 +65,20 @@ function throwOf(card: number): Move {
   return sign === '+2' || sign === '+4' ? 'slam' : sign === 'reverse' || sign === 'wild' ? sign : 'throw';
 }
 
+// What a player did last, for their puppet
+function lastDeed(news: LastCardView['news'], id: number): Seated['did'] {
+  for (const item of [...news].reverse()) {
+    const key = String(item.n);
+    if ('by' in item && item.by === id) {
+      if (item.kind === 'throw') return { key, gesture: throwOf(item.card) === 'slam' ? 'slap' : 'throw' };
+      if (item.kind === 'draw') return { key, gesture: 'take' };
+      if (item.kind === 'said') return { key, gesture: 'wave' };
+      return { key, gesture: 'knock' };
+    }
+  }
+  return null;
+}
+
 export const buildLastCard = (table: LastCardTable): Build => (places, view): TableScene => {
   const { phase, view: game, mine, myId, who, may } = table;
   const { tall, small, board } = places;
@@ -98,7 +113,7 @@ export const buildLastCard = (table: LastCardTable): Build => (places, view): Ta
       });
     }
     // Above the head, so that nothing on the table is covered
-    labels[`seat${id}`] = { ...atEdge(places.table, angle, 0.5), y: 1.02 };
+    labels[`seat${id}`] = aboveHead(places, angle);
     // On the cards that they hold
     labels[`stamp${id}`] = { ...atEdge(places.table, angle, -0.12), y: 0.3 };
   });
@@ -149,12 +164,20 @@ export const buildLastCard = (table: LastCardTable): Build => (places, view): Ta
   });
 
   const winner = open?.winner ?? null;
+  // A round that is lost or a hand full of new cards makes a puppet sad, and somebody who is about to win makes it tense
+  const few = (id: number) => (game.cards[id] ?? 7) === 1;
+  const feels = (id: number): Seated['feels'] => {
+    if (ended) return 'sad';
+    if (game.helped.includes(id)) return 'asleep';
+    if (drew?.by === id && drew.count > 1) return 'sad';
+    return few(id) ? 'glad' : game.seats.some(other => other !== id && few(other)) ? 'tense' : 'plain';
+  };
   const layout = layoutOf(view);
   const free = own ? own.top : view.h;
   return {
     others: others.map((id, k) => ({
       who: who(id), angle: angles[k]!, acting: acting === id, aside: playing && acting !== id,
-      state: winner === id ? 'won' : who(id).connected === false ? 'away' : 'in',
+      state: winner === id ? 'won' : who(id).connected === false ? 'away' : 'in', did: lastDeed(game.news, id), feels: feels(id),
     })),
     cards, stacks: [], markers: {}, labels,
     turn: acting === null ? null : { angle: angleOf(acting), left: table.left },

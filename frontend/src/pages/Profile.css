@@ -1,6 +1,16 @@
 .guest-card { display: flex; flex-direction: column; gap: 12px; }
 .guest-card h2 { font-size: 20px; }
 .guest-card .muted { font-size: 15px; }
+/* Three puppets as profile pictures, side by side in one file */
+.puppet-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: center; }
+.puppet-card h2 { font-size: 20px; }
+.puppet-card .muted { margin: 0; font-size: 15px; }
+.puppet-card .btn { grid-column: 1 / -1; margin-top: 12px; }
+.puppet-card-faces { grid-row: span 2; display: flex; }
+.puppet-card-faces i { width: 64px; aspect-ratio: 1; border-radius: 50%; background: url("/puppets.webp") 0 0 / 300% 100%; box-shadow: 0 0 0 3px var(--surface); }
+.puppet-card-faces i + i { margin-left: -22px; background-position-x: 50%; }
+.puppet-card-faces i + i + i { background-position-x: 100%; }
+@media (max-width: 379px) { .puppet-card { grid-template-columns: minmax(0, 1fr); } .puppet-card-faces { grid-row: auto; padding-bottom: 8px; } }
 .pending-email-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Top of the profile: a band in the player's own colour or their own picture ---------- */
@@ -11,7 +21,8 @@
 .profile-header h1 { font-size: 32px; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 .profile-bio { margin: 0; color: var(--text-2); font-size: 15px; max-width: 320px; overflow-wrap: anywhere; }
 .profile-header .presence { font-size: 14px; }
-.profile-header .btn { margin-top: 6px; }
+.profile-edit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.profile-edit, .profile-header-body > .btn { margin-top: 6px; }
 
 /* On a phone the profile is beside its picture, so that the statistics start on the first screen */
 @media (max-width: 959px) {
@@ -21,7 +32,10 @@
   .profile-header-avatar .avatar-img { width: 80px !important; height: 80px !important; font-size: 36px !important; }
   .profile-header h1 { grid-column: 2 / -1; padding-top: 10px; font-size: 26px; }
   .profile-header .badge, .profile-header .presence { grid-column: 2; justify-self: start; }
-  .profile-header .btn { grid-column: 3; grid-row: 2; margin: 0; }
+  .profile-edit, .profile-header-body > .btn { grid-column: 3; grid-row: 2; margin: 0; }
+  /* Two buttons get a row of their own */
+  .profile-edit:has(.btn + .btn) { grid-column: 1 / -1; grid-row: auto; margin-top: 10px; }
+  .profile-edit:has(.btn + .btn) .btn { flex: 1; padding: 0 8px; white-space: nowrap; }
   .profile-bio { grid-column: 1 / -1; max-width: none; padding-top: 4px; }
   .guest-card { gap: 10px; padding: 16px; }
   /* The choices tell what they are; the group keeps its name for screen readers */
@@ -29,7 +43,7 @@
   .stats-panel > .setting > .setting-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* There is no room for the button beside the text */
-@media (max-width: 339px) { .profile-header .btn { grid-column: 2 / -1; grid-row: auto; justify-self: start; margin-top: 4px; } }
+@media (max-width: 339px) { .profile-edit, .profile-header-body > .btn { grid-column: 2 / -1; grid-row: auto; justify-self: start; margin-top: 4px; } }
 
 /* ---------- Statistics ---------- */
 .stats-panel { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.2s ease; }
